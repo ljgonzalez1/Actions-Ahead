@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1e22" media="(prefers-color-scheme: dark)" />
+    <!--seo-->
+    <title>Action Plan</title>
+    <meta name="description" content="Plan anything as lines of tasks with decisions, waits and deadlines, grouped in tabs. Check your progress on any device." />
+    <!--/seo-->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Action Plan" />
+    <meta name="application-name" content="Action Plan" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/light/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script src="/theme-init.js"></script>
+    <style>
+      /* The first paint: a plain background in the colour of the theme, the animation on top */
+      html { background: #f3f1ec; }
+      html[data-theme='dark'] { background: #1d1e22; }
+      #splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #f3f1ec; transition: opacity var(--bg-fade, 460ms) ease; }
+      html[data-theme='dark'] #splash { background: #1d1e22; }
+      #splash-lottie { width: min(42vmin, 15rem); height: min(42vmin, 15rem); opacity: 0; transition: opacity var(--lottie-fade, 220ms) ease, transform var(--lottie-fade, 220ms) ease; }
+      #splash.splash-playing #splash-lottie { opacity: 1; }
+      #splash.splash-lottie-out #splash-lottie { opacity: 0; transform: scale(0.96); }
+      #splash.splash-out { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true"><canvas id="splash-lottie"></canvas></div>
+    <noscript>This application needs JavaScript.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/splash.ts"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

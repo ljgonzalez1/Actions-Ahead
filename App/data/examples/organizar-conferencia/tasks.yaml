@@ -1,0 +1,291 @@
+# yaml-language-server: $schema=../../schema/tasks.schema.json
+format: 5
+
+plan:
+  uid: "shnfcxhb1gv3ek7z7g8ivfbx44mde1jglbf9i7467b9d1j8c6g9ng7vhh4k0hyuz"
+  title: "Jornada de Datos Abiertos 2027"
+  subtitle: "Conferencia de un día · 15 de octubre · 250 asistentes"
+  start: 2027-03-01
+  goal: POST_CIERRE
+  workdays: [mon, tue, wed, thu, fri]
+  # Feriados del período (no cuentan como días hábiles)
+  holidays: [2027-05-21, 2027-08-15, 2027-09-18, 2027-09-19]
+
+tabs:
+  - uid: "62GwVG5NeXz8HFY6WBnIFpWMMbqIgdAQ7zHSGG6sroYeI1Nu0BHSAE8j5SHtbTk9"
+    id: CONTENIDO
+    name: "Contenido"
+    icon: book
+    color: violet
+  - uid: "b72gy1MGAHxfGCQR8nypGEPM0oQAUQQpsIj7vXD5e2j5DcQCUlpqJSM7F1ZTAoXA"
+    id: OPERACION
+    name: "Operación"
+    icon: screwdriver-wrench
+    color: teal
+  - uid: "x9dBm1AZZnie66qFWSAwE6Lrbcc4ZXfgC91TyLN1oDRNXwY8qlJdJZnVXRpHWaOE"
+    id: FINANZAS
+    name: "Finanzas"
+    icon: sack-dollar
+    color: amber
+
+timeline:
+  - date: 2027-07-12
+    end: 2027-07-23
+    text: "Vacaciones de invierno: la difusión rinde menos"
+    kind: context
+  - date: 2027-07-15
+    text: "El centro de eventos libera la fecha reservada"
+    kind: deadline
+    step: SEDE_ELEGIR
+  - date: 2027-09-22
+    text: "Congreso parecido en otra ciudad"
+    kind: context
+
+lines:
+  - uid: "js9gh3hfr6w4h6uopphvn8a615kdphoxgslk6vkcx7e808sa9if4bca88hxtxd45"
+    id: SEDE
+    name: "Sede"
+    goal: SEDE_LISTA
+    order: 1
+    priority: high
+    tabs: [OPERACION]
+    steps:
+      - uid: "avi6gsi8w26ovpyr8xu8ombkhzms08teaw9wx8flzdh6cgdqkfzc8yyphddmv31j"
+        id: SEDE_COTIZAR
+        title: "Cotizar centros de eventos"
+        tags: [presupuesto]
+        due: 2027-03-31
+      - uid: "ydx7gpcx21jsk97h44dww9x14uwnqi0ljk30k5bl9cf7kbfr6qg2e15nu587zawb"
+        id: SEDE_UNIV
+        title: "Pedir el auditorio de la universidad"
+        description: "Es gratis, pero la universidad confirma recién en junio."
+        contacts: ["extension@universidad.ejemplo", "+56 2 2345 6789"]
+      - uid: "6g2f04hyrjsgf2ohopzz3edpyvu7uk52wb33961nuopdfi19vp50dhv2t26qvd2g"
+        id: SEDE_RESP_UNIV
+        type: wait
+        title: "Respuesta de la universidad"
+        requires: SEDE_UNIV
+        expected:
+          from: 2027-06-01
+          to: 2027-06-30
+      - uid: "pr4yn40ncbz26yqasin8rqmnkkirhg2giv894e2gjnssvnppxa4svi56w750d0sb"
+        id: SEDE_ELEGIR
+        type: decision
+        title: "¿Dónde la hacemos?"
+        requires: SEDE_COTIZAR and SEDE_RESP_UNIV
+        options:
+          - name: "Auditorio universitario"
+            note: "Solo si la universidad dijo que sí"
+          - name: "Centro de eventos"
+            note: "Guardan la fecha hasta el 15 de julio"
+            expires: 2027-07-15
+      - uid: "ukgqiem56h5hlvl5qjyu0xpo2cyoltrij3agdeulzzassg5y0phq591bvxlgon49"
+        id: SEDE_CONVENIO
+        title: "Firmar el convenio con la universidad"
+        requires: SEDE_ELEGIR=«Auditorio universitario»
+      - uid: "acncdz55w48i0g8kzmd3ev9yhznim1gj2si14c7n04nfatlc5zeu7anrlh46207m"
+        id: SEDE_RESERVA
+        title: "Pagar la reserva del centro de eventos"
+        requires: SEDE_ELEGIR=«Centro de eventos»
+        deadline: 2027-07-31
+        tags: [presupuesto]
+      - uid: "kx982tx28ruy4fa1f14j4bv0x7flt72s1wnszy6o4b451go47y2r7pih9shj8zyn"
+        id: SEDE_LISTA
+        type: milestone
+        title: "Sede confirmada"
+        requires: SEDE_CONVENIO or SEDE_RESERVA
+
+  - uid: "he0k7i7t0jclad431ijdfj4sjt8v7d725lk6uq8nx7rqbxys3yaekzkv4ut59gwe"
+    id: PROG
+    name: "Programa"
+    goal: PROG_AGENDA
+    order: 2
+    priority: high
+    tabs: [CONTENIDO]
+    steps:
+      - uid: "gtm1kwkivjqjs6dgebwuo2us1dqriyaz7mkdxpwol3840gvxjy6c7v9aqc1pj30c"
+        id: PROG_COMITE
+        title: "Formar el comité de selección"
+        due: 2027-04-15
+      - uid: "illo7h6fir204z8zl4jrnymf5582v93m0p5g71lu6j1l8vlnj2os6if3ycuq3yf5"
+        id: PROG_CONVOCATORIA
+        title: "Convocatoria a charlas"
+        date:
+          from: 2027-04-01
+          to: 2027-04-30
+      - uid: "laherx4yr72gl6ze7di67r1ji48v5uvlfiv8hs253lajgfbponphrsunjw127qs2"
+        id: PROG_EVALUAR
+        title: "Evaluar las propuestas"
+        requires: PROG_CONVOCATORIA and PROG_COMITE
+        due: 2027-05-31
+      - uid: "ingcdtd18x3fn56fonq1hjvjyswjhxt4d89oawn2r0kqxhwdz2xladte5j0tk8gc"
+        id: PROG_AVISO
+        title: "Avisar a los seleccionados"
+        requires: PROG_EVALUAR
+        deadline: 2027-06-15
+      - uid: "yotilo7hf40szrzhphx7zita94tutxjw4yvf15ga5w4fofpae203p97m6sjkc3zj"
+        id: PROG_KEYNOTE
+        type: uncertainty
+        title: "¿Viene la charla principal internacional?"
+        description: "Depende de que un patrocinador cubra los pasajes."
+        requires: PAT_FIRMA
+      - uid: "1b5xytycie7yhs4m2seb8f2zvpg6ziekb3diail495tv9dbfd3e0vuve2avna5f7"
+        id: PROG_AGENDA
+        title: "Publicar la agenda"
+        requires: PROG_AVISO and PROG_KEYNOTE and SEDE_LISTA
+        due: 2027-08-01
+
+  - uid: "mt5isl9mm3ys6y5h1rupjjy3r9gy5juukp89nsa9wdrq1h671dkdhvhsl2r88nmv"
+    id: PAT
+    name: "Patrocinios"
+    goal: PAT_LOGOS
+    order: 3
+    color: amber
+    priority: normal
+    tabs: [FINANZAS]
+    steps:
+      - uid: "xwgea5na7fk2d1nhpfx0pmsx5986bjkjuy4tdw703i96wgf1vvu6m9poetpk6544"
+        id: PAT_CARPETA
+        title: "Preparar la carpeta de patrocinio"
+      - uid: "7tyqi9x84xaiuhnjdt0umyu3qo05udy4ecbkmnmy9ilml7zkianjfobdujhdv1ym"
+        id: PAT_ENVIAR
+        title: "Enviar la carpeta a diez empresas"
+        requires: PAT_CARPETA
+        suggested: DIF_WEB
+        due: 2027-04-30
+      - uid: "6bt620cjhw51md4gyimdssdstjjilurfy1gduypx4xw986y0bb8l6v5yt5a49nyq"
+        id: PAT_RESPUESTAS
+        type: wait
+        title: "Respuestas de las empresas"
+        requires: PAT_ENVIAR
+        expected:
+          from: PAT_ENVIAR.done + 2 w
+          to: PAT_ENVIAR.done + 6 w
+      - uid: "rvy3eekjdakynojfi82mhzdgjy97c7iyxztrns3xrmopxr3wf8nhdpwswnf5pkcg"
+        id: PAT_FIRMA
+        title: "Firmar los convenios de patrocinio"
+        requires: PAT_RESPUESTAS
+      - uid: "u9qendzyam0ep43vpqm7t1bkpbal4y6oi7pccs83m1y31ck2qrl8oer95y1nx3az"
+        id: PAT_LOGOS
+        title: "Recibir los logos para las credenciales"
+        requires: PAT_FIRMA
+        due: 2027-09-15
+
+  - uid: "v6nh2yca8753fvudgkkdq2fj25jzyluiym87dozlt731rqd3a2dncflmaqyjopp4"
+    id: DIF
+    name: "Difusión e inscripciones"
+    goal: DIF_CIERRE
+    order: 4
+    priority: normal
+    tabs: [CONTENIDO]
+    steps:
+      - uid: "au5ywqlyv9a98dl754grto7ghdu63k8v3sjsxtgaqfrghgy9ngreiyrvv7r5bhjf"
+        id: DIF_WEB
+        title: "Publicar el sitio web"
+        due: 2027-03-31
+        links: ["https://jornada.ejemplo.org"]
+      - uid: "hh983457uci38wikaz7p8e7qcabrznckp7b25522bz037uolxvh0b97fj0dzl4i4"
+        id: DIF_INSCRIPCIONES
+        title: "Abrir las inscripciones"
+        requires: DIF_WEB and SEDE_LISTA
+        not_before: 2027-07-01
+      - uid: "ed1or5ek637sirihhgdhhra32sjnw7y1q2qpa6w2w2dutbiuft7viurt73rm73i6"
+        id: DIF_REDES
+        title: "Publicación en redes"
+        requires: DIF_INSCRIPCIONES
+        date: 2027-07-05 10:00
+        repeat:
+          times: 6
+          every: 2 w
+          chained: false
+          title: "Publicación en redes {n} de {total}"
+      - uid: "noc22dficb8d0pttuh0n86mlufjwbtp3vgrznlsdy6a3j6rjujmyooxjbmdknjwp"
+        id: DIF_CUPO
+        type: decision
+        title: "¿Se llenó el cupo?"
+        requires: DIF_INSCRIPCIONES
+        options: ["Sí", "No"]
+      - uid: "icl7pu7obkn1q637xxuv4x3hms69h458ct317ooi2v4iwom9qbt73y85hfonpagf"
+        id: DIF_LISTA_ESPERA
+        title: "Abrir una lista de espera"
+        requires: DIF_CUPO=«Sí»
+      - uid: "fjv4linxqfpc7hl67b93swif8cmh6xdoo41rs78fc3tf1c2u7t1g0eevpxiekzy5"
+        id: DIF_CAMPANA
+        title: "Campaña extra con los patrocinadores"
+        requires: DIF_CUPO=«No» and PAT_FIRMA
+      - uid: "hpei83q6zlh78sdoxwrfs2bhf8qlgucmrghgmi1cagoanz1d5xbvx4vyoa26vk1f"
+        id: DIF_CIERRE
+        type: milestone
+        title: "Inscripciones cerradas"
+        requires: DIF_LISTA_ESPERA or DIF_CAMPANA
+        due: 2027-10-08
+
+  - uid: "3a9zdrjoge8athpqmtfaicmjv3zrhujtu8p58ccowo34ptzx0xva1bt0niatosl4"
+    id: LOG
+    name: "Logística"
+    goal: LOG_EVENTO
+    order: 5
+    priority: normal
+    tabs: [OPERACION]
+    steps:
+      - uid: "8kq9zmgdysh6158usoh5p0pxd06rgndp208r4jhhqs8i73p4j72igt3iaeeqvn2i"
+        id: LOG_CATERING
+        title: "Contratar el catering"
+        requires: SEDE_LISTA
+        due: 2027-09-15
+      - uid: "1sadg5zfpgaba1i4tfxvh649g8m7rpfibrevowd0sqjbxdw12akrkptdalpqb3jb"
+        id: LOG_AUDIO
+        title: "Contratar audio y transmisión"
+        requires: SEDE_LISTA
+        deadline: 2027-09-30
+      - uid: "ag91np9vqfbb38040314m2th0cmnst0m8m2xfevj1b8zj4dybzgwe6f7ntbmm09d"
+        id: LOG_CREDENCIALES
+        title: "Imprimir las credenciales"
+        requires: DIF_CIERRE and PAT_LOGOS
+        date: 2027-10-13
+      - uid: "abb1k2tjnm3s1tnort9pfx0ndl1r4ujakkd51sm3agg2awvvjxlf7jluvmh77u8t"
+        id: LOG_TODO
+        type: junction
+        title: "Todo listo"
+        requires: LOG_CATERING and LOG_AUDIO and LOG_CREDENCIALES and PROG_AGENDA
+      - uid: "q1cwsltse0btdfdo9d0jiuqe1dz0ilt9x3vylwq690wmk3wpy0rpfpykufijvlx0"
+        id: LOG_EVENTO
+        title: "Día de la conferencia"
+        label: "Día de la\nconferencia"
+        requires: LOG_TODO
+        date: 2027-10-15 08:00
+        duration: 10 h
+      - uid: "88qk2oyxkof1edq6mvsu965xfwkhf2p5k11o8x0khsl64utn58fzjoxrhmqbadyb"
+        id: LOG_NOTA
+        type: note
+        title: "El equipo llega a las 7:00 para recibir al de audio"
+        annotates: LOG_EVENTO
+
+  - uid: "wl94beehmibrd3at5807e43cvpwghhq28xieenk1xik2svi4l8sqhave5ug9lour"
+    id: POST
+    name: "Cierre"
+    goal: POST_CIERRE
+    order: 6
+    priority: optional
+    tabs: [OPERACION, FINANZAS]
+    steps:
+      - uid: "0jt6sjuf44p0vdio2ftl0frz37lrnzbevepm1el1gxmeyilwly4ez4rcvd863efk"
+        id: POST_ENCUESTA
+        title: "Enviar la encuesta de satisfacción"
+        requires: LOG_EVENTO
+        due: LOG_EVENTO.end + 2 bd
+      - uid: "z511oxc6ku9vuz1ifgopqbg8unjmougkfadoxrkb1yeunoe30iw9dlcl2zroeoj4"
+        id: POST_VIDEOS
+        title: "Publicar los videos de las charlas"
+        requires: LOG_EVENTO
+        due: LOG_EVENTO.end + 3 w
+      - uid: "itu9simtd2yxf80sd78eps9tq6r57vavtfqbkhnacdcv1i5ks00mvnz1hpdstac5"
+        id: POST_RENDICION
+        title: "Rendir cuentas a los patrocinadores"
+        requires: POST_ENCUESTA and PAT_FIRMA
+        deadline: 2027-11-30
+      - uid: "ebbm21nmi99uu4dlkb4pi4webx9mmo7o0a7g9gdfsradzfx8pu0t9qrtt5x4m90v"
+        id: POST_CIERRE
+        type: milestone
+        title: "Conferencia cerrada"
+        requires: POST_VIDEOS and POST_RENDICION

@@ -1,0 +1,278 @@
+import { REPLACE_CONFIRMATIONS, type ReplaceConfirmation } from '@plan/config';
+import type { ChangeKind } from '@plan/core';
+import { useState } from 'react';
+import { applyYaml, chooseYaml, planHasContent, previewYaml } from '../../app/files.ts';
+import { useStore } from '../../app/store.ts';
+import type { Dialog, PlanRoute } from '../../app/types.ts';
+import { closeDialog, openDialog } from '../../app/ui.ts';
+import { useI18n } from '../../i18n/index.ts';
+import type { IconName } from '../../lib/icons.ts';
+import { Icon } from '../ui/Icon.tsx';
+import { Busy } from '../ui/Lottie.tsx';
+import { Modal } from '../ui/Modal.tsx';
+import { IssueList } from './IssueList.tsx';
+
+const SHOWN_WARNINGS = 40;
+
+/** What the current plan has, to tell what a replacement would probably delete */
+function useContent() {
+  const lines = useStore((s) => s.data?.document.lines.length ?? 0);
+  const steps = useStore((s) => s.data?.definition.tasks.length ?? 0);
+  const files = useStore((s) => s.attachments.length);
+  return { lines, steps, files, any: lines > 0 || steps > 0 || files > 0 };
+}
+
+/** The warning of a replacement (APP_REEMPLAZO_ADVERTENCIA), also on the way through an assistant */
+export function ReplaceWarning({ lines, steps, files }: { lines: number; steps: number; files: number }) {
+  const { m } = useI18n();
+  return (
+    <div className="callout callout-error replace-warning" role="note">
+      <Icon name="warning" />
+      <div>
+        <p className="text-strong">{m.routes.warning}</p>
+        <p>{m.routes.has({ lines, steps, files })}</p>
+        <p className="note">{m.routes.backupNote}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The two routes of a whole plan (APP_RUTAS_REEMPLAZAR_MODIFICAR): «Replace the whole plan via AI
+ * or YAML» and «Modify the current plan via AI or YAML», each with both ways.
+ */
+export function RoutesDialog({ via }: { via: 'ai' | 'yaml' | null }) {
+  const { m } = useI18n();
+  const content = useContent();
+  const go = (route: PlanRoute, how: 'ai' | 'yaml') => {
+    if (how === 'ai') openDialog({ kind: 'assistant', route });
+    else {
+      closeDialog();
+      void chooseYaml(route);
+    }
+  };
+  const card = (route: PlanRoute) => (
+    <section className={`route-card route-${route}`} aria-labelledby={`route-${route}`}>
+      <h3 id={`route-${route}`} className="route-title">
+        <Icon name={route === 'replace' ? 'swapHoriz' : 'editNote'} />
+        {route === 'replace' ? m.routes.replace : m.routes.modify}
+      </h3>
+      <p className="note">{route === 'replace' ? m.routes.replaceHint : m.routes.modifyHint}</p>
+      {route === 'replace' && (content.any ? <ReplaceWarning {...content} /> : <p className="callout callout-outline">{m.routes.emptyNote}</p>)}
+      <div className="route-actions">
+        <button type="button" className={`btn ${via === 'yaml' ? 'btn-tonal' : 'btn-filled'}`} onClick={() => go(route, 'ai')}>
+          <Icon name="smartToy" />
+          {m.routes.withAi}
+        </button>
+        <button type="button" className={`btn ${via === 'yaml' ? 'btn-filled' : 'btn-tonal'}`} onClick={() => go(route, 'yaml')}>
+          <Icon name="uploadFile" />
+          {m.routes.withYaml}
+        </button>
+      </div>
+    </section>
+  );
+  return (
+    <Modal title={via === 'yaml' ? m.settings.uploadYaml : via === 'ai' ? m.docs.title : m.routes.title} icon={via === 'yaml' ? 'uploadFile' : 'smartToy'} size="md" fullOnPhone onClose={closeDialog}>
+      <div className="stack">
+        <p>{m.routes.intro}</p>
+        {card('modify')}
+        {card('replace')}
+      </div>
+    </Modal>
+  );
+}
+
+/** The files chosen, in the order they will be combined, before anything is sent (APP_YAML_ADJUNTOS) */
+export function YamlFilesDialog({ d }: { d: Extract<Dialog, { kind: 'yamlFiles' }> }) {
+  const { m, fmt } = useI18n();
+  const busy = useStore((s) => !!s.working);
+  const total = d.files.reduce((n, f) => n + f.size, 0);
+  return (
+    <Modal
+      title={m.yamlFiles.title}
+      icon="uploadFile"
+      size="md"
+      onClose={closeDialog}
+      locked={busy}
+      actions={
+        <>
+          <button type="button" className="btn btn-text" disabled={busy} onClick={() => void chooseYaml(d.route)}>
+            {m.yamlFiles.other}
+          </button>
+          <button type="button" className="btn btn-filled" data-autofocus disabled={busy} onClick={() => void previewYaml(d.route, d.files)}>
+            {busy ? <Busy /> : <Icon name="check" />}
+            {m.yamlFiles.check}
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <p className="text-strong">{d.route === 'replace' ? m.routes.replace : m.routes.modify}</p>
+        <p>{d.files.length > 1 ? m.yamlFiles.parts({ n: d.files.length }) : m.yamlFiles.one}</p>
+        <ol className="file-names" aria-label={m.yamlFiles.title}>
+          {d.files.map((f) => (
+            <li key={f.name}>
+              <Icon name="description" />
+              <span className="file-name">{f.name}</span>
+              <span className="note">{fmt.bytes(f.size)}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="note">
+          {m.yamlFiles.total({ bytes: total })} · {m.yamlFiles.partsHint}
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+const CHANGE_ICON: Record<ChangeKind, { icon: IconName; tone: string }> = {
+  create: { icon: 'add', tone: 'text-done' },
+  delete: { icon: 'remove', tone: 'text-error' },
+  change: { icon: 'refresh', tone: 'text-primary' },
+  connect: { icon: 'merge', tone: 'text-primary' },
+  disconnect: { icon: 'callSplit', tone: 'text-warn' },
+  state: { icon: 'checkCircle', tone: 'text-warn' },
+  info: { icon: 'info', tone: 'text-muted' },
+};
+
+/**
+ * Preview of an upload: what changes, and its confirmation (a major change: up to 30 s). Replacing
+ * a plan with content takes two distinct confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION): a box to
+ * tick here, then a second screen; the API refuses the replacement without both.
+ */
+export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) {
+  const { m } = useI18n();
+  const busy = useStore((s) => !!s.working);
+  const title = useStore((s) => s.data?.definition.title ?? '');
+  const [understood, setUnderstood] = useState(false);
+  const [second, setSecond] = useState(false);
+  const p = d.preview;
+  const s = p.summary;
+  const replacing = d.route === 'replace';
+  const confirmBoth = replacing && !!p.replace?.confirm;
+  const counts = (Object.entries(s.counts) as Array<[ChangeKind, number]>).filter(([, n]) => n > 0);
+  const warnings = p.issues.filter((i) => i.severity === 'warning');
+  const apply = (confirmations: ReplaceConfirmation[]) => void applyYaml(d.route, d.files, p.token, confirmations);
+
+  if (second)
+    return (
+      <Modal
+        title={m.upload.confirm2Title}
+        icon="warning"
+        tone="danger"
+        onClose={() => setSecond(false)}
+        locked={busy}
+        actions={
+          <>
+            <button type="button" className="btn btn-text" data-autofocus disabled={busy} onClick={() => setSecond(false)}>
+              {m.common.back}
+            </button>
+            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => apply([...REPLACE_CONFIRMATIONS])}>
+              {busy ? <Busy /> : <Icon name="swapHoriz" />}
+              {m.upload.confirm2Yes}
+            </button>
+          </>
+        }
+      >
+        <p className="text-strong">{m.upload.confirm2({ title })}</p>
+        {p.replace && <p>{m.routes.has(p.replace)}</p>}
+      </Modal>
+    );
+
+  return (
+    <Modal
+      title={replacing ? m.routes.replace : m.routes.modify}
+      icon={replacing ? 'swapHoriz' : 'upload'}
+      tone={confirmBoth ? 'danger' : 'default'}
+      size="lg"
+      onClose={closeDialog}
+      locked={busy}
+      actions={
+        <>
+          <button type="button" className="btn btn-text" onClick={closeDialog} disabled={busy}>
+            {m.common.cancel}
+          </button>
+          {confirmBoth ? (
+            <button type="button" className="btn btn-danger" disabled={busy || !understood} onClick={() => setSecond(true)}>
+              <Icon name="swapHoriz" />
+              {m.upload.replaceApply}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-filled" data-autofocus disabled={busy} onClick={() => apply([])}>
+              {busy ? <Busy /> : <Icon name="check" />}
+              {m.upload.apply}
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="stack">
+        <ul className="file-names compact" aria-label={m.upload.files}>
+          {p.files.map((name) => (
+            <li key={name}>
+              <Icon name="description" />
+              <span className="file-name">{name}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-strong">{m.upload.stats(p.stats)}</p>
+        <p>{replacing ? m.upload.modeReplace : p.mode === 'lines' ? m.upload.modeLines : m.upload.modeModify}</p>
+        {confirmBoth && p.replace && (
+          <>
+            <ReplaceWarning lines={p.replace.lines} steps={p.replace.steps} files={p.replace.files} />
+            <label className="check-row confirm-row">
+              <input type="checkbox" checked={understood} disabled={busy} onChange={(e) => setUnderstood(e.target.checked)} data-autofocus />
+              <span>{m.upload.confirm1}</span>
+            </label>
+          </>
+        )}
+        <h3 className="sub-title">{m.upload.preview}</h3>
+        {counts.length > 0 && (
+          <div className="chip-row">
+            {counts.map(([k, n]) => (
+              <span key={k} className="tag">
+                <Icon name={CHANGE_ICON[k].icon} className={CHANGE_ICON[k].tone} />
+                {m.upload.kinds[k]}: {m.common.count({ n })}
+              </span>
+            ))}
+          </div>
+        )}
+        <ul className="change-list scroll-area" aria-label={m.upload.preview}>
+          {s.items.map((it, i) => (
+            <li key={i}>
+              <Icon name={CHANGE_ICON[it.kind].icon} className={CHANGE_ICON[it.kind].tone} />
+              <span>{m.changes[it.code](it.params)}</span>
+            </li>
+          ))}
+        </ul>
+        {p.filesLost > 0 && (
+          <p className="callout callout-error">
+            <Icon name="attachFile" />
+            {m.upload.filesLost({ n: p.filesLost })}
+          </p>
+        )}
+        {s.lostProgress > 0 && (
+          <p className="callout callout-warn">
+            <Icon name="warning" />
+            {m.upload.lostProgress({ n: s.lostProgress })}
+          </p>
+        )}
+        {warnings.length > 0 && (
+          <details className="details">
+            <summary>
+              {m.upload.warnings} ({m.common.count({ n: warnings.length })})
+            </summary>
+            <IssueList issues={warnings} max={SHOWN_WARNINGS} onShow={() => undefined} />
+          </details>
+        )}
+        <p className="note">{m.upload.makesBackup}</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** For the entries of an empty plan: a new plan needs no route (nothing to lose) */
+export function newPlanRoute(): PlanRoute {
+  return planHasContent() ? 'modify' : 'replace';
+}

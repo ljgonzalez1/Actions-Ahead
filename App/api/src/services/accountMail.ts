@@ -1,0 +1,107 @@
+import { FALLBACK_LOCALE, type LocaleCode } from '@plan/config';
+import type { Messages } from '@plan/i18n';
+import { localeSync } from '@plan/i18n/all';
+import { bcp47 } from '@plan/i18n';
+import type { MailMessage, Mailer, MailResult } from './mailer.ts';
+
+/**
+ * The e-mails about accounts (APP_CORREOS), in the language of the person:
+ *  · request received — to whoever asked for an account (and the request, to ADMIN_EMAIL);
+ *  · account approved — when the administrator accepts the request;
+ *  · account created — when the administrator makes an account for someone with an e-mail.
+ * No password ever travels by e-mail. Every value written into a message is escaped. Nothing is
+ * sent while the mail server is not configured (SMTP_USERNAME empty).
+ */
+
+export interface MailPerson {
+  username: string;
+  firstNames: string | null;
+  lastNames?: string | null;
+  email: string | null;
+  locale: LocaleCode | null;
+}
+
+export interface AccountMailConfig {
+  /** The address of the app (links to sign in); null: the e-mails carry no link */
+  publicUrl: string | null;
+  adminEmail: string | null;
+  /** The name of the site in the e-mails (MAIL_FROM_NAME); null: the name of the app */
+  siteName: string | null;
+}
+
+const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/** Text and HTML of a message: a greeting, a few paragraphs, maybe a button to sign in */
+function compose(m: Messages, locale: LocaleCode, site: string, subject: string, name: string | null, paragraphs: string[], url: string | null): Omit<MailMessage, 'to'> {
+  const greeting = name ? m.mail.greeting({ name }) : m.mail.greetingNoName;
+  const text = [greeting, '', ...paragraphs.flatMap((p) => [p, '']), ...(url ? [`${m.mail.signIn}: ${url}`, ''] : []), '—', site, '', m.mail.footer].join('\n');
+  const html = `<!doctype html>
+<html lang="${esc(bcp47(locale))}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f3f4f8;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1c22;line-height:1.5">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px 26px">
+<p style="margin:0 0 18px;font-size:13px;font-weight:600;color:#5a5d6b">${esc(site)}</p>
+<p style="margin:0 0 14px">${esc(greeting)}</p>
+${paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join('\n')}
+${url ? `<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#2f5bd3;color:#ffffff;text-decoration:none;font-weight:600">${esc(m.mail.signIn)}</a></p>\n<p style="margin:0 0 14px;font-size:13px;color:#5a5d6b">${esc(m.mail.linkHint({ url }))}</p>` : ''}
+<p style="margin:26px 0 0;font-size:12px;color:#6b6e7b">${esc(m.mail.footer)}</p>
+</div>
+</body>
+</html>`;
+  return { subject, text, html };
+}
+
+export class AccountMail {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly cfg: AccountMailConfig,
+  ) {}
+
+  get enabled(): boolean {
+    return this.mailer.enabled;
+  }
+
+  private parts(locale: LocaleCode | null): { m: Messages; locale: LocaleCode; site: string } {
+    const loc = localeSync(locale ?? FALLBACK_LOCALE);
+    return { m: loc.m, locale: loc.locale, site: this.cfg.siteName ?? loc.m.app.name };
+  }
+
+  /** To whoever asked for an account, and the request itself to the administrator */
+  requestReceived(p: MailPerson): void {
+    if (!this.enabled) return;
+    if (p.email) {
+      const { m, locale, site } = this.parts(p.locale);
+      const subject = m.mail.requestReceived.subject({ site });
+      this.mailer.send({ to: p.email, ...compose(m, locale, site, subject, p.firstNames, [m.mail.requestReceived.body({ username: p.username })], null) }, 'request-received');
+    }
+    if (this.cfg.adminEmail) {
+      const { m, locale, site } = this.parts(null);
+      const name = [p.firstNames, p.lastNames].filter(Boolean).join(' ') || p.username;
+      const subject = m.mail.adminRequest.subject({ username: p.username });
+      this.mailer.send({ to: this.cfg.adminEmail, ...compose(m, locale, site, subject, null, [m.mail.adminRequest.body({ username: p.username, name, email: p.email ?? '—' })], this.cfg.publicUrl) }, 'admin-request');
+    }
+  }
+
+  /** The administrator accepted the request */
+  approved(p: MailPerson): void {
+    if (!this.enabled || !p.email) return;
+    const { m, locale, site } = this.parts(p.locale);
+    const subject = m.mail.approved.subject({ site });
+    this.mailer.send({ to: p.email, ...compose(m, locale, site, subject, p.firstNames, [m.mail.approved.body({ username: p.username })], this.cfg.publicUrl) }, 'approved');
+  }
+
+  /** The administrator made an account for this person (the password reaches them some other way) */
+  created(p: MailPerson, locale: LocaleCode | null): void {
+    if (!this.enabled || !p.email) return;
+    const { m, locale: loc, site } = this.parts(p.locale ?? locale);
+    const subject = m.mail.created.subject({ site });
+    this.mailer.send({ to: p.email, ...compose(m, loc, site, subject, p.firstNames, [m.mail.created.body({ username: p.username })], this.cfg.publicUrl) }, 'created');
+  }
+
+  /** A real test message (the «mail-test» command): waits for the mail server's answer */
+  async test(to: string, locale: LocaleCode | null): Promise<MailResult> {
+    const { m, locale: loc, site } = this.parts(locale);
+    const subject = m.mail.test.subject({ site });
+    return this.mailer.deliver({ to, ...compose(m, loc, site, subject, null, [m.mail.test.body], this.cfg.publicUrl) }, 'test');
+  }
+}

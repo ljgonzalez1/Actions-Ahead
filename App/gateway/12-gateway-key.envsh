@@ -1,0 +1,42 @@
+#!/bin/sh
+# Sourced by the entrypoint of nginx before the templates are rendered.
+#  · GATEWAY_KEY: the key the gateway sends with every request to the API: GATEWAY_SECRET of
+#    .env, or the file the «migrate» service wrote in the shared volume.
+#  · TRUSTED_PROXIES: addresses of the proxies in front of the gateway (a CDN, a load balancer)
+#    whose X-Forwarded-For is believed; without them the address of the connection is used.
+if [ -n "${GATEWAY_SECRET:-}" ]; then
+  GATEWAY_KEY="$GATEWAY_SECRET"
+elif [ -r "${GATEWAY_KEY_FILE:-/run/gateway/key}" ]; then
+  GATEWAY_KEY="$(tr -d '\r\n' < "${GATEWAY_KEY_FILE:-/run/gateway/key}")"
+else
+  echo "gateway: there is no key: set GATEWAY_SECRET in .env or let the «migrate» service write ${GATEWAY_KEY_FILE:-/run/gateway/key}" >&2
+  exit 1
+fi
+case "$GATEWAY_KEY" in
+  "" | *[!A-Za-z0-9_-]*)
+    echo "gateway: the key may only have letters A-Z, digits, «-» and «_»" >&2
+    exit 1
+    ;;
+esac
+if [ "${#GATEWAY_KEY}" -lt 32 ]; then
+  echo "gateway: the key needs 32 characters or more" >&2
+  exit 1
+fi
+export GATEWAY_KEY
+unset GATEWAY_SECRET
+
+REAL_IP=/etc/nginx/conf.d/00-real-ip.conf
+: > "$REAL_IP"
+if [ -n "${TRUSTED_PROXIES:-}" ]; then
+  for cidr in $(echo "$TRUSTED_PROXIES" | tr ',' ' '); do
+    case "$cidr" in
+      *[!0-9A-Fa-f:./]*)
+        echo "gateway: TRUSTED_PROXIES has something that is not an address or a range: $cidr" >&2
+        exit 1
+        ;;
+    esac
+    echo "set_real_ip_from $cidr;" >> "$REAL_IP"
+  done
+  echo "real_ip_header X-Forwarded-For;" >> "$REAL_IP"
+  echo "real_ip_recursive on;" >> "$REAL_IP"
+fi
