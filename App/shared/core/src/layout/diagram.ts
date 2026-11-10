@@ -43,6 +43,8 @@ export interface LayoutOptions {
   lanes?: Readonly<Record<string, LaneFactor | undefined>>;
   /** Lines that are not drawn (archived, or outside the current tab) */
   hidden?: ReadonlySet<string>;
+  /** Descendants of folded groups are omitted from geometry and edge stubs. */
+  hiddenNodes?: ReadonlySet<string>;
   /** Thumbnail by step key (natural size), shown under the texts */
   thumbs?: Readonly<Record<string, ThumbSize | undefined>>;
   /** Largest box of a thumbnail inside a station (rem) */
@@ -344,7 +346,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   hidden.delete(START_LANE);
   const visibleNode = (id: string): boolean => {
     const n = plan.nodes[id];
-    return !!n && !hidden.has(n.lane);
+    return !!n && !hidden.has(n.lane) && !options.hiddenNodes?.has(id);
   };
   const startNode = plan.nodes[START_ID];
 
@@ -367,7 +369,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   /* Tracks by station (to size the edges that hold their ports) */
   const realEdges = plan.edges.filter((e) => e.kind !== 'link' && !e.back && visibleNode(e.from) && visibleNode(e.to));
   const loops = plan.loops.filter((l) => visibleNode(l.tail) && visibleNode(l.head));
-  const stubEdges = plan.edges.filter((e) => e.kind !== 'link' && !e.back && !visibleNode(e.from) && visibleNode(e.to));
+  const stubEdges = plan.edges.filter((e) => e.kind !== 'link' && !e.back && !options.hiddenNodes?.has(e.from) && !visibleNode(e.from) && visibleNode(e.to));
   const inDeg = new Map<string, number>();
   const outDeg = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);

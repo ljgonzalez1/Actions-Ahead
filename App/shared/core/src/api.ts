@@ -1,3 +1,4 @@
+import type { OfflineAnchor, OfflineWrite } from './offline.ts';
 import {
   PLAN_LIMITS,
   PROGRESS_LIMITS,
@@ -17,9 +18,12 @@ import {
 import type { EditOp } from './edit/ops.ts';
 import type { PlanDocument, TabDoc } from './file/document.ts';
 import type { Issue, IssueParams } from './issues.ts';
-import type { LineState, NodeRecord } from './model.ts';
+import type { LineState, NodeRecord, StateExceptionRule } from './model.ts';
 import type { Intent, IntentMessage } from './engine/actions.ts';
+import type { BlockerAnalysis } from './engine/blockers.ts';
+import type { CorrectionEffect, CorrectionTarget } from './engine/correction.ts';
 import type { ProfileFields } from './policy.ts';
+import { parseLocal } from './dates.ts';
 
 /**
  * HTTP contract between the API and its clients (the site, the PWA and future native apps).
@@ -120,6 +124,10 @@ export type OpStatus = 'running' | 'applied' | 'done' | 'failed' | 'abandoned';
 export interface OpInfo {
   id: string;
   status: OpStatus;
+  /** Age of the receipt on the server, unaffected by the device clock. */
+  ageMs?: number;
+  /** The plan checkpoint written atomically with a completed mutation. */
+  committedHead?: Head & { rev: number };
   /** HTTP status of its answer (done or failed) */
   httpStatus: number | null;
   /** Its answer (the body it would have had), when it was kept (null: too large, or not ended) */
@@ -177,8 +185,6 @@ export interface PublicConfig {
   ops: { pollMs: number; pollWindowMs: number; flexMs: number };
   /** Connection checks (CONNECTION) */
   connection: { pingMs: number; lostAfterMs: number };
-  /** Shared links: the base of the links (null: «https://{subdomain}.{host}{path}») */
-  share: { baseUrl: string | null; subdomain: string };
 }
 
 /* ───────────── Session and accounts ───────────── */
@@ -195,6 +201,32 @@ export interface Profile {
   birthDate: string | null;
   phone: string | null;
   email: string | null;
+  /** Changes when the owner publishes a new photo. The bytes have a separate authenticated route. */
+  avatarVersion?: string;
+}
+
+export interface AdminMailSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  security: 'starttls' | 'tls' | 'none';
+  authenticate: boolean;
+  from: string;
+  fromName: string | null;
+}
+
+export interface AdminMailStatus {
+  /** Whether the application has a key for the SMTP credentials. */
+  canConfigure: boolean;
+  revision: string | null;
+  settings: AdminMailSettings | null;
+  verifiedAt: string | null;
+}
+
+export type MailDeliveryState = 'pending' | 'sending' | 'accepted' | 'failed' | 'uncertain' | 'disabled';
+
+export interface AdminMailReceipt {
+  state: MailDeliveryState;
 }
 
 export interface UserPrefs {
@@ -416,6 +448,8 @@ export type VersionedLineState = LineState & { version: number };
 
 /** GET /api/plan: everything the account has (files as metadata) */
 export interface PlanResponse {
+  offlineAnchor?: OfflineAnchor;
+  serverNow?: number;
   document: PlanDocument;
   rev: number;
   hash: string;
@@ -467,7 +501,31 @@ export interface IntentResponse extends Head {
   msg: IntentMessage;
   needsInput?: boolean;
   needsLateConfirm?: boolean;
+  needsCorrection?: 'done' | 'pending';
   loopRestarted?: { head: string; iteration: number };
+}
+
+export interface CorrectionRequest {
+  uid: string;
+  version: number;
+  target: CorrectionTarget;
+}
+
+export interface CorrectionPreview {
+  token: string | null;
+  diagnosis: BlockerAnalysis;
+  effects: CorrectionEffect[];
+  affected: number;
+  timer?: string | null;
+  rules: StateExceptionRule[];
+}
+
+export interface CorrectionResponse extends Head {
+  records: Record<string, VersionedRecord>;
+}
+
+export interface StepAttempts {
+  entries: Array<{ attempt: number; startedAt: string | null; endedAt: string; outcome: 'retry' | 'done' }>;
 }
 
 export interface LineStateRequest {
@@ -519,6 +577,9 @@ export type ChangeCode =
   | 'option-added'
   | 'option-removed'
   | 'choice-lost'
+  | 'decision-mode-changed'
+  | 'decision-options-changed'
+  | 'group-changed'
   | 'series-changed'
   | 'now-automatic'
   | 'step-requires'
@@ -584,6 +645,10 @@ export interface UploadPreviewResponse {
   bytes: number;
   issues: Issue[];
   summary: ChangeSummary;
+  /** Number of items available in the paged field-level comparison. */
+  detailCount: number;
+  /** Whole lines explicitly removed by a modification. */
+  removedLines: number;
   stats: { lines: number; steps: number; tabs: number };
   /** Files of steps that disappear (they are deleted when applied) */
   filesLost: number;
@@ -592,6 +657,21 @@ export interface UploadPreviewResponse {
    * of REPLACE_CONFIRMATIONS are needed (not for an empty plan or a new account).
    */
   replace: { confirm: boolean; lines: number; steps: number; files: number } | null;
+}
+
+export interface UploadChangeDetail {
+  kind: 'create' | 'change' | 'delete';
+  target: 'plan' | 'line' | 'step' | 'tab' | 'timeline';
+  uid?: string;
+  label: string;
+  fields: Array<{ name: string; before?: unknown; after?: unknown }>;
+}
+
+export interface UploadChangePage {
+  offset: number;
+  previous: number | null;
+  next: number | null;
+  items: UploadChangeDetail[];
 }
 
 export interface UploadApplyRequest extends UploadPreviewRequest {
@@ -617,7 +697,7 @@ export type Change =
 export type ChangeBody = Change extends infer C ? (C extends { seq: number } ? Omit<C, 'seq'> : never) : never;
 
 /** GET /api/sync?seq=&hash= */
-export type SyncResponse = (Head & { reset: false; changes: Change[] }) | (Head & { reset: true });
+export type SyncResponse = { offlineAnchor?: OfflineAnchor } & (Head & ({ reset: false; changes: Change[] } | { reset: true }));
 
 /* ───────────── Files ───────────── */
 
@@ -628,6 +708,18 @@ export interface AttachmentUploadResponse extends Head {
 
 /* ───────────── Activity, push, documents ───────────── */
 
+export interface AssistantDraft {
+  revision: string | null;
+  request: string;
+  structure: string;
+}
+
+export interface AssistantDraftWrite extends AssistantDraft {
+  mode: 'create' | 'update';
+  planUid?: string;
+  offline?: OfflineWrite;
+}
+
 export interface ActivityResponse {
   entries: AuditEntry[];
 }
@@ -636,8 +728,18 @@ export interface PushKeyResponse {
   publicKey: string;
 }
 
+export interface PushDeviceStatus {
+  endpointHash: string | null;
+  /** An earlier installation saved the endpoint before attaching it to a device. */
+  needsBinding?: boolean;
+  /** The account opted in and this device needs a replacement endpoint. */
+  needsRenewal?: boolean;
+}
+
 export interface PushSubscribeRequest {
+  device: string;
   endpoint: string;
+  expirationTime?: number | null;
   keys: { p256dh: string; auth: string };
 }
 
@@ -687,12 +789,18 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
   const type = intent['type'];
   const confirmLate = intent['confirmLate'] === true;
   switch (type) {
+    case 'phase': {
+      const phase = intent['phase'];
+      if (phase !== 'doing' && phase !== 'cancelled' && phase !== 'failed' && phase !== null) return bad('phase');
+      return { ok: true, value: { version, intent: { type, nodeId, phase } } };
+    }
     case 'toggle':
     case 'uncheck':
+    case 'retry':
       return { ok: true, value: { version, intent: type === 'toggle' ? { type, nodeId, confirmLate } : { type, nodeId } } };
     case 'check': {
       const v = intent['value'];
-      if (v !== undefined && (typeof v !== 'string' || v.length > PROGRESS_LIMITS.value || !VALUE_DATE.test(v))) return bad('value');
+      if (v !== undefined && (typeof v !== 'string' || v.length > PROGRESS_LIMITS.value || !VALUE_DATE.test(v) || !parseLocal(v, 'UTC'))) return bad('value');
       return { ok: true, value: { version, intent: v === undefined ? { type, nodeId, confirmLate } : { type, nodeId, value: v, confirmLate } } };
     }
     case 'choose': {
@@ -700,9 +808,21 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
       if (o !== null && (typeof o !== 'string' || o.length > PLAN_LIMITS.option || CONTROL_CHARS.test(o))) return bad('option');
       return { ok: true, value: { version, intent: { type, nodeId, option: o } } };
     }
+    case 'decide': {
+      const options = intent['options'];
+      if (!Array.isArray(options) || options.length > PLAN_LIMITS.options || new Set(options).size !== options.length
+        || !options.every((option): option is string => typeof option === 'string' && !!option && option.length <= PLAN_LIMITS.option && !CONTROL_CHARS.test(option))) return bad('options');
+      return { ok: true, value: { version, intent: { type, nodeId, options } } };
+    }
+    case 'discard-option':
+    case 'restore-option': {
+      const option = intent['option'];
+      if (typeof option !== 'string' || !option || option.length > PLAN_LIMITS.option || CONTROL_CHARS.test(option)) return bad('option');
+      return { ok: true, value: { version, intent: { type, nodeId, option } } };
+    }
     case 'value': {
       const v = intent['value'];
-      if (v !== null && (typeof v !== 'string' || v.length > PROGRESS_LIMITS.value || !VALUE_DATE.test(v))) return bad('value');
+      if (v !== null && (typeof v !== 'string' || v.length > PROGRESS_LIMITS.value || !VALUE_DATE.test(v) || !parseLocal(v, 'UTC'))) return bad('value');
       return { ok: true, value: { version, intent: { type, nodeId, value: v } } };
     }
     case 'ack': {
@@ -733,6 +853,7 @@ export function validateUidList(input: unknown, key: string, max: number): Check
 
 /** A plain-text note of the account (it belongs to no plan) */
 export interface NoteInfo {
+  archivedAt: string | null;
   uid: string;
   body: string;
   position: number;
@@ -831,3 +952,15 @@ export function cleanField(v: unknown, max: number): string | null {
 }
 
 export type { TabDoc };
+
+export type DatabaseBackupStatus =
+  | { state: 'unconfigured' }
+  | {
+      state: 'disabled' | 'rebuilding' | 'ready' | 'blocked';
+      target: string;
+      generation: number;
+      checkpoint: string;
+      pending: number;
+      lastSuccess: string | null;
+      failure: { since: string | null; batch: string | null; reason: string } | null;
+    };

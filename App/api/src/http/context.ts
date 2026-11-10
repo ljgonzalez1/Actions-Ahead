@@ -4,14 +4,17 @@ import type { Db } from '../db/connection.ts';
 import type { Accounts, UserRow } from '../services/accounts.ts';
 import type { Attachments } from '../services/attachments/service.ts';
 import type { Audit } from '../services/audit.ts';
+import type { Avatars } from '../services/avatars.ts';
 import type { BackupFiles } from '../services/backups.ts';
 import type { Docs } from '../services/docs.ts';
 import type { IpStats } from '../services/ipStats.ts';
 import type { LocaleService } from '../services/localeService.ts';
+import type { MailOutbox } from '../services/mailOutbox.ts';
 import type { Notifications } from '../services/notifications.ts';
 import type { Ops } from '../services/ops.ts';
 import type { Notes } from '../services/notes.ts';
 import type { Shares } from '../services/shares.ts';
+import type { SmtpSettings } from '../services/smtpSettings.ts';
 import type { Plans } from '../services/plans.ts';
 import type { Trim } from '../services/trim.ts';
 
@@ -21,6 +24,9 @@ export interface AppDeps {
   db: Db;
   log: Log;
   accounts: Accounts;
+  avatars: Avatars;
+  smtp: SmtpSettings;
+  mailOutbox: MailOutbox;
   plans: Plans;
   attachments: Attachments;
   audit: Audit;

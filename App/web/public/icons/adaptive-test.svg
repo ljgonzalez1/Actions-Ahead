@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #fafafa; }
+    .a { stroke: #3346d3; }
+    .b { stroke: #007c58; }
+    .c { stroke: #b94309; }
+    .station { fill: #fafafa; stroke: #292930; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #18191c; }
+      .a { stroke: #a9b6ff; }
+      .b { stroke: #3fe0a8; }
+      .c { stroke: #ffa45c; }
+      .station { fill: #18191c; stroke: #f1f1f2; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="14"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.6">
+    <path class="a" d="M18 14v23l14 13"/>
+    <path class="b" d="M32 14v36"/>
+    <path class="c" d="M46 14v23L32 50"/>
+  </g>
+  <g class="station" stroke-width="2.1">
+    <circle cx="18" cy="24" r="3.4"/>
+    <circle cx="32" cy="31" r="3.4"/>
+    <circle cx="46" cy="21" r="3.4"/>
+    <circle cx="32" cy="50" r="6"/>
+  </g>
+</svg>

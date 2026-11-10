@@ -30,7 +30,7 @@ const U = {
 };
 
 /** A plan with two tabs, priorities, progress and a step that is late (its date passed 4 days ago) */
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   uid: "${U.plan}"
   title: Plan de prueba
@@ -104,7 +104,7 @@ describe('YAML files', () => {
     expect(r.headers['content-type']).toMatch(/application\/yaml/);
     expect(String(r.headers['content-disposition'])).toMatch(/attachment; filename="tasks\.ana\.yaml"/);
     const text = r.body;
-    expect(text).toMatch(/^format: 5$/m);
+    expect(text).toMatch(/^format: 8$/m);
     expect(text).toMatch(/^tabs:$/m);
     expect(text).toMatch(/name: Salud/);
     expect(text).toMatch(/priority: high/);
@@ -348,7 +348,7 @@ describe('the document for assistants', () => {
     expect(xml).toMatch(/plan\.2026-11-07_09\.45\.yaml/);
     expect(codeOf(await lucia.post('/api/docs/assistant', { mode: 'update', request: 'x', structure: 'y'.repeat(10_001) }))).toBe('invalid-body');
     expect(xml).toMatch(/Documentos/);
-    expect(xml).toMatch(/format: 5/);
+    expect(xml).toMatch(/format: 8/);
     const en = await ana.post('/api/docs/assistant', { mode: 'create', request: 'A plan to move to another city.' });
     const enXml = strFromU8(unzipSync(new Uint8Array(en.rawPayload))['word/document.xml'] ?? new Uint8Array());
     expect(enXml).toMatch(/PART 0/);

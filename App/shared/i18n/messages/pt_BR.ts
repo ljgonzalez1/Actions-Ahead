@@ -1,9 +1,11 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
+import { decisionMessages } from '../src/decisions.ts';
+import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
- * Portuguese (Brazil). Same keys as en_CA (the base file).
+ * Portuguese (Brazil). Same keys as en_GB (the base file).
  * Functions receive the values of the sentence; `f` formats dates, numbers, plurals and lists.
  */
 
@@ -116,7 +118,11 @@ export default function messages(f: Fmt): Messages {
     tabs: 'tabulações foram trocadas por espaços',
   };
 
+  const decision = decisionMessages(f.locale);
+  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
+    ...decision.issues,
+    ...group.issues,
     'yaml-syntax': (p) => `Erro de YAML: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `O alias ${q(p['name'])} não pode ser resolvido (ou há aliases demais).`,
     'documents-merged': (p) => `O arquivo tinha ${f.number(Number(p['count']))} documentos YAML (---): só o primeiro é lido.`,
@@ -226,6 +232,7 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
+    ...decision.intents,
     'step-unknown': () => 'Essa etapa não existe mais.',
     'value-saved': (p) => `Data salva: ${s(p['title'])}`,
     'failure-accepted': (p) => `Aceito: ${q(p['title'])} falhou`,
@@ -270,6 +277,8 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'alta', normal: 'normal', secondary: 'secundária', optional: 'opcional' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
+    ...decision.changes,
+    ...group.changes,
     'plan-new': (p) => `Plano novo ${q(p['title'])}: ${lines(Number(p['lines']))} e ${steps(Number(p['steps']))}`,
     'plan-different': () => 'É outro plano (outro uid): só as etapas que mantêm o uid mantêm o progresso',
     'plan-renamed': (p) => `O plano agora se chama ${q(p['to'])} (antes ${q(p['from'])})`,

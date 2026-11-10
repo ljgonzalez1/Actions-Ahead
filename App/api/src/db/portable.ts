@@ -4,7 +4,7 @@ import { TABLES } from './schema.ts';
 
 /**
  * Export and import of every table in an engine-independent format (JSON), to move the instance
- * to another database (e.g. from a local PostgreSQL to AWS RDS with MySQL): export from the old
+ * to another PostgreSQL installation: export from the old
  * one, import into the new one (already migrated).
  *
  * The bytes of the files are NOT in the dump: they live in the file storage (S3: the ./s3 folder
@@ -13,7 +13,7 @@ import { TABLES } from './schema.ts';
  */
 
 export const DUMP_FORMAT = 'action-plan-db';
-export const DUMP_VERSION = 6;
+export const DUMP_VERSION = 8;
 const FILES_NOTE = 'The bytes of the attached files are not in this dump: they are in the file storage (S3; the ./s3 folder with the bundled «s3» service). Copy it too, or keep using the same bucket.';
 /** Rows per insert statement */
 const BATCH = 200;
@@ -55,19 +55,19 @@ export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, 
   if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan 6) can be imported`);
   const counts: Record<string, number> = {};
   await db.kysely.transaction().execute(async (trx) => {
+    for (const t of [...TABLES].reverse()) await sql`delete from ${sql.id(t.name)}`.execute(trx);
     for (const t of TABLES) {
       const rows = dump.tables[t.name] ?? [];
-      await sql`delete from ${sql.id(t.name)}`.execute(trx);
       const cols = t.columns.map((c) => c.name);
       for (let i = 0; i < rows.length; i += BATCH) {
         const batch = rows.slice(i, i + BATCH);
         const values = batch.map(
           (row) =>
             sql`(${sql.join(
-              cols.map((c) => {
-                const v = row[c];
+              t.columns.map((column) => {
+                const v = row[column.name];
                 if (v && typeof v === 'object' && 'base64' in (v as Record<string, unknown>)) return Buffer.from(String((v as { base64: string }).base64), 'base64');
-                return v === undefined ? null : v;
+                return v === undefined ? column.default ?? null : v;
               }),
             )})`,
         );
@@ -75,9 +75,8 @@ export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, 
       }
       counts[t.name] = rows.length;
     }
-    if (db.dialect === 'postgres')
-      for (const s of SERIAL_TABLES)
-        await sql`select setval(pg_get_serial_sequence(${s.table}, ${s.column}), coalesce((select max(${sql.id(s.column)}) from ${sql.id(s.table)}), 0) + 1, false)`.execute(trx);
+    for (const s of SERIAL_TABLES)
+      await sql`select setval(pg_get_serial_sequence(${s.table}, ${s.column}), coalesce((select max(${sql.id(s.column)}) from ${sql.id(s.table)}), 0) + 1, false)`.execute(trx);
   });
   return counts;
 }

@@ -6,6 +6,7 @@ import { sanitizeId, slugWords } from '../file/build.ts';
 import { allUids, findLine, findStep, referencesTo, renameInText, renameLineKey, renameStepKey, stepKeys } from '../file/docTools.ts';
 import type { LineDoc, LineFields, PlanDocument, PlanInfoDoc, RequirementDoc, StepDoc, StepFields, TimelineDoc } from '../file/document.ts';
 import { LINE_SPEC, PLAN_SPEC, STEP_SPEC, TIMELINE_SPEC } from '../file/spec.ts';
+import { isPlainObject } from '../file/normalize.ts';
 
 /**
  * Edit operations: how the editor changes a plan without uploading a file. Operations are applied
@@ -64,6 +65,8 @@ export interface EditResult {
   /** Uids of the steps and lines removed by the batch (their attachments can be deleted) */
   deletedSteps: string[];
   deletedLines: string[];
+  /** Steps whose memberships or lanes also changed in this batch. */
+  relatedSteps: string[];
 }
 
 /** Keys an operation may set (identity and progress are never changed by an edit) */
@@ -168,7 +171,7 @@ function detachReq(r: RequirementDoc | undefined, key: string): RequirementDoc |
 export interface DetachChange {
   /** Key of the step or line that changes, «plan» or «timeline» */
   owner: string;
-  what: 'requires' | 'blocked_if' | 'suggested' | 'restarts' | 'annotates' | 'goal' | 'date';
+  what: 'requires' | 'blocked_if' | 'suggested' | 'restarts' | 'annotates' | 'goal' | 'date' | 'group';
   /** For dates: the field that is removed (due, not_before…) */
   field?: string;
 }
@@ -198,6 +201,7 @@ const DATE_FIELDS = ['date', 'not_before', 'due', 'deadline', 'auto_complete', '
  * `record` receives each change (to show them before deleting).
  */
 export function detachKey(doc: PlanDocument, key: string, record: (c: DetachChange) => void = () => undefined): void {
+  const group = doc.lines.find((line) => line.steps.some((step) => step.id === key && step.group?.container))?.steps.find((step) => step.id === key);
   if (doc.plan.goal === key) {
     delete doc.plan.goal;
     record({ owner: 'plan', what: 'goal' });
@@ -222,6 +226,11 @@ export function detachKey(doc: PlanDocument, key: string, record: (c: DetachChan
     }
     for (const s of line.steps) {
       if (s.id === key) continue;
+      if (group && s.group?.parent === group.uid) {
+        delete s.group.parent;
+        if (!s.group.container && s.group.order === undefined) delete s.group;
+        record({ owner: s.id, what: 'group' });
+      }
       if (s.requires !== undefined) {
         const r = detachReq(s.requires, key);
         if (JSON.stringify(r) !== JSON.stringify(s.requires)) record({ owner: s.id, what: 'requires' });
@@ -286,6 +295,21 @@ export function detachChanges(doc: PlanDocument, key: string): DetachChange[] {
 
 const isText = (v: unknown): v is string => typeof v === 'string';
 
+function movingSteps(line: LineDoc, root: StepDoc): ReadonlySet<string> {
+  const result = new Set([root.uid]);
+  if (!root.group?.container) return result;
+  const children = new Map<string, string[]>();
+  for (const step of line.steps) {
+    const parent = step.group?.parent;
+    if (!parent) continue;
+    const members = children.get(parent) ?? [];
+    members.push(step.uid);
+    children.set(parent, members);
+  }
+  for (const group of result) for (const child of children.get(group) ?? []) result.add(child);
+  return result;
+}
+
 export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditResult {
   const doc = structuredClone(input);
   if (!Array.isArray(doc.timeline)) doc.timeline = [];
@@ -293,6 +317,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
   const uidMap: Record<string, string> = {};
   const deletedSteps: string[] = [];
   const deletedLines: string[] = [];
+  const relatedSteps = new Set<string>();
   const uids = allUids(doc);
 
   const fail = (i: number, code: IssueCode, params: IssueParams = {}, nodeId?: string) =>
@@ -328,7 +353,10 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
       if (v === undefined) {
         fail(i, 'edit-invalid', { field: k, kind });
         ok = false;
-      } else target[k] = v;
+      } else {
+        if (kind === 'step' && k === 'group' && isPlainObject(v) && typeof v['parent'] === 'string') v['parent'] = real(v['parent']);
+        target[k] = v;
+      }
     }
     return ok;
   };
@@ -432,6 +460,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
         const found = findStep(doc, real(op.uid));
         if (!found) return fail(i, 'edit-not-found', { kind: 'step', uid: op.uid });
         const { step } = found;
+        const previousGroup = step.group?.parent;
         const set = { ...op.set };
         const nextId = set.id;
         if (isText(nextId) && nextId.trim() && nextId.trim() !== step.id) {
@@ -441,6 +470,10 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
           set.id = key;
         }
         patchObject(i, step as unknown as Record<string, unknown>, set as Record<string, unknown>, STEP_FIELDS, 'step');
+        if (previousGroup !== step.group?.parent) {
+          if (previousGroup) relatedSteps.add(previousGroup);
+          if (step.group?.parent) relatedSteps.add(step.group.parent);
+        }
         if (Array.isArray(step.shared_with)) {
           step.shared_with = step.shared_with.filter((x) => x !== found.line.id);
           if (!step.shared_with.length) delete step.shared_with;
@@ -453,13 +486,18 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
         const target = findLine(doc, real(op.line));
         if (!target) return fail(i, 'edit-not-found', { kind: 'line', uid: op.line });
         if (target.line.uid === found.line.uid) return;
-        found.line.steps.splice(found.index, 1);
-        if (found.line.goal === found.step.id) delete found.line.goal;
-        if (found.step.shared_with) {
-          found.step.shared_with = found.step.shared_with.filter((x) => x !== target.line.id);
-          if (!found.step.shared_with.length) delete found.step.shared_with;
-        }
-        target.line.steps.push(found.step);
+        const moving = movingSteps(found.line, found.step);
+        found.line.steps = found.line.steps.filter((step) => {
+          if (!moving.has(step.uid)) return true;
+          if (found.line.goal === step.id) delete found.line.goal;
+          if (step.shared_with) {
+            step.shared_with = step.shared_with.filter((x) => x !== target.line.id);
+            if (!step.shared_with.length) delete step.shared_with;
+          }
+          if (step !== found.step) relatedSteps.add(step.uid);
+          target.line.steps.push(step);
+          return false;
+        });
         return;
       }
       case 'step.delete': {
@@ -468,6 +506,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
         const key = found.step.id;
         const refs = referencesTo(doc, key);
         if (refs.length && !op.detach) return fail(i, 'edit-referenced', { kind: 'step', name: found.step.title, by: refs.join(', ') }, key);
+        if (found.step.group?.container) for (const step of found.line.steps) if (step.group?.parent === found.step.uid) relatedSteps.add(step.uid);
         detachKey(doc, key);
         found.line.steps.splice(found.index, 1);
         deletedSteps.push(found.step.uid);
@@ -475,7 +514,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
       }
     }
   });
-  return { document: doc, issues, uidMap, deletedSteps, deletedLines };
+  return { document: doc, issues, uidMap, deletedSteps, deletedLines, relatedSteps: [...relatedSteps] };
 }
 
 /** References to a key that detaching cannot remove (dates computed from it): owners' keys */

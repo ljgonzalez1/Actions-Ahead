@@ -1,7 +1,9 @@
+import type { AmountRules, Funds, Quantity } from './engine/quantities.ts';
+import type { EventGate } from './engine/gates.ts';
 import { START_KEY, START_LANE as START_LANE_ID, type LinePriority } from '@plan/config';
 
 /**
- * Plan model (format 5).
+ * Plan model (format 8).
  *
  *   PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
  *      ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
@@ -18,7 +20,7 @@ export type NodeKind =
   | 'start' // implicit start of the plan (added by the compiler; shows the current date and time)
   | 'task' // checkable action
   | 'wait' // waiting for a third party
-  | 'decision' // exactly one option is chosen
+  | 'decision' // one or several options are confirmed together
   | 'junction' // explicit merge of routes (automatic)
   | 'milestone' // milestone/result (automatic)
   | 'doc' // document to obtain (checkable)
@@ -68,7 +70,7 @@ export type DateBase =
   | { type: 'start' };
 
 export type DateExpr =
-  | { type: 'calc'; base: DateBase; offsets: DateOffset[]; src: string }
+  | { type: 'calc'; base: DateBase; offsets: DateOffset[]; src: string; zone?: string }
   /** List: the first date that can be computed is used */
   | { type: 'first'; items: DateExpr[]; src: string };
 
@@ -124,9 +126,40 @@ export interface OptionDef {
 }
 
 /** State declared in the document (applied to the database when the declaration changes) */
+export type WorkPhase = 'doing' | 'cancelled' | 'failed';
+export const STATE_EXCEPTION_RULES = ['manual', 'condition', 'not-before', 'deadline', 'late'] as const;
+export type StateExceptionRule = (typeof STATE_EXCEPTION_RULES)[number];
+/** Exact rule scopes approved for this transition. Changed rules are evaluated again. */
+export type StateExceptions = Partial<Record<StateExceptionRule, string>>;
+export type DecisionMode = 'one' | 'many';
+
+/** A decision is final only when at least one option has been confirmed. */
+export interface DecisionState {
+  confirmed: string[];
+  discarded: string[];
+}
+
+export interface GroupMembership {
+  container: boolean;
+  parent: string | null;
+  order: number | null;
+}
+
+export interface GroupIndex {
+  /** Keys of nodes inside each group, ordered independently of dependency edges. */
+  children: Record<string, string[]>;
+  /** Parent group key by member node key. */
+  parents: Record<string, string>;
+}
+
 export interface DeclaredState {
+  phase?: WorkPhase | null;
+  exceptions?: StateExceptions | null;
+  timerPaused?: boolean;
+  startedAt?: string | null;
   checked?: boolean;
   choice?: string | null;
+  decision?: DecisionState;
   value?: string | null;
   /** When it was done (ISO). Without it, the moment the declaration is applied is used */
   doneAt?: string;
@@ -150,6 +183,8 @@ export interface ChecklistItem {
 export type SourcePath = Array<string | number>;
 
 export interface TaskDef {
+  priority?: LinePriority;
+  group?: GroupMembership;
   /** Stable identity (64 [A-Za-z0-9] characters) */
   uid: string;
   /** Key for references (requires, dates…) */
@@ -173,11 +208,17 @@ export interface TaskDef {
   block: string | null;
   /** Conditional block */
   blockIf: ReqExpr | null;
+  gate?: EventGate;
+  quantity?: Quantity;
+  funds?: Funds;
+  amounts?: AmountRules;
+  successGoal?: { required: number; opportunities: string[]; closes: DateExpr | null };
   /** When completed, goes back to this step and restarts the loop */
   restarts: string | null;
   /** Notes: the step it accompanies */
   annotates: string | null;
   options: OptionDef[] | null;
+  decisionMode?: DecisionMode;
   timing: Timing;
   input: InputSpec | null;
   /** Optional checklist: every item must be done before the step can be completed */
@@ -242,6 +283,7 @@ export interface PlanDefinition {
   subtitle: string | null;
   /** Base date of relative dates («start + 2 w») */
   start: string | null;
+  timezone?: string;
   /** Step meaning «plan accomplished» */
   objective: string | null;
   /** ISO workdays (1 = Monday … 7 = Sunday) */
@@ -326,6 +368,7 @@ export interface CompiledPlan {
   tabs: TabDef[];
   subtitle: string | null;
   start: string | null;
+  timezone?: string;
   objective: string | null;
   nodes: Record<string, PlanNode>;
   topo: string[];
@@ -340,6 +383,8 @@ export interface CompiledPlan {
   decisions: Record<string, DecisionOption[]>;
   loops: PlanLoop[];
   loopByTail: Record<string, PlanLoop>;
+  gates?: string[];
+  groups?: GroupIndex;
   uidToId: Record<string, string>;
   timeline: TimelineDef[];
   maxRank: number;
@@ -350,8 +395,13 @@ export interface CompiledPlan {
 /* ───────────────────────── Stored state ───────────────────────── */
 
 export interface NodeRecord {
+  phase?: WorkPhase | null;
+  exceptions?: StateExceptions;
+  timerPaused?: boolean;
+  startedAt?: string | null;
   checked: boolean;
   choice: string | null;
+  decision?: DecisionState;
   value: string | null;
   iteration: number;
   doneAt: string | null;
@@ -373,8 +423,13 @@ export interface LineState {
 export type LineStateMap = Readonly<Record<string, LineState | undefined>>;
 
 export interface NodePatch {
+  phase?: WorkPhase | null;
+  exceptions?: StateExceptions | null;
+  timerPaused?: boolean;
+  startedAt?: string | null;
   checked?: boolean;
   choice?: string | null;
+  decision?: DecisionState | null;
   value?: string | null;
   iteration?: number;
   failedAck?: boolean;
@@ -384,7 +439,7 @@ export interface NodePatch {
   checklist?: string[];
 }
 
-export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
+export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'discard-option' | 'restore-option' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
 
 export interface Op {
   /** Step uid (or its key, which the server translates) */

@@ -14,6 +14,16 @@ const ROOT = resolve(process.argv[2] ?? new URL('../dist', import.meta.url).path
 const DEFAULT_PORT = 3000;
 const PORT = Number.parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10) || DEFAULT_PORT;
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
+const API_ORIGIN = (() => {
+  const setting = process.env.PUBLIC_API_URL?.trim();
+  if (!setting) return '';
+  const url = new URL(setting);
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('PUBLIC_API_URL must be an HTTPS origin');
+  }
+  return url.origin;
+})();
+const API_CSP = API_ORIGIN ? ' ' + API_ORIGIN : '';
 const TEXT_MAX = { name: 80, description: 300, host: 200, header: 300 };
 const SITE_NAME = clean(process.env.SITE_NAME, TEXT_MAX.name);
 const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.description);
@@ -85,7 +95,8 @@ function cached(file, parse, fallback) {
 
 const NOT_BUILT = '<!doctype html><title>Action Plan</title><p>The site is not built.</p>';
 const buildInfo = cached('version.json', JSON.parse, {});
-const seoInfo = cached('seo.json', JSON.parse, { fallback: 'en_CA', locales: {} });
+const SEO_DEFAULT = { fallback: 'en_GB', locales: {} };
+const seoInfo = cached('seo.json', JSON.parse, SEO_DEFAULT);
 const indexHtml = cached('index.html', (t) => t, NOT_BUILT);
 const manifestFile = cached('manifest.webmanifest', JSON.parse, {});
 const builtAt = () => {
@@ -120,18 +131,17 @@ const SECURITY = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:${API_CSP}; media-src 'self' blob:${API_CSP}; font-src 'self'; connect-src 'self'${API_CSP}; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
 };
 
 /* ───────────── Language of the visitor (never in the address) ───────────── */
 
-const SEO_DEFAULT = { fallback: 'en_CA', locales: {} };
 const seo = () => seoInfo() ?? SEO_DEFAULT;
 const localeCodes = () => Object.keys(seo().locales);
 
 function cookieLocale(req) {
-  const m = /(?:^|;\s*)ap_locale=([A-Za-z_]{2,10})/.exec(req.headers.cookie ?? '');
-  return m && localeCodes().includes(m[1]) ? m[1] : null;
+  const m = /(?:^|;\s*)ap_locale=([^;]+)/.exec(req.headers.cookie ?? '');
+  return m ? (localeCodes().includes(m[1]) ? m[1] : seo().fallback) : null;
 }
 
 function acceptLocale(req) {
@@ -142,7 +152,7 @@ function acceptLocale(req) {
       const [tag, q] = part.trim().split(';q=');
       return { tag: (tag ?? '').toLowerCase(), q: q === undefined ? 1 : Number(q) || 0 };
     })
-    .filter((x) => x.tag && x.tag !== '*')
+    .filter((x) => x.tag && x.tag !== '*' && x.q > 0 && x.q <= 1)
     .sort((a, b) => b.q - a.q);
   for (const { tag } of wanted) {
     const exact = localeCodes().find((c) => seo().locales[c].bcp47.toLowerCase() === tag);
@@ -206,6 +216,7 @@ function page(req) {
   ].join('\n    ');
   return indexHtml().replace(/<html lang="[^"]*"/, `<html lang="${esc(t.bcp47)}"`)
     .replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, meta)
+    .replace(/(<meta name="plan-api-origin" content=")[^"]*"/, (_, tag) => `${tag}${esc(API_ORIGIN)}"`)
     .replace(/content="Action Plan"/g, `content="${esc(name)}"`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>${esc(t.noscript)}</noscript>`);
 }
@@ -321,10 +332,10 @@ Version: ${buildInfo().build || 'unknown'}
 - Push notifications before every important date; several devices of the same user stay in sync.
 - Works offline (installable PWA); light and dark themes that follow the device.
 
-## The tasks.yaml file (format 5, English keys)
+## The tasks.yaml file (format 8, English keys)
 
 \`\`\`yaml
-format: 5
+format: 8
 plan:
   title: "Moving house"
   start: 2027-03-01
@@ -428,5 +439,5 @@ const server = createServer((req, res) => {
   return send(req, res, 404, 'text/plain; charset=utf-8', 'Not found');
 });
 
-server.keepAliveTimeout = 65_000;
+server.keepAliveTimeout = 84_500;
 server.listen(PORT, () => console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')}`));

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 let online = true;
 let pings = 0;
 const docListeners = new Map<string, Array<() => void>>();
-const doc = { visibilityState: 'visible' as 'visible' | 'hidden', addEventListener: (type: string, fn: () => void) => docListeners.set(type, [...(docListeners.get(type) ?? []), fn]) };
+const doc = { visibilityState: 'visible' as 'visible' | 'hidden', querySelector: () => null, addEventListener: (type: string, fn: () => void) => docListeners.set(type, [...(docListeners.get(type) ?? []), fn]) };
 
 let store: typeof import('../src/app/store.ts');
 let conn: typeof import('../src/app/connection.ts');

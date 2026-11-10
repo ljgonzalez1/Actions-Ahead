@@ -1,3 +1,4 @@
+import { apiUrl } from '../app/apiOrigin.ts';
 import { FALLBACK_LOCALE, LOCALES, type HourCyclePref, type LocaleCode, type LocaleInfo } from '@plan/config';
 import type { LocaleHintResponse } from '@plan/core';
 import { detectLocale, isLocale, loadLocale, type HourCycle, type LoadedLocale, type LocaleSource } from '@plan/i18n';
@@ -5,8 +6,8 @@ import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '
 import { useSyncExternalStore } from 'react';
 
 /**
- * The interface language in the browser. Only the messages of the language shown are
- * downloaded (one chunk per locale). The language is never part of the address: it is kept in
+ * The interface language in the browser. It loads the selected catalogue and the English fallback.
+ * The language is never part of the address: it is kept in
  * this browser (storage + cookie) and, once signed in, in the account (any device).
  */
 
@@ -36,7 +37,7 @@ async function hint(): Promise<LocaleHintResponse | null> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), HINT_TIMEOUT_MS);
   try {
-    const res = await fetch('/api/locale-hint', { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/locale-hint'), { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' });
     return res.ok ? ((await res.json()) as LocaleHintResponse) : null;
   } catch {
     return null;
@@ -54,7 +55,7 @@ export async function initLocale(): Promise<LoadedLocale> {
   const signals = browserSignals();
   let picked = detectLocale({ saved, ...signals });
   if (picked.source !== 'saved') {
-    // The country helps to choose the variant (es-419 → es_MX / es_AR…) or decides when the device language is not ours
+    // The country can suggest a catalogue when the device language is unsupported.
     const h = await hint();
     if (h) picked = detectLocale({ saved, ...signals, country: h.country });
   }

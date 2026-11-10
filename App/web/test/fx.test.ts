@@ -364,7 +364,7 @@ describe('stages moved by the compositor', () => {
 });
 
 describe('the plan as effects, halos and culling', () => {
-  const text = `format: 5
+  const text = `format: 8
 plan:
   title: Prueba
   start: "2026-11-04"

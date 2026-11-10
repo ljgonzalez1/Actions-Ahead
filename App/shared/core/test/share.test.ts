@@ -10,7 +10,7 @@ import { local } from './waits.helpers.ts';
  */
 
 const NOW = local('2026-11-10 12:00');
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   title: Mudanza
 lines:
@@ -106,7 +106,7 @@ describe('shared links', () => {
  * of hours, and no day moved by an evening check-off.
  */
 describe('shared links across time zones', () => {
-  const ZONED = `format: 5
+  const ZONED = `format: 8
 plan:
   title: Zonas
 lines:
@@ -183,7 +183,7 @@ lines:
   it('turn instants into local times of the viewer, once', () => {
     at('America/Santiago', () => {
       const doc = localizeShareDates({
-        format: 5,
+        format: 8,
         plan: { uid: 'p0000000000000000000a', title: 'x' },
         lines: [{ uid: 'l0000000000000000000a', id: 'A', name: 'A', steps: [{ uid: 's0000000000000000000a', id: 'S', title: 'S', date: '2026-11-08T01:30:00.000Z', deadline: '2026-11-20' }] }],
       } as PlanDocument);

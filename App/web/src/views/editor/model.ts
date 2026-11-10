@@ -1,4 +1,4 @@
-import { all, any, atom, formatReq, type ReqExpr } from '@plan/core';
+import { all, any, atom, formatReq, parseReqLenient, type ReqExpr } from '@plan/core';
 import type { RequirementDoc } from '@plan/core/file';
 
 /**
@@ -112,6 +112,21 @@ export function reqFromExpr(e: ReqExpr | null): ReqValue {
   if (e.op === 'atom') return { mode: 'all', items: [itemOf(e) as ReqItem], text: '' };
   if ((e.op === 'all' || e.op === 'any') && e.items.every((x) => x.op === 'atom')) return { mode: e.op, items: e.items.map((x) => itemOf(x) as ReqItem), text: '' };
   return { mode: 'text', items: [], text: formatReq(e) };
+}
+
+export function reqFromDocument(value: RequirementDoc | undefined): ReqValue {
+  const read = (doc: RequirementDoc | undefined): ReqExpr | null => {
+    if (!doc) return null;
+    if (typeof doc === 'string') return parseReqLenient(doc).expr;
+    const parts = (items: RequirementDoc[]) => items.map(read).filter((part): part is ReqExpr => part !== null);
+    if (Array.isArray(doc)) return all(parts(doc));
+    const step = read(doc.step);
+    const labelled = step?.op === 'atom'
+      ? atom(step.atom.id, step.atom.option, { label: doc.label ?? step.atom.label, strong: doc.style === 'critical' })
+      : step;
+    return all([read(doc.all), doc.any ? any(parts(doc.any)) : null, labelled].filter((part): part is ReqExpr => part !== null));
+  };
+  return reqFromExpr(read(value));
 }
 
 export function reqToDoc(r: ReqValue): RequirementDoc | undefined {

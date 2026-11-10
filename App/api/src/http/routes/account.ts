@@ -1,14 +1,15 @@
-import { CALENDAR_GROUPS, HOUR_CYCLES, isCalendarGroup, SETTINGS_FOLDERS, SETUP_STEPS, TEXT_SIZE_STEPS, type HourCyclePref, type SettingsFolder, type SetupStep, type TextSize } from '@plan/config';
+import { AVATAR, CALENDAR_GROUPS, HOUR_CYCLES, isCalendarGroup, SETTINGS_FOLDERS, SETUP_STEPS, TEXT_SIZE_STEPS, type HourCyclePref, type SettingsFolder, type SetupStep, type TextSize } from '@plan/config';
 import type { ActivityResponse, SessionResponse, UserPrefs } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { toSessionUser } from '../../services/accounts.ts';
+import { PROFILE_BODY_MAX } from '../../services/avatars.ts';
 import { appendChange } from '../../services/changes.ts';
 import { badRequest } from '../../services/errors.ts';
 import { withAccount } from '../../db/util.ts';
 import { deadlineFor } from '../../services/ack.ts';
 import { isHttps } from '../app.ts';
 import { userOf, type AppDeps } from '../context.ts';
-import { objectBody } from '../input.ts';
+import { objectBody, RateLimiter } from '../input.ts';
 
 const PREF_THEMES = ['system', 'light', 'dark'];
 const PREF_CALENDAR = ['month', 'week', 'list'];
@@ -51,7 +52,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   // Read again (not from the few seconds of cache): with several instances, another one may have just
   // changed the preferences or the profile, and a reload must show them
-  app.get('/api/auth/me', any, async (req) => ({ user: toSessionUser((await deps.accounts.byId(userOf(req).id, true)) ?? userOf(req)) }) satisfies SessionResponse);
+  app.get('/api/auth/me', any, async (req) => ({ user: toSessionUser(userOf(req)) }) satisfies SessionResponse);
 
   app.put('/api/me/locale', any, async (req) => {
     const u = await deps.accounts.setLocale(userOf(req), objectBody(req.body)['locale']);
@@ -83,9 +84,14 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     return { user: toSessionUser(head.u), seq: head.h.seq, hash: head.h.hash };
   });
 
-  app.put('/api/me/profile', async (req) => {
+  app.put('/api/me/profile', { ...any, bodyLimit: PROFILE_BODY_MAX }, async (req) => {
     const u = await deps.accounts.setProfile(userOf(req), objectBody(req.body), req.ip);
     return { user: toSessionUser(u) } satisfies SessionResponse;
+  });
+  app.get('/api/me/avatar', any, async (req, reply) => {
+    const user = await deps.accounts.byId(userOf(req).id, true);
+    const image = await deps.avatars.read(user?.avatar_key ?? null);
+    return reply.type(AVATAR.mime).header('Cache-Control', 'private, no-store').send(image);
   });
 
   app.post('/api/me/password', any, async (req, reply) => {
@@ -112,6 +118,9 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.get('/api/me/activity', async (req) => ({ entries: await deps.audit.list(ACTIVITY_MAX, userOf(req).id) }) satisfies ActivityResponse);
 
   /* Push notifications */
+  const pushTests = new RateLimiter(60_000, 5);
+  app.get<{ Querystring: { device?: string; endpointHash?: string } }>('/api/push/status', async (req) =>
+    deps.push.status(userOf(req).id, req.query.device, req.query.endpointHash));
   app.get('/api/push/key', async (_req, reply) => {
     const k = deps.push.publicKey();
     if (!k) return reply.code(503).send({ error: { code: 'push-disabled', message: 'Notifications are not available' } });
@@ -122,8 +131,13 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
   app.post('/api/push/unsubscribe', async (req, reply) => {
-    await deps.push.unsubscribe(userOf(req).id, objectBody(req.body)['endpoint']);
+    const { device, endpointHash } = objectBody(req.body);
+    await deps.push.unsubscribe(userOf(req).id, device, endpointHash);
     return reply.code(204).send();
   });
-  app.post('/api/push/test', async (req) => ({ sent: await deps.push.test(userOf(req).id, userOf(req).locale) }));
+  app.post('/api/push/test', async (req) => {
+    const user = userOf(req);
+    pushTests.take(String(user.id));
+    return { sent: await deps.push.test(user.id, user.uid, user.locale, objectBody(req.body)['device']) };
+  });
 }

@@ -1,23 +1,15 @@
 import { en } from './en.ts';
 import { es } from './es.ts';
-import { fr } from './fr.ts';
-import { hi } from './hi.ts';
-import { it } from './it.ts';
-import { ptBR, ptPT } from './pt.ts';
+import { ptBR } from './pt.ts';
+import type { LocaleInfo } from '@plan/config';
 import type { DocText } from './types.ts';
 
-/**
- * Texts of the document for assistants by base language. Regional variants (es-MX, fr-CA, en-IN…)
- * use the text of their language, except where the words themselves change (Portuguese of Portugal).
- * The names of the interface the document mentions always follow the exact locale (see uploadPath).
- */
-const BY_LANGUAGE: Readonly<Record<string, DocText>> = { en, es, fr, pt: ptBR, it, hi };
-const BY_LOCALE: Readonly<Record<string, DocText>> = { pt_pt: ptPT };
+const texts: Record<LocaleInfo['language'], DocText> = { en, es, pt: ptBR };
 
 export function docText(locale: string): DocText {
-  const norm = locale.trim().toLowerCase().replace('-', '_');
-  return BY_LOCALE[norm] ?? BY_LANGUAGE[norm.split('_')[0] ?? 'en'] ?? en;
+  const base = locale.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return Object.hasOwn(texts, base) ? texts[base as LocaleInfo['language']] : en;
 }
 
-export const DOC_LANGUAGES = Object.keys(BY_LANGUAGE);
+export const DOC_LANGUAGES = Object.keys(texts);
 export type { DocText };

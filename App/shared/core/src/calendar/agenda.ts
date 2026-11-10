@@ -1,5 +1,6 @@
+import { classifyEvent, type EventStatus } from '../engine/eventStatus.ts';
 import { DAY_MS, type CalendarGroup } from '@plan/config';
-import { addDays, endOfDay, startOfDay, toISODate } from '../dates.ts';
+import { addDays, displayDate, endOfDay, resolvedEndMs, resolvedStartMs, startOfDay, toISODate } from '../dates.ts';
 import type { CompiledPlan, PlanNode } from '../model.ts';
 import type { Evaluation, NodeEval, NodeStatus } from '../engine/evaluate.ts';
 import type { TimelineEntry, TimelineEntryKind } from '../engine/timeline.ts';
@@ -38,6 +39,7 @@ export interface AgendaEvent {
   impossible: boolean;
   /** Group of the visibility filters (null: no state of its own, always shown) */
   group: CalendarGroup | null;
+  eventStatus?: EventStatus;
 }
 
 export interface AgendaBar {
@@ -86,16 +88,17 @@ const DUE_KINDS: ReadonlySet<TimelineEntryKind> = new Set(['task', 'soft-deadlin
  *   still be met, or blocked by hand: all of these can still happen).
  * Context dates of the plan and notes have no state: null (always shown).
  */
-export function eventGroup(e: { kind: TimelineEntryKind; start: Date; end: Date; allDay: boolean }, node: PlanNode | undefined, ne: NodeEval | undefined, now: Date): CalendarGroup | null {
+export function eventGroup(e: { kind: TimelineEntryKind; start: Date; end: Date; allDay: boolean; bounds?: [number, number] }, node: PlanNode | undefined, ne: NodeEval | undefined, now: Date): CalendarGroup | null {
   if (!node || !ne || node.kind === 'note' || ne.status === 'info') return null;
   if (ne.done) return 'done';
   if (ne.status === 'cancelled' || ne.excludedBy === 'cancel') return 'cancelled';
   if (ne.status === 'failed') return 'failed';
   if (ne.status === 'excluded') return 'blocked';
+  if (ne.record.phase === 'doing' && ne.status === 'available') return 'active';
   const t = now.getTime();
-  const last = (e.allDay ? endOfDay(e.end) : e.end).getTime();
+  const last = e.bounds?.[1] ?? (e.allDay ? endOfDay(e.end) : e.end).getTime();
   if ((DUE_KINDS.has(e.kind) && last < t) || ne.timing.overdue || ne.timing.late) return 'overdue';
-  const first = (e.allDay ? startOfDay(e.start) : e.start).getTime();
+  const first = e.bounds?.[0] ?? (e.allDay ? startOfDay(e.start) : e.start).getTime();
   if (last > first && first <= t && t <= last && (e.allDay ? dayIndex(e.end) > dayIndex(e.start) : true)) return 'active';
   return 'pending';
 }
@@ -104,8 +107,10 @@ function toEvents(entries: TimelineEntry[], plan: CompiledPlan, ev: Evaluation):
   return entries.map((e) => {
     const node = e.node ? plan.nodes[e.node] : undefined;
     const ne = e.node ? ev.nodes[e.node] : undefined;
-    const end = e.until && e.until.date.getTime() > e.date.date.getTime() ? e.until.date : e.date.date;
-    const group = eventGroup({ kind: e.kind, start: e.date.date, end, allDay: e.date.dateOnly }, node, ne, ev.now);
+    const until = e.until && resolvedStartMs(e.until) > resolvedStartMs(e.date) ? e.until : e.date;
+    const start = displayDate(e.date);
+    const end = displayDate(until);
+    const group = eventGroup({ kind: e.kind, start, end, allDay: e.date.dateOnly, bounds: [resolvedStartMs(e.date), resolvedEndMs(until)] }, node, ne, ev.now);
     return {
       key: e.key,
       node: e.node,
@@ -113,7 +118,7 @@ function toEvents(entries: TimelineEntry[], plan: CompiledPlan, ev: Evaluation):
       shared: node?.shared ?? [],
       label: e.label,
       kind: e.kind,
-      start: e.date.date,
+      start,
       end,
       allDay: e.date.dateOnly,
       status: ne?.status ?? null,
@@ -123,6 +128,7 @@ function toEvents(entries: TimelineEntry[], plan: CompiledPlan, ev: Evaluation):
       risky: !!ne?.risk || (ne?.atRiskBy.length ?? 0) > 0,
       impossible: !!ne?.impossible,
       group,
+      ...(ne && node?.kind !== 'note' ? { eventStatus: classifyEvent(ne) } : {}),
     };
   });
 }

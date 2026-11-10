@@ -1,4 +1,4 @@
-import { MB, MIB, MINUTE_MS, SECOND_MS } from './units.ts';
+import { MIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
  * Browser tunables: timings, gestures, animations, offline storage and caches.
@@ -26,7 +26,10 @@ export const UI_TIMING = {
   /** Version check of the site (new build available) */
   versionCheckMs: 30 * MINUTE_MS,
   /** Requests that read (not changes) give up after this long: a stalled connection never hangs the screen */
-  requestTimeoutMs: 20 * SECOND_MS,
+  requestTimeoutMs: 26 * SECOND_MS,
+  sessionProbeTimeoutMs: 5.2 * SECOND_MS,
+  assistantDocTimeoutMs: 65 * SECOND_MS,
+  longRequestTimeoutMs: 65 * SECOND_MS,
 } as const;
 
 /** APP_LOTTIES, APP_ANIMAR_MENUS, APP_ANIMAR_TABS: small movements of the interface, kept discreet */
@@ -249,11 +252,8 @@ export const TEXT_MEASURE = {
 
 /** Files chosen in the browser before they are sent */
 export const CLIENT_FILES = {
-  /**
-   * Longest plan read in the browser before sending, the sum of every file of a split plan: 64 MB
-   * (64 000 000 bytes). Only used until /api/config tells the value of the server (MAX_UPLOAD_KB)
-   */
-  yamlMaxBytes: 64 * MB,
+  /** Total UTF-8 file bytes accepted before the deployment configuration is available. */
+  yamlMaxBytes: 64 * MIB,
   /** Downloads keep their object URL this long */
   objectUrlTtlMs: 30 * SECOND_MS,
 } as const;

@@ -1,6 +1,7 @@
 import { SYNC } from '@plan/config';
 import type { Change, ChangeBody, Head, SyncResponse } from '@plan/core';
 import { sql, type Transaction } from 'kysely';
+import { keepCommittedHead } from '../db/opScope.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
 import { nowIso, parseJson, sha256, type Q } from '../db/util.ts';
@@ -26,20 +27,21 @@ export async function appendChange(trx: Transaction<Database>, userId: number, b
   const payload = JSON.stringify(body);
   const hash = chain(head.hash, seq, body.kind, payload);
   await trx.insertInto('changes').values({ user_id: userId, seq, hash, kind: body.kind, payload, touched: JSON.stringify([...new Set(touched)]), created_at: nowIso() }).execute();
-  await trx.updateTable('plans').set({ seq, seq_hash: hash }).where('user_id', '=', userId).execute();
+  const { rev } = await trx.updateTable('plans').set({ seq, seq_hash: hash }).where('user_id', '=', userId).returning('rev').executeTakeFirstOrThrow();
+  await keepCommittedHead(trx, userId, { seq, hash, rev: Number(rev) });
   return { seq, hash };
 }
 
 /** What changed after the head a client knows */
-export async function changesSince(db: Db, userId: number, seq: number, hash: string): Promise<SyncResponse> {
-  const head = await headOf(db.kysely, userId);
+export async function changesSince(db: Db, userId: number, seq: number, hash: string, q: Q = db.kysely): Promise<SyncResponse> {
+  const head = await headOf(q, userId);
   if (seq === head.seq && hash === head.hash) return { ...head, reset: false, changes: [] };
   if (seq > head.seq || seq < 0) return { ...head, reset: true };
   if (seq > 0) {
-    const known = await db.kysely.selectFrom('changes').select('hash').where('user_id', '=', userId).where('seq', '=', seq).executeTakeFirst();
+    const known = await q.selectFrom('changes').select('hash').where('user_id', '=', userId).where('seq', '=', seq).executeTakeFirst();
     if (!known || known.hash !== hash) return { ...head, reset: true };
   } else if (hash !== '') return { ...head, reset: true };
-  const rows = await db.kysely
+  const rows = await q
     .selectFrom('changes')
     .select(['seq', 'payload'])
     .where('user_id', '=', userId)

@@ -24,12 +24,15 @@ interface Props {
   tabs: EditorTab[];
   tab: string;
   onTab: (id: string) => void;
+  guided?: boolean;
+  modeControl?: ReactNode;
   dirty: boolean;
   busy: boolean;
   checking: boolean;
   issues: Issue[];
   blocking: number;
   onSave: () => void;
+  onDismiss?: () => void;
   saveLabel?: string;
   extraActions?: ReactNode;
   children: ReactNode;
@@ -39,12 +42,22 @@ interface Props {
  * Frame of the editors: blurred background, sections as tabs (they scroll sideways on phones),
  * the live check (conflicts and warnings, each one explained) and the save button.
  */
-export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checking, issues, blocking, onSave, saveLabel, extraActions, children }: Props) {
-  const { m } = useI18n();
+export function EditorShell({ title, icon, tabs, tab, onTab, guided, modeControl, dirty, busy, checking, issues, blocking, onSave, onDismiss, saveLabel, extraActions, children }: Props) {
+  const { m, fmt } = useI18n();
   const [showIssues, setShowIssues] = useState(false);
+  const index = tabs.findIndex((item) => item.id === tab);
+  const section = tabs[index];
+  const goTo = (position: number) => {
+    const target = tabs[position];
+    if (target) onTab(target.id);
+  };
   // Unsaved changes, or a save waiting for the server: leaving asks first (APP_CIERRE)
   useHoldLeave(dirty || busy, 'edit');
   const close = () => {
+    if (onDismiss) {
+      if (!busy) onDismiss();
+      return;
+    }
     if (!dirty || busy) {
       if (!busy) closeEditor();
       return;
@@ -79,25 +92,34 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
       locked={busy}
       className="editor"
       bodyClassName="editor-body"
-      header={
-        <div className="editor-tabs scroll-x" role="tablist" aria-label={title}>
-          {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" id={`ed-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="ed-panel" className="editor-tab" onClick={() => onTab(t.id)}>
-              <Icon name={t.icon} />
-              <span>{t.label}</span>
-              {t.errors ? (
-                <span className="badge-count badge-inline" aria-label={m.editor.conflicts({ n: t.errors })}>
-                  {t.errors}
-                </span>
-              ) : t.count ? (
-                <span className="editor-count" aria-hidden="true">
-                  {t.count}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      }
+      header={<>
+        {guided ? (
+          <div className="editor-guide">
+            <button type="button" className="btn btn-text" disabled={index <= 0 || busy} onClick={() => goTo(index - 1)}>{m.common.back}</button>
+            <p role="status" className="editor-guide-step">{section?.label} <span>{fmt.number(index + 1)} / {fmt.number(tabs.length)}</span></p>
+            <button type="button" className="btn btn-text" disabled={index >= tabs.length - 1 || busy} onClick={() => goTo(index + 1)}>{m.common.next}</button>
+          </div>
+        ) : (
+          <div className="editor-tabs scroll-x" role="tablist" aria-label={title}>
+            {tabs.map((t) => (
+              <button key={t.id} type="button" role="tab" id={`ed-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="ed-panel" className="editor-tab" onClick={() => onTab(t.id)}>
+                <Icon name={t.icon} />
+                <span>{t.label}</span>
+                {t.errors ? (
+                  <span className="badge-count badge-inline" aria-label={m.editor.conflicts({ n: t.errors })}>
+                    {t.errors}
+                  </span>
+                ) : t.count ? (
+                  <span className="editor-count" aria-hidden="true">
+                    {t.count}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        )}
+        {modeControl}
+      </>}
       actions={
         <div className="editor-actions">
           <div className="editor-status">{status}</div>
@@ -105,7 +127,7 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
           <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
             {m.common.cancel}
           </button>
-          <button type="button" className="btn btn-filled" onClick={onSave} disabled={busy || checking || blocking > 0 || !dirty} title={blocking ? m.editor.fixFirst : undefined}>
+          <button type="button" data-hotkey-save className="btn btn-filled" onClick={onSave} disabled={busy || checking || blocking > 0 || !dirty} title={blocking ? m.editor.fixFirst : undefined}>
             {busy ? <Busy /> : <Icon name="check" />}
             {saveLabel ?? m.common.save}
           </button>
@@ -118,7 +140,7 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
           <IssueList issues={issues} showLinks={false} />
         </div>
       )}
-      <div id="ed-panel" role="tabpanel" aria-labelledby={`ed-tab-${tab}`} className="editor-panel">
+      <div id="ed-panel" role={guided ? 'region' : 'tabpanel'} aria-label={guided ? section?.label : undefined} aria-labelledby={guided ? undefined : `ed-tab-${tab}`} className="editor-panel">
         {children}
       </div>
     </Modal>

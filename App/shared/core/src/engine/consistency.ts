@@ -1,4 +1,4 @@
-import { createDateResolver, endOfDay, startOfDay, type ResolvedDate } from '../dates.ts';
+import { createDateResolver, displayDate, resolvedEndMs, resolvedStartMs, type ResolvedDate } from '../dates.ts';
 import type { ReqExpr } from '../model.ts';
 import type { Issue, IssueCode, IssueParams } from '../issues.ts';
 import type { CompiledPlan, SourcePath } from '../model.ts';
@@ -15,15 +15,15 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** ISO text of a resolved date (YYYY-MM-DD or YYYY-MM-DD HH:MM): the interface formats it per locale */
 export const isoOf = (r: ResolvedDate): string => {
-  const d = r.date;
+  const d = displayDate(r);
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   return r.dateOnly ? day : `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 /** First instant of a date (a whole day starts at 00:00) */
-const lo = (r: ResolvedDate): number => (r.dateOnly ? startOfDay(r.date) : r.date).getTime();
+const lo = resolvedStartMs;
 /** Last instant of a date (a whole day ends at 23:59:59.999) */
-const hi = (r: ResolvedDate): number => (r.dateOnly ? endOfDay(r.date) : r.date).getTime();
+const hi = resolvedEndMs;
 
 function sub(path: SourcePath | null, ...more: Array<string | number>): SourcePath | undefined {
   return path ? [...path, ...more] : undefined;

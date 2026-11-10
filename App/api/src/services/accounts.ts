@@ -23,10 +23,12 @@ import type { AccountMail } from './accountMail.ts';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
-import { getSetting, nowIso, parseJson, randomToken, sha256, toBool, type Q } from '../db/util.ts';
+import { getSetting, nowIso, parseJson, randomToken, sha256, toBool, withAccount, type Q } from '../db/util.ts';
 import { RateLimiter } from '../http/input.ts';
 import type { Audit } from './audit.ts';
-import { AppError, badRequest, conflict, forbidden, notFound, tooMany, unprocessable } from './errors.ts';
+import { avatarVersion, type Avatars } from './avatars.ts';
+import { appendChange } from './changes.ts';
+import { AppError, badRequest, conflict, forbidden, notFound, tooMany, unauthorized, unprocessable } from './errors.ts';
 
 
 /** A new account starts its first steps: language (when it has none), sizes, tutorial (SETUP_STEPS) */
@@ -41,8 +43,7 @@ const FIRST_STEPS: UserPrefs = { setup: 'sizes' };
  *  · A request for an account is a user with status «pending» until the administrator approves it.
  *    Frozen accounts keep their data but cannot sign in.
  *  · Sessions are signed tokens (JWT) that carry the account's «token version»: changing the
- *    password, freezing or deleting the account closes every session at once (on every instance,
- *    within the few seconds accounts are cached).
+ *    password, freezing or deleting the account invalidates sessions across API instances.
  */
 
 export const SETTING_JWT = 'jwt_secret';
@@ -67,6 +68,7 @@ export interface UserRow {
   birth_date: string | null;
   phone: string | null;
   email: string | null;
+  avatar_key: string | null;
   admin_notes: string | null;
   locale: string | null;
   prefs: string | null;
@@ -99,6 +101,7 @@ function normalize(r: Record<string, unknown>): UserRow {
     birth_date: (r['birth_date'] as string | null) ?? null,
     phone: (r['phone'] as string | null) ?? null,
     email: (r['email'] as string | null) ?? null,
+    avatar_key: (r['avatar_key'] as string | null) ?? null,
     admin_notes: (r['admin_notes'] as string | null) ?? null,
     locale: (r['locale'] as string | null) ?? null,
     prefs: (r['prefs'] as string | null) ?? null,
@@ -111,7 +114,10 @@ function normalize(r: Record<string, unknown>): UserRow {
   };
 }
 
-export const profileOf = (u: UserRow): Profile => ({ firstNames: u.first_names, lastNames: u.last_names, birthDate: u.birth_date, phone: u.phone, email: u.email });
+export const profileOf = (u: UserRow): Profile => ({
+  firstNames: u.first_names, lastNames: u.last_names, birthDate: u.birth_date, phone: u.phone, email: u.email,
+  ...(u.avatar_key ? { avatarVersion: avatarVersion(u.avatar_key)! } : {}),
+});
 
 /** A non-administrator account lacks one of the fields every account has */
 export const profileIncomplete = (u: UserRow): boolean => u.role !== 'admin' && (!u.first_names || !u.last_names || !u.birth_date || !u.phone || !u.email);
@@ -160,14 +166,17 @@ function profileColumns(p: ProfileFields) {
 export class Accounts {
   private secret: Uint8Array | null = null;
   private cache = new Map<number, { row: UserRow; at: number }>();
-  private tokenCache = new Map<string, { userId: number; tokenId: number; at: number }>();
+  private tokensSeen = new Map<number, number>();
   private seen = new Map<number, number>();
   private loginByIp = new RateLimiter(RATE_LIMITS.loginFailures.windowMs, RATE_LIMITS.loginFailures.max);
   private loginByName = new RateLimiter(RATE_LIMITS.loginFailures.windowMs, RATE_LIMITS.loginFailures.max);
   private registrations = new RateLimiter(RATE_LIMITS.registrations.windowMs, RATE_LIMITS.registrations.max);
   private passwordChanges = new RateLimiter(RATE_LIMITS.passwordChange.windowMs, RATE_LIMITS.passwordChange.max);
   private tokenCreations = new RateLimiter(RATE_LIMITS.tokenCreations.windowMs, RATE_LIMITS.tokenCreations.max);
+  private avatarWrites = new RateLimiter(60_000, 10);
   private resets = new RateLimiter(PASSWORD_RESET.ttlMinutes * 60_000, PASSWORD_RESET.maxPerHour);
+  private resetIps = new RateLimiter(PASSWORD_RESET.ttlMinutes * 60_000, PASSWORD_RESET.maxPerHour * 4);
+  private resetConfirmations = new RateLimiter(PASSWORD_RESET.ttlMinutes * 60_000, PASSWORD_RESET.maxPerHour * 10);
 
   readonly cookieName = SESSION_COOKIE;
 
@@ -179,6 +188,7 @@ export class Accounts {
     private readonly db: Db,
     private readonly log: Log,
     private readonly audit: Audit,
+    private readonly avatars: Avatars,
   ) {}
 
   /* ───────── secrets and the accounts from .env ───────── */
@@ -221,7 +231,6 @@ export class Accounts {
 
   forget(id: number): void {
     this.cache.delete(id);
-    for (const [k, v] of this.tokenCache) if (v.userId === id) this.tokenCache.delete(k);
   }
 
   /* ───────── sessions ───────── */
@@ -242,35 +251,38 @@ export class Accounts {
   async verify(token: string | null): Promise<UserRow | null> {
     if (!token) return null;
     if (token.startsWith(API_TOKENS.prefix)) return this.verifyApiToken(token);
-    try {
-      const { payload } = await jwtVerify(token, await this.key(), { issuer: SERVER.jwtIssuer, algorithms: [JWT_ALG] });
-      const id = Number(payload.sub);
-      if (!Number.isInteger(id)) return null;
-      const u = await this.byId(id);
-      if (!u || u.status !== 'active' || u.token_version !== Number(payload['tv'])) return null;
-      this.touch(u.id);
-      return u;
-    } catch {
-      return null;
-    }
+    const key = await this.key();
+    const verified = await jwtVerify(token, key, { issuer: SERVER.jwtIssuer, algorithms: [JWT_ALG] }).catch(() => null);
+    if (!verified) return null;
+    const id = Number(verified.payload.sub);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    // Propagate database failures. A temporary outage must not look like confirmed session expiry.
+    const user = await this.byId(id, true);
+    if (!user || user.status !== 'active' || user.token_version !== Number(verified.payload['tv'])) return null;
+    this.touch(user.id);
+    return user;
   }
 
   private async verifyApiToken(token: string): Promise<UserRow | null> {
-    const hash = sha256(token);
-    const hit = this.tokenCache.get(hash);
-    let userId: number;
-    if (hit && Date.now() - hit.at < API_TOKENS.cacheMs) userId = hit.userId;
-    else {
-      const t = await this.db.kysely.selectFrom('api_tokens').select(['id', 'user_id', 'expires_at', 'revoked_at']).where('token_hash', '=', hash).executeTakeFirst();
-      if (!t || t.revoked_at || (t.expires_at && t.expires_at < nowIso())) return null;
-      userId = Number(t.user_id);
-      this.tokenCache.set(hash, { userId, tokenId: Number(t.id), at: Date.now() });
-      void this.db.kysely.updateTable('api_tokens').set({ last_used_at: nowIso() }).where('id', '=', Number(t.id)).execute().catch(() => undefined);
+    const now = nowIso();
+    const row = await this.db.kysely.selectFrom('api_tokens')
+      .innerJoin('users', 'users.id', 'api_tokens.user_id')
+      .selectAll('users').select('api_tokens.id as used_token')
+      .where('api_tokens.token_hash', '=', sha256(token))
+      .where('api_tokens.revoked_at', 'is', null)
+      .where((where) => where.or([where('api_tokens.expires_at', 'is', null), where('api_tokens.expires_at', '>', now)]))
+      .executeTakeFirst();
+    if (!row) return null;
+    const user = normalize(row as unknown as Record<string, unknown>);
+    if (user.status !== 'active' || user.role !== 'user' || !user.api_access) return null;
+    const tokenId = Number(row.used_token);
+    const stamp = Date.now();
+    if (stamp - (this.tokensSeen.get(tokenId) ?? 0) >= SEEN_EVERY_MS) {
+      this.tokensSeen.set(tokenId, stamp);
+      void this.db.kysely.updateTable('api_tokens').set({ last_used_at: now }).where('id', '=', tokenId).execute().catch(() => undefined);
     }
-    const u = await this.byId(userId);
-    if (!u || u.status !== 'active' || u.role !== 'user' || !u.api_access) return null;
-    this.touch(u.id);
-    return u;
+    this.touch(user.id);
+    return user;
   }
 
   private touch(id: number): void {
@@ -315,17 +327,20 @@ export class Accounts {
     if (Number(pending?.n ?? 0) >= REGISTRATION.pendingMax) throw new AppError(503, 'registration-full', 'There are too many requests waiting: try again later');
     this.registrations.hit(ip);
     const hash = await hashPassword(password);
+    const uid = newUid();
+    const avatar = 'avatar' in body ? await this.avatars.prepare(uid, body['avatar']) : null;
     await this.db.kysely.transaction().execute(async (trx) => {
       await this.ensureFree(trx, username, profile.email, null);
+      if (avatar) await this.avatars.activate(trx, uid, avatar);
       const now = nowIso();
       await trx
         .insertInto('users')
-        .values({ uid: newUid(), username, username_key: usernameKey(username), password_hash: hash, role: 'user', status: 'pending', ...profileColumns(profile), admin_notes: notes || null, locale, prefs: JSON.stringify(FIRST_STEPS), api_access: false, created_at: now, updated_at: now })
+        .values({ uid, username, username_key: usernameKey(username), password_hash: hash, role: 'user', status: 'pending', ...profileColumns(profile), avatar_key: avatar, admin_notes: notes || null, locale, prefs: JSON.stringify(FIRST_STEPS), api_access: false, created_at: now, updated_at: now })
         .execute();
+      await this.mail?.requestReceived(trx, uid, { username, firstNames: profile.firstNames || null, lastNames: profile.lastNames || null, email: profile.email || null, locale });
     });
+    this.mail?.startDelivery();
     await this.audit.log({ id: null, username }, 'register', profile.email, ip);
-    // «We received your request», and the request to the administrator (in the background)
-    this.mail?.requestReceived({ username, firstNames: profile.firstNames || null, lastNames: profile.lastNames || null, email: profile.email || null, locale });
   }
 
   private async ensureFree(q: Q, username: string | null, email: string | null, exceptId: number | null): Promise<void> {
@@ -350,11 +365,14 @@ export class Accounts {
       throw badRequest('password-wrong', 'The current password is not right');
     }
     if (typeof next !== 'string' || passwordProblems(next).length) throw unprocessable('password-policy', 'The password does not follow the rules', { params: { rules: typeof next === 'string' ? passwordProblems(next).join(',') : 'minLength' } });
-    await this.db.kysely
-      .updateTable('users')
-      .set({ password_hash: await hashPassword(next), token_version: u.token_version + 1, updated_at: nowIso() })
-      .where('id', '=', u.id)
-      .execute();
+    const password = await hashPassword(next);
+    await this.db.kysely.transaction().execute(async (trx) => {
+      const now = nowIso();
+      const changed = await trx.updateTable('users').set({ password_hash: password, token_version: u.token_version + 1, updated_at: now })
+        .where('id', '=', u.id).where('status', '=', 'active').where('token_version', '=', u.token_version).returning('id').executeTakeFirst();
+      if (!changed) throw unauthorized();
+      await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', u.id).where('used_at', 'is', null).execute();
+    });
     this.forget(u.id);
     await this.audit.log(u, 'password', '', ip);
     return (await this.byId(u.id, true)) as UserRow;
@@ -388,15 +406,31 @@ export class Accounts {
   }
 
   async setProfile(u: UserRow, body: Record<string, unknown>, ip: string): Promise<UserRow> {
-    if (u.role === 'admin') throw forbidden();
-    const profile = readProfile(body);
-    await this.db.kysely.transaction().execute(async (trx) => {
-      await this.ensureFree(trx, null, profile.email, u.id);
-      await trx.updateTable('users').set({ ...profileColumns(profile), updated_at: nowIso() }).where('id', '=', u.id).execute();
-    });
+    const profile = readProfile(body, { partial: u.role === 'admin' });
+    const changeAvatar = 'avatar' in body;
+    if (changeAvatar) this.avatarWrites.take(String(u.id));
+    const avatar = changeAvatar && body['avatar'] !== null ? await this.avatars.prepare(u.uid, body['avatar']) : null;
+    const save = async (trx: Transaction<Database>) => {
+      const current = await trx.selectFrom('users').select(['avatar_key', 'email_key', 'status', 'token_version']).where('id', '=', u.id).forUpdate().executeTakeFirst();
+      if (!current || current.status !== 'active' || Number(current.token_version) !== u.token_version) throw unauthorized();
+      if (changeAvatar && body['avatarVersion'] !== avatarVersion(current.avatar_key)) throw conflict('state-conflict', 'The profile photo changed. Reload the profile and choose it again.');
+      await this.ensureFree(trx, null, profile.email || null, u.id);
+      if (avatar) await this.avatars.activate(trx, u.uid, avatar);
+      const columns = profileColumns(profile);
+      const now = nowIso();
+      const row = await trx.updateTable('users').set({ ...columns, ...(changeAvatar ? { avatar_key: avatar } : {}), updated_at: now })
+        .where('id', '=', u.id).returningAll().executeTakeFirstOrThrow();
+      if (changeAvatar) await this.avatars.retire(trx, current.avatar_key);
+      if (columns.email_key !== current.email_key)
+        await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', u.id).where('used_at', 'is', null).execute();
+      const result = normalize(row);
+      if (u.role === 'user') await appendChange(trx, u.id, { kind: 'account', user: toSessionUser(result) });
+      return result;
+    };
+    const updated = u.role === 'user' ? await withAccount(this.db, u.id, null, save) : await this.db.kysely.transaction().execute(save);
     this.forget(u.id);
     await this.audit.log(u, 'profile', '', ip);
-    return (await this.byId(u.id, true)) as UserRow;
+    return updated;
   }
 
   /* ───────── access tokens for apps ───────── */
@@ -418,14 +452,9 @@ export class Accounts {
       .insertInto('api_tokens')
       .values({ user_id: u.id, name: label, prefix, token_hash: sha256(token), created_at: now, last_used_at: null, expires_at: expires, revoked_at: null })
       .returning('id')
-      .executeTakeFirst()
-      .catch(async () => {
-        // MySQL has no RETURNING
-        const back = await this.db.kysely.selectFrom('api_tokens').select('id').where('token_hash', '=', sha256(token)).executeTakeFirst();
-        return back;
-      });
+      .executeTakeFirstOrThrow();
     await this.audit.log(u, 'token-created', label, ip);
-    return { token, info: { id: Number(r?.id ?? 0), name: label, prefix, createdAt: now, lastUsedAt: null, expiresAt: expires } };
+    return { token, info: { id: Number(r.id), name: label, prefix, createdAt: now, lastUsedAt: null, expiresAt: expires } };
   }
 
   /** Signs in from an app: a new access token for this device (the password is checked as at sign-in) */
@@ -446,38 +475,61 @@ export class Accounts {
     await this.audit.log(u, 'token-revoked', String(id), ip);
   }
 
-  /* ───────── password reset (prepared: off until a mail transport exists) ───────── */
+  /* ───────── password reset ───────── */
 
-  /** Creates a reset token for an account (by e-mail). The token would travel by e-mail */
-  async requestReset(email: string): Promise<string | null> {
-    if (!this.cfg.passwordReset) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
-    const key = emailKey(email);
-    if (this.resets.blocked(key)) return null;
-    this.resets.hit(key);
-    const u = await this.db.kysely.selectFrom('users').select('id').where('email_key', '=', key).where('status', '=', 'active').executeTakeFirst();
-    if (!u) return null;
-    const token = randomToken(PASSWORD_RESET.bytes);
-    const now = Date.now();
-    await this.db.kysely
-      .insertInto('password_resets')
-      .values({ user_id: Number(u.id), token_hash: sha256(token), created_at: new Date(now).toISOString(), expires_at: new Date(now + PASSWORD_RESET.ttlMinutes * 60_000).toISOString(), used_at: null })
-      .execute();
-    this.log.info(`Password reset requested for account #${u.id} (no mail transport configured)`);
-    return token;
+  async canResetPassword(): Promise<boolean> {
+    return this.cfg.passwordReset && (await this.mail?.resetEnabled()) === true;
   }
 
-  async confirmReset(token: string, next: string): Promise<void> {
-    if (!this.cfg.passwordReset) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
-    if (passwordProblems(next).length) throw unprocessable('password-policy', 'The password does not follow the rules', { params: { rules: passwordProblems(next).join(',') } });
-    const row = await this.db.kysely.selectFrom('password_resets').selectAll().where('token_hash', '=', sha256(token)).executeTakeFirst();
-    if (!row || row.used_at || row.expires_at < nowIso()) throw badRequest('upload-token', 'The link is not valid any more');
-    const u = await this.byId(Number(row.user_id), true);
-    if (!u) throw notFound('user-not-found', 'The account does not exist');
-    await this.db.kysely.transaction().execute(async (trx) => {
-      await trx.updateTable('password_resets').set({ used_at: nowIso() }).where('id', '=', Number(row.id)).execute();
-      await trx.updateTable('users').set({ password_hash: await hashPassword(next), token_version: u.token_version + 1, updated_at: nowIso() }).where('id', '=', u.id).execute();
+  async requestReset(email: string, ip: string): Promise<void> {
+    if (!await this.canResetPassword()) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+    const key = emailKey(email);
+    if (!this.resetIps.hit(ip) || !this.resets.hit(key)) return;
+    void this.createReset(key).catch(() => this.log.warn('Could not prepare a password reset'));
+  }
+
+  private async createReset(key: string): Promise<void> {
+    const token = randomToken(PASSWORD_RESET.bytes);
+    const now = Date.now();
+    const row = await this.db.kysely.transaction().execute(async (trx) => {
+      const user = await trx.selectFrom('users').select(['id', 'username', 'first_names', 'email', 'locale'])
+        .where('email_key', '=', key).where('role', '=', 'user').where('status', '=', 'active').forUpdate().executeTakeFirst();
+      if (!user) return null;
+      const recent = await trx.selectFrom('password_resets').select((eb) => eb.fn.countAll<number>().as('count')).where('user_id', '=', Number(user.id))
+        .where('created_at', '>', new Date(now - PASSWORD_RESET.ttlMinutes * 60_000).toISOString()).executeTakeFirst();
+      if (Number(recent?.count ?? 0) >= PASSWORD_RESET.maxPerHour) return null;
+      await trx.insertInto('password_resets')
+        .values({ user_id: Number(user.id), token_hash: sha256(token), created_at: new Date(now).toISOString(), expires_at: new Date(now + PASSWORD_RESET.ttlMinutes * 60_000).toISOString(), used_at: null })
+        .execute();
+      return user;
     });
-    this.forget(u.id);
+    if (!row) return;
+    this.mail?.sendReset({ username: row.username, firstNames: row.first_names, email: row.email, locale: isLocale(row.locale) ? row.locale : null }, token, PASSWORD_RESET.ttlMinutes);
+  }
+
+  async confirmReset(token: string, next: string, ip: string): Promise<void> {
+    if (!await this.canResetPassword()) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+    this.resetConfirmations.take(ip);
+    const invalid = () => badRequest('upload-token', 'The link is not valid any more');
+    if (token.length < 24 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) throw invalid();
+    const problems = passwordProblems(next);
+    if (problems.length) throw unprocessable('password-policy', 'The password does not follow the rules', { params: { rules: problems.join(',') } });
+    const digest = sha256(token);
+    const hint = await this.db.kysely.selectFrom('password_resets').select('user_id').where('token_hash', '=', digest)
+      .where('used_at', 'is', null).where('expires_at', '>', nowIso()).executeTakeFirst();
+    if (!hint) throw invalid();
+    const password = await hashPassword(next);
+    const userId = Number(hint.user_id);
+    await this.db.kysely.transaction().execute(async (trx) => {
+      const user = await trx.selectFrom('users').select(['id', 'token_version']).where('id', '=', userId).where('role', '=', 'user').where('status', '=', 'active').forUpdate().executeTakeFirst();
+      const now = nowIso();
+      const reset = await trx.selectFrom('password_resets').select('id').where('user_id', '=', userId).where('token_hash', '=', digest).where('used_at', 'is', null).where('expires_at', '>', now).executeTakeFirst();
+      if (!user || !reset) throw invalid();
+      await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', userId).where('used_at', 'is', null).execute();
+      await trx.updateTable('users').set({ password_hash: password, token_version: Number(user.token_version) + 1, updated_at: now }).where('id', '=', userId).execute();
+      await trx.updateTable('api_tokens').set({ revoked_at: now }).where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
+    });
+    this.forget(userId);
   }
 
   /* ───────── administration ───────── */
@@ -542,11 +594,13 @@ export class Accounts {
         .values({ uid: newUid(), username, username_key: usernameKey(username), password_hash: hash, role: 'user', status: 'active', ...profileColumns(profile), admin_notes: typeof body['notes'] === 'string' ? cleanNotes(body['notes']) || null : null, locale: null, prefs: JSON.stringify(FIRST_STEPS), api_access: body['apiAccess'] === true, created_at: now, updated_at: now, approved_at: now })
         .execute();
       const u = await this.byUsername(username, trx);
-      if (u) await this.createPlan(trx, u.id, username);
+      if (u) {
+        await this.createPlan(trx, u.id, username);
+        await this.mail?.created(trx, u.uid, { username, firstNames: profile.firstNames || null, email: profile.email || null, locale: null }, isLocale(body['mailLocale']) ? body['mailLocale'] : null);
+      }
     });
+    this.mail?.startDelivery();
     await this.audit.log(admin, 'admin-create', username, ip);
-    // «An account was made for you» — in the administrator's language (the person has not chosen one yet)
-    this.mail?.created({ username, firstNames: profile.firstNames || null, email: profile.email || null, locale: null }, isLocale(body['mailLocale']) ? body['mailLocale'] : null);
     return this.adminOne(username);
   }
 
@@ -578,7 +632,11 @@ export class Accounts {
     if (!Object.keys(set).length) return this.adminOne(u.username);
     await this.db.kysely.transaction().execute(async (trx) => {
       await this.ensureFree(trx, null, profile?.email ?? null, u.id);
-      await trx.updateTable('users').set({ ...set, updated_at: nowIso() }).where('id', '=', u.id).execute();
+      const now = nowIso();
+      const before = await trx.selectFrom('users').select('email_key').where('id', '=', u.id).forUpdate().executeTakeFirst();
+      await trx.updateTable('users').set({ ...set, updated_at: now }).where('id', '=', u.id).execute();
+      if ('email_key' in set && set.email_key !== before?.email_key)
+        await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', u.id).where('used_at', 'is', null).execute();
     });
     this.forget(u.id);
     await this.audit.log(admin, 'admin-update', u.username, ip);
@@ -588,33 +646,47 @@ export class Accounts {
   async adminPassword(admin: UserRow, id: number, password: unknown, ip: string): Promise<void> {
     const u = await this.target(id);
     if (typeof password !== 'string' || !adminPasswordOk(password)) throw unprocessable('password-policy', 'The password is not valid', { params: { rules: 'minLength' } });
-    await this.db.kysely.updateTable('users').set({ password_hash: await hashPassword(password), token_version: u.token_version + 1, updated_at: nowIso() }).where('id', '=', u.id).execute();
+    const hash = await hashPassword(password);
+    await this.db.kysely.transaction().execute(async (trx) => {
+      const now = nowIso();
+      await trx.updateTable('users').set((eb) => ({ password_hash: hash, token_version: eb('token_version', '+', 1), updated_at: now })).where('id', '=', u.id).execute();
+      await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', u.id).where('used_at', 'is', null).execute();
+    });
     this.forget(u.id);
     await this.audit.log(admin, 'admin-password', u.username, ip);
   }
 
   async adminApprove(admin: UserRow, id: number, ip: string): Promise<AdminUser> {
     const u = await this.target(id);
-    if (u.status !== 'pending') return this.adminOne(u.username);
-    await this.db.kysely.transaction().execute(async (trx) => {
-      await trx.updateTable('users').set({ status: 'active', approved_at: nowIso(), updated_at: nowIso() }).where('id', '=', u.id).execute();
+    const approved = await this.db.kysely.transaction().execute(async (trx) => {
+      const row = await trx.updateTable('users').set({ status: 'active', approved_at: nowIso(), updated_at: nowIso() }).where('id', '=', u.id).where('status', '=', 'pending')
+        .returning(['uid', 'username', 'first_names', 'email', 'locale']).executeTakeFirst();
+      if (!row) return false;
       const has = await trx.selectFrom('plans').select('user_id').where('user_id', '=', u.id).executeTakeFirst();
-      if (!has) await this.createPlan(trx, u.id, u.username);
+      if (!has) await this.createPlan(trx, u.id, row.username);
+      await this.mail?.approved(trx, row.uid, { username: row.username, firstNames: row.first_names, email: row.email, locale: isLocale(row.locale) ? row.locale : null });
+      return true;
     });
+    if (!approved) return this.adminOne(u.username);
     this.forget(u.id);
+    this.mail?.startDelivery();
     await this.audit.log(admin, 'admin-approve', u.username, ip);
-    this.mail?.approved({ username: u.username, firstNames: u.first_names, email: u.email, locale: isLocale(u.locale) ? u.locale : null });
     return this.adminOne(u.username);
   }
 
   async adminFreeze(admin: UserRow, id: number, frozen: boolean, ip: string): Promise<AdminUser> {
     const u = await this.target(id);
     if (u.status === 'pending') throw conflict('forbidden', 'Approve or reject the request first');
-    await this.db.kysely
-      .updateTable('users')
-      .set(frozen ? { status: 'frozen', frozen_at: nowIso(), token_version: u.token_version + 1, updated_at: nowIso() } : { status: 'active', frozen_at: null, updated_at: nowIso() })
-      .where('id', '=', u.id)
-      .execute();
+    await this.db.kysely.transaction().execute(async (trx) => {
+      const now = nowIso();
+      const result = await trx.updateTable('users')
+        .set((eb) => frozen
+          ? { status: 'frozen', frozen_at: now, token_version: eb('token_version', '+', 1), updated_at: now }
+          : { status: 'active', frozen_at: null, updated_at: now })
+        .where('id', '=', u.id).where('status', 'in', ['active', 'frozen']).returning('id').executeTakeFirst();
+      if (!result) throw conflict('forbidden', 'The account changed');
+      if (frozen) await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', u.id).where('used_at', 'is', null).execute();
+    });
     this.forget(u.id);
     await this.audit.log(admin, frozen ? 'admin-freeze' : 'admin-unfreeze', u.username, ip);
     return this.adminOne(u.username);
@@ -625,7 +697,8 @@ export class Accounts {
     const u = await this.target(id);
     await this.db.kysely.transaction().execute(async (trx) => {
       await deleteData(trx, u.id);
-      await trx.deleteFrom('users').where('id', '=', u.id).execute();
+      const removed = await trx.deleteFrom('users').where('id', '=', u.id).returning('avatar_key').executeTakeFirst();
+      if (removed) await this.avatars.retire(trx, removed.avatar_key);
     });
     this.forget(u.id);
     await this.audit.log(admin, u.status === 'pending' ? 'admin-reject' : 'admin-delete', u.username, ip);

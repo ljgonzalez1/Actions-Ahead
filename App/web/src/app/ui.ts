@@ -2,6 +2,8 @@ import { UI_TIMING } from '@plan/config';
 import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
 import { ApiError } from './api.ts';
+import { DEFAULT_DIAGRAM_PREFERENCES, unfoldAncestors, type DiagramPreferences } from './diagramPreferences.ts';
+import { locateNode } from './nodeIndex.ts';
 import { saveDevice } from './prefs.ts';
 import { getState, update } from './store.ts';
 import type { Dialog, EditorTarget, ErrorInfo, Section, Snack, View } from './types.ts';
@@ -66,10 +68,45 @@ export function confirmAction(opts: Omit<Extract<Dialog, { kind: 'confirm' }>, '
   openDialog({ kind: 'confirm', ...opts });
 }
 
+export function setKanban(kanban: boolean): void {
+  const device = { ...getState().device, view: 'board' as const, kanban };
+  update({ device });
+  saveDevice(device, getState().session?.uid, getState().meta?.planUid);
+}
+
 export function setView(view: View): void {
   const device = { ...getState().device, view };
   update({ device });
-  saveDevice(device);
+  saveDevice(device, getState().session?.uid, getState().meta?.planUid);
+}
+
+export function setAdvancedEditor(advancedEditor: boolean): void {
+  const state = getState();
+  const device = { ...state.device, advancedEditor };
+  update({ device });
+  saveDevice(device, state.session?.uid, state.meta?.planUid);
+}
+
+export function changeDiagramPreferences(change: (current: DiagramPreferences) => DiagramPreferences): void {
+  const state = getState();
+  const current = state.device.diagram ?? DEFAULT_DIAGRAM_PREFERENCES;
+  const diagram = change(current);
+  if (diagram === current) return;
+  const device = { ...state.device, diagram };
+  update({ device });
+  if (!state.share) saveDevice(device, state.session?.uid, state.meta?.planUid);
+}
+
+export function toggleDiagramGroup(uid: string): void {
+  const plan = getState().data?.plan;
+  const id = plan?.uidToId[uid];
+  if (!id || !plan?.groups?.children[id]?.length) return;
+  changeDiagramPreferences((current) => ({
+    ...current,
+    foldedGroups: current.foldedGroups.includes(uid)
+      ? current.foldedGroups.filter((group) => group !== uid)
+      : [...current.foldedGroups, uid],
+  }));
 }
 
 /** Opens a section of the side bar (or closes it when it is the open one) */
@@ -81,10 +118,17 @@ export function toggleSection(section: Section): void {
 
 export const closeSection = (): void => update({ section: null });
 
+export function setTab(tab: string | null): void {
+  const s = getState();
+  const device = { ...s.device, tab };
+  update({ device, prefs: { ...s.prefs, tab } });
+  if (!s.share) saveDevice(device, s.session?.uid, s.meta?.planUid);
+}
+
 export function setSidebar(open: boolean): void {
   const device = { ...getState().device, sidebarOpen: open };
   update({ device });
-  saveDevice(device);
+  saveDevice(device, getState().session?.uid, getState().meta?.planUid);
 }
 
 let focusSeq = 0;
@@ -97,10 +141,30 @@ export let sheetOpenedAt = 0;
  * Selects a step (and opens its sheet). `from`: the list it was chosen in; the sheet then offers
  * to go back there, where the list is as it was (APP_VOLVER, APP_SCROLL).
  */
-export function openNode(id: string, opts: { sheet?: boolean; zoom?: boolean; from?: Section } = {}): void {
+export function openNode(id: string, opts: { sheet?: boolean; zoom?: boolean; from?: Section; reveal?: boolean } = {}): void {
+  const plan = getState().data?.plan;
+  if (plan) changeDiagramPreferences((current) => {
+    const foldedGroups = unfoldAncestors(plan, id, current.foldedGroups);
+    return foldedGroups === current.foldedGroups ? current : { ...current, foldedGroups };
+  });
   const sheet = opts.sheet ?? true;
   if (sheet) sheetOpenedAt = performance.now();
-  update({ selected: id, sheetOpen: sheet, sheetFrom: sheet ? (opts.from ?? null) : null, focus: { id, zoom: opts.zoom ?? false, seq: ++focusSeq }, section: sheet ? null : getState().section });
+  update({ selected: id, sheetOpen: sheet, sheetFrom: sheet ? (opts.from ?? null) : null, focus: { id, zoom: opts.zoom ?? false, seq: ++focusSeq, reveal: opts.reveal }, section: sheet ? null : getState().section });
+}
+
+export function openNodeByUid(uid: string, { sheet = true, from }: { sheet?: boolean; from?: Section } = {}): boolean {
+  const state = getState();
+  const plan = state.data?.plan;
+  const target = plan && !state.share ? locateNode(plan, uid, state.prefs.tab, state) : null;
+  if (!plan || !target) {
+    showSnack(t().errors['step-not-found']({}), undefined, 'error');
+    return false;
+  }
+  if (target.tab !== state.prefs.tab) setTab(target.tab);
+  if (state.device.view !== 'diagram') setView('diagram');
+  if (!sheet) closeSection();
+  openNode(target.id, { sheet, zoom: true, from, reveal: true });
+  return true;
 }
 
 /** Back from the sheet to the list it was opened from (the step stays selected) */
@@ -115,12 +179,18 @@ export const rememberScroll = (key: string, top: number): void => void panelScro
 export const scrollOf = (key: string): number => panelScroll.get(key) ?? 0;
 
 export function showOnDiagram(id: string): void {
+  const s = getState();
+  const node = s.data?.plan.nodes[id];
+  if (!s.share && node && node.kind !== 'start') {
+    openNodeByUid(node.uid, { sheet: false });
+    return;
+  }
   setView('diagram');
   update({ selected: id, sheetOpen: false, focus: { id, zoom: true, seq: ++focusSeq }, section: null });
 }
 
 export const closeSheet = (): void => update({ sheetOpen: false, sheetFrom: null });
-export const clearSelection = (): void => update({ sheetOpen: false, sheetFrom: null, selected: null });
+export const clearSelection = (): void => update({ sheetOpen: false, sheetFrom: null, selected: null, multiSelection: [] });
 export const requestFit = (): void => update((s) => ({ fitSeq: s.fitSeq + 1 }));
 
 export function openEditor(target: EditorTarget): void {

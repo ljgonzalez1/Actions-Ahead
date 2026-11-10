@@ -1,7 +1,7 @@
 {
   "name": "action-plan",
   "private": true,
-  "version": "7.0.0",
+  "version": "8.0.0",
   "type": "module",
   "workspaces": [
     "shared/config",
@@ -15,10 +15,14 @@
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w api",
     "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p api --noEmit && tsc -p web --noEmit",
-    "test": "npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
-    "coverage": "npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w api && npm run coverage -w web",
+    "test": "node --test qa/edge-timeouts.test.mjs && npm test -w shared/config && npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
+    "coverage": "npm run coverage -w shared/config && npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w api && npm run coverage -w web",
     "schema": "npm run schema -w shared/core",
-    "docs": "npm run docs -w api"
+    "docs": "npm run docs -w api",
+    "test:docker": "npm run coverage && sh qa/run-docker.sh",
+    "test:docs-links": "node qa/docs-links.mjs",
+    "check:docs": "npm run test:docs-links && node qa/env-example.mjs",
+    "test:backup": "npm test -w api -- backup-schema.test.ts"
   },
   "engines": {
     "node": ">=22"
@@ -27,5 +31,8 @@
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "5.1.0",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "esbuild": false
   }
 }
