@@ -1,7 +1,5 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
-import { decisionMessages } from '../src/decisions.ts';
-import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
@@ -113,11 +111,7 @@ export default function messages(f: Fmt): Messages {
     tabs: 'टैब को स्पेस से बदला गया',
   };
 
-  const decision = decisionMessages(f.locale);
-  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
-    ...decision.issues,
-    ...group.issues,
     'yaml-syntax': (p) => `YAML त्रुटि: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}।`,
     'yaml-alias': (p) => `उपनाम ${q(p['name'])} हल नहीं हो सकता (या बहुत ज़्यादा उपनाम हैं)।`,
     'documents-merged': (p) => `फ़ाइल में ${f.number(Number(p['count']))} YAML दस्तावेज़ (---) थे: सिर्फ़ पहला पढ़ा जाता है।`,
@@ -226,7 +220,6 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
-    ...decision.intents,
     'step-unknown': () => 'यह चरण अब मौजूद नहीं है।',
     'value-saved': (p) => `तारीख सहेजी गई: ${s(p['title'])}`,
     'failure-accepted': (p) => `स्वीकार किया गया: ${q(p['title'])} विफल हुआ`,
@@ -271,8 +264,6 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'ऊँची', normal: 'सामान्य', secondary: 'गौण', optional: 'वैकल्पिक' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
-    ...decision.changes,
-    ...group.changes,
     'plan-new': (p) => `नई योजना ${q(p['title'])}: ${lines(Number(p['lines']))} और ${steps(Number(p['steps']))}`,
     'plan-different': () => 'यह दूसरी योजना है (अलग uid): सिर्फ़ वही चरण अपनी प्रगति रखते हैं जिनका uid वही रहता है',
     'plan-renamed': (p) => `योजना का नाम अब ${q(p['to'])} है (पहले ${q(p['from'])})`,
@@ -380,6 +371,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-invalid': (p) => `सूची मान्य नहीं है${p['field'] ? ` (${s(p['field'])})` : ''}: हर आइटम में टेक्स्ट होना चाहिए, और आइटम ज़्यादा से ज़्यादा ${f.number(Number(p['depth'] || 4))} स्तर तक जा सकते हैं।`,
     'op-applied': () => 'बदलाव हो गया, लेकिन उसकी पुष्टि रास्ते में खो गई: योजना को अपडेट कर दिया गया है।',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'यह फ़ाइल आपकी योजना से अलग योजना है। इसे लोड करने के लिए «AI या YAML से पूरी योजना बदलें» इस्तेमाल करें।' : 'यह फ़ाइल किसी योजना की केवल कुछ लाइनें बदलती है। इसे इस्तेमाल करने के लिए «AI या YAML से मौजूदा योजना में बदलाव करें» चुनें।'),
+    'draft-changed': () => 'दूसरे डिवाइस पर प्रारूप बदला गया है। सहेजने से पहले दोनों प्रतियों की समीक्षा करें।',
     'note-changed': () => 'इस बीच यह नोट किसी दूसरे डिवाइस से सहेजा गया।',
   };
 
@@ -460,6 +452,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'प्रवेश करें',
       signingIn: 'साइन इन हो रहा है…',
       remember: 'इस डिवाइस पर आपका सत्र खुला रहता है।',
+      reset: { title: 'पासवर्ड रीसेट करें', updated: 'पासवर्ड अपडेट हो गया है।', requested: 'अगर खाता मौजूद है, तो आपको एक ईमेल मिलेगा।', email: 'ईमेल पता' },
       slides: [
         { title: 'हर लाइन, एक लक्ष्य', text: 'जो करना है उसे काम की लाइनों में बाँटें, जो साथ-साथ आगे बढ़ती हैं।' },
         { title: 'निर्णय और दूसरे रास्ते', text: 'किसी जवाब पर निर्भर रास्तों की योजना बनाएं और वही रखें जिसे आप चुनते हैं।' },
@@ -586,6 +579,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'जल्द',
       risk: 'जोखिम में',
       impossible: 'योजना के अनुसार असंभव',
+      events: { failed: 'असफल', cancelled: 'रद्द किए गए', outside: 'मार्ग से बाहर', conflict: 'समय का टकराव', doing: 'प्रगति में', done: 'पूरे हुए', todo: 'करने बाकी', waiting: 'प्रतीक्षा में' },
     },
     lineStatus: {
       active: 'चालू',
@@ -1263,6 +1257,15 @@ export default function messages(f: Fmt): Messages {
       noscript: 'इस ऐप को JavaScript चाहिए।',
     },
     docs: {
+      draftSaved: 'प्रारूप सहेजा गया',
+      draftLocal: 'प्रारूप इस डिवाइस पर सुरक्षित है; संभव होने पर समन्वय किया जाएगा',
+      draftConflict: 'दूसरे डिवाइस ने इस अनुरोध को बदल दिया है। चुनें कि कौन-सी प्रति रखनी है।',
+      draftServer: 'सर्वर की प्रति उपयोग करें',
+      draftKeep: 'मेरी प्रति रखें',
+      draftConfirm: 'क्या सर्वर पर मौजूद नए प्रारूप को इस डिवाइस की प्रति से बदलना है?',
+      draftLocalError: 'इस डिवाइस पर अनुरोध सहेजा नहीं जा सका। विंडो बंद करने से पहले पाठ कॉपी कर लें।',
+      draftLoading: 'सहेजे गए अनुरोध को वापस लाया जा रहा है…',
+      draftSyncing: 'प्रारूप सहेजा जा रहा है…',
       title: 'असिस्टेंट के लिए दस्तावेज़',
       hint: 'एक Word दस्तावेज़, जिसमें आपका अनुरोध और फ़ाइल के नियम हैं — ChatGPT, Claude, Gemini या किसी दूसरे असिस्टेंट के लिए।',
       mode: 'आप क्या चाहते हैं?',
@@ -1551,6 +1554,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'प्राथमिकता',
       hint: 'ज़्यादा प्राथमिकता वाली लाइनें बोर्ड और सूचियों में पहले आती हैं; वैकल्पिक लाइनें इंतज़ार कर सकती हैं।',
+      choices: { very_high: 'बहुत उच्च', low: 'कम', inherit: 'विरासत में लें' },
       names: {
         high: 'ऊँची',
         normal: 'सामान्य',
@@ -1795,6 +1799,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'सर्वर से कनेक्शन टूट गया',
       recovered: 'सर्वर से कनेक्शन वापस आ गया',
+      pendingChanges: 'लंबित बदलाव',
+      reviewChanges: 'समीक्षा के लिए बदलाव',
       madeAfterAll: (p: { n: number }) => `समय पर पुष्टि न हो सके ${f.number(p.n)} बदलाव आखिरकार हो गए: योजना को अपडेट कर दिया गया है।`,
     },
     routes: {

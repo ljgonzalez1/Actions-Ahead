@@ -1,10 +1,11 @@
 import { FORMAT_VERSION } from '@plan/config';
-import { DEVICE_ID, type EditRequest, type Head, type IntentRequest, type OfflineAnchor, type PlanResponse, type SessionUser, type VersionedRecord } from '@plan/core';
+import { DEVICE_ID, type Head, type IntentRequest, type OfflineAnchor, type PlanResponse, type SessionUser, type VersionedRecord } from '@plan/core';
 import type { DeviceState, Prefs } from './types.ts';
 
 const DATABASE = 'action-plan-private-v8';
 const STORE = 'snapshots';
 const QUEUE = 'queue';
+const DRAFTS = 'assistant-drafts';
 const DEVICE = 'ap:device-id-v8';
 let temporaryDevice: string | undefined;
 const ACCOUNT = 'ap:authorized-offline-account';
@@ -18,23 +19,17 @@ export interface OfflineSnapshot {
   savedAt: number;
 }
 
-export type OfflineCacheProblem = 'missing' | 'unreadable' | 'storage';
-type SnapshotRead = { snapshot: OfflineSnapshot } | { problem: OfflineCacheProblem };
-
 let opening: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 2);
+    const request = indexedDB.open(DATABASE, 3);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       if (!request.result.objectStoreNames.contains(QUEUE)) request.result.createObjectStore(QUEUE);
+      if (!request.result.objectStoreNames.contains(DRAFTS)) request.result.createObjectStore(DRAFTS);
     };
-    request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => { db.close(); opening = undefined; };
-      resolve(db);
-    };
+    request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   }).catch((error: unknown) => {
     opening = undefined;
@@ -68,9 +63,9 @@ export function onOfflineAccountChanged(callback: () => void): void {
   });
 }
 
-export async function readOfflineSnapshot(): Promise<SnapshotRead> {
+export async function readOfflineSnapshot(): Promise<OfflineSnapshot | null> {
   const uid = offlineAccount();
-  if (!uid || uid === LOGGED_OUT) return { problem: 'missing' };
+  if (!uid || uid === LOGGED_OUT) return null;
   try {
     const db = await openDatabase();
     const value = await new Promise<OfflineSnapshot | undefined>((resolve, reject) => {
@@ -78,55 +73,70 @@ export async function readOfflineSnapshot(): Promise<SnapshotRead> {
       request.onsuccess = () => resolve(request.result as OfflineSnapshot | undefined);
       request.onerror = () => reject(request.error);
     });
-    if (!value || uid !== offlineAccount()) return { problem: 'missing' };
-    if (value.user?.uid !== uid || value.user.role !== 'user' || value.plan?.document?.format !== FORMAT_VERSION ||
-        !Array.isArray(value.plan.tabs) || !value.prefs || !Number.isFinite(value.savedAt)) return { problem: 'unreadable' };
-    return { snapshot: value };
+    if (uid !== offlineAccount() || value?.user?.uid !== uid || value.user.role !== 'user' || value.plan?.document?.format !== FORMAT_VERSION) return null;
+    return value;
   } catch {
-    return { problem: 'storage' };
+    return null;
   }
 }
 
-export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<boolean> {
+export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void> {
   const uid = value.user.uid;
-  if (uid !== offlineAccount()) return false;
+  if (uid !== offlineAccount()) return;
   const db = await openDatabase();
-  if (uid !== offlineAccount()) return false;
-  return new Promise<boolean>((resolve, reject) => {
+  if (uid !== offlineAccount()) return;
+  await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(STORE, 'readwrite');
     const records = transaction.objectStore(STORE);
     const request = records.get(uid);
-    let written = false;
     request.onsuccess = () => {
-      if (uid !== offlineAccount()) return;
       const current = request.result as OfflineSnapshot | undefined;
-      if (isNewSnapshot(value, current)) {
-        records.put(value, uid);
-        written = true;
-      }
+      if (!current || value.plan.seq >= current.plan.seq || value.plan.document.plan.uid !== current.plan.document.plan.uid) records.put(value, uid);
     };
-    transaction.oncomplete = () => resolve(written && uid === offlineAccount());
+    transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error);
   });
 }
 
-async function deletePrivateRecord(store: typeof STORE | typeof QUEUE, uid: string): Promise<void> {
+/** Expired authentication must not delete unsent work. Only explicit sign-out clears the queue. */
+async function clearOfflineData(includePending: boolean, queueAccount?: string): Promise<void> {
   try {
     const db = await openDatabase();
-    const transaction = db.transaction(store, 'readwrite');
-    transaction.objectStore(store).delete(uid);
+    const transaction = db.transaction(includePending ? [STORE, QUEUE, DRAFTS] : [STORE], 'readwrite');
+    transaction.objectStore(STORE).clear();
+    if (includePending) {
+      const pending = transaction.objectStore(QUEUE);
+      if (queueAccount) pending.delete(queueAccount);
+      else pending.clear();
+      const drafts = transaction.objectStore(DRAFTS);
+      if (queueAccount) {
+        const cursor = drafts.openCursor();
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return;
+          if (typeof row.key === 'string' && row.key.startsWith(`${queueAccount}:`)) row.delete();
+          row.continue();
+        };
+      } else drafts.clear();
+    }
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error);
     });
   } catch {
-    // The authorization marker is already gone.
+    // The authorization marker is already gone; stored data remains inaccessible.
   }
 }
 
-export const clearOfflineSnapshot = (uid: string): Promise<void> => deletePrivateRecord(STORE, uid);
-/** Explicit sign-out removes only this account's commands. Automatic expiry retains them. */
-export const clearOfflineCommands = (uid: string): Promise<void> => deletePrivateRecord(QUEUE, uid);
+/** Remove readable plan/user snapshots after a 401; keep account-keyed pending actions. */
+export function clearExpiredOfflineSnapshots(): Promise<void> {
+  return clearOfflineData(false);
+}
+
+/** Explicit logout removes cached snapshots and the signed-out account's queued actions. */
+export function clearOfflineSnapshots(uid?: string): Promise<void> {
+  return clearOfflineData(true, uid);
+}
 
 export function deviceId(): string {
   try {
@@ -140,20 +150,21 @@ export function deviceId(): string {
   }
 }
 
-export type PendingOfflineCommand = (
-  | { kind?: 'progress'; request: IntentRequest; projection: Record<string, VersionedRecord> }
-  | { kind: 'edit'; request: EditRequest }
-) & { id: string; original?: unknown };
-
-export type OfflineReviewReason = 'conflict' | 'expired' | 'incompatible' | 'unconfirmed';
+export interface PendingIntent {
+  id: string;
+  request: IntentRequest;
+  projection: Record<string, VersionedRecord>;
+  /** Server time when this operation was first observed running (survives reloads). */
+  runningSince?: number;
+  /** Server time when a committed operation was first observed without its saved answer. */
+  appliedSince?: number;
+}
 
 export interface OfflineQueue {
   anchor: OfflineAnchor;
   base: Head;
-  entries: PendingOfflineCommand[];
-  rev?: number;
+  entries: PendingIntent[];
   review?: boolean;
-  reason?: OfflineReviewReason;
 }
 
 export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQueue | null) => OfflineQueue | null): Promise<OfflineQueue | null> {
@@ -181,47 +192,51 @@ export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQue
   });
 }
 
-function isNewSnapshot(value: OfflineSnapshot, current?: OfflineSnapshot): boolean {
-  if (current?.plan?.document?.format !== FORMAT_VERSION || !Number.isSafeInteger(current.plan.seq)) return true;
-  const epoch = value.plan.offlineAnchor?.epoch ?? 0;
-  const previousEpoch = current.plan.offlineAnchor?.epoch ?? 0;
-  const confirmedAt = value.plan.offlineAnchor?.at ?? 0;
-  const previousAt = current.plan.offlineAnchor?.at ?? 0;
-  return epoch > previousEpoch || (epoch === previousEpoch &&
-    (value.plan.seq > current.plan.seq || (value.plan.seq === current.plan.seq &&
-      (confirmedAt > previousAt || (confirmedAt === previousAt && value.savedAt >= current.savedAt)))));
+/** Local request drafts survive reload, expiry and offline visits, but require the same account. */
+export interface LocalAssistantDraft {
+  request: string;
+  structure: string;
+  serverVersion: number;
+  savedAt: number;
+  dirty: boolean;
 }
 
-/** Retire an acknowledged command and commit its replacement snapshot in the same transaction. */
-export async function settleOfflineCommand(
-  value: OfflineSnapshot,
-  id: string,
-  base: Head,
-  rev: number,
-): Promise<OfflineQueue | null> {
-  const uid = value.user.uid;
-  if (uid !== offlineAccount()) return null;
+export function assistantDraftKey(uid: string, mode: 'create' | 'update', planUid: string): string {
+  return `${uid}:${mode}:${planUid}`;
+}
+
+export async function readLocalAssistantDraft(uid: string, mode: 'create' | 'update', planUid: string): Promise<LocalAssistantDraft | null> {
+  if (!uid || uid !== offlineAccount()) return null;
   const db = await openDatabase();
-  if (uid !== offlineAccount()) return null;
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE, QUEUE], 'readwrite');
-    const snapshots = tx.objectStore(STORE);
-    const queue = tx.objectStore(QUEUE);
-    const read = queue.get(uid);
-    let result: OfflineQueue | null = null;
-    read.onsuccess = () => {
-      result = (read.result as OfflineQueue | undefined) ?? null;
-      if (result?.entries[0]?.id !== id) return;
-      const entries = result.entries.slice(1);
-      result = entries.length ? { ...result, entries, rev, base } : null;
-      if (result) queue.put(result, uid);
-      else queue.delete(uid);
-      const current = snapshots.get(uid);
-      current.onsuccess = () => {
-        if (isNewSnapshot(value, current.result as OfflineSnapshot | undefined)) snapshots.put(value, uid);
-      };
+  const result = await new Promise<LocalAssistantDraft | undefined>((resolve, reject) => {
+    const request = db.transaction(DRAFTS).objectStore(DRAFTS).get(assistantDraftKey(uid, mode, planUid));
+    request.onsuccess = () => resolve(request.result as LocalAssistantDraft | undefined);
+    request.onerror = () => reject(request.error);
+  });
+  return uid === offlineAccount() ? result ?? null : null;
+}
+
+export async function writeLocalAssistantDraft(uid: string, mode: 'create' | 'update', planUid: string, draft: LocalAssistantDraft): Promise<void> {
+  if (!uid || uid !== offlineAccount()) return;
+  const db = await openDatabase();
+  if (uid !== offlineAccount()) return;
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(DRAFTS, 'readwrite');
+    const records = transaction.objectStore(DRAFTS);
+    const key = assistantDraftKey(uid, mode, planUid);
+    const current = records.get(key);
+    current.onsuccess = () => {
+      const stored = current.result as LocalAssistantDraft | undefined;
+      // A delayed write from a previous render/tab must never erase a newer local edit.
+      if (stored && stored.savedAt > draft.savedAt) return;
+      if (stored && stored.savedAt === draft.savedAt && (stored.request !== draft.request || stored.structure !== draft.structure)) {
+        transaction.abort();
+        return;
+      }
+      if (uid === offlineAccount()) records.put(draft, key);
+      else transaction.abort();
     };
-    tx.oncomplete = () => resolve(uid === offlineAccount() ? result : null);
-    tx.onabort = () => reject(tx.error);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error('The offline draft changed or its account is no longer authorized'));
   });
 }

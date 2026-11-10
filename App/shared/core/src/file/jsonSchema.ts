@@ -23,7 +23,7 @@ function toSchema(spec: Spec, root = false): Json {
   const d = { description: spec.desc };
   switch (spec.kind) {
     case 'string':
-      return { ...d, type: 'string', ...(spec.enum ? { enum: [...spec.enum] } : {}), ...(spec.examples ? { examples: [...spec.examples] } : {}), ...(spec.pattern ? { pattern: spec.pattern } : {}) };
+      return { ...d, type: 'string', ...(spec.enum ? { enum: [...spec.enum] } : {}), ...(spec.examples ? { examples: [...spec.examples] } : {}) };
     case 'number':
       return { ...d, type: spec.integer ? 'integer' : 'number', ...(spec.min !== undefined ? { minimum: spec.min } : {}), ...(spec.max !== undefined ? { maximum: spec.max } : {}) };
     case 'boolean':
@@ -70,7 +70,6 @@ export function buildJsonSchema(): Json {
     $id: 'https://action-plan.local/tasks.schema.json',
     title: `Action Plan · tasks.yaml (format ${FORMAT_VERSION})`,
     ...toSchema(ROOT_SPEC, true),
-    dependencies: { part: ['end_part'], end_part: ['part'] },
     definitions: { req: { description: 'Requirement: text, list (all) or object {all | any | step}', anyOf: [{ type: 'string' }, { type: 'null' }, { type: 'array', items: { $ref: '#/definitions/req' } }, REQ_OBJECT] } },
   };
 }

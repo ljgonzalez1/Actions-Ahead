@@ -1,5 +1,5 @@
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@plan/config';
-import { daysUntil, displayDate, type ResolvedDate } from '@plan/core';
+import { daysUntil, type ResolvedDate } from '@plan/core';
 import { fmt, t } from '../i18n/index.ts';
 
 /** Dates and times in the current language */
@@ -10,14 +10,13 @@ const TWO_DAYS_H = 48;
 export function short(d: ResolvedDate | null | undefined): string {
   if (!d) return '';
   const f = fmt();
-  const date = displayDate(d);
-  return d.dateOnly ? f.date(date) : `${f.date(date)}, ${f.time(date)}`;
+  return d.dateOnly ? f.date(d.date) : `${f.date(d.date)}, ${f.time(d.date)}`;
 }
 
 /** «Wed 20 Nov 2026, 09:50» */
 export function full(d: ResolvedDate | Date): string {
   const f = fmt();
-  const date = d instanceof Date ? d : displayDate(d);
+  const date = d instanceof Date ? d : d.date;
   return d instanceof Date || d.dateOnly ? f.day(date) : `${f.day(date)}, ${f.time(date)}`;
 }
 

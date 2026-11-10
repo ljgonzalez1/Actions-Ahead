@@ -1,5 +1,5 @@
 import { FALLBACK_LOCALE, LOCALES, type LocaleCode } from '@plan/config';
-import type base from '../messages/en_CA.ts';
+import type base from '../messages/en_GB.ts';
 import { buildMessages } from './build.ts';
 import { makeFmt, type FmtOptions } from './format.ts';
 import type { Fmt } from './types.ts';
@@ -8,8 +8,6 @@ export type { Fmt, PluralForms } from './types.ts';
 export { makeFmt, bcp47, type FmtOptions, type HourCycle } from './format.ts';
 export { buildMessages, polish } from './build.ts';
 export * from './detect.ts';
-export { importMessages } from './import.ts';
-export { assistantSuggestions } from './assistantSuggestions.ts';
 
 /** Every messages file has exactly these keys (the type comes from the English file) */
 export type Messages = ReturnType<typeof base>;
@@ -56,14 +54,3 @@ export async function loadLocale(locale: LocaleCode, opts: FmtOptions = {}): Pro
 }
 
 export const LOCALE_LIST = LOCALES;
-
-export { v8Messages } from './v8.ts';
-export { correctionMessages } from './correction.ts';
-export { decisionMessages } from './decisions.ts';
-export { groupMessages } from './groups.ts';
-export { advancedEditorLabel } from './editorModes.ts';
-export { accountMessages } from './account.ts';
-export { landingMessages } from './landing.ts';
-
-export { installMessages } from './install.ts';
-export { navigationMessages } from './navigation.ts';

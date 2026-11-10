@@ -19,7 +19,6 @@ import { Menu } from '../ui/Menu.tsx';
 import { ScrollRow } from '../ui/ScrollRow.tsx';
 import { Logo } from './Logo.tsx';
 import { accountItems } from './menus.ts';
-import { AvatarPhoto } from '../ui/Avatar.tsx';
 
 const SettingsSection = lazy(() => import('../panel/SettingsSection.tsx'));
 const NotesSection = lazy(() => import('../panel/NotesSection.tsx'));
@@ -88,7 +87,6 @@ function PanelBody({ section, children }: { section: Section; children: React.Re
  */
 export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev: Evaluation; compact: boolean; onClose?: () => void }) {
   const { m } = useI18n();
-  const avatar = useStore((s) => s.session?.profile.avatarVersion);
   const section = useStore((s) => s.section);
   const view = useStore((s) => s.device.view);
   const sheetOpen = useStore((s) => s.sheetOpen && !!s.selected);
@@ -138,7 +136,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
           <li>
             <button type="button" className="rail-btn" aria-haspopup="menu" onClick={(e) => setAccount(e.currentTarget)} title={m.session.account}>
               <span className="rail-pill">
-                {avatar ? <AvatarPhoto version={avatar} small /> : <Icon name="person" />}
+                <Icon name="person" />
               </span>
               <span className="rail-label">{m.session.account}</span>
             </button>

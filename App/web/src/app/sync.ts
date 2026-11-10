@@ -1,10 +1,8 @@
 import { replayPendingProgress } from './offlineProgress.ts';
-import { syncAssistantDrafts } from './assistantDrafts.ts';
 import type { Change, Head } from '@plan/core';
 import { planEdit } from '@plan/core/edit';
 import { api, ApiError } from './api.ts';
 import { applyDocument, applySnapshot, mergeLines, mergeRecords, rememberPlan } from './plan.ts';
-import { hidePrivateSession } from './privateSession.ts';
 import { applyTextSize, applyTheme, mergePrefs, savePrefsLocally } from './prefs.ts';
 import { getState, update } from './store.ts';
 
@@ -67,7 +65,6 @@ export async function reloadSnapshot(): Promise<void> {
   update({ conn: 'live', offlineProjection: {} });
   rememberPlan();
   replayPendingProgress(plan);
-  syncAssistantDrafts();
 }
 
 /** Asks for the changes since the head this client applied */
@@ -87,8 +84,7 @@ async function run(): Promise<void> {
       const me = await api.me();
       if (getState().session?.uid !== s.session.uid) return;
       if (me.user.uid !== s.session.uid) {
-        stopSync();
-        hidePrivateSession();
+        update({ session: null, data: null, meta: null, head: null, conn: 'live' });
         return;
       }
       await reloadSnapshot();
@@ -110,11 +106,7 @@ async function run(): Promise<void> {
     if (r.changes.length || r.offlineAnchor) rememberPlan();
     if (getState().offlineCount && !getState().offlineReview) await reloadSnapshot();
   } catch (e) {
-    if (getState().session?.uid !== s.session?.uid) return;
-    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-      stopSync();
-      hidePrivateSession();
-    } else if (e instanceof ApiError && (e.network || e.status >= 500)) update({ conn: 'offline', connNotice: 'lost' });
+    if (e instanceof ApiError && (e.network || e.status >= 500)) update({ conn: 'offline' });
   } finally {
     schedule();
   }

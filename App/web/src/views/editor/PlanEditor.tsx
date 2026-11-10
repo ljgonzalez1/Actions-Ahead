@@ -1,4 +1,3 @@
-import { v8Messages } from '@plan/i18n';
 import { PLAN_LIMITS } from '@plan/config';
 import type { CompiledPlan } from '@plan/core';
 import type { EditOp, PlanPatch } from '@plan/core/edit';
@@ -35,7 +34,7 @@ type Tab = 'basics' | 'calendar' | 'timeline';
 
 /** Title, start, goal, workdays, holidays and the context dates of the plan */
 export function PlanEditor() {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   const e = m.editor;
   const plan = usePlan() as CompiledPlan;
   const doc = useStore((s) => s.data?.document);
@@ -46,7 +45,6 @@ export function PlanEditor() {
     title: info?.title ?? '',
     subtitle: info?.subtitle ?? '',
     start: info?.start ?? '',
-    timezone: info?.timezone ?? '',
     goal: info?.goal ?? '',
     workdays: WEEKDAYS.filter((d) => initialWork.includes(d)),
     holidays: info?.holidays ?? [],
@@ -61,7 +59,6 @@ export function PlanEditor() {
       title: cleanLine(f.title, PLAN_LIMITS.title),
       subtitle: cleanLine(f.subtitle, PLAN_LIMITS.title) || null,
       start: f.start || null,
-      timezone: f.timezone.trim() || null,
       goal: f.goal || null,
       workdays: same(f.workdays, DEFAULT_WORKDAYS) && !info?.workdays ? null : f.workdays,
       holidays: f.holidays.filter(Boolean).length ? f.holidays.filter(Boolean).slice(0, PLAN_LIMITS.holidays) : null,
@@ -123,8 +120,6 @@ export function PlanEditor() {
       )}
       {tab === 'calendar' && (
         <div className="stack">
-          <TextField label={v8Messages(locale).schedule.timezone} value={form.timezone} onChange={(timezone) => set({ timezone })}
-            error={errorOf('timezone')} placeholder="America/Santiago" maxLength={80} />
           <fieldset className="field">
             <legend className="field-label">{e.workdays}</legend>
             <div className="chip-row" role="group" aria-label={e.workdays}>

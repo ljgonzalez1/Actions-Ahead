@@ -36,11 +36,10 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
 /**
  * APP_YAML_PARTES: a plan of `splitAt` steps or more (inclusive; every entry under «steps»)
  * is written by the assistant as «<name>.part1.yaml», «<name>.part2.yaml»… (each part a complete
- * YAML with matching `part` and `end_part` metadata). An upload takes at most `max` files; their total size
+ * YAML with the header: format and plan). An upload takes at most `max` files; their total size
  * counts against MAX_UPLOAD_BYTES (it is one plan), and the limit of steps applies to the combination.
  */
 export const YAML_PARTS = { splitAt: 10_001, declarationsPerFile: 16_384, max: 256 } as const;
-export const ASSISTANT_DRAFT = { requestChars: 20_000, structureChars: 10_000 } as const;
 
 /**
  * Replacing a plan that has content needs both confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION):
@@ -49,8 +48,6 @@ export const ASSISTANT_DRAFT = { requestChars: 20_000, structureChars: 10_000 } 
  */
 export const REPLACE_CONFIRMATIONS = ['replace-plan', 'lose-content'] as const;
 export type ReplaceConfirmation = (typeof REPLACE_CONFIRMATIONS)[number];
-export const REMOVE_LINES_CONFIRMATION = 'remove-lines' as const;
-export type UploadConfirmation = ReplaceConfirmation | typeof REMOVE_LINES_CONFIRMATION;
 
 /* ───────────── Lines ───────────── */
 

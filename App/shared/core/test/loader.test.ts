@@ -263,12 +263,13 @@ describe('uploading some lines («mode: lines»)', () => {
     expect(lines[0]!.steps.find((s) => s.id === 'A1')!.uid).toBe(current.document!.lines[0]!.steps[0]!.uid);
   });
 
-  it('preserves omitted steps in touched lines and locates problems in the upload', () => {
-    const text = 'format: 8\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: UNKNOWN\n    steps:\n      - { id: A9, title: Other }\n';
+  it('problems point at the line of the file; problems elsewhere are marked «existing»', () => {
+    const text = 'format: 8\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: A1\n    steps:\n      - { id: A9, title: Other }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(false);
-    expect(r.document?.lines[0]?.steps.map(({ id }) => id)).toEqual(['A1', 'A9']);
-    expect(r.issues.some((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1')).toBe(false);
+    // B1 requires A1, which the file removed
+    const missing = r.issues.find((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1' && i.nodeId === 'B1');
+    expect(missing?.existing).toBe(true);
     const goal = r.issues.find((i) => i.code === 'ref-unknown' && i.path?.[2] === 'goal');
     expect(goal?.line).toBe(6);
   });

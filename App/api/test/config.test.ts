@@ -80,7 +80,7 @@ describe('settings (.env)', () => {
     expect(d.quota.bytes).toBe(10 * 1024 ** 3);
     expect(d.quota.warnBytes).toBe(9 * 1024 ** 3);
     expect(d.registration).toBe(true);
-    expect(d.passwordReset).toBe(true);
+    expect(d.passwordReset).toBe(false);
     expect(d.corsOrigins).toBe('*');
     expect(d.s3).toBeNull();
     const c = load({ ACK_MINOR_MS: '3000', ACK_MAJOR_MS: '1000', STORAGE_QUOTA_MB: '100', STORAGE_WARN_MB: '500', CORS_ORIGINS: 'https://a.example, capacitor://localhost/', REGISTRATION_ENABLED: 'false' });
@@ -102,7 +102,7 @@ describe('settings (.env)', () => {
       secretKey: 'plan-secret-key-0123456789abcdef',
       forcePathStyle: true,
       prefix: '',
-      timeoutMs: 30_000,
+      timeoutMs: 39_000,
     });
     expect(load({ ...S3, S3_PREFIX: '/action-plan', S3_REGION: 'auto', S3_FORCE_PATH_STYLE: 'false', S3_TIMEOUT_S: '9999' }).s3).toMatchObject({ prefix: 'action-plan/', region: 'auto', forcePathStyle: false, timeoutMs: 300_000 });
     expect(fails({ ...BASE, S3_BUCKET: 'plan-files' })).toMatch(/S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY are missing/);

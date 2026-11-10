@@ -138,8 +138,14 @@ describe('changes that can be asked about', () => {
     expect(r.statusCode).toBe(500);
     // Not «failed»: it was applied (its answer is unknown)
     expect((await opOf(id)).op).toMatchObject({ status: 'applied', result: null });
-    const again = await ana.post('/api/test/write', { key: 'after' }, op(id));
+    // A retry with a different body must be rejected: one ID belongs to one request.
+    const different = await ana.post('/api/test/write', { key: 'after' }, op(id));
+    expect(different.statusCode).toBe(409);
+    expect(codeOf(different)).toBe('invalid-body');
+    // An identical retry only reports the committed operation, without executing it again.
+    const again = await ana.post('/api/test/write', { key: 'after', failAfter: true }, op(id));
     expect(again.statusCode).toBe(202);
+    expect((again.json() as OpResponse).op).toMatchObject({ status: 'applied', result: null });
     expect(await writes('after')).toBe(1);
   });
 

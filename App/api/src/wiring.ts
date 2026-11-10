@@ -8,7 +8,6 @@ import { Accounts, SETTING_JWT } from './services/accounts.ts';
 import { Attachments } from './services/attachments/service.ts';
 import { ThumbWorker } from './services/attachments/thumbs.ts';
 import { Audit } from './services/audit.ts';
-import { Avatars } from './services/avatars.ts';
 import { BackupFiles } from './services/backups.ts';
 import { pruneChanges } from './services/changes.ts';
 import { Docs } from './services/docs.ts';
@@ -19,10 +18,10 @@ import { Notifications } from './services/notifications.ts';
 import { Ops } from './services/ops.ts';
 import { Plans } from './services/plans.ts';
 import { AccountMail } from './services/accountMail.ts';
-import { MailOutbox } from './services/mailOutbox.ts';
+import { Mailer } from './services/mailer.ts';
 import { Notes } from './services/notes.ts';
+import { AssistantDrafts } from './services/assistantDrafts.ts';
 import { Shares } from './services/shares.ts';
-import { SmtpSettings } from './services/smtpSettings.ts';
 import { MemoryStore, type ObjectStore } from './services/storage/objectStore.ts';
 import { S3Store, StorageError } from './services/storage/s3.ts';
 import { Trim } from './services/trim.ts';
@@ -57,15 +56,17 @@ export async function waitForStore(store: ObjectStore, log: Log): Promise<void> 
 
 export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: { fontDir?: string; store?: ObjectStore } = {}): Promise<AppDeps & { worker: ThumbWorker }> {
   const audit = new Audit(db);
-  const store = opts.store ?? createStore(cfg, log);
-  const avatars = new Avatars(db, store, log);
-  const smtp = new SmtpSettings(db, cfg, log);
-  const mailOutbox = new MailOutbox(db, smtp, log);
-  const accounts = new Accounts(cfg, db, log, audit, avatars);
-  accounts.mail = new AccountMail(smtp, mailOutbox, cfg.publicUrl, log);
+  const accounts = new Accounts(cfg, db, log, audit);
+  // E-mails about accounts through SMTP2Go (APP_CORREOS); off while SMTP_USERNAME is empty
+  const mailer = new Mailer(cfg.mail, log);
+  accounts.mail = new AccountMail(mailer, { publicUrl: cfg.publicUrl, adminEmail: cfg.mail?.adminEmail ?? null, siteName: cfg.mail?.fromName ?? null });
+  if (mailer.enabled)
+    void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
+  else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
   const backups = new BackupFiles(cfg.dataDir, log);
   const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
   const plans = new Plans(cfg, db, audit, backups, secret);
+  const store = opts.store ?? createStore(cfg, log);
   const worker = new ThumbWorker(log, opts.fontDir);
   const attachments = new Attachments(cfg, db, log, store, worker, audit, plans);
   plans.attachments = attachments;
@@ -80,21 +81,19 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     db,
     log,
     accounts,
-    avatars,
-    smtp,
-    mailOutbox,
     plans,
     attachments,
     audit,
     ipStats: new IpStats(db, log),
     push: new Notifications(db, cfg, plans, log),
-    docs: new Docs(plans, { maxSteps: cfg.maxSteps, maxUploadBytes: cfg.maxUploadBytes }, db, secret),
+    docs: new Docs(plans, { maxSteps: cfg.maxSteps, maxUploadBytes: cfg.maxUploadBytes }),
     trim: new Trim(db, store, audit, secret),
     backups,
     locales,
     ops: new Ops(db),
     shares: new Shares(db, plans, audit),
     notes: new Notes(db),
+    assistantDrafts: new AssistantDrafts(db),
     gatewayKey: gatewayKey(cfg),
     worker,
   };
@@ -102,32 +101,10 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
 
 /** Periodic housekeeping of an API instance (every instance may run it: it is idempotent) */
 export function startMaintenance(deps: AppDeps): () => void {
-  let timerCursor = 0;
-  let runningTimers = false;
-  const tick = async () => {
-    if (runningTimers) return;
-    runningTimers = true;
-    try {
-      const accounts = await deps.db.kysely.selectFrom('plans').select('user_id').where('has_timers', '=', true)
-        .where('user_id', '>', timerCursor).orderBy('user_id').limit(100).execute();
-      const now = new Date();
-      for (const account of accounts) {
-        timerCursor = account.user_id;
-        await deps.plans.persistTimers(account.user_id, now).catch(() => deps.log.warn('Could not persist plan timers'));
-      }
-      if (accounts.length < 100) timerCursor = 0;
-    } finally {
-      runningTimers = false;
-    }
-  };
   const timers = [
-    setInterval(() => deps.mailOutbox.start(), MAINTENANCE_EVERY_MS),
-    setInterval(() => void deps.avatars.collect().catch(() => deps.log.warn('Could not clean up old profile photos')), MAINTENANCE_EVERY_MS),
-    setInterval(() => void tick().catch(() => deps.log.warn('Could not scan plan timers')), 15_000),
     setInterval(() => void pruneChanges(deps.db).catch((e) => deps.log.warn(`Change log not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.audit.prune().catch(() => undefined), AUDIT_LOG.pruneEveryMs),
     setInterval(() => void deps.ops.prune().catch((e) => deps.log.warn(`Results of changes not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
-    setInterval(() => void deps.plans.prunePreviews().catch(() => deps.log.warn('Upload previews not pruned')), SYNC.pruneEveryMs),
     setInterval(() => void deps.ipStats.flush(), MAINTENANCE_EVERY_MS),
   ];
   for (const t of timers) t.unref();

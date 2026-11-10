@@ -29,7 +29,6 @@ export const UI_TIMING = {
   requestTimeoutMs: 26 * SECOND_MS,
   sessionProbeTimeoutMs: 5.2 * SECOND_MS,
   assistantDocTimeoutMs: 65 * SECOND_MS,
-  longRequestTimeoutMs: 65 * SECOND_MS,
 } as const;
 
 /** APP_LOTTIES, APP_ANIMAR_MENUS, APP_ANIMAR_TABS: small movements of the interface, kept discreet */

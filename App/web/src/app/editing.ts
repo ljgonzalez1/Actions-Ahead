@@ -5,7 +5,6 @@ import { t } from '../i18n/index.ts';
 import { ApiError } from './api.ts';
 import { editRequest } from './edits.ts';
 import { getState } from './store.ts';
-import type { AppState } from './types.ts';
 import { changeFailed, showSnack } from './ui.ts';
 
 /**
@@ -22,17 +21,12 @@ export const loadEditModule = (): Promise<typeof import('@plan/core/edit')> => (
 /** Steps a plan may have (the server's PLAN_STEPS_MAX, from /api/config) */
 const stepsMax = (): number => getState().config?.stepsMax ?? PLAN_LIMITS.steps;
 
-function editValidation(state: AppState) {
-  const states = Object.keys(state.offlineProjection).length ? { ...state.nodes, ...state.offlineProjection } : state.nodes;
-  return { now: new Date(state.nowMs), previous: state.data?.definition, maxSteps: stepsMax(), states };
-}
-
 /** Local check: the problems an edit would cause (conflicts first; warnings when it is valid) */
 export async function checkEdit(ops: EditOp[]): Promise<Issue[]> {
   const s = getState();
   if (!s.data) return [];
   const { planEdit } = await loadEditModule();
-  const r = planEdit(s.data.document, ops, editValidation(s));
+  const r = planEdit(s.data.document, ops, { now: new Date(s.nowMs), previous: s.data.definition, maxSteps: stepsMax() });
   return r.ok ? r.issues.filter((i) => i.severity === 'warning') : r.issues.filter((i) => i.severity !== 'info');
 }
 
@@ -40,11 +34,10 @@ export async function applyEdit(ops: EditOp[], success?: string, opts: { lineTab
   const s = getState();
   if (!s.data || !s.meta) return { ok: false, issues: [] };
   const { planEdit } = await loadEditModule();
-  const local = planEdit(s.data.document, ops, editValidation(s));
+  const local = planEdit(s.data.document, ops, { now: new Date(s.nowMs), previous: s.data.definition, maxSteps: stepsMax() });
   if (!local.ok) return { ok: false, issues: local.issues.filter((i) => i.severity !== 'info') };
   try {
     const r = await editRequest(ops, opts);
-    if (!r.ok) return { ok: false, issues: [] };
     if (success) showSnack(success);
     return { ok: true, uidMap: r.uidMap };
   } catch (e) {

@@ -27,22 +27,22 @@ describe('the gateway and the routes', () => {
     expect(wrong.statusCode).toBe(403);
     const c = t.client();
     const cfg = await c.ok<{ ackMinorMs: number; ackMajorMs: number; registration: boolean; attachments: Array<{ kind: string; maxPerOwner: number }> }>(c.get('/api/config'));
-    expect(cfg.ackMinorMs).toBe(2000);
-    expect(cfg.ackMajorMs).toBe(30000);
+    expect(cfg.ackMinorMs).toBe(2600);
+    expect(cfg.ackMajorMs).toBe(39000);
     expect(cfg.registration).toBe(true);
     expect(cfg.attachments.map((a) => a.kind)).toEqual(['image', 'pdf', 'markdown', 'text']);
     expect(cfg.attachments.every((a) => a.maxPerOwner === 32)).toBe(true);
-    // v7 limits: 64 MB of YAML (bytes) and 1 048 576 steps, from the server
+    // v8 limits: 64 MiB of YAML (bytes) and 1 048 576 steps, from the server
     const full = await c.ok<{ yamlMaxBytes: number; stepsMax: number }>(c.get('/api/config'));
-    expect(full.yamlMaxBytes).toBe(64_000_000);
+    expect(full.yamlMaxBytes).toBe(67_108_864);
     expect(full.stepsMax).toBe(1_048_576);
   });
 
   it('allows any origin (CORS) and keeps sessions out of caches', async () => {
     const c = t.client();
     const r = await c.get('/api/config', { origin: 'capacitor://localhost' });
-    expect(r.headers['access-control-allow-origin']).toBe('*');
-    expect(r.headers['access-control-allow-credentials']).toBeUndefined();
+    expect(r.headers['access-control-allow-origin']).toBe('capacitor://localhost');
+    expect(r.headers['access-control-allow-credentials']).toBe('true');
     expect(r.headers['cache-control']).toBe('no-store');
     const pre = await c.send('OPTIONS', '/api/plan', undefined, { origin: 'https://app.example', 'access-control-request-method': 'POST' });
     expect(pre.statusCode).toBe(204);
@@ -293,8 +293,8 @@ describe('the account itself', () => {
     expect(codeOf(await juan.post('/api/me/password', { current: 'wrong', next: 'Juan-n3w-p4ss' }))).toBe('password-wrong');
     await juan.ok(juan.post('/api/me/password', { current: 'juan-pass', next: 'Juan-n3w-p4ss' }));
     expect((await juan.ok<SessionResponse>(juan.get('/api/auth/me'))).user.locale).toBeNull();
-    const me = await juan.ok<SessionResponse>(juan.put('/api/me/locale', { locale: 'pt_PT' }));
-    expect(me.user.locale).toBe('pt_PT');
+    const me = await juan.ok<SessionResponse>(juan.put('/api/me/locale', { locale: 'pt_BR' }));
+    expect(me.user.locale).toBe('pt_BR');
     // The first language of a new account starts its first steps (sizes, then the tutorial); later changes do not
     expect(me.user.prefs.setup).toBe('sizes');
     await juan.ok(juan.put('/api/me/prefs', { setup: 'done' }));

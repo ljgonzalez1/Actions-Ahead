@@ -1,4 +1,3 @@
-import { deriveUid } from '../uid.ts';
 import { stringify } from 'yaml';
 import { DEFAULT_LINE_PRIORITY } from '@plan/config';
 import type { NodeRecord } from '../model.ts';
@@ -44,18 +43,14 @@ const TIMELINE_KEYS = Object.keys(TIMELINE_SPEC.fields);
 const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k !== 'remove_lines');
 
 /** «done», «pending» or the detailed state (when it was done, the option chosen, the value entered) */
-export function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
+function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   if (AUTOMATIC.has(step.type ?? 'task')) return undefined;
   const s: StateDoc = {};
   if (rec?.phase) s.phase = rec.phase;
-  if (rec?.exceptions) s.exceptions = rec.exceptions;
-  if (rec?.timerPaused) s.timer_paused = true;
-  if (rec?.startedAt) s.started_at = rec.startedAt;
   if (step.type === 'decision') {
-    if (rec?.decision) s.decision = rec.decision;
-    else if (rec?.choice) s.choice = rec.choice;
+    if (rec?.choice) s.choice = rec.choice;
   } else if (rec?.checked) s.done = true;
-  if ((rec?.checked || rec?.choice || rec?.decision?.confirmed.length) && rec.doneAt) s.at = rec.doneAt;
+  if ((rec?.checked || rec?.choice) && rec.doneAt) s.at = rec.doneAt;
   if (rec?.value) s.value = rec.value;
   if (!Object.keys(s).length) return 'pending';
   if (Object.keys(s).length === 1 && s.done) return 'done';
@@ -75,18 +70,6 @@ function withDone(items: Array<string | ChecklistItemDoc>, done: readonly string
   return walk(items);
 }
 
-function repeatWithProgress(step: StepDoc, states: NonNullable<RenderOptions['states']>): StepDoc['repeat'] {
-  if (!step.repeat) return undefined;
-  const repeat = typeof step.repeat === 'number' ? { times: step.repeat } : step.repeat;
-  const occurrences = new Map((repeat.occurrences ?? []).map((item) => [item.n, { ...item }]));
-  for (let n = 1; n <= repeat.times; n++) {
-    const record = states[deriveUid(step.uid, n)];
-    const state = stateOf(step, record);
-    if (state !== 'pending' && state !== undefined) occurrences.set(n, { ...occurrences.get(n), n, state });
-  }
-  return occurrences.size ? { ...repeat, occurrences: [...occurrences.values()].sort((a, b) => a.n - b.n) } : step.repeat;
-}
-
 export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string {
   const states = opts.states;
   const lines: LineDoc[] = doc.lines.map((l) =>
@@ -95,7 +78,7 @@ export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string 
         ...l,
         priority: l.priority ?? DEFAULT_LINE_PRIORITY,
         tabs: opts.lineTabs ? [...(opts.lineTabs[l.uid] ?? [])] : l.tabs,
-        steps: l.steps.map((s) => ordered({ ...s, repeat: states ? repeatWithProgress(s, states) : s.repeat, state: states ? (s.repeat ? undefined : stateOf(s, states[s.uid])) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
+        steps: l.steps.map((s) => ordered({ ...s, state: states ? stateOf(s, states[s.uid]) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
       },
       LINE_KEYS,
     ),

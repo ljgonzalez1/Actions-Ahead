@@ -94,12 +94,16 @@ export async function chooseLocale(code: LocaleCode): Promise<void> {
   }
 }
 
-export async function saveProfile(profile: Record<string, string | null>): Promise<boolean> {
-  const r = await api.setProfile(profile);
-  if (getState().session?.uid !== r.user.uid) return false;
-  update({ session: r.user });
-  showSnack(t().profile.saved);
-  return true;
+export async function saveProfile(profile: Record<string, string>): Promise<boolean> {
+  try {
+    const r = await api.setProfile(profile);
+    update({ session: r.user });
+    showSnack(t().profile.saved);
+    return true;
+  } catch (e) {
+    changeFailed(e, t().profile.title);
+    return false;
+  }
 }
 
 export async function changePassword(current: string, next: string): Promise<boolean> {

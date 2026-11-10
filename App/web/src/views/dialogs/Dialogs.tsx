@@ -1,4 +1,4 @@
-import { LANGUAGE_CHOICES, localeLabel, LOCALES, MORE_LOCALES, OTHER_LANGUAGES, type LocaleCode } from '@plan/config';
+import { LANGUAGE_CHOICES, LOCALES, MORE_LOCALES, localeLabel, type LocaleCode } from '@plan/config';
 import type { Issue } from '@plan/core';
 import { bcp47 } from '@plan/i18n';
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
@@ -7,21 +7,21 @@ import { setArchived } from '../../app/edits.ts';
 import { useHoldLeave } from '../../app/leave.ts';
 import { usePlan } from '../../app/plan.ts';
 import { checkWithValue, confirmLateToggle, nextArchiveOffer, setValue } from '../../app/progress.ts';
-import { hardReload } from '../../app/pwa.ts';
+import { hardReload, installMode } from '../../app/pwa.ts';
 import { none, useStore } from '../../app/store.ts';
 import type { Dialog, ErrorInfo, Theme } from '../../app/types.ts';
 import { continueSetup } from '../../app/setup.ts';
 import { closeDialog, showSnack, toggleSection } from '../../app/ui.ts';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
-import { Flag, Globe } from '../../i18n/flags.tsx';
+import { Flag } from '../../i18n/flags.tsx';
 import { t, useI18n } from '../../i18n/index.ts';
+import { copyText } from '../../lib/files.ts';
 import { issuesAsText } from '../../lib/issues.ts';
 import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy, Lottie } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { SizesPanel } from '../ui/SizeSteps.tsx';
-import { InstallGuide } from './InstallGuide.tsx';
 import { AssistantDialog } from './AssistantDialog.tsx';
 import { RoutesDialog, UploadDialog, YamlFilesDialog } from './PlanRoutes.tsx';
 import { CopyBlock } from './CopyBlock.tsx';
@@ -29,9 +29,7 @@ import { DeleteLineDialog, DeleteStepDialog } from './DeleteDialogs.tsx';
 import { IssueList } from './IssueList.tsx';
 import { PasswordDialog } from './PasswordDialog.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
-import { OfflineReview } from './OfflineReview.tsx';
 import { ShareDialog } from './ShareDialog.tsx';
-import { StateCorrection } from './StateCorrection.tsx';
 import { LineTabsDialog, TabDialog, TabLinesDialog } from './TabDialog.tsx';
 
 const Viewer = lazy(() => import('../attachments/Viewer.tsx'));
@@ -61,12 +59,8 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
       return <ConfirmDialog d={dialog} />;
     case 'conflict':
       return <ConflictDialog />;
-    case 'offline-review':
-      return <OfflineReview />;
     case 'late':
       return <LateDialog d={dialog} />;
-    case 'correction':
-      return <StateCorrection key={`${dialog.uid}-${dialog.target}`} dialog={dialog} />;
     case 'archive':
       return <ArchiveDialog d={dialog} />;
     case 'upload':
@@ -76,7 +70,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'routes':
       return <RoutesDialog via={dialog.via} />;
     case 'assistant':
-      return <AssistantDialog route={dialog.route} />;
+      return <AssistantDialog key={dialog.route} route={dialog.route} />;
     case 'input':
       return <InputDialog nodeId={dialog.nodeId} />;
     case 'language':
@@ -86,7 +80,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'profile':
       return <ProfileDialog required={dialog.required} />;
     case 'install':
-      return <InstallGuide />;
+      return <InstallDialog />;
     case 'issues':
       return <IssuesDialog />;
     case 'deleteStep':
@@ -116,7 +110,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'wizard':
       return (
         <Suspense fallback={<Loading />}>
-          <AddWizard mode={dialog.mode} line={dialog.line} date={dialog.date} time={dialog.time} connection={dialog.connection} />
+          <AddWizard mode={dialog.mode} line={dialog.line} date={dialog.date} time={dialog.time} />
         </Suspense>
       );
     case 'sizes':
@@ -401,10 +395,9 @@ function InputDialog({ nodeId }: { nodeId: string }) {
 }
 
 /**
- * The language (APP_IDIOMAS): Español, English and Português with the flags of Spain, the United
- * Kingdom and Portugal, and «Other languages» — written in English — with a globe, which keeps its
- * mechanism (the fallback locale). The other locales of the app are folded below. The language in
- * use is always marked.
+ * The primary languages (APP_IDIOMAS): Español, English, Português and Français, with the
+ * specified flags. Remaining supported regional variants are accessible under the English
+ * label «Other languages». The currently selected locale is always marked.
  */
 function LanguageDialog({ first }: { first: boolean }) {
   const { m, locale } = useI18n();
@@ -432,28 +425,60 @@ function LanguageDialog({ first }: { first: boolean }) {
       <p className="mb-3">{m.language.subtitle}</p>
       <ul className="lang-grid" aria-label={m.a11y.languageList}>
         {LANGUAGE_CHOICES.map((c) => option(c.code, c.name, <Flag country={c.flag} className="lang-flag" />, bcp47(c.code)))}
-        {option(
-          OTHER_LANGUAGES.code,
-          <>
-            {OTHER_LANGUAGES.name}
-            <small>{OTHER_LANGUAGES.hint}</small>
-          </>,
-          <Globe className="lang-flag lang-globe" />,
-          'en',
-        )}
       </ul>
-      <details className="lang-more" open={MORE_LOCALES.includes(locale)}>
-        <summary>
-          <span className="flex-1">{m.language.more}</span>
-          <Icon name="expandMore" className="lang-more-chevron" />
-        </summary>
-        <ul className="lang-grid" aria-label={m.language.more}>
+      <details className="mt-3">
+        <summary>Other languages</summary>
+        <ul className="lang-grid" aria-label="Other languages">
           {MORE_LOCALES.map((code) => {
-            const info = LOCALES.find((l) => l.code === code);
+            const info = LOCALES.find((item) => item.code === code);
             return info ? option(code, info.name, <Flag country={info.country} className="lang-flag" />, info.bcp47) : null;
           })}
         </ul>
       </details>
+    </Modal>
+  );
+}
+
+function InstallDialog() {
+  const { m } = useI18n();
+  const mode = installMode();
+  return (
+    <Modal
+      title={m.install.title}
+      icon="install"
+      onClose={closeDialog}
+      actions={
+        <button type="button" className="btn btn-filled" onClick={closeDialog}>
+          {m.common.done}
+        </button>
+      }
+    >
+      {mode === 'ios-other' ? (
+        <div className="stack">
+          <p>{m.install.iosOther}</p>
+          <button type="button" className="btn btn-tonal self-start" onClick={async () => showSnack((await copyText(location.origin)) ? m.install.addressCopied : m.common.unknownError)}>
+            <Icon name="contentCopy" />
+            {m.install.copyAddress}
+          </button>
+        </div>
+      ) : mode === 'ios-safari' ? (
+        <ol className="steps-list">
+          {m.install.iosSteps.map((s, i) => (
+            <li key={i}>
+              {i === 0 && <Icon name="share" />}
+              {s}
+            </li>
+          ))}
+        </ol>
+      ) : mode === 'mac-safari' ? (
+        <p>{m.install.macSafari}</p>
+      ) : mode === 'unsupported' ? (
+        <p>{m.install.unsupported}</p>
+      ) : mode === 'installed' ? (
+        <p>{m.install.installed}</p>
+      ) : (
+        <p>{m.install.manual}</p>
+      )}
     </Modal>
   );
 }

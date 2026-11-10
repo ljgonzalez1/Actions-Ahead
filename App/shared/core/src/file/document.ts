@@ -1,7 +1,5 @@
 import type { LinePriority } from '@plan/config';
-import type { AmountRules, Funds, Quantity } from '../engine/quantities.ts';
 import type { StepType } from './spec.ts';
-import type { DecisionMode, DecisionState, StateExceptions, WorkPhase } from '../model.ts';
 
 /**
  * Canonical plan document: the normalized form of tasks.yaml (English keys only). It is what the
@@ -36,25 +34,17 @@ export interface InputDoc {
 }
 
 export interface RepeatDoc {
-  timezone?: string;
   times: number;
-  successes?: number;
-  closes?: DateText;
-  occurrences?: Array<{ n: number; date?: DateText | { from: DateText; to?: DateText }; state?: StateDoc | string | boolean }>;
   every?: string;
   chained?: boolean;
   title?: string;
 }
 
 export interface StateDoc {
-  phase?: WorkPhase;
-  exceptions?: StateExceptions;
-  timer_paused?: boolean;
+  phase?: "doing" | "cancelled";
   done?: boolean;
   at?: DateText;
-  started_at?: DateText;
   choice?: string | null;
-  decision?: DecisionState;
   value?: DateText | null;
 }
 
@@ -65,7 +55,6 @@ export interface LinkDoc {
 
 export interface StepDoc {
   priority?: LinePriority;
-  group?: { container?: boolean; parent?: string; order?: number };
   uid: string;
   id: string;
   type?: StepType;
@@ -76,7 +65,6 @@ export interface StepDoc {
   requires?: RequirementDoc;
   suggested?: string[];
   shared_with?: string[];
-  decision_mode?: DecisionMode;
   options?: Array<string | OptionDoc>;
   date?: DateText | { from: DateText; to?: DateText };
   duration?: string | number;
@@ -92,10 +80,6 @@ export interface StepDoc {
   annotates?: string;
   blocked?: boolean | string;
   blocked_if?: RequirementDoc;
-  quantity?: Quantity;
-  funds?: Funds;
-  amounts?: AmountRules;
-  gate?: { mode: 'doing' | 'scheduled'; targets?: string[]; exclusive?: string; reason?: string };
   address?: string;
   links?: Array<string | LinkDoc>;
   contacts?: string[];
@@ -149,7 +133,6 @@ export interface PlanInfoDoc {
   title: string;
   subtitle?: string;
   start?: DateText;
-  timezone?: string;
   goal?: string;
   workdays?: Array<string | number>;
   holidays?: DateText[];

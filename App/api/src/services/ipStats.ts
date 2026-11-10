@@ -57,10 +57,16 @@ export class IpStats {
     this.pending = new Map();
     try {
       for (const [ip, p] of batch) {
-        await sql`insert into ip_stats (ip, requests, first_seen, last_seen) values (${ip}, ${p.requests}, ${p.first}, ${p.last})
-          on conflict (ip) do update set requests = ip_stats.requests + excluded.requests, last_seen = excluded.last_seen`.execute(this.db.kysely);
-        for (const [uid, at] of p.users)
-          await sql`insert into ip_users (ip, user_id, last_seen) values (${ip}, ${uid}, ${at}) on conflict (ip, user_id) do update set last_seen = excluded.last_seen`.execute(this.db.kysely);
+        if (this.db.dialect === 'postgres') {
+          await sql`insert into ip_stats (ip, requests, first_seen, last_seen) values (${ip}, ${p.requests}, ${p.first}, ${p.last})
+            on conflict (ip) do update set requests = ip_stats.requests + excluded.requests, last_seen = excluded.last_seen`.execute(this.db.kysely);
+          for (const [uid, at] of p.users)
+            await sql`insert into ip_users (ip, user_id, last_seen) values (${ip}, ${uid}, ${at}) on conflict (ip, user_id) do update set last_seen = excluded.last_seen`.execute(this.db.kysely);
+        } else {
+          await sql`insert into ip_stats (ip, requests, first_seen, last_seen) values (${ip}, ${p.requests}, ${p.first}, ${p.last})
+            on duplicate key update requests = requests + values(requests), last_seen = values(last_seen)`.execute(this.db.kysely);
+          for (const [uid, at] of p.users) await sql`insert into ip_users (ip, user_id, last_seen) values (${ip}, ${uid}, ${at}) on duplicate key update last_seen = values(last_seen)`.execute(this.db.kysely);
+        }
       }
     } catch (e) {
       this.log.warn(`IP statistics not saved: ${e instanceof Error ? e.message : String(e)}`);

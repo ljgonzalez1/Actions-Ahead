@@ -1,5 +1,5 @@
 import { ANALYSIS_MAX_CONSTRAINTS } from '@plan/config';
-import { resolvedEndMs, resolvedStartMs, type DateResolver, type ResolvedDate } from '../dates.ts';
+import { endOfDay, startOfDay, type DateResolver, type ResolvedDate } from '../dates.ts';
 import type { CompiledPlan, ReqExpr } from '../model.ts';
 import type { NodeEval } from './evaluate.ts';
 
@@ -55,7 +55,7 @@ interface Constraint {
 
 function span(d: ResolvedDate | null): Span | null {
   if (!d) return null;
-  return { lo: resolvedStartMs(d), hi: resolvedEndMs(d) };
+  return d.dateOnly ? { lo: startOfDay(d.date).getTime(), hi: endOfDay(d.date).getTime() } : { lo: d.date.getTime(), hi: d.date.getTime() };
 }
 
 const iso = (ms: number): string => new Date(ms).toISOString();

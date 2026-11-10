@@ -15,7 +15,7 @@ import { Busy } from '../ui/Lottie.tsx';
  * kept). Long lists are drawn in pages so the screen stays light.
  */
 export function LogPanel() {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const entries = useStore((s) => s.admin?.audit ?? null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState<number>(ADMIN_UI.pageRows);
@@ -35,8 +35,8 @@ export function LogPanel() {
   const list = useMemo(() => {
     if (!entries) return [];
     if (!q) return entries;
-    return entries.filter((e) => [e.username ?? '', e.action, activityLabel(m, e.action, locale), e.detail, e.ip ?? ''].join(' ').toLowerCase().includes(q));
-  }, [entries, q, m, locale]);
+    return entries.filter((e) => [e.username ?? '', e.action, activityLabel(m, e.action), e.detail, e.ip ?? ''].join(' ').toLowerCase().includes(q));
+  }, [entries, q, m]);
 
   return (
     <section className="admin-panel stack" aria-labelledby="admin-log-title">
@@ -71,7 +71,7 @@ export function LogPanel() {
                   <Icon name="person" />
                   {e.username ?? '—'}
                 </span>
-                <span className="log-action">{activityLabel(m, e.action, locale)}</span>
+                <span className="log-action">{activityLabel(m, e.action)}</span>
                 {e.detail && <span className="log-detail">{e.detail}</span>}
                 {e.ip && (
                   <span className="log-ip">

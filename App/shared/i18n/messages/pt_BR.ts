@@ -1,7 +1,5 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
-import { decisionMessages } from '../src/decisions.ts';
-import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
@@ -118,11 +116,7 @@ export default function messages(f: Fmt): Messages {
     tabs: 'tabulações foram trocadas por espaços',
   };
 
-  const decision = decisionMessages(f.locale);
-  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
-    ...decision.issues,
-    ...group.issues,
     'yaml-syntax': (p) => `Erro de YAML: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `O alias ${q(p['name'])} não pode ser resolvido (ou há aliases demais).`,
     'documents-merged': (p) => `O arquivo tinha ${f.number(Number(p['count']))} documentos YAML (---): só o primeiro é lido.`,
@@ -232,7 +226,6 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
-    ...decision.intents,
     'step-unknown': () => 'Essa etapa não existe mais.',
     'value-saved': (p) => `Data salva: ${s(p['title'])}`,
     'failure-accepted': (p) => `Aceito: ${q(p['title'])} falhou`,
@@ -277,8 +270,6 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'alta', normal: 'normal', secondary: 'secundária', optional: 'opcional' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
-    ...decision.changes,
-    ...group.changes,
     'plan-new': (p) => `Plano novo ${q(p['title'])}: ${lines(Number(p['lines']))} e ${steps(Number(p['steps']))}`,
     'plan-different': () => 'É outro plano (outro uid): só as etapas que mantêm o uid mantêm o progresso',
     'plan-renamed': (p) => `O plano agora se chama ${q(p['to'])} (antes ${q(p['from'])})`,
@@ -386,6 +377,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-invalid': (p) => `A lista não é válida${p['field'] ? ` (${s(p['field'])})` : ''}: cada item precisa de um texto, e os itens chegam no máximo a ${f.number(Number(p['depth'] || 4))} níveis.`,
     'op-applied': () => 'A alteração foi feita, mas a confirmação se perdeu no caminho: o plano foi atualizado.',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'Este arquivo é um plano diferente do seu. Para carregá-lo, use «Substituir o plano inteiro via IA ou YAML».' : 'Este arquivo só muda algumas linhas de um plano. Para usá-lo, escolha «Modificar o plano atual via IA ou YAML».'),
+    'draft-changed': () => 'O rascunho foi modificado em outro dispositivo. Revise as cópias antes de salvar.',
     'note-changed': () => 'Esta nota foi salva em outro dispositivo nesse meio-tempo.',
   };
 
@@ -466,6 +458,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entrar',
       signingIn: 'Entrando…',
       remember: 'Sua sessão fica aberta neste dispositivo.',
+      reset: { title: 'Redefinir senha', updated: 'Senha atualizada.', requested: 'Se a conta existir, você receberá um e-mail.', email: 'E-mail' },
       slides: [
         { title: 'Cada linha, um objetivo', text: 'Divida o que você precisa fazer em linhas de tarefas que avançam juntas.' },
         { title: 'Decisões e desvios', text: 'Planeje os caminhos que dependem de uma resposta e fique só com o que você seguir.' },
@@ -592,6 +585,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Em breve',
       risk: 'Em risco',
       impossible: 'Impossível como planejado',
+      events: { failed: 'Com falha', cancelled: 'Cancelados', outside: 'Fora da rota', conflict: 'Conflito de horário', doing: 'Em andamento', done: 'Concluídos', todo: 'A fazer', waiting: 'Em espera' },
     },
     lineStatus: {
       active: 'Em andamento',
@@ -1269,6 +1263,15 @@ export default function messages(f: Fmt): Messages {
       noscript: 'Este app precisa de JavaScript.',
     },
     docs: {
+      draftSaved: 'Rascunho salvo',
+      draftLocal: 'Rascunho salvo neste dispositivo; será sincronizado quando possível',
+      draftConflict: 'Outro dispositivo alterou essa solicitação. Escolha qual cópia manter.',
+      draftServer: 'Usar cópia do servidor',
+      draftKeep: 'Manter minha cópia',
+      draftConfirm: 'Substituir o rascunho mais recente do servidor pela cópia deste dispositivo?',
+      draftLocalError: 'Não foi possível salvar neste dispositivo. Copie o texto antes de fechar esta janela.',
+      draftLoading: 'Recuperando sua solicitação salva…',
+      draftSyncing: 'Salvando o rascunho…',
       title: 'Documento para um assistente',
       hint: 'Um documento Word com o seu pedido e as regras do arquivo, para ChatGPT, Claude, Gemini ou outro assistente.',
       mode: 'O que você quer?',
@@ -1557,6 +1560,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Prioridade',
       hint: 'Linhas de prioridade alta vêm primeiro no quadro e nas listas; as opcionais podem esperar.',
+      choices: { very_high: 'Muito alta', low: 'Baixa', inherit: 'Herdar' },
       names: {
         high: 'Alta',
         normal: 'Normal',
@@ -1801,6 +1805,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Perdeu a conexão com o servidor',
       recovered: 'Recuperou a conexão com o servidor',
+      pendingChanges: 'Alterações pendentes',
+      reviewChanges: 'Alterações a revisar',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Uma alteração que não pôde ser confirmada a tempo foi feita afinal: o plano foi atualizado.', other: `${f.number(p.n)} alterações que não puderam ser confirmadas a tempo foram feitas afinal: o plano foi atualizado.` }),
     },
     routes: {

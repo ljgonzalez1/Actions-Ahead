@@ -33,18 +33,6 @@ export function setOpTimes(pollMs: number, pollWindowMs: number): void {
   if (pollWindowMs >= 0) opTimes.pollWindowMs = pollWindowMs;
 }
 
-let authGeneration = 0;
-let accountUid: string | null = null;
-export function bindRequestAccount(uid: string | null): void {
-  accountUid = uid;
-}
-export const accountHeaders = (): Record<string, string> => accountUid ? { 'X-Plan-Account': accountUid } : {};
-export const authRequestGeneration = (): number => authGeneration;
-export const invalidateAuthRequests = (): void => { authGeneration++; };
-export function requireCurrentAuthRequest(generation: number): void {
-  if (generation !== authGeneration) throw new ApiError(0, 'unavailable', 'The session changed', {}, true);
-}
-
 type Handler = () => void;
 let onUnauthorized: Handler = () => undefined;
 export const setUnauthorizedHandler = (h: Handler): void => {
@@ -69,20 +57,17 @@ export function isErrorBody(v: unknown): v is ApiErrorBody {
 }
 
 /** The error of an answer, and whether the API itself gave it (a proxy's 502/503/504 page does not) */
-export async function readError(res: Response, path: string, generation = authRequestGeneration()): Promise<{ error: ApiError; ours: boolean }> {
+export async function readError(res: Response, path: string): Promise<{ error: ApiError; ours: boolean }> {
   let parsed: unknown = null;
   try {
     parsed = await res.json();
   } catch {
     parsed = null;
   }
+  if (res.status === 401 && !path.endsWith('/login') && !path.endsWith('/password') && !path.endsWith('/register')) onUnauthorized();
   if (isErrorBody(parsed)) {
     const e = parsed.error;
-    if (generation === authGeneration) {
-      const accountCheck = path !== '/api/auth/login' && !path.startsWith('/api/auth/password');
-      if (accountCheck && res.status === 401 && e.code === 'unauthorized') onUnauthorized();
-      if (generation === authGeneration) noteContact();
-    }
+    noteContact();
     return { error: new ApiError(res.status, e.code, e.message, { params: e.params, detail: e.detail, llm: e.llm, issues: e.issues }, e.code === 'ack-timeout'), ours: true };
   }
   const network = GATEWAY_ERRORS.includes(res.status) && res.status !== 504;
@@ -90,8 +75,8 @@ export async function readError(res: Response, path: string, generation = authRe
   return { error, ours: !GATEWAY_ERRORS.includes(res.status) };
 }
 
-export async function errorFrom(res: Response, path: string, generation?: number): Promise<ApiError> {
-  return (await readError(res, path, generation)).error;
+export async function errorFrom(res: Response, path: string): Promise<ApiError> {
+  return (await readError(res, path)).error;
 }
 
 /** An error kept by the API for a change that failed (its body and status) */

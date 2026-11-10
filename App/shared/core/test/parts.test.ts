@@ -1,7 +1,6 @@
 import { YAML_PARTS } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { loadPlanParts, loadPlanText, orderParts } from '../src/file/index.ts';
-import { partYaml } from './partFixture.ts';
 
 /** APP_YAML_NOMBRES, APP_YAML_COMBINAR, APP_YAML_VALIDAR: plans delivered in several files */
 
@@ -102,10 +101,7 @@ lines:
       - { id: LLA1, type: milestone, title: Entregar las llaves, requires: [FLE1, CAJ3] }
 `;
 
-const parts = (...texts: string[]) => texts.map((body, i) => ({
-  name: `plan.part${i + 1}.yaml`,
-  text: partYaml(body, /^  uid: (\S+)/m.exec(body)?.[1] ?? UID, 'plan', i + 1, texts.length, body.match(/^      - /gm)?.length ?? 0),
-}));
+const parts = (...texts: string[]) => texts.map((text, i) => ({ name: `plan.part${i + 1}.yaml`, text }));
 const blocking = (r: { issues: Array<{ severity: string }> }) => r.issues.filter((i) => i.severity === 'error' || i.severity === 'fatal');
 
 describe('combining the parts', () => {
@@ -132,7 +128,7 @@ describe('combining the parts', () => {
     expect(r.ok).toBe(false);
     const c = r.issues.find((i) => i.code === 'part-conflict');
     expect(c).toMatchObject({ severity: 'error', file: 'plan.part2.yaml', params: { what: 'plan.uid', file: 'plan.part2.yaml', other: 'plan.part1.yaml' } });
-    expect(c?.line).toBe(4);
+    expect(c?.line).toBe(3);
   });
 
   it('a split line whose data disagree, or a step written twice, is reported, not settled', () => {
@@ -155,32 +151,47 @@ describe('combining the parts', () => {
     const unknown = PART3.replace('requires: [FLE1, CAJ3]', 'requires: [FLE1, NOPE]');
     const r2 = loadPlanParts(parts(PART1, PART2, unknown), null, { now: NOW });
     const ref = r2.issues.find((i) => i.code === 'ref-unknown');
-    expect(ref).toMatchObject({ file: 'plan.part3.yaml', line: 12 });
-  });
-
-  it('rejects missing final parts, truncated content, wrong names and mixed deliveries', () => {
-    const [first, second] = parts(PART1, PART2);
-    if (!first || !second) throw new Error('Fixture requires two parts');
-    const invalid = (files: typeof first[], field: string) => {
-      const result = loadPlanParts(files, null, { now: NOW });
-      expect(result.ok).toBe(false);
-      expect(result.issues).toContainEqual(expect.objectContaining({ code: 'value-not-allowed', params: expect.objectContaining({ field }) }));
-    };
-    invalid([first], 'part.total');
-    invalid([first, { ...second, text: second.text.split('end_part:')[0]! }], 'end_part');
-    invalid([first, { ...second, text: second.text.replace(/^      - .*CAJ3, title.*\n/m, '') }], 'part.declarations');
-    invalid([first, { ...second, text: second.text.replace('"index":2', '"index":1') }], 'end_part');
-    const foreign = { ...second, text: second.text.replaceAll('test-yaml-delivery', 'different-delivery') };
-    const result = loadPlanParts([first, foreign], null, { now: NOW });
-    expect(result.ok).toBe(false);
-    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'part-conflict', file: second.name, line: 2 }));
-    expect(loadPlanParts([{ ...first, name: 'PLAN.part1.YAML.txt' }, second], null, { now: NOW }).ok).toBe(true);
+    expect(ref).toMatchObject({ file: 'plan.part3.yaml', line: 11 });
   });
 
   it('the limit of steps applies to the combined plan', () => {
     const r = loadPlanParts(parts(PART1, PART2, PART3), null, { now: NOW, maxSteps: 4 });
     expect(r.ok).toBe(false);
     expect(r.issues.find((i) => i.code === 'limit-exceeded')?.params).toMatchObject({ what: 'steps', count: 5, max: 4 });
+  });
+
+  it('preserves explicit line removals in equivalent single-file and multipart updates', () => {
+    const current = loadPlanText(SINGLE, { now: NOW });
+    expect(current.ok).toBe(true);
+    const extra = `lines:
+  - id: NUE
+    name: Nueva línea
+    steps:
+      - { id: NUE1, title: Preparar inventario }
+`;
+    const removal = `format: 8
+mode: lines
+remove_lines: [FLE, LLA]
+`;
+    const opts = { now: NOW, previous: current.definition };
+    const single = loadPlanParts([{ name: 'plan.yaml', text: removal + extra }], current.document, opts);
+    const multipart = loadPlanParts(parts(`format: 8
+mode: lines
+remove_lines: [FLE]
+`, `format: 8
+mode: lines
+remove_lines: [LLA]
+${extra}`), current.document, opts);
+
+    for (const result of [single, multipart]) {
+      expect(result.ok).toBe(true);
+      expect(result.mode).toBe('lines');
+      expect(result.removeLines).toEqual(['FLE', 'LLA']);
+      expect(result.merge).toEqual({ replaced: [], added: ['Nueva línea'], removed: ['Flete', 'Llaves'] });
+      expect(result.document?.lines.map((line) => line.id)).toEqual(['CAJ', 'NUE']);
+      expect(result.document?.lines[0]?.uid).toBe(current.document?.lines[0]?.uid);
+    }
+    expect(multipart.definition?.tasks.map((step) => step.id)).toEqual(single.definition?.tasks.map((step) => step.id));
   });
 
   it('one file works exactly as before', () => {

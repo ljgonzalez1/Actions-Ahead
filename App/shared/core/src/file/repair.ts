@@ -535,7 +535,6 @@ function checkRestarts(tasks: TaskDef[], target: (id: string) => TaskDef | undef
   for (const t of tasks) {
     if (!t.restarts) continue;
     const head = target(t.restarts)?.id ?? t.restarts;
-    if (head === t.id && ['task', 'wait', 'doc', 'cloud'].includes(t.kind) && !t.timing.auto && !(t.kind === 'wait' && t.timing.date)) continue;
     const seen = new Set<string>([head]);
     const q = [head];
     while (q.length) {

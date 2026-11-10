@@ -49,10 +49,10 @@ function callAll(value: unknown, path: string, problems: string[]): void {
   }
 }
 
-const base = shape(localeSync('en_CA').m);
+const base = shape(localeSync('en_GB').m);
 
 describe('messages files', () => {
-  it.each(LOCALES.map((l) => l.code))('%s has exactly the keys of en_CA', (code) => {
+  it.each(LOCALES.map((l) => l.code))('%s has exactly the keys of en_GB', (code) => {
     const s = shape(localeSync(code).m);
     const missing = [...base].filter(([k, v]) => s.get(k) !== v).map(([k]) => k);
     const extra = [...s.keys()].filter((k) => !base.has(k));
@@ -76,27 +76,25 @@ describe('messages files', () => {
     expect(polish('It ends at 10:00 a.m..')).toBe('It ends at 10:00 a.m.');
     expect(polish('Wait…')).toBe('Wait…');
     expect(polish('More...')).toBe('More...');
-    expect(localeSync('en_CA').m.sheet.doneAt({ date: '2026-03-15T10:30' }).endsWith('..')).toBe(false);
+    expect(localeSync('en_GB').m.sheet.doneAt({ date: '2026-03-15T10:30' }).endsWith('..')).toBe(false);
   });
 });
 
 /** APP_IDIOMAS: the entries of the selector, and APP_RELOJ: 12 or 24 hours whatever the language */
 describe('languages and clock', () => {
-  it('shows Español, English and Português with the flags of Spain, the UK and Portugal, and never the region', async () => {
-    const { LANGUAGE_CHOICES, OTHER_LANGUAGES, FALLBACK_LOCALE, MORE_LOCALES, localeLabel } = await import('@plan/config');
-    expect(LANGUAGE_CHOICES.map((c) => [c.name, c.flag, c.code])).toEqual([
+  it('offers the primary languages without region and keeps all additional translations accessible', async () => {
+    const { LANGUAGE_CHOICES, FALLBACK_LOCALE, LOCALES: supported, localeLabel } = await import('@plan/config');
+    expect(LANGUAGE_CHOICES.map((choice) => [choice.name, choice.flag, choice.code])).toEqual([
       ['Español', 'ES', 'es_CL'],
       ['English', 'GB-ENG', 'en_GB'],
-      ['Português', 'PT', 'pt_BR'],
+      ['Português', 'BR', 'pt_BR'],
       ['Français', 'FR', 'fr_CA'],
     ]);
-    expect(OTHER_LANGUAGES).toMatchObject({ name: 'Other languages', code: 'en_US' });
+    expect(FALLBACK_LOCALE).toBe('en_GB');
+    expect(supported).toHaveLength(14);
+    expect(supported.some(({ code }) => code === 'fr_CA')).toBe(true);
     expect(localeLabel('es_CL')).toEqual({ name: 'Español', flag: 'ES' });
-    expect(localeLabel('es_AR').name).toBe('Español (Argentina)');
-    // The rest of the locales stay reachable (folded), none of them twice
-    expect(MORE_LOCALES).not.toContain('es_CL');
-    expect(MORE_LOCALES).not.toContain(FALLBACK_LOCALE);
-    expect(new Set([...MORE_LOCALES, ...LANGUAGE_CHOICES.map((c) => c.code), OTHER_LANGUAGES.code]).size).toBe(LOCALES.length);
+    expect(localeLabel('pt_BR')).toEqual({ name: 'Português', flag: 'BR' });
   });
 
   it('formats times in 12 or 24 hours as the person wants, in any language', () => {
@@ -105,8 +103,7 @@ describe('languages and clock', () => {
     expect(localeSync('es_CL', 'h12').fmt.time(seven)).toMatch(/^0?7:30\s?p/);
     expect(localeSync('en_GB').fmt.time(seven)).toBe('19:30');
     expect(localeSync('en_GB', 'h12').fmt.time(seven)).toMatch(/^0?7:30\s?pm$/i);
-    expect(localeSync('pt_PT', 'h12').fmt.dateTime(seven)).toMatch(/7:30/);
-    expect(localeSync('hi_IN', 'h23').fmt.time(seven)).toMatch(/19:30/);
+    expect(localeSync('pt_BR', 'h12').fmt.dateTime(seven)).toMatch(/7:30/);
     // A rebuild keeps the language and changes only the hours
     const es = localeSync('es_CL');
     const es24 = es.rebuild({ hourCycle: 'h23' });

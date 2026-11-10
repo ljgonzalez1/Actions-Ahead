@@ -7,7 +7,6 @@ import { useI18n } from '../../i18n/index.ts';
 import { cleanLine, cleanPassword } from '../../lib/sanitize.ts';
 import { PasswordRules } from '../dialogs/PasswordDialog.tsx';
 import { ProfileFieldsForm, useProfileErrors } from '../dialogs/ProfileDialog.tsx';
-import { AvatarPicker, encodeAvatar, type AvatarDraft } from '../ui/Avatar.tsx';
 import { TextArea, TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy, Lottie } from '../ui/Lottie.tsx';
@@ -25,7 +24,6 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [notes, setNotes] = useState('');
-  const [avatar, setAvatar] = useState<AvatarDraft>();
   const [show, setShow] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,13 +46,11 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
 
   const submit = async () => {
     setTried(true);
-    if (busy || !ok) return;
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
-      const fields: Record<string, string> = { ...clean, username: user, password: cleanPassword(password, PASSWORD_POLICY.maxLength), notes: cleanNotes(notes), locale };
-      if (avatar) fields.avatar = await encodeAvatar(avatar);
-      await register(fields);
+      await register({ ...clean, username: user, password: cleanPassword(password, PASSWORD_POLICY.maxLength), notes: cleanNotes(notes), locale });
       setSent(true);
     } catch (e) {
       setError(errorText(e));
@@ -87,7 +83,6 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
     >
       <p className="note">{m.register.hint}</p>
       <ProfileFieldsForm value={profile} onChange={setProfile} errors={errors} idPrefix="register" />
-      <AvatarPicker value={avatar} onChange={setAvatar} disabled={busy} optional />
       <TextField
         label={m.login.username}
         value={username}

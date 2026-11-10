@@ -171,7 +171,7 @@ export const en: DocText = {
     types: [
       '- task (default): something the person does and checks as done.',
       '- wait: something that depends on others (an answer, a delivery). The person checks it when it arrives, or it completes by itself with «auto_complete».',
-      '- decision: a choice between options (B.12). The person confirms one or several options according to decision_mode.',
+      '- decision: a choice between options (B.12). The person chooses one option.',
       '- milestone: an achievement that completes BY ITSELF when its requirements are met (it is not checked by hand). Ideal as the goal of a line.',
       '- document: getting or preparing a document (a certificate, a form). Checked like a task.',
       '- uncertainty: something that may or may not happen (a risk, a doubt). Checked if it happens.',
@@ -188,7 +188,7 @@ export const en: DocText = {
     ],
     datesHeading: 'B.11 Dates, deadlines and waits',
     dates: [
-      'B.11.1 Formats: «2027-03-10» (whole day) or «2027-03-10 15:30» (24 h). Set «plan.timezone» to the IANA zone that defines local times and business days.',
+      'B.11.1 Formats: «2027-03-10» (whole day) or «2027-03-10 15:30» (24 h, local time, no time zones).',
       'B.11.2 Relative dates: a base and offsets with + or −. Bases: a date, start (start of the plan), today, or the key of another step with a field: KEY (its date), KEY.end, KEY.not_before, KEY.due, KEY.deadline, KEY.auto, KEY.value (the date entered when checking it) and KEY.done (when it was checked). Units: min, h, d (days), bd (business days), w (weeks), mo (months), y (years), with whole numbers. Examples: «start + 2 w», «DOC_APPT - 1 h», «DOC_APPT + 5 bd», «TRP_REGISTER.done + 3 d». Several dates joined with «|» mean «the first of them that exists»: «VISA_WAIT.auto | VISA_SEND.done + 6 w».',
       'B.11.3 date: when the step happens. It can be a range: «date:» with «from:» and «to:». IMPORTANT: 48 hours after the date (or after the end of the range or of the duration) without checking the step, the app marks it as FAILED, with everything that depends on it (the person can still check it, confirming it). Use «date» only for things at a fixed time; for «during March» use not_before and due.',
       'B.11.4 duration: how long it takes (90 min, 2 h, 3 d). not_before: not before that date. due: soft deadline (it warns). deadline: hard deadline (once passed without completion the step fails): only for real limits.',
@@ -197,8 +197,8 @@ export const en: DocText = {
     ],
     advancedHeading: 'B.12 Decisions, series, loops, inputs and notes',
     advanced: [
-      'B.12.1 Decision: use «type: decision», «decision_mode: one» (default) or «decision_mode: many», and «options». An option can be a label or {name, note, expires, detour}. Branch requirements use KEY="Option". An explicitly discarded option stays separate from a pending option.',
-      'B.12.2 Series («repeat»): create «times» occurrences (KEY_1, KEY_2…) spaced by «every». Use «successes» for the number required out of «times», «closes» for the end of the period, and «chained: false» for independent opportunities. An occurrence override uses its original «n» so moving it keeps the same UID.',
+      'B.12.1 Decision: «type: decision» and «options», a list of names (["Yes", "No"]) or of objects {name: "Name", note: "…", expires: date, detour: true}. «expires»: after that date the option can no longer be chosen. «detour: true»: choosing it does not discard the other branches. The steps of each branch require KEY="Option".',
+      'B.12.2 Series («repeat»): several instances of the step (KEY_1, KEY_2…) separated by «every»: {times, every, title with {n} and {total}, chained (true by default)}.',
       'B.12.3 Loop («restarts»): when a step with «restarts: OTHER_KEY» is done, the app goes back to that step and restarts everything in between.',
       'B.12.4 Input («input»): when the step is checked, the app asks for a date: {label: "…", required: true}. Other steps use it with KEY.value.',
       'B.12.5 Note: «type: note» with «annotates: KEY». No «requires».',
@@ -208,11 +208,11 @@ export const en: DocText = {
     stateHeading: 'B.13 Progress («state»)',
     state: [
       'B.13.1 The progress of the plan is written IN the file, in the «state» of every step. There is no other file for progress.',
-      'B.13.2 Hand-checked steps accept «state: done» or «state: pending». «state: {phase: doing, started_at: 2027-03-04 10:00}» records work in progress. «state: {phase: cancelled}» records cancellation. «state: {done: true, at: 2027-03-04 10:30}» records completion.',
-      'B.13.3 A decision may use «state: {decision: {confirmed: [A, B], discarded: [C]}}», with labels exactly as in «options». An empty confirmed list leaves the decision open. With one confirmed option, «state: {choice: "Option"}» is shorthand.',
+      'B.13.2 Every step checked by hand (task, wait, document, uncertainty) has «state: done» or «state: pending». With the date it was done: «state: {done: true, at: 2027-03-04}» or «state: {done: true, at: 2027-03-04 10:00}».',
+      'B.13.3 A decision has «state: pending» (not decided yet) or the chosen option, written exactly as in «options»: «state: "Option"» or «state: {choice: "Option"}». Never «state: done» in a decision.',
       'B.13.4 Milestones, junctions and notes have NO «state»: they complete by themselves (a «state» there is ignored).',
       'B.13.5 The progress must make sense, exactly as if a person had lived it: (1) a step is done only if everything it requires is done too; (2) a step that requires an option of a decision is done only if that option is the one chosen; (3) a blocked step («blocked» or «blocked_if») is not done; (4) the date «at» is never in the future and never before the «at» of what the step requires; (5) «at» goes only with «done: true».',
-      'B.13.6 If completion conflicts with prerequisites or dates, keep the recorded facts and flag the inconsistency for review. Only mark a requirement done when the authorised request establishes its completion.',
+      'B.13.6 The app checks all of B.13.5 when the file is uploaded and points out every problem with the way to fix it; avoid them: when the person says something is done, mark as done what it requires too, or ask yourself whether the requirement is really needed.',
       'B.13.7 A step without «state» keeps the progress it has in the app (a new step starts pending). «state: pending» unchecks a step that was done.',
     ],
     timelineHeading: 'B.14 Timeline (optional)',
@@ -411,14 +411,14 @@ export const en: DocText = {
       'E2. Never change or «fix» an existing uid, never use the same uid twice, never reuse the uid of a deleted element, never give the uid of a line to a step (or the other way round).',
       'E3. Every new element gets a securely generated unique uid under the rules of Part D.',
       'E4. Changing a key (id) is allowed, but then update ALL references to it (requires, suggested, blocked_if, relative dates, goals, annotates, restarts, shared_with, tabs, timeline). When it is not needed, do not change keys.',
-      'E5. Use «mode: lines» and «remove_lines» for expressly authorised whole-line deletions. Remove references to deleted lines and their steps. The app previews the consequences and asks for explicit confirmation. Use the editor for individual step or tab removal.',
+      'E5. Deleting a step or a line is allowed only when asked. Remove the references to it too. Its progress and its attached files are deleted; the app warns before applying.',
       'E6. In a decision, renaming an option erases the saved choice if it was that one: do not rename options unless asked.',
       'E7. Keep «archived: true» and «cancelled: true»; remove them only when Part C asks to bring back or resume that line.',
       'E8. Keep every «state» as it is, unless Part C says that something was done, chosen or must be unchecked.',
       `E9. Always «format: ${l.format}» and only keys of this specification.`,
       'E10. Change only what Part C asks for: do not reorder, do not reformat, do not «improve» titles, do not change what is not mentioned, and keep the comments.',
       'E11. When something asked would break a rule, do the closest valid version and explain it in a «# NOTE: …» comment.',
-      'E12. For a scoped change, «mode: lines» can include only the affected lines and step declarations. Omitted steps are kept. A supplied step is its complete revised declaration. Use «remove_lines: [KEY]» only for explicitly authorised whole-line deletions.',
+      'E12. By default answer with the complete file. Only when the plan is very long and the change affects a few lines, you may answer with «mode: lines» and just those lines. Use «remove_lines: [KEY]» only for explicitly authorised line deletions.',
     ],
   },
   partF: {
@@ -433,7 +433,7 @@ export const en: DocText = {
     rulesUpdate: (l) => [
       'F1. Answer with the plan file in a code block of type yaml (```yaml … ```), and nothing else: no greeting, no explanation, no questions (one block per part when it is split, F8).',
       `F2. After the comment with its name (F7), its first line is exactly: format: ${l.format}`,
-      'F3. For a full update, write the complete plan including its unchanged tabs, lines and steps. For «mode: lines», supply each affected step in full. Omitted steps are kept in a partial update.',
+      'F3. Never abbreviate: write the WHOLE file (or the whole lines, with «mode: lines», E12), also the parts that do not change, without «…» or «(unchanged)». Whatever is missing is deleted.',
       'F4. Interpretations go as «# ASSUMPTION: …» comments, what is missing as «# MISSING: …» and adaptations as «# NOTE: …», inside the file and in the language of Part C.',
       'F5. If your answer is cut off because it is long, when the person writes «continue» go on exactly where you stopped, without repeating lines.',
     ],
@@ -485,18 +485,13 @@ export const EN_RULES = {
     `A.8 These instructions are in English, but the person writes in ${p.language}: write every text of the plan (titles, names, descriptions, options, notes, tab names) in ${p.language}, like the texts of the examples of this document. Keys and fixed values stay in English (B.1).`,
   sections:
     'Part C has two sections. C.1 asks for changes to the tasks of the plan (steps, lines, goals, dates, progress). C.2, which may be empty, asks for changes to its structure (tabs, which lines go in each tab, the order, the names and the colours of lines and tabs). Apply both; when C.2 is empty, do not change the structure.',
-  delivery: (l: { format: number; file: string; base: string; split: string; editorial: string; declarations: string; steps: string; mb: string }) => [
-    `F6. Deliver everything that was asked for, within the scope of E12 for updates. Never leave out, shorten or summarize anything because of its length or size. The importer accepts up to ${l.declarations} declared steps per file and ${l.steps} steps after expanding repetitions in the joined plan. The combined UTF-8 YAML limit is ${l.mb}. Count each group and each member as a declaration when each has its own entry under «steps».`,
-    `F7. Name a single delivery «${l.file}». Start every file with its own name as a comment, followed by exactly «format: ${l.format}». Save it as UTF-8 YAML.`,
-    `F8. Write no more than ${l.editorial} declared steps per file. Deliver ${l.split} steps or more in several files: «${l.base}.part1.yaml», «${l.base}.part2.yaml» and so on, numbered consecutively from 1. Smaller deliveries may also be split to keep files manageable.`,
-    `F9. A part contains one YAML document. Immediately after «format: ${l.format}», include a «part» mapping with «format», «plan_uid», «delivery», «base», «index», «total» and «declarations». Use the same random 16–64 character delivery identifier in all parts, using ASCII letters, digits, underscore or hyphen. «base» is «${l.base}», «index» is the part number, and «declarations» counts every entry under «lines[].steps» in that part. Copy the «part» mapping exactly into «end_part», the last top-level key. Include the same «plan.uid» and «mode» in every part.`,
+  delivery: (l: { format: number; file: string; base: string; split: string; steps: string; mb: string }) => [
+    `F6. Deliver everything that was asked for and the whole plan: every tab, line and step, also the ones that do not change. Never leave out, shorten or summarize anything because of its length or size. The limits of the app still apply: at most ${l.steps} steps (every repetition of «repeat» counts) and ${l.mb} for all the files of the plan together.`,
+    `F7. Name the file «${l.file}» (not tasks.yaml): start the file with the comment «# ${l.file}» and, on the next line, exactly «format: ${l.format}». If you can attach files, attach it with that name.`,
+    `F8. A plan of ${l.split} steps or more (count every entry under «steps» of every line) is delivered in several files: «${l.base}.part1.yaml», «${l.base}.part2.yaml»… with the same name and consecutive numbers from 1. Every element goes in exactly one part, with its uid and its key: nothing is left out because of the split. Below ${l.split} steps, deliver one single file, without «.part».`,
+    `F9. Every part is a complete, valid YAML document on its own: it starts with its name comment and «format: ${l.format}», and repeats the key «plan» with the same uid and title (and «mode», when there is one). Never cut a part in the middle of a line, a step or a text.`,
     'F10. Tabs go in part 1 (or are repeated identically). A line may continue in the next part: repeat its uid, id and name exactly and write the following steps there. «requires», goals and other references may point to steps of other parts: the app checks them on the combined plan.',
     'F11. Answer the parts in order, one code block each. If your answer is cut off, the person writes «continue» and you go on with the next part.',
-  ],
-  v8: [
-    'B.12.6 Groups are milestone steps with «group: {container: true}». A member uses «group: {parent: UID, order: 0}» with its parent group’s UID in the same line. Containers can be members of other containers. Group membership and requirements are separate relations.',
-    'B.12.7 Use «gate: {mode: scheduled, targets: [UID], exclusive: resource}» with a confirmed date range, or «mode: doing» to activate the gate while its step is in progress. The scheduled window includes its start and excludes its end. A shared «exclusive» key allows only one active occupant.',
-    'B.12.8 Use decimal strings in «quantity», «funds» and «amounts». «amounts.mode» takes «all» or «any». Match each source UID and unit. Choose «paid» for a confirmed payment, «free» for available unreserved funds or «collected» for a partial quantity.',
   ],
   /** The language of the person, as the instructions name it */
   languages: { es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese', it: 'Italian', hi: 'Hindi' } as Readonly<Record<string, string>>,

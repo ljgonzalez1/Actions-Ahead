@@ -55,19 +55,19 @@ export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, 
   if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan 6) can be imported`);
   const counts: Record<string, number> = {};
   await db.kysely.transaction().execute(async (trx) => {
-    for (const t of [...TABLES].reverse()) await sql`delete from ${sql.id(t.name)}`.execute(trx);
     for (const t of TABLES) {
       const rows = dump.tables[t.name] ?? [];
+      await sql`delete from ${sql.id(t.name)}`.execute(trx);
       const cols = t.columns.map((c) => c.name);
       for (let i = 0; i < rows.length; i += BATCH) {
         const batch = rows.slice(i, i + BATCH);
         const values = batch.map(
           (row) =>
             sql`(${sql.join(
-              t.columns.map((column) => {
-                const v = row[column.name];
+              cols.map((c) => {
+                const v = row[c];
                 if (v && typeof v === 'object' && 'base64' in (v as Record<string, unknown>)) return Buffer.from(String((v as { base64: string }).base64), 'base64');
-                return v === undefined ? column.default ?? null : v;
+                return v === undefined ? null : v;
               }),
             )})`,
         );
@@ -75,8 +75,9 @@ export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, 
       }
       counts[t.name] = rows.length;
     }
-    for (const s of SERIAL_TABLES)
-      await sql`select setval(pg_get_serial_sequence(${s.table}, ${s.column}), coalesce((select max(${sql.id(s.column)}) from ${sql.id(s.table)}), 0) + 1, false)`.execute(trx);
+    if (db.dialect === 'postgres')
+      for (const s of SERIAL_TABLES)
+        await sql`select setval(pg_get_serial_sequence(${s.table}, ${s.column}), coalesce((select max(${sql.id(s.column)}) from ${sql.id(s.table)}), 0) + 1, false)`.execute(trx);
   });
   return counts;
 }

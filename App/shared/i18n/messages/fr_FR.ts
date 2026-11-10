@@ -1,7 +1,5 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
-import { decisionMessages } from '../src/decisions.ts';
-import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
@@ -118,11 +116,7 @@ export default function messages(f: Fmt): Messages {
     tabs: 'les tabulations ont été remplacées par des espaces',
   };
 
-  const decision = decisionMessages(f.locale);
-  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
-    ...decision.issues,
-    ...group.issues,
     'yaml-syntax': (p) => `Erreur YAML\u00a0: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `L’alias ${q(p['name'])} ne peut pas être résolu (ou il y a trop d’alias).`,
     'documents-merged': (p) => `Le fichier contenait ${f.number(Number(p['count']))} documents YAML (---)\u00a0: seul le premier est lu.`,
@@ -231,7 +225,6 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
-    ...decision.intents,
     'step-unknown': () => 'Cette étape n’existe plus.',
     'value-saved': (p) => `Date enregistrée\u00a0: ${s(p['title'])}`,
     'failure-accepted': (p) => `Accepté\u00a0: ${q(p['title'])} a échoué`,
@@ -276,8 +269,6 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'haute', normal: 'normale', secondary: 'secondaire', optional: 'facultative' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
-    ...decision.changes,
-    ...group.changes,
     'plan-new': (p) => `Nouveau plan ${q(p['title'])}\u00a0: ${lines(Number(p['lines']))} et ${steps(Number(p['steps']))}`,
     'plan-different': () => 'C’est un autre plan (autre uid)\u00a0: seules les étapes qui gardent leur uid gardent leur avancement',
     'plan-renamed': (p) => `Le plan s’appelle maintenant ${q(p['to'])} (avant ${q(p['from'])})`,
@@ -385,6 +376,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-invalid': (p) => `La liste n’est pas valide${p['field'] ? ` (${s(p['field'])})` : ''}\u00a0: chaque point a besoin d’un texte, et les points vont au plus à ${f.number(Number(p['depth'] || 4))} niveaux.`,
     'op-applied': () => 'La modification a été faite, mais sa confirmation s’est perdue en route\u00a0: le plan a été mis à jour.',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'Ce fichier est un autre plan que le vôtre. Pour le charger, utilisez «Remplacer tout le plan via l’IA ou un YAML».' : 'Ce fichier ne change que certaines lignes d’un plan. Pour l’utiliser, choisissez «Modifier le plan actuel via l’IA ou un YAML».'),
+    'draft-changed': () => 'Le brouillon a été modifié sur un autre appareil. Vérifiez les deux versions avant de sauvegarder.',
     'note-changed': () => 'Cette note a été enregistrée depuis un autre appareil entre-temps.',
   };
 
@@ -465,6 +457,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entrer',
       signingIn: 'Connexion…',
       remember: 'Votre session reste ouverte sur cet appareil.',
+      reset: { title: 'Réinitialiser le mot de passe', updated: 'Mot de passe mis à jour.', requested: 'Si le compte existe, vous recevrez un courriel.', email: 'Adresse courriel' },
       slides: [
         { title: 'Chaque ligne, un objectif', text: 'Répartissez ce que vous avez à faire en lignes de tâches qui avancent ensemble.' },
         { title: 'Décisions et détours', text: 'Prévoyez les chemins qui dépendent d’une réponse et ne gardez que celui que vous prenez.' },
@@ -591,6 +584,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Bientôt',
       risk: 'À risque',
       impossible: 'Impossible comme prévu',
+      events: { failed: 'Échoués', cancelled: 'Annulés', outside: 'Hors parcours', conflict: 'Conflit d’horaire', doing: 'En cours', done: 'Terminés', todo: 'À faire', waiting: 'En attente' },
     },
     lineStatus: {
       active: 'En cours',
@@ -1268,6 +1262,15 @@ export default function messages(f: Fmt): Messages {
       noscript: 'Cette application a besoin de JavaScript.',
     },
     docs: {
+      draftSaved: 'Brouillon enregistré',
+      draftLocal: 'Brouillon conservé sur cet appareil; il sera synchronisé dès que possible',
+      draftConflict: 'Un autre appareil a modifié cette demande. Choisissez la version à conserver.',
+      draftServer: 'Utiliser la version du serveur',
+      draftKeep: 'Garder ma version',
+      draftConfirm: 'Remplacer le brouillon plus récent du serveur par la version de cet appareil?',
+      draftLocalError: 'Impossible d’enregistrer la demande sur cet appareil. Copiez votre texte avant de fermer cette fenêtre.',
+      draftLoading: 'Restauration de votre demande enregistrée…',
+      draftSyncing: 'Enregistrement du brouillon…',
       title: 'Document pour un assistant',
       hint: 'Un document Word avec votre demande et les règles du fichier, pour ChatGPT, Claude, Gemini ou un autre assistant.',
       mode: 'Que voulez-vous\u00a0?',
@@ -1556,6 +1559,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Priorité',
       hint: 'Les lignes de priorité haute passent en premier dans le tableau et les listes\u00a0; les facultatives peuvent attendre.',
+      choices: { very_high: 'Très élevée', low: 'Basse', inherit: 'Hériter' },
       names: {
         high: 'Haute',
         normal: 'Normale',
@@ -1800,6 +1804,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Connexion au serveur perdue',
       recovered: 'Connexion au serveur rétablie',
+      pendingChanges: 'Modifications en attente',
+      reviewChanges: 'Modifications à vérifier',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Une modification qui n’avait pas pu être confirmée à temps a finalement été faite\u00a0: le plan a été mis à jour.', other: `${f.number(p.n)} modifications qui n’avaient pas pu être confirmées à temps ont finalement été faites\u00a0: le plan a été mis à jour.` }),
     },
     routes: {

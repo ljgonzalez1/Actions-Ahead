@@ -39,7 +39,7 @@ export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evalu
       <div className="board-toolbar">
         <button className="btn btn-tonal" type="button" aria-pressed={kanban} onClick={() => setKanban(!kanban)}>Kanban</button>
       </div>
-      {kanban ? <Kanban plan={plan} ev={ev} compact={compact} /> : <>
+      {kanban ? <Kanban plan={plan} ev={ev} /> : <>
       <div className="board-toolbar">
         <Segmented
           label={m.board.filter}
@@ -121,7 +121,7 @@ const Column = memo(function Column({ plan, ev, lane, filter }: { plan: Compiled
 });
 
 function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const busy = useStore((s) => !!s.busy[node.uid]);
   const files = useStore((s) => s.attachments.filter((a) => a.owner === node.uid).length);
   const canCheck = node.checkable && (ne.status === 'available' || ne.done || ne.status === 'failed');
@@ -140,7 +140,7 @@ function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date })
         <span className="board-step-title">{node.title}</span>
         {node.description && <span className="board-step-desc">{markdownPlain(node.description)}</span>}
         <span className="board-step-meta">
-          <span>{eventLabels(locale)[classifyEvent(ne)]}</span>
+          <span>{eventLabels(m)[classifyEvent(ne)]}</span>
           {files > 0 && (
             <span>
               <Icon name="attachFile" /> {files}

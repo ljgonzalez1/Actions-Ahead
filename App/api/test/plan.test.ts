@@ -1,10 +1,11 @@
-import { ACK, TAB_LIMITS } from '@plan/config';
+import { ACK, LINE_PRIORITIES, TAB_LIMITS } from '@plan/config';
 import type { EditResponse, IntentResponse, PlanChangeResponse, PlanResponse, SyncResponse, TabsResponse, UploadPreviewResponse } from '@plan/core';
 import type { FastifyRequest } from 'fastify';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Deadline, deadlineFor } from '../src/services/ack.ts';
 import { chain } from '../src/services/changes.ts';
+import { docText } from '../src/docs/text/index.ts';
 import { ADMIN, ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 let t: TestApp;
@@ -129,7 +130,7 @@ describe('YAML files', () => {
     // A wrong value of a closed list is an error too, with the allowed values
     const bad = await ana.post('/api/plan/upload/preview', { text: YAML.replace('priority: high', 'priority: urgentísima') });
     const issues = (bad.json() as { error: { issues: Array<{ code: string; params: Record<string, string> }> } }).error.issues;
-    expect(issues.find((i) => i.code === 'value-not-allowed')?.params['allowed']).toMatch(/high, normal, secondary, optional/);
+    expect(issues.find((i) => i.code === 'value-not-allowed')?.params['allowed']).toBe(LINE_PRIORITIES.join(', '));
   });
 
   it('applies only what was previewed', async () => {
@@ -341,7 +342,7 @@ describe('the document for assistants', () => {
     expect(String(r.headers['content-disposition'])).toMatch(/assistant-update-\d{4}-\d{2}-\d{2}\.docx/);
     const files = unzipSync(new Uint8Array(r.rawPayload));
     const xml = strFromU8(files['word/document.xml'] ?? new Uint8Array());
-    expect(xml).toMatch(/PART 0/);
+    expect(xml).toContain(docText('es_CL').part0.heading);
     expect(xml).toMatch(/PARTE C/);
     expect(xml).toMatch(/Agregar una línea para el gimnasio/);
     expect(xml).toMatch(/Una pestaña Deporte/);

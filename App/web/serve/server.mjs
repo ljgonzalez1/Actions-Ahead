@@ -14,16 +14,6 @@ const ROOT = resolve(process.argv[2] ?? new URL('../dist', import.meta.url).path
 const DEFAULT_PORT = 3000;
 const PORT = Number.parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10) || DEFAULT_PORT;
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
-const API_ORIGIN = (() => {
-  const setting = process.env.PUBLIC_API_URL?.trim();
-  if (!setting) return '';
-  const url = new URL(setting);
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('PUBLIC_API_URL must be an HTTPS origin');
-  }
-  return url.origin;
-})();
-const API_CSP = API_ORIGIN ? ' ' + API_ORIGIN : '';
 const TEXT_MAX = { name: 80, description: 300, host: 200, header: 300 };
 const SITE_NAME = clean(process.env.SITE_NAME, TEXT_MAX.name);
 const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.description);
@@ -130,7 +120,7 @@ const SECURITY = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy':
-    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:${API_CSP}; media-src 'self' blob:${API_CSP}; font-src 'self'; connect-src 'self'${API_CSP}; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
 };
 
 /* ───────────── Language of the visitor (never in the address) ───────────── */
@@ -216,7 +206,6 @@ function page(req) {
   ].join('\n    ');
   return indexHtml().replace(/<html lang="[^"]*"/, `<html lang="${esc(t.bcp47)}"`)
     .replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, meta)
-    .replace(/(<meta name="plan-api-origin" content=")[^"]*"/, (_, tag) => `${tag}${esc(API_ORIGIN)}"`)
     .replace(/content="Action Plan"/g, `content="${esc(name)}"`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>${esc(t.noscript)}</noscript>`);
 }

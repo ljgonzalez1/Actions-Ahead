@@ -4,10 +4,9 @@ import { useState } from 'react';
 import { saveProfile } from '../../app/account.ts';
 import { logout } from '../../app/session.ts';
 import { useStore } from '../../app/store.ts';
-import { closeDialog, errorText } from '../../app/ui.ts';
+import { closeDialog } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { TextField } from '../ui/Field.tsx';
-import { AvatarPicker, encodeAvatar, type AvatarDraft } from '../ui/Avatar.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
@@ -62,33 +61,17 @@ export function ProfileDialog({ required }: { required: boolean }) {
   });
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [avatar, setAvatar] = useState<AvatarDraft>();
-  const [avatarBase] = useState(user?.profile.avatarVersion);
-  const [error, setError] = useState<string | null>(null);
-  const optional = user?.role === 'admin';
   const toErrors = useProfileErrors();
-  const profile = cleanProfile(value);
-  const problems = profileProblems(profile);
-  if (optional) for (const field of Object.keys(profile) as Array<keyof ProfileFields>) if (!profile[field]) delete problems[field];
+  const problems = profileProblems(cleanProfile(value));
   const errors = tried ? toErrors(problems) : {};
   const ok = Object.keys(problems).length === 0;
   const submit = async () => {
     setTried(true);
-    if (busy || !ok) return;
+    if (!ok) return;
     setBusy(true);
-    setError(null);
-    try {
-      const fields: Record<string, string | null> = { ...profile };
-      if (avatar !== undefined) {
-        fields.avatar = avatar ? await encodeAvatar(avatar) : null;
-        fields.avatarVersion = avatarBase ?? null;
-      }
-      if (await saveProfile(fields)) closeDialog();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
+    const saved = await saveProfile({ ...cleanProfile(value) });
+    setBusy(false);
+    if (saved) closeDialog();
   };
   return (
     <Modal
@@ -130,9 +113,7 @@ export function ProfileDialog({ required }: { required: boolean }) {
         <p className="muted small">
           {m.login.username}: <strong>{user?.username}</strong>
         </p>
-        <ProfileFieldsForm value={value} onChange={setValue} errors={errors} idPrefix="profile" optional={optional} />
-        <AvatarPicker version={avatarBase} value={avatar} onChange={setAvatar} disabled={busy} />
-        {error && <p className="field-error" role="alert">{error}</p>}
+        <ProfileFieldsForm value={value} onChange={setValue} errors={errors} idPrefix="profile" />
       </form>
     </Modal>
   );

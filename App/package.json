@@ -15,12 +15,11 @@
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w api",
     "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p api --noEmit && tsc -p web --noEmit",
-    "test": "npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
+    "test": "npm run check:docs && npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
+    "check:docs": "node scripts/check-doc-links.mjs && node scripts/check-env-example.mjs",
     "coverage": "npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w api && npm run coverage -w web",
     "schema": "npm run schema -w shared/core",
-    "docs": "npm run docs -w api",
-    "test:docker": "npm run coverage && sh qa/run-docker.sh",
-    "test:docs-links": "node qa/docs-links.mjs"
+    "docs": "npm run docs -w api"
   },
   "engines": {
     "node": ">=22"

@@ -1,6 +1,5 @@
 import { RATE_LIMITS, YAML_PARTS } from '@plan/config';
 import { normalizeYamlName, orderParts, type PartFile } from '@plan/core/file';
-import { sha256 } from '../db/util.ts';
 import { AppError, badRequest, invalidBody, tooLarge, tooMany } from '../services/errors.ts';
 
 /**
@@ -20,6 +19,7 @@ const BASE64_RATIO = 4 / 3;
 const BASE64_SLACK = 8;
 const UTF16_LE = [0xff, 0xfe];
 const UTF16_BE = [0xfe, 0xff];
+const REPLACEMENT = '�';
 
 /** One-line text: no line breaks or control characters, trimmed, with a maximum length */
 export function cleanLine(value: unknown, max: number): string {
@@ -50,36 +50,39 @@ export function disposition(kind: 'attachment' | 'inline', fileName: string): st
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+function decodeText(buf: Buffer): string {
+  if (buf[0] === UTF16_LE[0] && buf[1] === UTF16_LE[1]) return buf.subarray(2).toString('utf16le');
+  if (buf[0] === UTF16_BE[0] && buf[1] === UTF16_BE[1]) {
+    const swapped = Buffer.from(buf.subarray(2));
+    swapped.swap16();
+    return swapped.toString('utf16le');
+  }
+  return buf.toString('utf8');
+}
+
 export interface UploadBody {
   fileName: string;
   text: string;
 }
 
 /** One file of an upload: its bytes, read as text (UTF-8 with or without BOM, UTF-16, or Latin-1) */
-function readFileText(b: Record<string, unknown>, maxBytes: number, field: string): { text: string; bytes: number; digest: string } {
+function readFileText(b: Record<string, unknown>, maxBytes: number, field: string): { text: string; bytes: number } {
   let buf: Buffer;
   if (typeof b['base64'] === 'string') {
     const s = b['base64'];
     if (s.length > Math.ceil(maxBytes * BASE64_RATIO) + BASE64_SLACK) throw tooLarge('upload-too-large', maxBytes);
     if (!/^[A-Za-z0-9+/=\s]*$/.test(s)) throw invalidBody(`${field}base64`);
     buf = Buffer.from(s, 'base64');
-  } else if (typeof b['text'] === 'string') {
-    if (Buffer.byteLength(b['text']) > maxBytes) throw tooLarge('upload-too-large', maxBytes);
-    buf = Buffer.from(b['text'], 'utf8');
-  } else throw invalidBody(`${field}text`);
+  } else if (typeof b['text'] === 'string') buf = Buffer.from(b['text'], 'utf8');
+  else throw invalidBody(`${field}text`);
   if (buf.length > maxBytes) throw tooLarge('upload-too-large', maxBytes);
   if (!buf.length) throw badRequest('upload-empty', 'The file is empty');
-  const littleEndian = buf[0] === UTF16_LE[0] && buf[1] === UTF16_LE[1];
-  const bigEndian = buf[0] === UTF16_BE[0] && buf[1] === UTF16_BE[1];
-  if (!littleEndian && !bigEndian && buf.includes(0)) throw invalidBody(`${field}binary`);
-  let text: string;
-  try {
-    text = new TextDecoder(littleEndian ? 'utf-16le' : bigEndian ? 'utf-16be' : 'utf-8', { fatal: true }).decode(buf);
-  } catch {
-    if (littleEndian || bigEndian) throw invalidBody(`${field}text`);
-    text = buf.toString('latin1');
-  }
-  return { text, bytes: buf.length, digest: sha256(buf) };
+  const utf16 = buf.length >= 2 && ((buf[0] === UTF16_LE[0] && buf[1] === UTF16_LE[1]) || (buf[0] === UTF16_BE[0] && buf[1] === UTF16_BE[1]));
+  if (!utf16 && buf.includes(0)) throw invalidBody(`${field}binary`);
+  const text = decodeText(buf);
+  // Invalid UTF-8 bytes: probably Latin-1 (Windows): read it that way
+  if (text.includes(REPLACEMENT) && !utf16) return { text: buf.toString('latin1'), bytes: buf.length };
+  return { text, bytes: buf.length };
 }
 
 /**
@@ -95,7 +98,7 @@ export function readUpload(body: unknown, maxBytes: number): UploadBody {
 
 export interface UploadFiles {
   /** In the order of their parts */
-  files: Array<PartFile & { digest: string }>;
+  files: PartFile[];
   /** Bytes of all of them (they are one plan: together they count against the largest plan) */
   bytes: number;
 }
@@ -128,7 +131,7 @@ export function readUploadFiles(body: unknown, maxBytes: number): UploadFiles {
     const r = readFileText(n.f, maxBytes - bytes, list.length > 1 ? `files[${n.i}].` : '');
     bytes += r.bytes;
     if (bytes > maxBytes) throw tooLarge('upload-too-large', maxBytes);
-    return { name: n.name, text: r.text, digest: r.digest };
+    return { name: n.name, text: r.text };
   });
   return { files, bytes };
 }

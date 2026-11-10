@@ -9,7 +9,7 @@ export interface Platform {
   android: boolean;
   /** Real Safari (not Chrome/Firefox/Edge for iOS nor a browser inside another app) */
   safari: boolean;
-  /** iOS browser other than Safari */
+  /** iOS browser that is not Safari (it cannot install web apps) */
   iosOtherBrowser: boolean;
   /** Browser inside another app (Instagram, Facebook, WhatsApp…) */
   inApp: boolean;

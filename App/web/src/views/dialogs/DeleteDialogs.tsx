@@ -1,5 +1,4 @@
 import type { Issue } from '@plan/core';
-import { groupMessages } from '@plan/i18n';
 import { detachChanges, type DetachChange } from '@plan/core/edit';
 import { useMemo, useState } from 'react';
 import { applyEdit } from '../../app/editing.ts';
@@ -18,7 +17,7 @@ import { IssueList } from './IssueList.tsx';
  * counted from it. They are listed before deleting, and applied with it.
  */
 function DetachList({ changes }: { changes: DetachChange[] }) {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const plan = usePlan();
   const d = m.editor.detach;
   const nameOf = (key: string) => plan?.nodes[key]?.title ?? plan?.lanes.find((l) => l.id === key)?.name ?? key;
@@ -39,8 +38,6 @@ function DetachList({ changes }: { changes: DetachChange[] }) {
         return d.annotates({ step });
       case 'goal':
         return d.goal({ line: step });
-      case 'group':
-        return groupMessages(locale).detach(step);
       case 'date':
         return d.date({ step, field: m.fieldName(c.field ?? 'date') });
     }

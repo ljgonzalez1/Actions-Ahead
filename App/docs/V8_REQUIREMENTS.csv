@@ -1,0 +1,197 @@
+requirement_id,requirement,status,test_evidence,notes
+AP2_GATEWAY_768,Reducir las conexiones del gateway a 768,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_UID_DB,Usar el uid como identidad de la base de datos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_LIMITE_NODOS,Admitir hasta 1.048.576 nodos totales,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Constants and parser guards present; exact million-node boundary requires evidence.
+AP2_LIMITE_YAML,Admitir archivos YAML de hasta 64 MiB,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,64 MiB configured; boundary byte-level tests and gateway upload are not verified.
+AP2_LIMITE_NGINX,Permitir cargas de hasta 128 MiB en Nginx,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Nginx configured to 128 MiB; tested 128 MiB over effective gateway/proxy not verified.
+AP2_INSTANCIA_NUEVA,Diseñar la versión para una instancia nueva y vacía,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SCHEMA_VERSION,Implementar el formato de plan 8 en v8,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_POSTGRES,Dejar PostgreSQL como única base compatible,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DB_ESCRITURAS,Proteger las escrituras entre réplicas de la API,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Server transaction and operation receipts exist; proof of multi-replica serializability and restore epochs is still required.
+AP2_URL_SERVICIOS,Configurar URLs independientes para los servicios,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_API_CONTRATO,Definir una API independiente del frontend,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,HTTP routes and docs exist but contract and concurrency acceptance remain incomplete.
+AP2_API_GUIA,Redactar la guía de conexión a la API,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_REPLICAS,Desplegar réplicas en contenedores independientes,NOT_IMPLEMENTED,,Only a single-host Compose stack is supplied; distributed service orchestration with redundant ingress/failover is not implemented.
+AP2_ENTRADA_REDUNDANTE,Mantener el acceso si falla un balanceador,NOT_IMPLEMENTED,,Only a single-host Compose stack is supplied; distributed service orchestration with redundant ingress/failover is not implemented.
+AP2_ENV_GUIA,Explicar las opciones y valores de configuración de .env,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ENV_EJEMPLO,Entregar un example.env prellenado y comentado,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,example.env exists with documented placeholders and an environment coverage script; runtime profile checks pending.
+AP2_TIMEOUT_AUMENTAR,Ampliar los tiempos de espera de v8,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_COMPARTIR_RUTA,Servir los tableros compartidos bajo /shr/,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_S3_CONFIG,Admitir AWS S3 y otros servidores compatibles,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_S3_REFERENCIAS,Registrar qué objetos S3 siguen en uso,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_S3_RECORTAR,Depurar objetos S3 sin referencias desde el panel,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_S3_RECUPERAR,Mantener la app disponible ante fallos de S3,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BACKUP_SYNC,Copiar cambios confirmados a PostgreSQL de respaldo,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_BACKUP_RESTAURAR,Restaurar la base principal desde el respaldo,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_BACKUP_RECLONAR,Vaciar y volver a clonar la base de respaldo,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_BACKUP_ALERTAS,Mostrar incompatibilidades del respaldo al administrador,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_BACKUP_CORREO,Avisar por correo si el respaldo queda atascado,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_BACKUP_TOGGLE,Desactivar y reactivar el respaldo desde el panel,NOT_IMPLEMENTED,,"The optional backup/snapshot.sh makes 300-second full snapshots, not commit-ordered incremental replication, durable checkpoint, 5-second debounce, or the specified administrative restoration/alert functions."
+AP2_S3_CLAVES_USUARIO,Guardar documentos y miniaturas por usuario en S3,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_REC_MODELO,Definir los eventos recurrentes,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_REC_CUMPLIMIENTO,Representar el cumplimiento de cada recurrencia,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_REC_NOTIFICAR,Asociar avisos a las recurrencias,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CANCELAR_NODO,Cancelar un nodo por decisión del usuario,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TIMERS_AUTO,Cumplir los temporizadores automáticamente,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_FECHAS_HABILES,Calcular fechas desde el cumplimiento de un requisito,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TIMERS_FORZAR,Permitir forzar o cancelar un temporizador,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BUCLE_RECURRENTE,Permitir bucles recurrentes sobre el mismo nodo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BUCLE_SALIDA,Permitir bucles sobre sí mismos con salida,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PRIORIDAD_EDITAR,Editar las prioridades de líneas y nodos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PRIORIDAD_DESTACAR,Destacar los eventos según su prioridad efectiva,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MATH_CUENTAS,Evaluar metas de n éxitos en m oportunidades,NOT_IMPLEMENTED,,"No persisted n-of-m outcome, partial quantity, monetary payment/reservation contract with corresponding evaluator and UI."
+AP2_MATH_CADUCIDAD,Aplicar la caducidad de las metas recurrentes,NOT_IMPLEMENTED,,"No persisted n-of-m outcome, partial quantity, monetary payment/reservation contract with corresponding evaluator and UI."
+AP2_ANALIZAR_REQUISITOS,Encontrar impedimentos en los requisitos del nodo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_EXPLICAR_BLOQUEOS,Explicar el bloqueo y guiar su resolución,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_FORZAR_ESTADO,Forzar cualquier estado con revisión de reglas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PARCIAL_MODELO,Definir requisitos que puedan cumplirse parcialmente,NOT_IMPLEMENTED,,"No persisted n-of-m outcome, partial quantity, monetary payment/reservation contract with corresponding evaluator and UI."
+AP2_DINERO_MODELO,"Registrar dinero requerido, disponible y pagado por requisito",NOT_IMPLEMENTED,,"No persisted n-of-m outcome, partial quantity, monetary payment/reservation contract with corresponding evaluator and UI."
+AP2_HACIENDO_MODELO,Incorporar el estado haciendo en el modelo y la persistencia,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DEC_DESCARTAR_MODELO,Guardar alternativas descartadas sin cerrar la decisión,NOT_IMPLEMENTED,,NodeRecord stores choice as string|null; no confirmed multi-select/discarded-option state or matching UI.
+AP2_DEC_DESCARTAR_UI,Descartar alternativas una a una desde la decisión,NOT_IMPLEMENTED,,NodeRecord stores choice as string|null; no confirmed multi-select/discarded-option state or matching UI.
+AP2_DEC_RUTAS_MODELO,Configurar decisiones de una o varias rutas,NOT_IMPLEMENTED,,NodeRecord stores choice as string|null; no confirmed multi-select/discarded-option state or matching UI.
+AP2_DEC_RUTAS_UI,Elegir una o varias rutas sin repetir decisiones Sí y No,NOT_IMPLEMENTED,,NodeRecord stores choice as string|null; no confirmed multi-select/discarded-option state or matching UI.
+AP2_BLOQUEO_MODELO,Definir eventos de bloqueo y grupos XOR,NOT_IMPLEMENTED,,"There is a blocked_if requirement, but not a persisted directed event gate with server-enforced transactional XOR occupancy and UI."
+AP2_BLOQUEO_EVAL,Evaluar y liberar bloqueos automáticamente,NOT_IMPLEMENTED,,"There is a blocked_if requirement, but not a persisted directed event gate with server-enforced transactional XOR occupancy and UI."
+AP2_BLOQUEO_UI,Configurar y explicar las compuertas automáticas,NOT_IMPLEMENTED,,"There is a blocked_if requirement, but not a persisted directed event gate with server-enforced transactional XOR occupancy and UI."
+AP2_OFFLINE_ABRIR,Abrir la PWA con los últimos datos disponibles,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_OFFLINE_COLA,Guardar los cambios pendientes sin conexión,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_OFFLINE_SINCRONIZAR,Aplicar los cambios pendientes en su orden,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,"Source now preserves the original conflict boundary for pending later entries after applied recovery, but edit commands and full reconciliation criteria remain incomplete."
+AP2_OFFLINE_CONFLICTO,Resolver el primer conflicto antes de continuar,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,"Source now enters review on unverifiable intervening changes, but per-field conflict editor/resolution is not complete."
+AP2_CARGA_RENDER,Renderizar el sitio bajo la capa de carga,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DISPOSITIVO_UUID,Asignar un UUID estable a cada dispositivo registrado,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DISPOSITIVO_AUTH,Vincular el UUID del dispositivo con la autenticación,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_VISTA_DISPOSITIVO,Guardar la visualización de forma independiente por dispositivo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TABLERO_MOVIL_MEMORIA,Recordar la pestaña del tablero al volver desde el celular,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SYNC_CONTENIDO,Reflejar las ediciones del plan en todos los dispositivos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DISPOSITIVOS_QA,Comprobar la navegación separada y las ediciones sincronizadas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_OFFLINE_CONEXION,Detectar el acceso real al servidor al arrancar,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_REC_CALENDARIO,Mostrar las recurrencias en el calendario,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CALENDARIO_NODO,Abrir el nodo desde un evento del calendario,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CALENDARIO_REAL,Filtrar el calendario a confirmados por hacer,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CALENDARIO_CONVERGENCIA,Resumir bifurcaciones que vuelven a unirse,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_FECHAS_HABILES_EDITOR,Configurar el requisito y el plazo en días hábiles,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_UID_OCUPADOS,Sustituir la lista de uids libres del documento,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_UID_GENERAR,Explicar cómo generar cada uid nuevo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_SCHEMA,Documentar el schema exacto de esta versión,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_IDIOMAS,Separar el idioma del prompt y del contenido,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_EJEMPLOS,Añadir varios ejemplos válidos al documento,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_DEDUCIR_PASOS,Indicar al LLM que deduzca los pasos necesarios,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOCX_SEPARAR,Aislar instrucciones y datos en el DOCX,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOCX_VALIDAR_CAMBIOS,Validar el alcance antes de aplicar el YAML,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_WORD_DETALLE,Detallar las instrucciones Word para el LLM,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOCX_INYECCION_QA,Probar inyecciones de instrucciones en el DOCX,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_WORD_VALIDAR,Validar el Word y sus ejemplos contra el schema real,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ACTUALIZAR_SIN_BORRAR,Distinguir una modificación de una eliminación explícita,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_YAML_TXT,Aceptar archivos yaml.txt y recortar solamente txt,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SUBIDA_SALIR,Confirmar el cierre de creación o actualización sin enviar,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CAMBIOS_EXTENDER,Expandir la previsualización para ver todos los cambios,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_GUARDAR_YAML,Explicar cómo guardar el texto del LLM en tasks.yaml,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_IMPORTACION_QA,"Comprobar extensiones, cierre y vista completa de cambios",NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DOC_BORRADORES,Guardar borradores del documento para un asistente,PARTIAL,New backend integration tests in api/test/assistant-drafts.test.ts (not run); source inspection; IndexedDB source review,"API account/plan scoped PostgreSQL assistant drafts with optimistic revision, local offline copies and conflict UI added; full browser E2E, cross-tab and lost-network behavior remain unverified."
+AP2_DOC_SUGERENCIAS,Mostrar sugerencias al redactar un plan o cambio,PARTIAL,"Runnable TypeScript-transpiled assertion: 14 locales x 20 create/20 update, unique placeholders; web/test/assistant-suggestions.test.ts not run","20 distinct creation and update prompts for each of the 14 available locales; UI uses placeholders only, never persisted or included in DOCX. Browser E2E pending."
+AP2_YAML_PARTES_FORMATO,Definir el encabezado y pie de cada parte YAML,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_YAML_PARTES_IMPORTAR,Unir y validar automáticamente las partes YAML,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_YAML_ERROR_MODAL,Mantener abierto el modal al localizar un error YAML,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MENU_NODO,Abrir las acciones del nodo con click derecho,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_INSERTAR_NODO,Insertar un nodo entre dos nodos existentes,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MENU_LINEA,Ofrecer acciones sobre el espacio de una línea,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MENU_FONDO,Ofrecer acciones en el fondo del diagrama,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MENU_ACCESIBLE,Hacer accesibles las herramientas contextuales,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_HERRAMIENTAS,Añadir herramientas prácticas de edición,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ORDEN_CRITERIO,Ordenar las líneas según un criterio,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ORDEN_FLECHAS,Mover líneas con flechas de izquierda y derecha,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_APARIENCIA_ICONOS,"Mostrar computador, sol y luna para apariencia",NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_IDIOMAS_TRES,"Conservar solo portugués, español e inglés",PARTIAL,14 locale factories compared by runtime shape and translated draft status; tests not run,"The source requests exactly three locales in one section, but earlier requirements explicitly demand fr-CA and region variants. Per user instruction, keep three established options and fr-CA as primary choices, with the other existing 10 regional variants under Other languages (more permissive)."
+AP2_SLIDER_VISTA,Mostrar rangos y límites de fechas y horas con sliders,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SLIDER_EDITAR,Editar rangos y límites arrastrando los sliders,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SLIDER_SINCRONIZAR,Sincronizar sliders y campos de fecha y hora en ambos sentidos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_DINERO_CONTROLES,Editar dinero y avance parcial con sliders y campos numéricos,NOT_IMPLEMENTED,,"No persisted n-of-m outcome, partial quantity, monetary payment/reservation contract with corresponding evaluator and UI."
+AP2_HACIENDO_UI,Mostrar y permitir cambiar al estado haciendo en las vistas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_KANBAN_VISTA,"Añadir un tablero Kanban todo, doing y done sin límite de elementos",PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Kanban and doing column exist; full breadth of device sync/perms/drag tests not verified.
+AP2_KANBAN_ARRASTRE,Cambiar estado arrastrando tarjetas del Kanban,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Basic drag state changing exists but all conflict/override cases not confirmed.
+AP2_NUEVOS_CONTROLES_QA,"Comprobar sliders, requisitos parciales, dinero y Kanban",NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SUBOBJ_MODELO,Modelar subobjetivos y grupos dentro de grupos,NOT_IMPLEMENTED,,The plan structure supports lines/steps but not UID-preserving arbitrary-depth nested subboxes with matching editors and navigation.
+AP2_EDITOR_BASE,Compartir capacidades y validación entre los dos editores,NOT_IMPLEMENTED,,Existing AddWizard and StepEditor do not provide a shared fully equivalent guided/advanced editor for all v8 fields.
+AP2_EDITOR_SIMPLE,Ofrecer edición simple y guiada por defecto,NOT_IMPLEMENTED,,Existing AddWizard and StepEditor do not provide a shared fully equivalent guided/advanced editor for all v8 fields.
+AP2_EDITOR_AVANZADO,Ofrecer edición avanzada clara y más directa,NOT_IMPLEMENTED,,Existing AddWizard and StepEditor do not provide a shared fully equivalent guided/advanced editor for all v8 fields.
+AP2_EDITOR_AJUSTE,Elegir configuraciones avanzadas con un checkbox,NOT_IMPLEMENTED,,Existing AddWizard and StepEditor do not provide a shared fully equivalent guided/advanced editor for all v8 fields.
+AP2_NAVEGAR_AL_CREAR,Llevar al usuario al nodo recién creado,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_SUBOBJ_EDITOR,Crear y editar subcajas desde ambos modos,NOT_IMPLEMENTED,,The plan structure supports lines/steps but not UID-preserving arbitrary-depth nested subboxes with matching editors and navigation.
+AP2_SUBOBJ_VISTA,Mostrar y navegar las cajas y sus subobjetivos,NOT_IMPLEMENTED,,The plan structure supports lines/steps but not UID-preserving arbitrary-depth nested subboxes with matching editors and navigation.
+AP2_SUBOBJ_QA,Comprobar grupos y subobjetivos anidados,NOT_IMPLEMENTED,,The plan structure supports lines/steps but not UID-preserving arbitrary-depth nested subboxes with matching editors and navigation.
+AP2_EDITOR_QA,Comprobar que el modo simple y el avanzado logran lo mismo,NOT_IMPLEMENTED,,Existing AddWizard and StepEditor do not provide a shared fully equivalent guided/advanced editor for all v8 fields.
+AP2_ESCALA_MEDIR_NODOS,Medir el costo de cargar muchos nodos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ESCALA_DATOS,Procesar un YAML con más de 5000 nodos de forma escalable,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ESCALA_CARGA_LOTES,Evaluar la carga progresiva de los nodos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ESCALA_RENDER,Mantener fluida la visualización de más de 5000 nodos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TIPOGRAFIA_ZOOM,Mejorar la nitidez del texto al alejar el zoom,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ESCALA_QA,Medir rendimiento con más de 5000 nodos y eventos visibles,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_RENDER_FASES,Dibujar el diagrama grande en etapas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_GRAFO_VECINOS,Navegar entre requisitos y sucesores directos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BUSCADOR_INDICE,Indexar nodos y los nombres de sus adjuntos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BUSCADOR_UI,Buscar y abrir nodos desde un buscador,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PORTADA,Ampliar la portada y mantener visible el acceso,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TABS_INICIO,Mostrar el menú de pestañas al iniciar sesión,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_UI_IDIOMAS,Ajustar los textos a su espacio desde cada idioma,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_UI_PANTALLAS,Adaptar la interfaz a pantallas y áreas seguras,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_MENU_PULSACION,Crear nodos con una pulsación prolongada,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ERRORES_RECUPERABLES,Manejar errores y ofrecer una salida clara,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ATAJOS_DEFINIR,Definir atajos de teclado para las acciones habituales,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ATAJOS_IMPLEMENTAR,Implementar los atajos en las vistas correspondientes,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ATAJOS_CTRL,Mostrar los atajos al mantener Ctrl sin otra actividad,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ATAJOS_DECISIONES_QA,Comprobar atajos y decisiones con descartes y varias rutas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PUSH_INVESTIGAR,Investigar avisos con la PWA cerrada,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PUSH_SUSCRIPCION,Gestionar el permiso y la suscripción de avisos,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PUSH_ENVIAR,Enviar los avisos sin mantener abierta la vista,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PUSH_COMPROBAR,Comprobar avisos en los dispositivos previstos,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_PWA_MANIFEST,Preparar la app para instalarse como PWA,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PWA_PROMPT,Abrir el diálogo nativo al pulsar Instalar,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PWA_GUIA_NAVEGADORES,Guiar la instalación manual según navegador,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PWA_GUIA_APPLE,Ilustrar la instalación manual en iPhone iPad y Mac,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PWA_ICONOS_RECURSOS,Preparar los iconos claro y oscuro de la PWA,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_PWA_ICONO_IPHONE,Adaptar el icono de Inicio al tema del iPhone,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_PWA_ICONOS_OTROS,Adaptar el icono instalado en otros sistemas,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_PWA_QA,Comprobar instalación e iconos de PWA,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_AVATAR_SUBIR,Permitir subir una foto de avatar,NOT_IMPLEMENTED,,"No complete server-side avatar upload, S3 association, profile replacement and application workflow."
+AP2_AVATAR_ALTA,Ofrecer avatar al solicitar una cuenta,NOT_IMPLEMENTED,,"No complete server-side avatar upload, S3 association, profile replacement and application workflow."
+AP2_AVATAR_AJUSTES,Cambiar el avatar desde configuraciones,NOT_IMPLEMENTED,,"No complete server-side avatar upload, S3 association, profile replacement and application workflow."
+AP2_CODIGO_MUERTO,Eliminar el código muerto comprobado,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_NOMBRES_CLAROS,Usar nombres autodescriptivos en el código,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_FUNCIONES_VERBOS,Nombrar las funciones con un verbo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CORREO_PANEL,Configurar el servidor SMTP desde administración,NOT_IMPLEMENTED,,"Mailer configuration is read from environment, not an administrator-managed verified settings revision and message workflow."
+AP2_CORREO_VERIFICAR,Guardar y probar la configuración de correo,NOT_IMPLEMENTED,,"Mailer configuration is read from environment, not an administrator-managed verified settings revision and message workflow."
+AP2_CORREO_CUENTAS,Enviar avisos de solicitud y aprobación de cuenta,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_CORREO_MENSAJES,Enviar mensajes personalizados desde administración,NOT_IMPLEMENTED,,"Mailer configuration is read from environment, not an administrator-managed verified settings revision and message workflow."
+AP2_AVATAR_REEMPLAZAR,Sustituir el archivo de avatar al guardar otro,NOT_IMPLEMENTED,,"No complete server-side avatar upload, S3 association, profile replacement and application workflow."
+AP2_ADMIN_PERFIL,Editar el perfil propio desde administración,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ADMIN_SIN_TUTORIAL,Omitir todos los tutoriales para el administrador,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_RECUPERAR_CONTRASENA,Permitir recuperar la contraseña por correo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_BLOQUEO_QA,Probar eventos bloqueantes y exclusión XOR,NOT_IMPLEMENTED,,"There is a blocked_if requirement, but not a persisted directed event gate with server-enforced transactional XOR occupancy and UI."
+AP2_QA_COBERTURA,Ampliar las pruebas y medir su cobertura,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Unit tests are present but 100% target and mandatory E2E cases are not covered.
+AP2_TEST_ENTORNO,Preparar un entorno reproducible de pruebas v8,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TEST_UNIDAD,Automatizar las pruebas unitarias de las reglas,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_TEST_INTEGRACION,"Probar API, persistencia e intercambio de archivos",PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,PGlite/in-memory object tests exist; real PostgreSQL/S3 failure scenarios are unverified.
+AP2_TEST_E2E,Probar recorridos de v8 desde navegador y PWA,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,Vitest tests exist but no verified end-to-end browser/installed PWA test suite in Docker.
+AP2_TEST_CI,Establecer la aprobación de pruebas antes de desplegar,PARTIAL,Source inspection only; see docs/V8_GAP_ASSESSMENT.md,"Dockerfile typecheck/tests gate the build, but required real PostgreSQL/S3 integration, browser E2E, scalability and coverage jobs are not included."
+AP2_QA_AGENDA_GRAFO,Probar las mejoras de agenda y edición del grafo,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_QA_SERVICIOS,Probar la interacción entre API y servicios,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_QA_INTERFAZ,Probar la interfaz y sus flujos combinados,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_VERIFICAR,Comprobar todas las mejoras de esta iteración,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ITER_REDACTAR,Redactar el prompt de Plan de acción v8,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ITER_CHEQUEAR,Chequear la solicitud de cambios,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ITER_ENVIAR,Enviar la solicitud y el proyecto,NOT_VERIFIED,,Requirement-specific implementation and acceptance evidence not established by this source review.
+AP2_ITER_CREAR,Crear el LXC nuevo de v8 con CTID 15171,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_IP,Configurar la red del LXC 15171,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_RECURSOS,"Asignar almacenamiento, RAM y CPU al LXC 15171",NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_COPIAR,Copiar el proyecto de v8 al LXC 15171,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_DESCOMPRIMIR,Descomprimir el proyecto en el nuevo LXC,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_COMPILAR,Compilar la nueva versión de la app,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_POSTGRES,Preparar una base PostgreSQL nueva para v8,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_S3,Preparar un almacenamiento S3 nuevo para v8,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_LEVANTAR,Levantar Plan de acción v8,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_PROXY,Configurar el reverse proxy de v8,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_AUTOARRANQUE,Activar el arranque de v8 y desactivar el anterior,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_DNS,Eliminar el subdominio de compartidos en Cloudflare,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_ITER_SSL,Retirar el certificado de shr.plan.ljg.cl,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."
+AP2_FIN,Completar Plan de acción v8,NOT_EXECUTED,,"Requires a production/test infrastructure or physical-device acceptance run, and is not certified in this source archive."

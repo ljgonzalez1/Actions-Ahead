@@ -10,10 +10,10 @@ import type { Database } from '../../db/schema.ts';
 import { nowIso, sha256, withAccount, type Q } from '../../db/util.ts';
 import type { Deadline } from '../ack.ts';
 import type { Actor, Audit } from '../audit.ts';
-import { avatarObject, unprotectedObjects, withStorageCleanup } from '../backup/references.ts';
 import { appendChange } from '../changes.ts';
-import { AppError, conflict, notFound } from '../errors.ts';
+import { AppError, notFound } from '../errors.ts';
 import { fileKey, thumbKey, userPrefix, type ObjectStore } from '../storage/objectStore.ts';
+import { StorageError } from '../storage/s3.ts';
 import { pack, unpack } from './compress.ts';
 import { PROCESSORS } from './kinds.ts';
 import type { ThumbWorker } from './thumbs.ts';
@@ -112,10 +112,25 @@ export class Attachments {
     const p = await proc.process(input, this.worker);
     const name = displayName(rawName, p.ext);
     const stored = storedName(name);
+    const uid = newUid();
     const packed = await pack(stored, p.data);
     const owned = await this.userUid(this.db.kysely, user.id);
+    const stamp = Date.now();
     const digest = sha256(p.data);
-    const { uid, objectKey, thumb } = await this.writeUpload(owned, packed.data, digest, p.thumb?.data ?? null);
+    const objectKey = fileKey(owned, uid, digest, stamp);
+    const thumb = p.thumb ? thumbKey(owned, uid, sha256(p.thumb.data), stamp) : null;
+    const written: string[] = [];
+    try {
+      await this.store.put(objectKey, packed.data, 'application/zip');
+      written.push(objectKey);
+      if (p.thumb && thumb) {
+        await this.store.put(thumb, p.thumb.data, 'image/webp');
+        written.push(thumb);
+      }
+    } catch (e) {
+      await this.store.delete(written).catch(() => undefined);
+      storageFailed(e, this.log);
+    }
     try {
       const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
         await this.checkLimits(trx, user.id, owner, kind, p.data.length);
@@ -159,30 +174,9 @@ export class Attachments {
       await this.audit.log(user, 'file-added', `${name} (${kind}, ${p.data.length} B, ${owner.kind})`, ip);
       return out;
     } catch (e) {
-      await this.deleteObjects(thumb ? [objectKey, thumb] : [objectKey]);
+      await this.store.delete(written).catch(() => undefined);
       throw e;
     }
-  }
-
-  private async writeUpload(ownerUid: string, content: Buffer, digest: string, thumbnail: Buffer | null): Promise<{ uid: string; objectKey: string; thumb: string | null }> {
-    const thumbDigest = thumbnail ? sha256(thumbnail) : null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const uid = newUid();
-      const stamp = Date.now();
-      const objectKey = fileKey(ownerUid, uid, digest, stamp);
-      const thumb = thumbDigest ? thumbKey(ownerUid, uid, thumbDigest, stamp) : null;
-      let created = false;
-      try {
-        created = await this.store.create(objectKey, content, 'application/zip');
-        if (!created) continue;
-        if (!thumb || !thumbnail || await this.store.create(thumb, thumbnail, 'image/webp')) return { uid, objectKey, thumb };
-      } catch (error) {
-        if (created) await this.deleteObjects([objectKey]);
-        storageFailed(error, this.log);
-      }
-      await this.deleteObjects([objectKey]);
-    }
-    throw conflict('state-conflict', 'The file identifier could not be allocated. Try the upload again.');
   }
 
   /** Files of the step or line and of the kind, and the quota of the account */
@@ -280,10 +274,7 @@ export class Attachments {
   /** Objects deleted after the transaction that dropped their rows (a failure only leaves an orphan that trimming finds) */
   async deleteObjects(keys: readonly string[]): Promise<void> {
     if (!keys.length) return;
-    await withStorageCleanup(this.db, async (trx) => {
-      const unused = await unprotectedObjects(trx, keys);
-      if (unused.length) await this.store.delete(unused);
-    }).catch(() => this.log.warn('Stored files could not be checked or deleted. Database trimming can retry.'));
+    await this.store.delete(keys).catch((e: unknown) => this.log.warn(`Stored files not deleted (the database trimming will find them): ${e instanceof StorageError ? e.message : String(e)}`));
   }
 
   /** The rows of everything of an account (when it is deleted); the objects go with deleteUserObjects */
@@ -297,7 +288,7 @@ export class Attachments {
   async deleteUserObjects(userUid: string): Promise<void> {
     try {
       const all = await this.store.list(userPrefix(userUid));
-      await this.deleteObjects(all.map((o) => o.key).filter((key) => !avatarObject(key)));
+      await this.store.delete(all.map((o) => o.key));
     } catch (e) {
       this.log.warn(`The files of a deleted account were not all removed from the storage (the database trimming will find them): ${e instanceof Error ? e.message : String(e)}`);
     }

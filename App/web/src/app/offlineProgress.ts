@@ -1,51 +1,19 @@
-import { ACK, OPS, PLAN_LIMITS } from '@plan/config';
-import { applyOps, withinReplayWindow, type Head, type Intent, type Op, type PlanResponse, type VersionedRecord } from '@plan/core';
-import { findLine, findStep, type PlanDocument } from '@plan/core/file';
-import { identifyOfflineEdits, isOfflineEdit, planEdit, type EditOp } from '@plan/core/edit';
+import { OPS } from '@plan/config';
+import { applyOps, withinReplayWindow, type Intent, type IntentResponse, type Op, type PlanResponse, type VersionedRecord } from '@plan/core';
 import { api, ApiError } from './api.ts';
-import { authRequestGeneration } from './http.ts';
-import { accessOfflineQueue, deviceId, settleOfflineCommand, type OfflineQueue, type OfflineReviewReason, type PendingOfflineCommand } from './offline.ts';
-import { decideOfflineReceipt, newerHead } from './offlineReceipt.ts';
-import { connectedOperationsPending, newOpId } from './ops.ts';
-import { applySnapshot, compile, planOf, stateByKey } from './plan.ts';
+import { accessOfflineQueue, deviceId, type OfflineQueue } from './offline.ts';
+import { ackTime, opTimes } from './http.ts';
+import { newOpId } from './ops.ts';
+import { applySnapshot, mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
 import { getState, update } from './store.ts';
-import type { AppState, PlanData } from './types.ts';
-
-function matchesSnapshot(queue: OfflineQueue, s: AppState): boolean {
-  return !queue.review && queue.anchor.epoch === s.offlineAnchor?.epoch && queue.anchor.planUid === s.meta?.planUid &&
-    queue.base.seq === s.head?.seq && queue.base.hash === s.head?.hash;
-}
-
-function applyLocalEdit(data: PlanData, ops: readonly EditOp[]): PlanData | null {
-  const local = planEdit(data.document, ops, {
-    previous: data.definition, maxSteps: getState().config?.stepsMax ?? PLAN_LIMITS.steps,
-  });
-  return local.ok && local.load?.document && !Object.keys(local.edit.uidMap).length ? compile(local.load.document, local.issues) : null;
-}
 
 function showQueue(queue: OfflineQueue | null): void {
   const s = getState();
   const projection: Record<string, VersionedRecord> = {};
-  const base = s.offlineBaseData ?? s.data;
-  let data = base;
-  let review = queue?.review ?? false;
-  if (s.conn !== 'live' && queue && matchesSnapshot(queue, s)) {
-    for (const item of queue.entries) {
-      if (item.kind !== 'edit') {
-        Object.assign(projection, item.projection);
-        continue;
-      }
-      const next = data && applyLocalEdit(data, item.request.ops);
-      if (!next) {
-        data = base;
-        review = true;
-        for (const uid of Object.keys(projection)) delete projection[uid];
-        break;
-      }
-      data = next;
-    }
+  if (s.conn !== 'live' && !queue?.review && queue?.base.seq === s.head?.seq && queue?.base.hash === s.head?.hash && queue?.anchor.planUid === s.meta?.planUid) {
+    for (const item of queue?.entries ?? []) Object.assign(projection, item.projection);
   }
-  update({ data, offlineBaseData: data !== base ? base : null, offlineCount: queue?.entries.length ?? 0, offlineReview: review, offlineProjection: projection });
+  update({ offlineCount: queue?.entries.length ?? 0, offlineReview: queue?.review ?? false, offlineProjection: projection });
 }
 
 export async function loadPendingProgress(): Promise<void> {
@@ -55,66 +23,26 @@ export async function loadPendingProgress(): Promise<void> {
   if (getState().session?.uid === uid) showQueue(queue);
 }
 
-function nextCommand(s: AppState, before: OfflineQueue | null, entry: PendingOfflineCommand): OfflineQueue {
-  const { offlineAnchor: anchor, head, meta } = s;
-  if (!anchor || !head || !meta || !Number.isInteger(anchor.epoch) || anchor.planUid !== meta.planUid || anchor.device !== deviceId() ||
-    (before && (!matchesSnapshot(before, s) || before.entries.length >= 1000))) throw new Error('Review existing offline changes first');
-  return { anchor: before?.anchor ?? anchor, base: before?.base ?? head, rev: before?.rev ?? meta.rev, entries: [...(before?.entries ?? []), entry] };
-}
-
-function fieldsOf(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object') return null;
-  const source = value as Record<string, unknown>;
-  return Object.fromEntries(keys.map((key) => [key, source[key] ?? null]));
-}
-
-/** Preserve the affected fields in the draft, including an explicit null for an absent field. */
-function editContext(document: PlanDocument, ops: readonly EditOp[]): unknown[] {
-  return ops.map((op) => {
-    switch (op.op) {
-      case 'plan.update': return fieldsOf(document.plan, Object.keys(op.set));
-      case 'timeline.replace': return document.timeline ?? [];
-      case 'line.update': return fieldsOf(findLine(document, op.uid)?.line, Object.keys(op.set));
-      case 'step.update': return fieldsOf(findStep(document, op.uid)?.step, Object.keys(op.set));
-      case 'step.move': return findStep(document, op.uid)?.line.uid ?? null;
-      case 'line.reorder': return document.lines.map((line) => line.uid);
-      case 'line.create': return op.uid ? findLine(document, op.uid)?.line.name ?? null : null;
-      case 'step.create': return op.uid ? findStep(document, op.uid)?.step.title ?? null : null;
-      case 'line.delete': return findLine(document, op.uid)?.line.name ?? null;
-      case 'step.delete': return findStep(document, op.uid)?.step.title ?? null;
-    }
-  });
-}
-
-export async function queueOfflineEdit(ops: readonly EditOp[], lineTabs?: Record<string, string[]>): Promise<{ ok: boolean; uidMap: Record<string, string> }> {
-  const s = getState();
-  const uid = s.session?.uid;
-  const identified = identifyOfflineEdits(ops);
-  if (!uid || !s.data || !s.meta || s.session?.role !== 'user' || !isOfflineEdit(identified) || Object.keys(lineTabs ?? {}).length ||
-    !applyLocalEdit(s.data, identified)) throw new ApiError(409, 'state-conflict', 'This edit needs a current connection');
-  const { data, meta: { rev } } = s;
-  const queue = await accessOfflineQueue(uid, (before) => {
-    // Do not project a form against a different local draft from a second tab.
-    if ((before?.entries.length ?? 0) !== s.offlineCount) throw new ApiError(409, 'state-conflict', 'The local draft changed in another tab');
-    return nextCommand(s, before, { id: newOpId(), kind: 'edit', request: { rev, ops: identified }, original: editContext(data.document, identified) });
-  });
-  if (!queue || getState().session?.uid !== uid) return { ok: false, uidMap: {} };
-  showQueue(queue);
-  return { ok: true, uidMap: {} };
-}
-
 export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise<boolean> {
   const s = getState();
   const uid = s.session?.uid;
+  const anchor = s.offlineAnchor;
+  const head = s.head;
   const plan = planOf(s);
   const node = plan?.nodes[intent.nodeId];
-  if (!uid || !node || !plan) return false;
+  if (!uid || !node || !plan || !anchor || !head || !s.meta || anchor.planUid !== s.meta.planUid || anchor.device !== deviceId()) return false;
   try {
     const queue = await accessOfflineQueue(uid, (before) => {
-      if ((before?.entries.length ?? 0) !== s.offlineCount) throw new Error('The local draft changed in another tab');
+      if (before && (before.review || before.entries.length >= 1000 || before.base.seq !== head.seq || before.base.hash !== head.hash || before.anchor.planUid !== anchor.planUid)) throw new Error('Review existing offline changes first');
       const current = { ...s.nodes };
-      for (const entry of before?.entries ?? []) if (entry.kind !== 'edit') Object.assign(current, entry.projection);
+      for (const entry of before?.entries ?? []) Object.assign(current, entry.projection);
+      // Another tab may have added a change since this click was evaluated.
       const expected = s.offlineProjection[node.uid]?.version ?? s.nodes[node.uid]?.version ?? 0;
+      if ((current[node.uid]?.version ?? 0) !== expected) throw new Error('The offline step changed');
+      for (const op of ops) {
+        const target = plan.nodes[op.nodeId];
+        if (target && (current[target.uid]?.version ?? 0) !== (s.offlineProjection[target.uid]?.version ?? s.nodes[target.uid]?.version ?? 0)) throw new Error('The offline dependency changed');
+      }
       const projected = applyOps(stateByKey(plan, current), ops, new Date().toISOString());
       const projection: Record<string, VersionedRecord> = {};
       for (const op of ops) {
@@ -122,10 +50,8 @@ export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise
         const record = projected[op.nodeId];
         if (target && record) projection[target.uid] = { ...record, version: (current[target.uid]?.version ?? 0) + 1 };
       }
-      return nextCommand(s, before, {
-        id: newOpId(), request: { intent: { ...intent, nodeId: node.uid }, version: expected },
-        original: current[node.uid] ?? null, projection,
-      });
+      const entry = { id: newOpId(), request: { intent: { ...intent, nodeId: node.uid }, version: expected }, projection };
+      return { anchor: before?.anchor ?? anchor, base: before?.base ?? head, entries: [...(before?.entries ?? []), entry] };
     });
     if (!queue || getState().session?.uid !== uid) return false;
     showQueue(queue);
@@ -135,17 +61,22 @@ export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise
   }
 }
 
-async function markForReview(uid: string, id: string, reason: OfflineReviewReason): Promise<void> {
-  const stopped = await accessOfflineQueue(uid, (current) => current?.entries[0]?.id === id ? { ...current, review: true, reason } : current);
+/** Maximum observation period before settling an interrupted replay on the server.
+ * This is based on the API's acknowledged limits, plus network/polling tolerance.
+ * The stored timestamp uses the server clock, not the device clock.
+ */
+function runningWaitMs(): number {
+  return Math.max(30_000, ackTime('minor') + (getState().config?.ops.flexMs ?? OPS.flexMs) + opTimes.pollWindowMs + 5_000);
+}
+
+async function requireReview(uid: string, id: string): Promise<void> {
+  const stopped = await accessOfflineQueue(uid, (current) => current?.entries[0]?.id === id ? { ...current, review: true } : current);
   if (getState().session?.uid === uid) showQueue(stopped);
 }
 
-async function reconcile(uid: string, initial: PlanResponse): Promise<void> {
-  const generation = authRequestGeneration();
-  const active = () => getState().session?.uid === uid && generation === authRequestGeneration();
+async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
   let queue = await accessOfflineQueue(uid);
-  let snapshot = initial;
-  while (queue && active() && getState().conn === 'live') {
+  while (queue && getState().session?.uid === uid && getState().conn === 'live') {
     showQueue(queue);
     if (queue.review) return;
     const item = queue.entries[0];
@@ -156,66 +87,129 @@ async function reconcile(uid: string, initial: PlanResponse): Promise<void> {
     } catch (error) {
       if (!(error instanceof ApiError && error.code === 'op-unknown')) return;
     }
-    if (!active()) return;
-    const current = getState();
-    const sameEpoch = snapshot.document.plan.uid === queue.anchor.planUid && snapshot.offlineAnchor?.epoch === queue.anchor.epoch;
-    const sameScope = sameEpoch && snapshot.serverNow !== undefined && queue.anchor.device === deviceId();
-    const eligible = sameScope && withinReplayWindow(queue.anchor.at, snapshot.serverNow!);
-    const wait = (current.config?.ackMajorMs ?? ACK.majorMs) + (current.config?.ops.flexMs ?? OPS.flexMs) + (current.config?.ops.pollWindowMs ?? OPS.pollWindowMs);
-    let decision = decideOfflineReceipt(receipt, queue.base, eligible, wait, item.kind === 'edit');
-    if (decision.kind === 'wait') return;
-    if (decision.kind === 'abandon') {
-      try {
-        receipt = await api.abandonOperation(item.id);
-        decision = decideOfflineReceipt(receipt, queue.base, false, wait, item.kind === 'edit');
-        if (decision.kind === 'wait') return;
-      } catch {
-        decision = { kind: 'review' };
-      }
-    }
-    if (!active()) return;
-    let answer: (Head & { rev?: number }) | undefined;
+    if (getState().session?.uid !== uid) return;
+    let answer: IntentResponse | undefined;
+    let confirmed: PlanResponse | undefined;
+    const valid = snapshot.serverNow !== undefined && withinReplayWindow(queue.anchor.at, snapshot.serverNow) &&
+      snapshot.document.plan.uid === queue.anchor.planUid && queue.anchor.device === deviceId();
     try {
-      if (decision.kind === 'confirm' && sameEpoch) answer = decision.head;
-      else if (decision.kind === 'send') {
-        if (connectedOperationsPending()) return;
+      if (receipt?.status === 'done' && receipt.result) answer = receipt.result as IntentResponse;
+      else if (receipt?.status === 'applied') {
+        // The commit is durable, but its answer may still be in flight or have been lost.
+        // Give the worker a bounded chance to publish `done` before rebuilding from
+        // authoritative server state. Never resend an already applied operation.
+        const serverNow = snapshot.serverNow;
+        if (valid && serverNow !== undefined) {
+          if (item.appliedSince === undefined) {
+            queue = await accessOfflineQueue(uid, (current) => {
+              const first = current?.entries[0];
+              return current && first?.id === item.id
+                ? { ...current, entries: [{ ...first, appliedSince: serverNow }, ...current.entries.slice(1)] }
+                : current;
+            });
+            if (getState().session?.uid === uid) showQueue(queue);
+            return;
+          }
+          if (Number.isSafeInteger(item.appliedSince) && item.appliedSince <= serverNow && serverNow - item.appliedSince < runningWaitMs()) return;
+        }
+        // A committed change without a saved answer must be recovered from a fresh
+        // snapshot, including after the six-hour offline replay window expires.
+        const fresh = await api.plan();
+        confirmed = fresh;
+        if (getState().session?.uid !== uid || getState().conn !== 'live') return;
+        // An applied receipt proves that the request committed, not that its intended
+        // change succeeded. Do not discard a queued action until the fresh state also
+        // confirms its projected versions (or leave it for explicit review).
+        if (fresh.seq <= queue.base.seq ||
+          fresh.document.plan.uid !== queue.anchor.planUid ||
+          Object.entries(item.projection).some(([nodeId, projected]) => (fresh.nodes[nodeId]?.version ?? 0) < projected.version)) {
+          await requireReview(uid, item.id);
+          return;
+        }
+      }
+      else if (receipt?.status === 'running') {
+        const serverNow = snapshot.serverNow;
+        if (valid && serverNow !== undefined) {
+          const observed = item.runningSince;
+          if (observed === undefined) {
+            // Keep the first sighting across reloads and tabs; a stopped worker cannot block forever.
+            queue = await accessOfflineQueue(uid, (current) => {
+              const first = current?.entries[0];
+              return current && first?.id === item.id
+                ? { ...current, entries: [{ ...first, runningSince: serverNow }, ...current.entries.slice(1)] }
+                : current;
+            });
+            if (getState().session?.uid === uid) showQueue(queue);
+            return;
+          }
+          // An invalid/future timestamp must never reset the wait indefinitely.
+          if (!Number.isSafeInteger(observed) || observed > serverNow) {
+            await requireReview(uid, item.id);
+            return;
+          }
+          if (serverNow - observed < runningWaitMs()) return;
+        }
+        // Expired (including the six-hour offline window) or stuck. The server's row lock
+        // makes this atomic with commit: a completed change is recovered, not applied twice.
+        const settled = await api.abandonOperation(item.id);
+        if (settled.status === 'done' && settled.result) answer = settled.result as IntentResponse;
+        else {
+          await requireReview(uid, item.id);
+          return;
+        }
+      }
+      else if (!receipt && valid) {
         const head = getState().head;
-        const scope = { anchor: queue.anchor, ...queue.base };
-        if (item.kind === 'edit') {
-          answer = await api.replayEdit({ ...item.request, rev: queue.rev ?? item.request.rev }, scope, item.id);
-        } else if (head?.seq === queue.base.seq && head.hash === queue.base.hash) {
-          const result = await api.replayIntent(item.request, scope, item.id);
-          if (Object.keys(result.records).length) answer = result;
+        if (head?.seq === queue.base.seq && head.hash === queue.base.hash) {
+          answer = await api.replayIntent(item.request, { anchor: queue.anchor, ...queue.base }, item.id);
         }
       }
     } catch (error) {
-      if (!(error instanceof ApiError) || error.network || error.status >= 500 || error.code === 'op-applied') return;
+      // A failed settlement is uncertain; never resend the same change with another ID.
+      // An applied operation is already committed: a failed snapshot fetch must not
+      // falsely put it into review. A later reconciliation can try the fetch again.
+      if (receipt?.status === 'applied') return;
+      if (!(error instanceof ApiError) || error.network || error.status >= 500) {
+        if (receipt?.status !== 'running') return;
+      }
     }
-    if (!active()) return;
-    if (!newerHead(answer, queue.base)) {
-      const reason = !sameScope ? 'incompatible' : !eligible ? 'expired' : receipt && receipt.status !== 'failed' ? 'unconfirmed' : 'conflict';
-      await markForReview(uid, item.id, reason);
+    if (getState().session?.uid !== uid) return;
+    if (confirmed) {
+      const fresh = confirmed;
+      if (!queue || queue.entries[0]?.id !== item.id) return;
+      if (!applySnapshot(fresh)) {
+        await requireReview(uid, item.id);
+        return;
+      }
+      rememberPlan();
+      queue = await accessOfflineQueue(uid, (current) => {
+        if (!current || current.entries[0]?.id !== item.id) return current;
+        const entries = current.entries.slice(1);
+        // `applied` proves only the first write committed. The fresh head can
+        // include unrelated plan edits, which do not bump unchanged node-state
+        // versions. Never give unsent entries that newer head as their baseline:
+        // the original conflict boundary must be reviewed explicitly.
+        return entries.length ? { ...current, entries, review: true } : null;
+      });
+      snapshot = fresh;
+      continue;
+    }
+    if (!answer || !Object.keys(answer.records).length) {
+      await requireReview(uid, item.id);
       return;
     }
-    snapshot = await api.plan();
-    const s = getState();
-    if (s.session?.uid !== uid || !active()) return;
-    if (snapshot.document.plan.uid !== queue.anchor.planUid || snapshot.offlineAnchor?.epoch !== queue.anchor.epoch) {
-      await markForReview(uid, item.id, 'incompatible');
-      return;
-    }
-    if (snapshot.seq < answer.seq || (snapshot.seq === answer.seq && snapshot.seqHash !== answer.hash) || !compile(snapshot.document, snapshot.issues)) return;
-    const savedAt = Date.now();
-    queue = await settleOfflineCommand(
-      { user: s.session, plan: snapshot, device: s.device, prefs: s.prefs, savedAt },
-      item.id, { seq: answer.seq, hash: answer.hash }, answer.rev ?? queue.rev ?? snapshot.rev,
-    );
-    const latest = getState();
-    if (!active()) return;
-    if (snapshot.seq >= (latest.head?.seq ?? 0)) applySnapshot(snapshot);
-    update({ offlineSavedAt: savedAt });
+    const committed = answer;
+    mergeRecords(committed.records);
+    const head = getState().head;
+    if (!head || head.seq < committed.seq) update({ head: { seq: committed.seq, hash: committed.hash } });
+    rememberPlan();
+    queue = await accessOfflineQueue(uid, (current) => {
+      if (!current || current.entries[0]?.id !== item.id) return current;
+      const entries = current.entries.slice(1);
+      return entries.length ? { ...current, base: { seq: committed.seq, hash: committed.hash }, entries } : null;
+    });
   }
-  if (active()) showQueue(queue);
+  if (getState().session?.uid === uid) showQueue(queue);
 }
 
 let running: Promise<void> | undefined;
@@ -232,42 +226,12 @@ export async function copyPendingProgress(): Promise<void> {
   const uid = getState().session?.uid;
   if (!uid) return;
   const queue = await accessOfflineQueue(uid);
-  if (queue) await navigator.clipboard.writeText(JSON.stringify(queue.entries.map(({ id, kind, request }) => ({ id, kind: kind ?? 'progress', ...request })), null, 2));
+  if (queue) await navigator.clipboard.writeText(JSON.stringify(queue.entries.map(({ id, request }) => ({ id, ...request })), null, 2));
 }
 
-export async function readPendingReview() {
-  const { session, data, nodes } = getState();
-  if (session?.role !== 'user') return null;
-  const queue = await accessOfflineQueue(session.uid);
-  const first = queue?.entries[0];
-  if (!queue || !first || session.uid !== getState().session?.uid) return null;
-  const ops = first.kind === 'edit' ? first.request.ops : null;
-  const targetOp = ops?.find((op) => 'uid' in op);
-  const target = first.kind !== 'edit' ? first.request.intent.nodeId : targetOp && 'uid' in targetOp ? targetOp.uid : undefined;
-  const step = target && data ? data.plan.uidToId[target] : undefined;
-  return {
-    id: first.id, reason: queue.reason ?? 'conflict', remaining: queue.entries.length,
-    step, title: step ? data?.plan.nodes[step]?.title : undefined,
-    original: first.original,
-    current: first.kind === 'edit' ? data && ops ? editContext(data.document, ops) : null : nodes[first.request.intent.nodeId] ?? null,
-    proposed: first.kind === 'edit' ? first.request.ops : first.projection[first.request.intent.nodeId] ?? first.request.intent,
-  };
-}
-
-export async function discardPendingProgress(id: string): Promise<boolean> {
+export async function discardPendingProgress(): Promise<void> {
   const uid = getState().session?.uid;
-  if (!uid || running) return false;
-  const remove = async (): Promise<boolean> => {
-    let removed = false;
-    const next = await accessOfflineQueue(uid, (queue) => {
-      if (queue?.entries[0]?.id !== id) return queue;
-      removed = true;
-      const entries = queue.entries.slice(1);
-      return entries.length ? { ...queue, entries, review: true } : null;
-    });
-    if (getState().session?.uid !== uid) return false;
-    showQueue(next);
-    return removed;
-  };
-  return navigator.locks ? navigator.locks.request(`action-plan-offline-${uid}`, { ifAvailable: true }, (lock) => lock ? remove() : false) : remove();
+  if (!uid || running) return;
+  await accessOfflineQueue(uid, () => null);
+  if (getState().session?.uid === uid) showQueue(null);
 }

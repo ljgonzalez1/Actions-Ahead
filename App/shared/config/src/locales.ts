@@ -40,7 +40,7 @@ export const FALLBACK_LOCALE: LocaleCode = 'en_GB';
 export const LANGUAGE_CHOICES = [
   { code: 'es_CL', name: 'Español', flag: 'ES' },
   { code: 'en_GB', name: 'English', flag: 'GB-ENG' },
-  { code: 'pt_BR', name: 'Português', flag: 'PT' },
+  { code: 'pt_BR', name: 'Português', flag: 'BR' },
   { code: 'fr_CA', name: 'Français', flag: 'FR' },
 ] as const satisfies ReadonlyArray<{ code: LocaleCode; name: string; flag: string }>;
 

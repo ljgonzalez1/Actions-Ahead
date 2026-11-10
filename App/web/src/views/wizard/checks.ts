@@ -19,8 +19,6 @@ export interface WizardForm {
   description: string;
   kind: Kind;
   options: string[];
-  decisionMode?: 'one' | 'many';
-  group?: import('../editor/GroupFields.tsx').GroupDraft;
   lineUid: string | 'new';
   newLine: string;
   priority: LinePriority;

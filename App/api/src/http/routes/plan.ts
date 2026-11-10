@@ -1,5 +1,5 @@
-import { PLAN_LIMITS, REMOVE_LINES_CONFIRMATION, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
-import { validateIntent, validateUidList, type CorrectionRequest, type UploadIntent } from '@plan/core';
+import { PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
+import { validateIntent, validateUidList, type UploadIntent } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { deadlineFor } from '../../services/ack.ts';
 import { changesSince } from '../../services/changes.ts';
@@ -22,13 +22,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!UID.test(v)) throw invalidBody('uid');
     return v;
   };
-  const readCorrection = (body: Record<string, unknown>): CorrectionRequest => {
-    const { uid, version, target } = body;
-    if (typeof uid !== 'string' || !UID.test(uid)) throw invalidBody('uid');
-    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) throw invalidBody('version');
-    if (target !== 'done' && target !== 'pending') throw invalidBody('target');
-    return { uid, version, target };
-  };
 
   app.get<{ Querystring: { device?: string } }>('/api/plan', async (req) => deps.plans.snapshot(userOf(req).id, req.query.device));
 
@@ -39,8 +32,8 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     const seq = Number.parseInt(req.query.seq ?? '0', 10);
     const hash = typeof req.query.hash === 'string' ? req.query.hash.slice(0, 64) : '';
     const result = await changesSince(deps.db, me.id, Number.isFinite(seq) ? seq : -1, hash);
-    const row = await deps.db.kysely.selectFrom('plans').select(['uid', 'epoch']).where('user_id', '=', me.id).executeTakeFirst();
-    return { ...result, offlineAnchor: row ? await deps.plans.offlineAnchor(me.id, row.uid, row.epoch, req.query.device) : undefined };
+    const row = await deps.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', me.id).executeTakeFirst();
+    return { ...result, offlineAnchor: row ? deps.plans.offlineAnchor(me.id, row.uid, req.query.device) : undefined };
   });
 
   app.post('/api/plan/edit', OP, async (req) => {
@@ -55,25 +48,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     const v = validateIntent(req.body);
     if (!v.ok) throw invalidBody(v.field);
     return deps.plans.intent(me, v.value, deadlineFor(req, deps.cfg, 'minor'), req.ip, objectBody(req.body)['offline']);
-  });
-
-  app.get<{ Params: { uid: string } }>('/api/state/:uid/attempts', async (req) =>
-    deps.plans.stepAttempts(userOf(req).id, uidParam(req.params.uid)));
-
-  app.post('/api/state/correction/preview', async (req) => {
-    const me = userOf(req);
-    edits.take(String(me.id));
-    return deps.plans.inspectCorrection(me.id, readCorrection(objectBody(req.body)), deadlineFor(req, deps.cfg, 'minor'));
-  });
-
-  app.post('/api/state/correction/apply', OP, async (req) => {
-    const me = userOf(req);
-    edits.take(String(me.id));
-    const body = objectBody(req.body);
-    const { token, reason } = body;
-    if (typeof token !== 'string' || !/^\d{13}\.[a-f0-9]{64}$/.test(token)) throw invalidBody('token');
-    if (typeof reason !== 'string' || !reason.trim() || reason.length > 240 || /[\x00-\x1f\x7f]/.test(reason)) throw invalidBody('reason');
-    return deps.plans.correctProgress(me, readCorrection(body), token, reason.trim(), deadlineFor(req, deps.cfg, 'minor'), req.ip);
   });
 
   app.post('/api/state/complete-selection', OP, async (req) => {
@@ -141,27 +115,16 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   const confirmationsOf = (b: Record<string, unknown>): string[] => {
     const v = b['confirmations'];
     if (v === undefined || v === null) return [];
-    const allowed: readonly string[] = [...REPLACE_CONFIRMATIONS, REMOVE_LINES_CONFIRMATION];
-    if (!Array.isArray(v) || v.length > allowed.length || !v.every((x) => typeof x === 'string' && allowed.includes(x))) throw invalidBody('confirmations');
+    if (!Array.isArray(v) || v.length > REPLACE_CONFIRMATIONS.length || !v.every((x) => typeof x === 'string' && (REPLACE_CONFIRMATIONS as readonly string[]).includes(x))) throw invalidBody('confirmations');
     return v as string[];
   };
 
   // One YAML file or the parts of one plan (APP_YAML_MULTIPLES): together at most MAX_UPLOAD_BYTES
-  app.post('/api/plan/upload/preview', { ...uploadLimit, ...OP }, async (req, reply) => {
+  app.post('/api/plan/upload/preview', { ...uploadLimit, ...OP }, async (req) => {
     const me = userOf(req);
     uploads.take(String(me.id));
     const b = objectBody(req.body);
-    reply.header('Cache-Control', 'private, no-store');
     return deps.plans.preview(me.id, readUploadFiles(b, deps.cfg.maxUploadBytes), intentOf(b));
-  });
-
-  app.post('/api/plan/upload/details', async (req, reply) => {
-    const me = userOf(req);
-    const { token, offset } = objectBody(req.body);
-    if (typeof token !== 'string') throw invalidBody('token');
-    if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0 || offset > 2_147_483_647) throw invalidBody('offset');
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.plans.previewPage(me.id, token, offset);
   });
 
   app.post('/api/plan/upload/apply', { ...uploadLimit, ...OP }, async (req) => {
@@ -173,15 +136,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/plan/restore', OP, async (req) => deps.plans.restore(userOf(req), deadlineFor(req, deps.cfg, 'major'), req.ip));
 
   /* Document for an assistant (create / update), in the user's language */
-  app.get<{ Querystring: Record<string, unknown> }>('/api/docs/assistant/draft', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.docs.draft(userOf(req).id, req.query);
-  });
-  app.put('/api/docs/assistant/draft', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.docs.saveDraft(userOf(req).id, objectBody(req.body));
-  });
-
   app.post('/api/docs/assistant', async (req, reply) => {
     const me = userOf(req);
     docs.take(String(me.id));

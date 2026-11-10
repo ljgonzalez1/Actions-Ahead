@@ -1,8 +1,7 @@
 import { priorityLabel } from '../../i18n/v8.ts';
 import { DOCUMENT_ACCEPT, LINE_PRIORITIES, PLAN_LIMITS } from '@plan/config';
 import { newUid, type CompiledPlan, type Issue } from '@plan/core';
-import { decisionMessages } from '@plan/i18n';
-import { insertRequirement, suggestLineKey, suggestStepKey, type ConnectionRef, type EditOp } from '@plan/core/edit';
+import { suggestLineKey, suggestStepKey, type EditOp } from '@plan/core/edit';
 import type { RequirementDoc, StepDoc } from '@plan/core/file';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyEdit, checkEdit } from '../../app/editing.ts';
@@ -19,13 +18,12 @@ import { isIconName, type IconName } from '../../lib/icons.ts';
 import { issueText } from '../../lib/issues.ts';
 import { cleanLine, cleanText } from '../../lib/sanitize.ts';
 import { IssueList } from '../dialogs/IssueList.tsx';
-import { SelectField, Switch, TextField } from '../ui/Field.tsx';
+import { Switch, TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { ScrollRow } from '../ui/ScrollRow.tsx';
 import { MarkdownField } from '../editor/inputs.tsx';
-import { GroupFields, groupDocumentOf, groupDraftOf } from '../editor/GroupFields.tsx';
 import { combineProblems, issueKey, UNITS, wizardProblems, type Kind, type Problem, type WizardForm as Form, type WizardStep as Step } from './checks.ts';
 
 /**
@@ -91,9 +89,8 @@ function StepPicker({ plan, picked, onChange, exclude, label, hint }: { plan: Co
   );
 }
 
-export default function AddWizard({ mode, line, date = '', time = '', connection }: { mode: 'step' | 'line'; line: string | null; date?: string; time?: string; connection?: ConnectionRef }) {
+export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 'step' | 'line'; line: string | null; date?: string; time?: string }) {
   const { m, fmt, locale } = useI18n();
-  const decisionText = decisionMessages(locale);
   const plan = usePlan();
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs);
@@ -144,8 +141,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
 
   /** The edit the wizard sends (also checked while answering) */
   const build = () => {
-    const current = getState().data;
-    const doc = current?.document;
+    const doc = getState().data?.document;
     if (!plan || !doc) return null;
     const title = cleanLine(form.title, PLAN_LIMITS.title);
     const lineName = cleanLine(form.newLine, PLAN_LIMITS.title);
@@ -170,11 +166,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
       if (form.kind !== 'task') st.type = form.kind;
       const description = cleanText(form.description, PLAN_LIMITS.description);
       if (description) st.description = description;
-      if (form.kind === 'decision') {
-        st.options = form.options;
-        if (form.decisionMode === 'many') st.decision_mode = 'many';
-      }
-      if (form.group) st.group = groupDocumentOf(form.group, form.kind === 'milestone');
+      if (form.kind === 'decision') st.options = form.options;
       // Notes neither wait for other steps nor are waited for
       const linked = form.kind !== 'note';
       if (linked && form.requires.length) st.requires = form.requires.length === 1 ? form.requires[0] : form.requires;
@@ -197,12 +189,6 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
         const current = doc.lines.flatMap((l) => l.steps).find((x) => x.uid === node.uid)?.requires;
         const next: RequirementDoc = current === undefined ? key : Array.isArray(current) ? [...current, key] : [current, key];
         ops.push({ op: 'step.update', uid: node.uid, set: { requires: next } });
-      }
-      if (connection) {
-        const insert = current && linked ? insertRequirement(current.plan, connection, key) : null;
-        if (!insert) return null;
-        st.requires = st.requires === undefined ? insert.incoming : { all: [insert.incoming, st.requires] };
-        ops.push({ op: 'step.update', uid: insert.target, set: { requires: insert.outgoing } });
       }
       if (form.goal) ops.push({ op: 'line.update', uid: laneUid, set: { goal: key } });
     }
@@ -267,10 +253,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
       return;
     }
     const built = build();
-    if (!built) {
-      if (connection) setIssues([{ code: 'ref-unknown', severity: 'error', params: { owner: connection.to, field: 'requires', ref: connection.from } }]);
-      return;
-    }
+    if (!built) return;
     setBusy(true);
     setIssues([]);
     const r = await applyEdit(built.ops, m.editor.created({ title: built.lineOnly ? built.lineName : built.title }), { lineTabs: Object.keys(built.lineTabsOut).length ? built.lineTabsOut : undefined });
@@ -319,8 +302,6 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
             {form.kind === 'decision' && (
               <fieldset>
                 <legend className="field-label">{w.options}</legend>
-                <SelectField label={decisionText.mode} value={form.decisionMode ?? 'one'} onChange={(value) => set('decisionMode', value === 'many' ? 'many' : 'one')}
-                  options={[{ value: 'one', label: decisionText.one }, { value: 'many', label: decisionText.many }]} />
                 <div className="chip-row">
                   {form.options.map((o) => (
                     <button key={o} type="button" className="tag tag-removable" onClick={() => set('options', form.options.filter((x) => x !== o))}>
@@ -358,10 +339,10 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
                 <div className="choice-grid">
                   {lanes.map((l) => (
                     <span key={l.uid} style={cssVars({ lc: laneVar(l.id) })}>
-                      {chip(l.uid, form.lineUid === l.uid, l.name, () => setForm((f) => ({ ...f, lineUid: l.uid, group: { ...(f.group ?? groupDraftOf()), parent: f.lineUid === l.uid ? f.group?.parent ?? '' : '' }, tabs: lineTabs[l.uid] ?? [] })), 'route')}
+                      {chip(l.uid, form.lineUid === l.uid, l.name, () => setForm((f) => ({ ...f, lineUid: l.uid, tabs: lineTabs[l.uid] ?? [] })), 'route')}
                     </span>
                   ))}
-                  {chip('new', isNewLine, w.newLineChoice, () => setForm((f) => ({ ...f, lineUid: 'new', group: { ...(f.group ?? groupDraftOf()), parent: '' } })), 'add')}
+                  {chip('new', isNewLine, w.newLineChoice, () => set('lineUid', 'new'), 'add')}
                 </div>
               </fieldset>
             )}
@@ -393,8 +374,6 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
               </div>
             </fieldset>
             {(mode === 'step' || form.title.trim()) && <Switch label={w.goalQuestion} hint={w.goalHint} checked={form.goal} onChange={(v) => set('goal', v)} />}
-            {(mode === 'step' || form.title.trim()) && <GroupFields draft={form.group ?? groupDraftOf()} onChange={(group) => set('group', group)} plan={plan}
-              laneUid={form.lineUid} allowContainer={form.kind === 'milestone'} />}
           </div>
         );
       case 'links':
@@ -537,7 +516,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
               <Icon name="chevronRight" />
             </button>
           )}
-          <button type="button" data-hotkey-save className="btn btn-filled" disabled={busy} aria-describedby={attempted && errors.length ? 'wizard-blocked' : undefined} onClick={() => void create()}>
+          <button type="button" className="btn btn-filled" disabled={busy} aria-describedby={attempted && errors.length ? 'wizard-blocked' : undefined} onClick={() => void create()}>
             {busy ? <Busy /> : <Icon name="check" />}
             {m.common.create}
           </button>

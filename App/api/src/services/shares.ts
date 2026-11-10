@@ -77,13 +77,14 @@ export class Shares {
     if (!checked.ok) throw badRequest('share-invalid', `Invalid shared link (${checked.field})`, { params: { field: checked.field } });
     const req = checked.value;
     const created = await withAccount(this.db, user.id, null, async (trx) => {
-      const now = nowIso();
+      // Historical revocations and expired links remain in the database, but do not use a slot.
+      // Expiry values are normalized to UTC ISO strings by validateShareCreate().
       const count = await trx
         .selectFrom('shares')
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .where('user_id', '=', user.id)
         .where('revoked_at', 'is', null)
-        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', now)]))
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', nowIso())]))
         .executeTakeFirst();
       if (Number(count?.n ?? 0) >= SHARES.maxPerUser) throw badRequest('share-limit', 'Too many shared links', { params: { max: SHARES.maxPerUser } });
       if (!req.tabs.includes(SHARES.allTabs)) {
@@ -98,7 +99,7 @@ export class Shares {
         if (taken) continue;
         await trx
           .insertInto('shares')
-          .values({ user_id: user.id, token, label: req.label ?? null, tabs: JSON.stringify(req.tabs), created_at: now, expires_at: req.expiresAt ?? null, revoked_at: null, last_seen_at: null })
+          .values({ user_id: user.id, token, label: req.label ?? null, tabs: JSON.stringify(req.tabs), created_at: nowIso(), expires_at: req.expiresAt ?? null, revoked_at: null, last_seen_at: null })
           .execute();
         const row = await trx.selectFrom('shares').selectAll().where('token', '=', token).executeTakeFirstOrThrow();
         return info(row);

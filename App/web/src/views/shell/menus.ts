@@ -1,6 +1,6 @@
 import { logout } from '../../app/session.ts';
 import { planOf } from '../../app/plan.ts';
-import { install, installMode } from '../../app/pwa.ts';
+import { install } from '../../app/pwa.ts';
 import { getState } from '../../app/store.ts';
 import { openDialog, openEditor, toggleSection } from '../../app/ui.ts';
 import { t } from '../../i18n/index.ts';
@@ -28,7 +28,7 @@ export function accountItems(): MenuItem[] {
     { icon: 'idCard', label: m.profile.title, onSelect: () => openDialog({ kind: 'profile', required: false }) },
     { icon: 'settings', label: m.nav.settings, onSelect: () => toggleSection('settings') },
     { icon: 'key', label: m.password.change, onSelect: () => openDialog({ kind: 'password' }) },
-    ...(installMode() === 'installed' ? [] : [{ icon: 'install' as const, label: m.settings.installApp, onSelect: () => void install() }]),
+    { icon: 'install', label: m.settings.installApp, onSelect: () => void install() },
     { icon: 'palette', label: m.settings.appearanceMenu, onSelect: () => openDialog({ kind: 'appearance' }) },
     // Read-only links to some tabs (APP_COMPARTIR)
     { icon: 'share', label: m.shareDialog.menu, onSelect: () => openDialog({ kind: 'share', tab: getState().prefs.tab }) },
@@ -42,7 +42,6 @@ export function accountItems(): MenuItem[] {
 export function adminAccountItems(): MenuItem[] {
   const m = t();
   return [
-    { icon: 'idCard', label: m.profile.title, onSelect: () => openDialog({ kind: 'profile', required: false }) },
     { icon: 'palette', label: m.settings.appearanceMenu, onSelect: () => openDialog({ kind: 'appearance' }) },
     { icon: 'refresh', label: m.reload.button, onSelect: () => openDialog({ kind: 'reload' }) },
     { icon: 'logout', label: m.session.logout, divider: true, onSelect: () => void logout() },

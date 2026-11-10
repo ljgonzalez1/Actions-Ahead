@@ -1,7 +1,5 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
-import { decisionMessages } from '../src/decisions.ts';
-import { groupMessages } from '../src/groups.ts';
 
 /**
  * English (Canada) — the base messages file: every other locale has exactly the same keys.
@@ -111,11 +109,7 @@ export default function messages(f: Fmt) {
     tabs: 'tabs were replaced by spaces',
   };
 
-  const decision = decisionMessages(f.locale);
-  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
-    ...decision.issues,
-    ...group.issues,
     'yaml-syntax': (p) => `YAML error: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `The alias ${q(p['name'])} cannot be resolved (or there are too many aliases).`,
     'documents-merged': (p) => `The file had ${f.number(Number(p['count']))} YAML documents (---): only the first one is read.`,
@@ -224,7 +218,6 @@ export default function messages(f: Fmt) {
   };
 
   const intents: Sentences<IntentCode> = {
-    ...decision.intents,
     'step-unknown': () => 'That step no longer exists.',
     'value-saved': (p) => `Date saved: ${s(p['title'])}`,
     'failure-accepted': (p) => `Accepted: ${q(p['title'])} failed`,
@@ -269,8 +262,6 @@ export default function messages(f: Fmt) {
 
   const prio = (v: string | number | undefined): string => ({ high: 'high', normal: 'normal', secondary: 'secondary', optional: 'optional' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
-    ...decision.changes,
-    ...group.changes,
     'plan-new': (p) => `New plan ${q(p['title'])}: ${lines(Number(p['lines']))} and ${steps(Number(p['steps']))}`,
     'plan-different': () => 'It is a different plan (another uid): only the steps that keep their uid keep their progress',
     'plan-renamed': (p) => `The plan is now called ${q(p['to'])} (it was ${q(p['from'])})`,
@@ -378,6 +369,7 @@ export default function messages(f: Fmt) {
     'checklist-invalid': (p) => `The checklist is not valid${p['field'] ? ` (${s(p['field'])})` : ''}: every item needs a text, and items go at most ${f.number(Number(p['depth'] || 4))} levels deep.`,
     'op-applied': () => 'The change was made, but its confirmation was lost on the way: the plan was brought up to date.',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'This file is a different plan from yours. To load it, use «Replace the whole plan via AI or YAML».' : 'This file only changes some lines of a plan. To use it, choose «Modify the current plan via AI or YAML».'),
+    'draft-changed': () => 'The request draft was changed elsewhere. Review both copies before saving.',
     'note-changed': () => 'This note was saved from another device in the meantime.',
   };
 
@@ -458,6 +450,7 @@ export default function messages(f: Fmt) {
       submit: 'Enter',
       signingIn: 'Signing in…',
       remember: 'Your session stays open on this device.',
+      reset: { title: 'Reset password', updated: 'Password updated.', requested: 'If the account exists, you will receive an email.', email: 'Email' },
       slides: [
         { title: 'Every line, one goal', text: 'Split what you have to do into lines of tasks that move forward together.' },
         { title: 'Decisions and detours', text: 'Plan the routes that depend on an answer, and keep only the one you take.' },
@@ -584,6 +577,7 @@ export default function messages(f: Fmt) {
       upcoming: 'Coming up',
       risk: 'At risk',
       impossible: 'Impossible as planned',
+      events: { failed: 'Failed', cancelled: 'Cancelled', outside: 'Off route', conflict: 'Time conflict', doing: 'Doing', done: 'Done', todo: 'To do', waiting: 'Waiting' },
     },
     lineStatus: {
       active: 'In progress',
@@ -1261,6 +1255,15 @@ export default function messages(f: Fmt) {
       noscript: 'This application needs JavaScript.',
     },
     docs: {
+      draftSaved: 'Request draft saved',
+      draftLocal: 'Request draft stored on this device; it will sync when possible',
+      draftConflict: 'Another device has changed this request. Choose which copy to keep.',
+      draftServer: 'Use server copy',
+      draftKeep: 'Keep my copy',
+      draftConfirm: 'Replace the newer server draft with the copy on this device?',
+      draftLocalError: 'This device could not store the request. Keep this dialog open and copy your text before leaving.',
+      draftLoading: 'Restoring your saved request…',
+      draftSyncing: 'Saving request draft…',
       title: 'Document for an assistant',
       hint: 'A Word document with your request and the rules of the file, for ChatGPT, Claude, Gemini or another assistant.',
       mode: 'What do you want?',
@@ -1549,6 +1552,7 @@ export default function messages(f: Fmt) {
     priority: {
       label: 'Priority',
       hint: 'High-priority lines go first on the board and in lists; optional ones can wait.',
+      choices: { very_high: 'Very high', low: 'Low', inherit: 'Inherit' },
       names: {
         high: 'High',
         normal: 'Normal',
@@ -1793,6 +1797,8 @@ export default function messages(f: Fmt) {
     connection: {
       lost: 'Lost connection with the server',
       recovered: 'Connection with the server recovered',
+      pendingChanges: 'Pending changes',
+      reviewChanges: 'Changes to review',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'A change that could not be confirmed in time was made after all: the plan was brought up to date.', other: `${f.number(p.n)} changes that could not be confirmed in time were made after all: the plan was brought up to date.` }),
     },
     routes: {

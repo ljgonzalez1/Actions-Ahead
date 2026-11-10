@@ -103,7 +103,7 @@ export const NOTIFICATIONS = {
   tickMs: MINUTE_MS,
   /** Reminders older than this are skipped (e.g. after the server was down) */
   staleMs: 30 * MINUTE_MS,
-  /** Maximum delivery attempts for one reminder on one device */
+  /** A push subscription is removed after this many consecutive failures */
   maxFailures: 5,
   /** Time-to-live of a push message at the push service */
   ttlSeconds: HOUR_S,
@@ -142,7 +142,7 @@ export const SHARES = {
   tokenLength: 16,
   tokenAlphabet: 'abcdefghijklmnopqrstuvwxyz0123456789',
   tokenPattern: /^[a-z0-9]{16}$/,
-  /** Links an account keeps (revoked ones included) */
+  /** Concurrently usable links per account (revoked and expired links do not count) */
   maxPerUser: 100,
   labelMax: 80,
   /** The tabs chosen: «*» is the whole plan */
@@ -151,7 +151,11 @@ export const SHARES = {
   seenEveryMs: MINUTE_MS,
 } as const;
 
-/** Defaults and delivery limits for the administrator's verified SMTP transport. */
+/**
+ * E-mails about accounts through SMTP2Go (APP_SMTP_CONFIG, APP_CORREOS): a request received (to
+ * the person and to ADMIN_EMAIL), an account approved, an account created by the administrator.
+ * The SMTP user, its password and the verified sender come from .env; without them nothing is sent.
+ */
 export const MAIL = {
   defaultHost: 'mail.smtp2go.com',
   /** SMTP2Go: 2525, 8025, 587 or 80 with STARTTLS; 465 with TLS from the start */

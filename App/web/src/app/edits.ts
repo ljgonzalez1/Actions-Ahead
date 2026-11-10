@@ -2,7 +2,6 @@ import type { LinePriority } from '@plan/config';
 import { newUid, type TabsResponse } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { t } from '../i18n/index.ts';
-import { queueOfflineEdit } from './offlineProgress.ts';
 import { api, type AckSize } from './api.ts';
 import { applyDocument, mergeLines, planOf } from './plan.ts';
 import { getState, update } from './store.ts';
@@ -31,7 +30,6 @@ export async function editRequest(ops: EditOp[], opts: { lineTabs?: Record<strin
   const data = s.data;
   const meta = s.meta;
   if (!data || !meta || !ops.length) return { ok: false, uidMap: {} };
-  if (s.conn !== 'live') return queueOfflineEdit(ops, opts.lineTabs);
   const r = await api.edit({ rev: meta.rev, ops, ...(opts.lineTabs ? { lineTabs: opts.lineTabs } : {}) }, opts.size ?? (ops.length > MAJOR_OPS ? 'major' : 'minor'));
   if (r.merged || Object.keys(r.uidMap).length) await reloadSnapshot();
   else {

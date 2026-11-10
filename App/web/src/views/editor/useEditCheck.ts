@@ -72,10 +72,6 @@ export function issueField(i: Issue): string | null {
     case 'option-duplicate':
     case 'option-empty':
       return 'options';
-    case 'group-parent-invalid':
-    case 'group-cycle':
-    case 'group-dependency-cycle':
-      return 'group';
     case 'input-range-reversed':
       return 'input';
     default: {

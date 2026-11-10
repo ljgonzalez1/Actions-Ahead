@@ -1,4 +1,4 @@
-import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MIB, OPS, PLAN_STEPS_DEFAULT, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
+import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MAIL, MIB, OPS, PLAN_STEPS_DEFAULT, PROFILE_POLICY, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
 import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileFields } from '@plan/core/policy';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -83,7 +83,7 @@ export interface ServerConfig {
   quota: { bytes: number; warnBytes: number };
   /** The sign-in screen offers to ask for an account */
   registration: boolean;
-  /** Password reset additionally requires a verified SMTP configuration and HTTPS. */
+  /** Password reset by e-mail (prepared: needs a mail transport, off by default) */
   passwordReset: boolean;
   /** Origins allowed by CORS: «*» (any) or a list */
   corsOrigins: '*' | string[];
@@ -94,21 +94,23 @@ export interface ServerConfig {
   gatewayRequired: boolean;
   /** Where the files are stored (required in production; without it, development keeps them in memory) */
   s3: S3Config | null;
-  /** Key external to PostgreSQL for encrypting SMTP credentials. */
-  smtpSettingsKey: string | null;
+  /** E-mails about accounts through SMTP2Go (null: SMTP_USERNAME empty, nothing is sent) */
+  mail: MailConfig | null;
 }
 
-/** Mail transport parameters supplied by the verified settings. */
+/** SMTP_*, MAIL_FROM…: the mail server (SMTP2Go) and the sender (APP_SMTP_CONFIG) */
 export interface MailConfig {
   host: string;
   port: number;
   /** starttls: plain connection that turns to TLS before signing in (required); tls: TLS from the start; none: only a relay on this machine */
   security: 'starttls' | 'tls' | 'none';
-  username: string | null;
-  password: string | null;
-  /** The sender authorized by the SMTP provider */
+  username: string;
+  password: string;
+  /** The sender, verified in SMTP2Go */
   from: string;
   fromName: string | null;
+  /** Where the requests for an account are announced (null: nowhere) */
+  adminEmail: string | null;
 }
 
 export class ConfigError extends Error {
@@ -328,23 +330,43 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     syncIntervalMs: syncS * SECOND_MS,
     quota: { bytes: quotaMb * MIB, warnBytes: warnMb * MIB },
     registration: bool(env['REGISTRATION_ENABLED'], true),
-    passwordReset: bool(env['PASSWORD_RESET_ENABLED'], true),
+    passwordReset: bool(env['PASSWORD_RESET_ENABLED'], false),
     corsOrigins,
     gatewaySecret,
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
     gatewayRequired: bool(env['GATEWAY_REQUIRED'], false),
     s3,
-    smtpSettingsKey: smtpSettingsKey(env),
+    mail: mailConfig(env),
   };
 }
 
-function smtpSettingsKey(env: NodeJS.ProcessEnv): string | null {
-  const key = secretOf(env, 'SMTP_SETTINGS_KEY').trim();
-  if (key && !/^[a-f\d]{64}$/i.test(key)) throw new ConfigError('SMTP_SETTINGS_KEY must contain exactly 64 hexadecimal characters');
-  return key || null;
+/**
+ * The mail server (APP_SMTP_CONFIG). Off while SMTP_USERNAME is empty; once it is set, the rest must
+ * be right (a missing password or sender stops the start with a clear message instead of failing
+ * on the first e-mail). The password never leaves the server: it is not logged nor sent anywhere.
+ */
+function mailConfig(env: NodeJS.ProcessEnv): MailConfig | null {
+  const username = env['SMTP_USERNAME']?.trim() ?? '';
+  if (!username) return null;
+  const host = (env['SMTP_HOST']?.trim() || MAIL.defaultHost).toLowerCase();
+  if (!/^[a-z0-9.-]+$/.test(host)) throw new ConfigError(`SMTP_HOST=«${host}» must be a host name (like ${MAIL.defaultHost})`);
+  const port = int(env['SMTP_PORT'], MAIL.defaultPort, 1, PORT_MAX);
+  const raw = (env['SMTP_SECURITY']?.trim().toLowerCase() || (port === 465 ? 'tls' : 'starttls')) as MailConfig['security'];
+  if (!['starttls', 'tls', 'none'].includes(raw)) throw new ConfigError(`SMTP_SECURITY=«${raw}» must be starttls, tls or none`);
+  // The SMTP password travels only over TLS, except to a relay on this same machine
+  if (raw === 'none' && !['localhost', '127.0.0.1', '::1'].includes(host)) throw new ConfigError('SMTP_SECURITY=none is only allowed for a mail relay on this machine (SMTP_HOST=localhost): the password would travel unencrypted');
+  const password = secretOf(env, 'SMTP_PASSWORD');
+  if (!password) throw new ConfigError('SMTP_USERNAME is set but SMTP_PASSWORD is empty: write the password of the SMTP user of SMTP2Go (or leave SMTP_USERNAME empty to send no e-mail)');
+  const from = env['MAIL_FROM']?.trim() ?? '';
+  if (!PROFILE_POLICY.emailPattern.test(from)) throw new ConfigError(`MAIL_FROM=«${from}» must be an e-mail address verified as a sender in SMTP2Go (Sending → Verified Senders)`);
+  const adminEmail = env['ADMIN_EMAIL']?.trim() || null;
+  if (adminEmail && !PROFILE_POLICY.emailPattern.test(adminEmail)) throw new ConfigError(`ADMIN_EMAIL=«${adminEmail}» is not an e-mail address`);
+  // A name of the sender without line breaks nor quotes (it goes into a header)
+  const fromName = env['MAIL_FROM_NAME']?.replace(/[\r\n"<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAIL.subjectMax) || null;
+  return { host, port, security: raw, username, password, from, fromName, adminEmail };
 }
 
-/** A secret from .env, or from the file named by its _FILE setting. */
+/** A secret from .env, or from the file it names (SMTP_PASSWORD_FILE: Docker secrets) */
 function secretOf(env: NodeJS.ProcessEnv, name: string): string {
   const file = env[`${name}_FILE`]?.trim();
   if (file) {

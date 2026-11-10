@@ -23,4 +23,3 @@ data/*
 !data/schema
 docs
 SOURCE.md*
-qa-results
