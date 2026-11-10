@@ -325,6 +325,7 @@ export default function messages(f: Fmt) {
     'plan-conflict': () => 'The plan changed on another device. It was reloaded: review it and try again.',
     'plan-invalid': (p) => `The change was not saved: ${f.plural(Number(p['count'] ?? 1), { one: 'there is # problem', other: 'there are # problems' })}.`,
     'state-conflict': () => 'The step changed on another device in the meantime, so your change was not applied.',
+    'selection-too-complex': () => 'This selection requires too much processing. Complete it in smaller groups.',
     'ack-timeout': () => 'The server did not confirm the change in time, so it was not applied. Check your connection and try again.',
     'upload-too-large': (p) => `The file is too large (the most is ${f.bytes(Number(p['max']))}).`,
     'upload-empty': () => 'The file is empty.',

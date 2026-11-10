@@ -1,45 +1,131 @@
-# v8 API integration: web, Electron, native, Swift, Flutter and other clients
+# Action Plan v8 — independent HTTP client guide
 
-This guide describes the **implemented HTTP transport**. For a detailed endpoint inventory see `api/src/http/routes/` and the corresponding tests. It is not an OpenAPI contract and should not be interpreted as a guarantee of endpoints not listed here. The API can be served under the same HTTPS origin as the frontend or a separate HTTPS API origin via the redundant edge gateway. It does not need React, browser state or JavaScript from the frontend.
+This guide describes the HTTP routes exposed by the source in this revision. It is suitable for
+browser clients, Electron, native applications, and Flutter/Swift/React Native clients; no React
+internals are needed. The request examples below are templates, not evidence of a live run.
 
-## Transport and authorization
+## Base URL and transport
 
-* **Public frontend**: `PUBLIC_URL=https://plan.example.net`. **Optional API**: `API_PUBLIC_URL=https://api.example.net`; empty means the API is at `PUBLIC_URL`. `ALLOWED_HOSTS` contains all public FQDNs. The gateway routes `/api/*` to API instances, adds a secret internal header (never send that secret from external clients) and routes all other paths, including `/shr/{id}`, to the web frontend. Both entry points must offer valid public TLS certificates and failover.
-* Browser login uses `POST /api/auth/login` with JSON credentials. A successful login returns an HttpOnly session cookie. Same-origin requests use `SameSite=Lax` or stricter; a separate cross-site frontend uses `SameSite=None; Secure` only when `CROSS_ORIGIN_COOKIES=true` and **exact HTTPS** `CORS_ORIGINS` is configured. Browser requests use `credentials: 'include'`. Any authenticated unsafe cookie request must originate from the API host or an authorized frontend HTTPS origin. Unauthenticated preflight `OPTIONS` is supported. CORS `*` by default **never** grants cross-origin cookie credentials (no `Access-Control-Allow-Credentials`). Do not assume CORS protects native clients: authorization and scope checks live on the server.
-* Native clients can use `POST /api/auth/token` to obtain an access token and send `Authorization: Bearer <token>`; this avoids cross-origin cookies and CSRF. Store tokens in the OS's secure credential store, never in web localStorage or in logs. HTTPS and explicit authorization still apply. Token revocation/expiration follows account and session policy; refresh/re-authenticate as required by the returned HTTP status.
-* The browser- or PWA-installation UUID is a separate context identity, **not** a substitute for session authorization. A UID for a plan element is a different identity. All mutations are validated for user role, plan, revision, permissions and operation ID on the server.
-* Every modifying action with idempotency support includes `X-Op-Id`: a unique identifier scoped to the action and its exact route/body. Reuse the same ID and identical intention after a lost response; never reuse it for a different payload. If a response is 202, query `GET /api/ops/{opId}` and retry only according to the resulting receipt and the operation contract. A 409 means manual conflict resolution or reconciliation may be required. After an API failover, the same persisted receipt is available on another replica because it lives in PostgreSQL.
+Configure the public API URL (`https://<your-api-host>` or the site's origin) and send requests to
+`/api/...`. Use TLS on public networks. The browser gateway injects its internal `X-Gateway-Key`:
+**external clients must never receive, store or send that secret**. Directly exposing the internal
+API, without the gateway's authentication layer, is unsupported by this deployment configuration.
 
-## Example requests (replace placeholders)
+`ALLOWED_HOSTS` must accept the public hostname. When browser clients run on another origin,
+configure `CORS_ORIGINS` and the gateway's TLS/cookie policy consistently. CORS does not affect
+non-browser HTTP clients. For browsers the session is an `HttpOnly; SameSite=Lax` cookie and
+cross-site authentication depends on the browser's cookie policy; CORS alone does not make a
+cross-site session work. Native integrations should prefer a scoped personal access token.
+
+## Authentication
+
+From a browser session (cookie jar shown for CLI reproducibility):
 
 ```sh
-export PLAN_API='https://plan.example.net'
-export PLAN_TOKEN='REPLACE_WITH_A_VALID_ACCESS_TOKEN'
-
-# Readiness (204 on success). No session and no plan content.
-curl -i "$PLAN_API/api/ready"
-
-# Public API configuration and client timing/limits.
-curl -fsS "$PLAN_API/api/config"
-
-# User's current plan (authorization required).
-curl -fsS -H "Authorization: Bearer $PLAN_TOKEN" "$PLAN_API/api/plan"
-
-# Read an idempotent operation receipt after a lost response.
-curl -i -H "Authorization: Bearer $PLAN_TOKEN" "$PLAN_API/api/ops/REPLACE_OP_ID"
-
-# Public shared view opens on the *frontend* origin, not an API cookie endpoint.
-curl -i https://plan.example.net/shr/REPLACE_SHARE_ID
+BASE='https://your-site.example'
+curl --fail-with-body -sS -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"EXAMPLE_USER","password":"REPLACE_WITH_PASSWORD"}' \
+  "$BASE/api/auth/login"
+curl --fail-with-body -sS -b cookies.txt "$BASE/api/auth/me"
 ```
 
-The examples above only describe supported classes of requests; use the API route definitions for actual JSON request shapes and record fields. Do not send arbitrary write bodies without validating the current schema. The exact `format: 8` plan schema is in `data/schema/tasks.schema.json`. Uploads have their own content type, limits and preview/confirmation flow; exporting a single private YAML file is distinct from admitting an input file/part. Never expose private YAML or file tokens in public shared views.
+`POST /api/auth/login` sets the session cookie and returns a JSON `user` object. `GET
+/api/auth/me` returns the authenticated session user's data. `POST /api/auth/logout` clears
+that cookie (204). Do not reuse an old cookie after logout, password rotation or account freeze.
 
-## Errors, caching and retries
+A native client can request an access token through `POST /api/auth/token`, with JSON
+`{"username":"...","password":"...","name":"My device"}`. The response carries the
+created token; protect it as a secret and send `Authorization: Bearer <token>` on subsequent
+calls. The administrator can disable API access for a user. Tokens can be listed/revoked at
+`/api/me/tokens`. Do not use the browser-only cookie in a public device integration.
 
-All private operations return JSON errors with a stable `error.code` and localized or diagnostic `message`, with optional structured details. Typical meanings: 401 unauthenticated or expired, 403 permission/origin violation, 409 revision or operation conflict, 413 body too large, 421 unapproved public Host, 429 rate limited, 502/503/504 upstream or readiness issues. A 202 denotes an in-progress idempotent operation rather than a failure. Use a bounded retry with jitter only for recoverable failures, not a blind second write. Retain the pending action and check its receipt when an ACK may have been lost. The server sends `Cache-Control: no-store` for account data; do not treat public ping success as successful authentication.
+## Read, revisions, synchronization and changes
 
-For split-origin browsers, `GET /runtime-config.js` is served **from the frontend**, injects the configured API public origin at runtime and is kept locally by the service worker for offline startup. The frontend CSP `connect-src` is restricted to `'self'` and that configured HTTPS API origin. Revalidate permissions and epoch at reconnection; the offline queue is not permission to write on an outdated revision. Test on both an HTTPS same-origin deployment and the actual separate HTTPS API origin.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/ping` | Public liveness signal; does not authenticate a session |
+| GET | `/api/config` | Public, non-secret client configuration |
+| GET | `/api/plan?device=<device-id>` | Private plan snapshot, revisions, nodes, tabs and storage metadata |
+| GET | `/api/plan/yaml` | Private complete YAML export (`format: 8`) |
+| GET | `/api/sync?seq=<number>&hash=<hash>&device=<device-id>` | Changes since a known head and an offline anchor |
+| POST | `/api/plan/edit` | Revision-based edit request (`rev`, `ops`) |
+| POST | `/api/state/intent` | One transition (`intent`, `version`) |
+| POST | `/api/state/complete-selection` | Atomic selection of eligible steps |
+| GET | `/api/ops/:id` | Read stored operation receipt |
+| POST | `/api/ops/:id/abandon` | Stop an uncommitted operation or recover its committed state |
+| POST | `/api/plan/upload/preview` | Validate files and preview a proposed YAML change |
+| POST | `/api/plan/upload/apply` | Apply a confirmed preview (revalidated on the server) |
+| POST | `/api/docs/assistant` | Generate one DOCX for creation or modification |
+| GET | `/api/notes` | Notes of the authenticated account |
+| POST | `/api/notes` | Create a note independently of the plan |
+| GET | `/api/shares` | Owner's share history |
+| POST | `/api/shares` | Create an authorized read-only share |
+| POST | `/api/shares/:id/revoke` | Permanently revoke a share |
+| GET | `/api/share/:token` | Public, limited read-only snapshot of a shared plan |
+| GET | `/api/share/:token/head` | Public shared-plan revision/status |
 
-## Operational checks and compatibility
+Actual request and response types are in `shared/core/src/api.ts`; supported edit operations are
+in `shared/core/src/edit/ops.ts`. A plan snapshot includes `rev` and the synchronization head
+`seq`, `seqHash`. A new edit must use the revision it was based on, never overwrite the plan just
+because a network retry or a second device has a newer revision.
 
-Keep a single external API origin per installation and run separate signed clients only through gateway routes. Before releasing another platform, verify login, token persistence, revoked token, operations receipts, same-origin and split-origin requests, CORS preflight, authentication expiration, 409 recovery, 413 limits, and TLS certificate errors. `node swarm/deploy.mjs verify` checks Swarm task distribution and live public readiness but is **not** a substitute for these contract tests.
+An example of a read-only request, using a saved cookie:
+
+```sh
+curl --fail-with-body -sS -b cookies.txt "$BASE/api/plan"
+```
+
+## Safe retries and the receipt protocol
+
+For a route marked as an operation, send a fresh stable `X-Op-Id` for each distinct intention.
+Keep the **same** ID and body for retries of that intention. Different bodies with an existing
+ID are rejected. Do not generate a new ID just because a response was lost.
+
+An edit request has the shape `{"rev":<current-revision>,"ops":[...]}`. Construct the
+individual `ops` from the documented operation types rather than inventing field names.
+When the server cannot answer promptly, it can return `202` and an object with an `op` field.
+Poll `GET /api/ops/:id`. Receipts may be `running`, `applied`, `done`, `failed` or
+`abandoned`. `applied` means the commit is confirmed even if its final response is missing:
+refresh the authoritative plan before advancing dependent local operations. Abandoning can
+only roll back work that has not committed. Consult receipts after a timeout and do not
+blindly repeat a mutation under a new operation ID.
+
+The offline queue has an additional compatibility and elapsed-time policy: **automatic replay
+requires an authenticated server anchor no older than six hours, matching account/plan/device,
+format and epoch, plus current server-side authorization and revision checks**. An expired or
+incompatible pending command is retained for human review, not silently applied or discarded.
+The browser's `navigator.onLine` and `/api/ping` are not authentication or replay permission.
+
+## YAML imports and share links
+
+Plan files must declare `format: 8`; new UIDs have 64 ASCII alphanumeric characters. The
+combined YAML byte limit is 67,108,864 bytes; declarations per file are limited to 16,384 and
+the complete expanded plan to 1,048,576 nodes. The gateway allows a larger request body
+(134,217,728 bytes), which is not a higher limit for actual YAML data. File names can end in
+`.yaml`, `.yml` or `.yaml.txt` (the trailing `.txt` is normalized).
+
+To import, first call `/api/plan/upload/preview` with the files and intention. Render the
+returned diff and errors to the user; apply only the exact approved proposal and confirmations.
+The API rechecks changes, revisions and authorization when applying. See the current import
+schema at `data/schema/tasks.schema.json` and the file-reading implementation at
+`api/src/http/input.ts`.
+
+Share links use `https://<site-host>/shr/{token}`. The share token is a capability, not a user
+session. Never include private plan cookies or offline caches in a public viewer. A revoked or
+expired link is denied immediately, including on direct refresh.
+
+## Error handling
+
+The API uses structured errors with a stable `error.code` and optional `error.params`,
+`error.detail`, and validation `error.issues`. Handle HTTP `400` (invalid request), `401`
+(authentication), `403` (permission), `409` (conflict), `410` (gone share or operation), `413`
+(upload limit), `429` (rate limit), `500` (server failure) and `503` (temporary unavailability).
+Do not interpret an unauthenticated health response as authorization to write. User-visible
+error text should be localized by the client, not generated from unsanitized server detail.
+
+## What remains to verify externally
+
+This document describes the source routes. It does not certify cross-origin cookie behavior,
+real TLS deployment, failover, two-host synchronization, S3 availability or end-to-end contract
+execution. Test every example against a disposable v8 deployment and record actual HTTP
+responses before relying on the guide for a third-party production client.

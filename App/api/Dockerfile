@@ -30,18 +30,15 @@ COPY web/package.json web/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --ignore-scripts
 COPY shared shared
 COPY api api
-COPY web/serve web/serve
+COPY backup backup
 COPY data/examples data/examples
 COPY data/schema data/schema
-COPY swarm/test swarm/test
-COPY swarm/config.mjs swarm/config.mjs
 FROM sources AS test
-RUN node --test swarm/test/*.test.mjs
 RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
  && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
  && ./node_modules/.bin/tsc -p shared/core --noEmit \
  && ./node_modules/.bin/tsc -p api --noEmit
-RUN npm test -w shared/core && npm test -w shared/i18n && npm test -w api
+RUN npm run test:backup && npm test -w shared/core && npm test -w shared/i18n && npm test -w api
 RUN touch /tests-passed
 
 FROM sources AS build
@@ -70,6 +67,6 @@ RUN chmod 755 /usr/local/bin/entrypoint \
  && chmod 700 /run/gateway
 EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
-  CMD wget -qO- http://127.0.0.1:3001/api/ready >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1
 ENTRYPOINT ["entrypoint"]
 CMD ["node", "server.mjs", "serve"]

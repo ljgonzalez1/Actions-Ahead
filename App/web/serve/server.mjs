@@ -14,9 +14,6 @@ const ROOT = resolve(process.argv[2] ?? new URL('../dist', import.meta.url).path
 const DEFAULT_PORT = 3000;
 const PORT = Number.parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10) || DEFAULT_PORT;
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
-const API_PUBLIC_URL = (process.env.API_PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
-if (API_PUBLIC_URL && (!/^https:\/\/[^\s/?#]+$/.test(API_PUBLIC_URL) || new URL(API_PUBLIC_URL).origin !== API_PUBLIC_URL))
-  throw new Error('API_PUBLIC_URL must be an absolute HTTPS origin with no path, credentials, query, or fragment');
 const TEXT_MAX = { name: 80, description: 300, host: 200, header: 300 };
 const SITE_NAME = clean(process.env.SITE_NAME, TEXT_MAX.name);
 const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.description);
@@ -123,7 +120,7 @@ const SECURITY = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy':
-    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'${API_PUBLIC_URL ? ` ${API_PUBLIC_URL}` : ''}; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
 };
 
 /* ───────────── Language of the visitor (never in the address) ───────────── */
@@ -399,12 +396,10 @@ const server = createServer((req, res) => {
     return send(req, res, 400, 'text/plain; charset=utf-8', 'Bad request');
   }
   if (path === '/healthz') return send(req, res, 200, 'text/plain; charset=utf-8', 'ok');
-  if (path === '/readyz') return send(req, res, existsSync(join(ROOT, 'index.html')) ? 200 : 503, 'text/plain; charset=utf-8', existsSync(join(ROOT, 'index.html')) ? 'ready' : 'missing build');
   if (!hostAllowed(req.headers.host)) return send(req, res, 421, 'text/html; charset=utf-8', hostPage(req), { Vary: 'Accept-Language, Cookie' });
   // The API lives behind the gateway, never here
   if (path.startsWith('/api/')) return send(req, res, 404, 'application/json; charset=utf-8', JSON.stringify({ error: { code: 'not-found', message: 'Not found' } }));
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, 'text/plain; charset=utf-8', 'Method not allowed', { Allow: 'GET, HEAD' });
-  if (path === '/runtime-config.js') return send(req, res, 200, 'application/javascript; charset=utf-8', `window.__ACTION_PLAN_API_ORIGIN__=${JSON.stringify(API_PUBLIC_URL)};`, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
 
   switch (path) {
     case '/robots.txt':
@@ -435,17 +430,3 @@ const server = createServer((req, res) => {
 
 server.keepAliveTimeout = 84_500;
 server.listen(PORT, () => console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')}`));
-
-
-// Graceful removal from a load-balancer; the service stays stateless.
-let closing = false;
-function closeSite() {
-  if (closing) return;
-  closing = true;
-  const force = setTimeout(() => process.exit(1), 28_000);
-  force.unref();
-  server.close(() => { clearTimeout(force); process.exit(0); });
-  server.closeIdleConnections?.();
-}
-process.on('SIGTERM', closeSite);
-process.on('SIGINT', closeSite);

@@ -1,4 +1,4 @@
-import { FILES } from '@plan/config';
+import { FILES, SERVER } from '@plan/config';
 import { newUid } from '@plan/core';
 import { loadPlanText, minimalDocument, renderYaml } from '@plan/core/file';
 import { isLocale } from '@plan/i18n';
@@ -44,7 +44,7 @@ async function serve(): Promise<void> {
     if (closing) return;
     closing = true;
     log.info(`${signal}: finishing the requests in flight`);
-    const force = setTimeout(() => { log.error('Graceful shutdown deadline exceeded'); process.exit(1); }, cfg.shutdownGraceMs);
+    const force = setTimeout(() => process.exit(0), SERVER.shutdownGraceMs);
     force.unref();
     stopMaintenance();
     deps.push.stop();

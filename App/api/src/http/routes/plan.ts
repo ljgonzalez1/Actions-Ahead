@@ -33,7 +33,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     const hash = typeof req.query.hash === 'string' ? req.query.hash.slice(0, 64) : '';
     const result = await changesSince(deps.db, me.id, Number.isFinite(seq) ? seq : -1, hash);
     const row = await deps.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', me.id).executeTakeFirst();
-    return { ...result, offlineAnchor: row ? deps.plans.offlineAnchor(me.id, row.uid, req.query.device) : undefined };
+    return { ...result, offlineAnchor: row ? await deps.plans.offlineAnchor(me.id, row.uid, req.query.device) : undefined };
   });
 
   app.post('/api/plan/edit', OP, async (req) => {

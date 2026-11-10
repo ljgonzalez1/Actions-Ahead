@@ -30,6 +30,20 @@ function makeDatabase() {
             put: (value: unknown, key: string) => { store.set(key, value); finish(); },
             delete: (key: string) => { store.delete(key); finish(); },
             clear: () => { store.clear(); finish(); },
+            openCursor: () => {
+              const keys = [...store.keys()];
+              let index = 0;
+              const request = { result: null as { key: string; delete: () => void; continue: () => void } | null, onsuccess: null as (() => void) | null };
+              const advance = () => queueMicrotask(() => {
+                if (aborted) return;
+                const key = keys[index++];
+                request.result = key === undefined ? null : { key, delete: () => { store.delete(key); }, continue: advance };
+                request.onsuccess?.();
+                if (key === undefined) finish();
+              });
+              advance();
+              return request;
+            },
           };
         },
       };

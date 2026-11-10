@@ -29,10 +29,8 @@ ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
 COPY gateway/nginx.conf /etc/nginx/nginx.conf
 COPY gateway/default.conf.template /etc/nginx/templates/default.conf.template
 COPY gateway/12-gateway-key.envsh /docker-entrypoint.d/12-gateway-key.envsh
-COPY gateway/40-swarm-tls.envsh /docker-entrypoint.d/40-swarm-tls.envsh
-RUN chmod 755 /docker-entrypoint.d/12-gateway-key.envsh /docker-entrypoint.d/40-swarm-tls.envsh \
+RUN chmod 755 /docker-entrypoint.d/12-gateway-key.envsh \
  && rm -f /etc/nginx/conf.d/default.conf
-EXPOSE 8080 8443
-STOPSIGNAL SIGQUIT
+EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
   CMD wget -qO- http://127.0.0.1:8080/gateway-health >/dev/null || exit 1

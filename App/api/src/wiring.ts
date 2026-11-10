@@ -1,3 +1,4 @@
+import { deliverBackupAlerts, monitorBackupHealth } from './services/backupAlertMail.ts';
 import { AUDIT_LOG, MAINTENANCE_EVERY_MS, STORAGE, SYNC } from '@plan/config';
 import type { Log } from './bootstrap.ts';
 import type { ServerConfig } from './config/env.ts';
@@ -63,7 +64,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   if (mailer.enabled)
     void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
   else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
-  const backups = new BackupFiles(cfg.dataDir, log, cfg.localBackupFiles);
+  const backups = new BackupFiles(cfg.dataDir, log);
   const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
   const plans = new Plans(cfg, db, audit, backups, secret);
   const store = opts.store ?? createStore(cfg, log);
@@ -101,11 +102,17 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
 
 /** Periodic housekeeping of an API instance (every instance may run it: it is idempotent) */
 export function startMaintenance(deps: AppDeps): () => void {
+  const backupMailer = new Mailer(deps.cfg.mail, deps.log);
   const timers = [
     setInterval(() => void pruneChanges(deps.db).catch((e) => deps.log.warn(`Change log not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.audit.prune().catch(() => undefined), AUDIT_LOG.pruneEveryMs),
     setInterval(() => void deps.ops.prune().catch((e) => deps.log.warn(`Results of changes not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.ipStats.flush(), MAINTENANCE_EVERY_MS),
+    setInterval(() => {
+      void monitorBackupHealth(deps.db, new Date(), Number(process.env['BACKUP_MAX_DELAY_S'] ?? 300))
+        .then(() => deliverBackupAlerts(deps.db, deps.cfg, deps.log, backupMailer))
+        .catch((e) => deps.log.warn(`Backup monitor check failed: ${e instanceof Error ? e.message : String(e)}`));
+    }, MAINTENANCE_EVERY_MS),
   ];
   for (const t of timers) t.unref();
   return () => timers.forEach(clearInterval);

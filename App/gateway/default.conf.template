@@ -24,19 +24,9 @@ limit_req_zone $binary_remote_addr zone=site:10m rate=${GATEWAY_SITE_RATE};
 limit_conn_zone $binary_remote_addr zone=per_ip:10m;
 
 # «https» only when a proxy in front says so; otherwise the scheme of this connection
-map "$realip_remote_addr:$http_x_forwarded_proto" $trusted_forwarded_proto {
+map $http_x_forwarded_proto $forwarded_proto {
   default $scheme;
-  ~^.+:https$ https;
-}
-# A TLS listener in this same gateway proxies to the private HTTP listener on loopback.
-# A public client cannot forge this value through an untrusted address.
-map "$remote_addr:$http_x_forwarded_proto" $self_tls_proto {
-  default "";
-  ~^127\.0\.0\.1:https$ https;
-}
-map $self_tls_proto $forwarded_proto {
   https https;
-  default $trusted_forwarded_proto;
 }
 
 server {

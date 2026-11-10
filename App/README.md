@@ -1,6 +1,6 @@
 # Action Plan v8
 
-Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English, Português and further translated regional variants through the language picker.
+Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English and Português (three shipped message bundles).
 
 ## Start a fresh instance
 
@@ -28,20 +28,14 @@ Use `docker compose down` to stop the stack. Preserve its volumes. Never run `do
 - `migrate` initializes PostgreSQL, the account and signing configuration and the object store before the API starts. It is a one-shot service.
 - `api` and `web` scale independently through `API_REPLICAS` and `WEB_REPLICAS`. API processes share PostgreSQL, the gateway key and S3. The supplied Compose configuration runs on one Docker host.
 - `db` and `s3` are enabled by the default Compose profiles. For external services, remove the matching profile and configure the endpoint and credentials in `.env`. PostgreSQL supports TLS verification, a mounted CA file and managed RDS roots. S3 supports path-style or virtual-host-style requests.
-- For a separate public API entry point, the gateway can route its API virtual host to the same API pool. Add that host to `ALLOWED_HOSTS`, authorize the intended origins and use HTTPS with bearer authentication for external clients. The supplied browser client uses same-origin API routes by default, or an independently configured HTTPS API origin through `API_PUBLIC_URL` at runtime.
+- For a separate public API entry point, the gateway can route its API virtual host to the same API pool. Add that host to `ALLOWED_HOSTS`, authorize the intended origins and use HTTPS with bearer authentication for external clients. The supplied browser client uses relative API routes through its gateway.
 - Configure your HTTPS reverse proxy using [gateway/reverse-proxy.example.conf](gateway/reverse-proxy.example.conf) as a starting point. Match body limits, use `TRUSTED_PROXIES` for proxies that actually connect to the gateway, and include the public host in `ALLOWED_HOSTS`.
 
-### Production multi-host deployment
+### Optional incremental PostgreSQL backup
 
-For true host-level redundancy, use the [Swarm multihost deployment and recovery guide](docs/SWARM_HA_DEPLOYMENT.md). It includes [swarm/stack.yml](swarm/stack.yml), a versioned-secret deployment script (`node swarm/deploy.mjs`), a separate TLS gateway on each edge host and the [Keepalived VIP templates](swarm/keepalived/keepalived.conf.example). **Multiple containers on one server are not host-level HA**: Swarm needs three independent healthy managers, at least two edge hosts, an independently redundant public entry, and external shared PostgreSQL and S3. The gateway runs behind a host-level VIP or redundant external load balancer, not on a single proxy. See the guide for migration ordering, maintenance, health checks, failover tests and rollback.
+Add `backup` to `COMPOSE_PROFILES` and set the independent backup database's credentials and `BACKUP_CONFIRM_TARGET` as described in [example.env](example.env). The dedicated PostgreSQL subscriber applies committed transactions from WAL in commit order. The worker holds changes until approximately 5 seconds of observed write inactivity (or the maximum 300-second delay under sustained writes), reports lag and retains its replication checkpoint across restarts. The administrator can inspect, disable, and reactivate the backup and verify an SMTP destination for six-hour alerts. A disabled backup is *recloned*, not resumed from a missed WAL position.
 
-The [API client integration guide](docs/API_CLIENT_GUIDE.md) covers public API origins, browser cookies, bearer tokens, CORS, CSRF, retries and examples for external clients. The [timeout matrix](docs/V8_TIMEOUT_MATRIX.md) distinguishes client deadlines, proxy inactivity, S3 requests and Word generation. The new `npm run test:infra` runs deployment invariants and live HTTP server tests without third-party dependencies; `npm test` includes it, and both production Dockerfiles require it in their test stages.
-
-### Optional PostgreSQL snapshot service
-
-Add `backup` to `COMPOSE_PROFILES` and set `BACKUP_DB_PASSWORD` and `BACKUP_CONFIRM_TARGET` as described in [example.env](example.env). The worker dumps a consistent source snapshot and applies it in one transaction to the dedicated second PostgreSQL cluster. It checks the cluster IDs before restoring. The interval defaults to 300 seconds. Inspect `docker compose logs backup` for the result of each snapshot.
-
-This profile implements periodic database snapshots, **not** commit-by-commit replication or automatic restoration to the primary. Backup alerts and administrator controls are not supplied by this profile. Test restoring a backup before relying on it. S3 object bytes are managed separately from PostgreSQL and need their own backup.
+**Restoration is an explicit offline maintenance procedure**, not an API action while clients are writing. It constructs and verifies a candidate, preserves the old primary, and invalidates prior sessions and offline anchors. Follow [the PostgreSQL backup runbook](docs/POSTGRES_BACKUP.md), including independent S3 checks and a full restore rehearsal, before deploying. Neither failover nor a real backup restore has been verified in this environment.
 
 ## API and configuration
 
@@ -108,7 +102,7 @@ Check service health and logs before accepting the deployment. Manual acceptance
 ## v8 contract status
 
 **Do not treat successful Vitest suites as acceptance of the complete v8 implementation.**
-The current backup profile is periodic snapshots (not commit-ordered replication with five-second debounce), the provided Compose stack is single-host rather than a validated multi-host orchestrator with redundant ingress, and device-specific PWA behavior has not been proven on physical devices. The v8 decision, XOR, quantitative-goal, nested-subbox, SMTP-admin and avatar contracts are also incomplete. A four-finding P1 safety patch is included; it is not a substitute for these missing functions. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
+The optional backup now includes PostgreSQL logical replication and a guarded offline restore CLI, but its real-PostgreSQL failover/restore drill has not been run. Swarm and multihost HA were deliberately removed to retain the original Docker Compose architecture. Device-specific PWA behavior has not been proven on physical devices. The v8 decision, XOR, quantitative-goal, nested-subbox, SMTP-admin and avatar contracts are also incomplete. A four-finding P1 safety patch is included; it is not a substitute for these missing functions. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
 
 The Dockerfile stages run TypeScript checking and unit/integration tests available in the workspaces before building the corresponding artifact. The build **does not** currently run full Playwright E2E, multi-host failover, performance, backup-recovery or physical-device suites.
 

@@ -1,4 +1,3 @@
-import { issueOfflineAnchor, verifyOfflineWrite } from './offline.ts';
 import { PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_ICONS, TAB_LIMITS, UID_PATTERN } from '@plan/config';
 import type {
   BackupInfo,
@@ -23,13 +22,14 @@ import type { Transaction } from 'kysely';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
-import { nowIso, parseJson, sha256, toBool, withAccount, type Q } from '../db/util.ts';
+import { getSetting, nowIso, parseJson, sha256, toBool, withAccount, type Q } from '../db/util.ts';
 import type { UploadFiles } from '../http/input.ts';
 import type { Deadline } from './ack.ts';
 import type { Actor, Audit } from './audit.ts';
 import type { Attachments, Owner, OwnerLookup } from './attachments/service.ts';
 import type { BackupFiles } from './backups.ts';
 import { appendChange, headOf, touchedSince } from './changes.ts';
+import { issueOfflineAnchor, verifyOfflineWrite } from './offline.ts';
 import { AppError, badRequest, conflict, notFound, unprocessable } from './errors.ts';
 
 /**
@@ -168,14 +168,15 @@ export class Plans implements OwnerLookup {
         issues: c.load.issues.filter((i) => i.severity !== 'info'),
         seq: head.seq,
         seqHash: head.hash,
-        offlineAnchor: this.offlineAnchor(userId, c.doc.plan.uid, device),
+        offlineAnchor: await this.offlineAnchor(userId, c.doc.plan.uid, device, q),
         serverNow: Date.now(),
       };
     });
   }
 
-  offlineAnchor(userId: number, planUid: string, device: unknown) {
-    return issueOfflineAnchor(this.secret, userId, planUid, device);
+  async offlineAnchor(userId: number, planUid: string, device: unknown, query: Q = this.db.kysely) {
+    const epoch = (await getSetting(query, 'offline_epoch')) ?? 'initial';
+    return issueOfflineAnchor(`${this.secret}:${epoch}`, userId, planUid, device);
   }
 
   /* ───────── writing helpers ───────── */
@@ -290,7 +291,8 @@ export class Plans implements OwnerLookup {
       if (!c.plan) throw unprocessable('plan-invalid', 'The plan has problems: fix them first');
       const plan = c.plan;
       const head0 = await headOf(trx, user.id);
-      verifyOfflineWrite(this.secret, user.id, c.doc.plan.uid, head0, offline);
+      const epoch = (await getSetting(trx, 'offline_epoch')) ?? 'initial';
+      verifyOfflineWrite(`${this.secret}:${epoch}`, user.id, c.doc.plan.uid, head0, offline);
       const uidToKey = plan.uidToId;
       const key = uidToKey[req.intent.nodeId];
       if (!key) throw notFound('step-not-found', 'The step does not exist (any more)');

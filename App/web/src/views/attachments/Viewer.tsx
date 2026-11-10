@@ -29,7 +29,7 @@ import { cleanHtml } from '../../lib/markdown.ts';
 const IMAGE_ZOOM = { min: 1, max: 4, step: 0.5 };
 
 async function fetchFile(uid: string): Promise<Response> {
-  const res = await fetch(api.attachmentUrl(uid), { credentials: 'include' });
+  const res = await fetch(api.attachmentUrl(uid), { credentials: 'same-origin' });
   if (!res.ok) throw new Error(String(res.status));
   return res;
 }

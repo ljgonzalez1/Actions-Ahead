@@ -1,4 +1,3 @@
-import { apiUrl } from './apiOrigin.ts';
 import type { OpInfo, OpResponse } from '@plan/core';
 import { ackTime, ApiError, errorOf, noteContact, opTimes, readError, timeoutError, type AckSize } from './http.ts';
 
@@ -124,7 +123,7 @@ async function ask(path: string, method: 'GET' | 'POST'): Promise<Outcome | { ki
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), ASK_TIMEOUT_MS);
   try {
-    const res = await fetch(apiUrl(path), { method, credentials: 'include', headers: { 'X-Requested-With': 'plan', ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, body: method === 'POST' ? '{}' : undefined, cache: 'no-store', signal: ctrl.signal });
+    const res = await fetch(path, { method, credentials: 'include', headers: { 'X-Requested-With': 'plan', ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, body: method === 'POST' ? '{}' : undefined, cache: 'no-store', signal: ctrl.signal });
     if (res.status === 404) {
       const e = await readError(res, path);
       if (e.ours && e.error.code === 'op-unknown') return { kind: 'unknown' };

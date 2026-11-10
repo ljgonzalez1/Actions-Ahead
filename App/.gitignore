@@ -48,6 +48,3 @@ coverage/
 
 /s3/*
 !/s3/README.md
-
-# Local Swarm deployment state contains secret identifiers and keyed fingerprints.
-/.swarm/

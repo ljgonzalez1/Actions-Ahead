@@ -12,16 +12,6 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  // Liveness: the process is serving requests, independent of database/S3 health.
-  app.get('/api/live', { config: { public: true } }, async (_req, reply) => reply.code(204).send());
-
-  // Readiness: the API can safely serve a plan when PostgreSQL is reachable.
-  // S3 is a recoverable auxiliary dependency and does not remove plan availability.
-  app.get('/api/ready', { config: { public: true } }, async (_req, reply) => {
-    const ready = await ping(deps.db).catch(() => false);
-    return reply.code(ready ? 204 : 503).send();
-  });
-
   // 503 only when the database is down: without the file storage everything but files keeps working
   app.get('/api/health', { config: { public: true } }, async (_req, reply) => {
     const store = deps.attachments.objectStore;

@@ -30,10 +30,7 @@ COPY shared shared
 COPY web web
 COPY data/examples data/examples
 COPY data/schema data/schema
-COPY swarm/test swarm/test
-COPY swarm/config.mjs swarm/config.mjs
 FROM sources AS test
-RUN node --test swarm/test/*.test.mjs
 RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
  && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
  && ./node_modules/.bin/tsc -p shared/core --noEmit \
@@ -48,13 +45,12 @@ RUN BUILD_ID="${BUILD_ID}" npm run build -w web
 
 FROM ${NODE_IMAGE} AS app
 ENV NODE_ENV=production \
-    PORT=3000 \
-    API_PUBLIC_URL=
+    PORT=3000
 WORKDIR /srv
 COPY --from=build --chown=root:root /src/web/dist ./dist
 COPY --chown=root:root web/serve/server.mjs ./server.mjs
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
-  CMD wget -qO- http://127.0.0.1:3000/readyz >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1
 CMD ["node", "server.mjs", "dist"]

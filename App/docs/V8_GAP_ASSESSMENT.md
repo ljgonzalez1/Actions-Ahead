@@ -35,7 +35,7 @@
 
 | Requirement IDs | What remains absent |
 | --- | --- |
-| `AP2_BACKUP_SYNC`, `AP2_BACKUP_RESTAURAR`, `AP2_BACKUP_RECLONAR`, `AP2_BACKUP_ALERTAS`, `AP2_BACKUP_CORREO`, `AP2_BACKUP_TOGGLE` | The optional backup uses a full `pg_dump`/`pg_restore` snapshot every 300 seconds; no ordered change stream with five-second commit debounce, durable incremental checkpoint, administrative restoration/recloning/toggle and six-hour stuck-backup notifications |
+| `AP2_BACKUP_SYNC`, `AP2_BACKUP_RESTAURAR`, `AP2_BACKUP_RECLONAR`, `AP2_BACKUP_ALERTAS`, `AP2_BACKUP_CORREO`, `AP2_BACKUP_TOGGLE` | Code for PostgreSQL native logical replication, five-second observed-idle scheduling, candidate recloning, offline guarded restore, admin controls and six-hour verified-mail alerts is included. Real primary/subscriber integration and restoration are **not tested here**; restore is operator-driven, not an online admin-panel operation. SMTP has at-most-once attempts to avoid duplicates during ambiguous SMTP outcomes. Runbook: docs/POSTGRES_BACKUP.md |
 | `AP2_REPLICAS`, `AP2_ENTRADA_REDUNDANTE` | The provided single-host Compose deployment is not a multi-host orchestrated service with redundant externally tested ingress and host-failure tolerance |
 | `AP2_DEC_DESCARTAR_MODELO`, `AP2_DEC_DESCARTAR_UI`, `AP2_DEC_RUTAS_MODELO`, `AP2_DEC_RUTAS_UI` | Decisions persist one choice (`string|null`), not multiple confirmed paths plus independently discarded, restorable alternatives with full UI |
 | `AP2_BLOQUEO_MODELO`, `AP2_BLOQUEO_EVAL`, `AP2_BLOQUEO_UI`, `AP2_BLOQUEO_QA` | `blocked_if` exists, but a durable event-to-line blocker and transactional XOR occupancy across API replicas with corresponding UI are not implemented |
