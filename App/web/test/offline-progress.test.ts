@@ -89,6 +89,12 @@ const completed = (seq: number, id = 'step-1'): IntentResponse => ({
   msg: { code: 'done', params: { title: id } },
 });
 
+function firstEntry(): OfflineQueue['entries'][number] {
+  const entry = fake.queue?.entries[0];
+  if (!entry) throw new Error('Expected a pending offline entry');
+  return entry;
+}
+
 let mod: typeof import('../src/app/offlineProgress.ts');
 
 async function replay(serverNow: number): Promise<void> {
@@ -209,7 +215,7 @@ describe('offline replay after a committed operation without an answer', () => {
 
   it('recovers a committed change with a missing answer from fresh state and advances the rest', async () => {
     fake.queue = queue();
-    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    firstEntry().appliedSince = anchor + 1_000;
     fake.queue.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
     fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
     fake.receiptForLater = { id: 'later', status: 'done', httpStatus: 200, result: completed(3, 'step-2') };
@@ -236,7 +242,7 @@ describe('offline replay after a committed operation without an answer', () => {
 
   it('keeps the committed entry pending when the plan cannot be fetched', async () => {
     fake.queue = queue();
-    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    firstEntry().appliedSince = anchor + 1_000;
     fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
     fake.planFails = true;
     await replay(anchor + 61_000);
@@ -255,7 +261,7 @@ describe('offline replay after a committed operation without an answer', () => {
 
   it('offers review only after a fresh snapshot cannot confirm the committed change', async () => {
     fake.queue = queue();
-    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    firstEntry().appliedSince = anchor + 1_000;
     fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
     fake.planSnapshot = serverSnapshot(anchor + 61_000, 1);
     await replay(anchor + 61_000);
@@ -268,8 +274,8 @@ describe('offline replay after a committed operation without an answer', () => {
 
   it('does not advance when the server version is behind the queued projection', async () => {
     fake.queue = queue();
-    fake.queue.entries[0].appliedSince = anchor + 1_000;
-    fake.queue.entries[0].projection = { 'step-1': completed(2).records['step-1']! };
+    firstEntry().appliedSince = anchor + 1_000;
+    firstEntry().projection = { 'step-1': completed(2).records['step-1']! };
     fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
     fake.planSnapshot = { ...serverSnapshot(anchor + 61_000, 2), nodes: {} };
     await replay(anchor + 61_000);

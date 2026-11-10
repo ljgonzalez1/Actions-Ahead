@@ -114,14 +114,15 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
         }
         // A committed change without a saved answer must be recovered from a fresh
         // snapshot, including after the six-hour offline replay window expires.
-        confirmed = await api.plan();
+        const fresh = await api.plan();
+        confirmed = fresh;
         if (getState().session?.uid !== uid || getState().conn !== 'live') return;
         // An applied receipt proves that the request committed, not that its intended
         // change succeeded. Do not discard a queued action until the fresh state also
         // confirms its projected versions (or leave it for explicit review).
-        if (confirmed.seq <= queue.base.seq ||
-          confirmed.document.plan.uid !== queue.anchor.planUid ||
-          Object.entries(item.projection).some(([nodeId, projected]) => (confirmed.nodes[nodeId]?.version ?? 0) < projected.version)) {
+        if (fresh.seq <= queue.base.seq ||
+          fresh.document.plan.uid !== queue.anchor.planUid ||
+          Object.entries(item.projection).some(([nodeId, projected]) => (fresh.nodes[nodeId]?.version ?? 0) < projected.version)) {
           await requireReview(uid, item.id);
           return;
         }
@@ -175,7 +176,7 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
     if (getState().session?.uid !== uid) return;
     if (confirmed) {
       const fresh = confirmed;
-      if (queue.entries[0]?.id !== item.id) return;
+      if (!queue || queue.entries[0]?.id !== item.id) return;
       if (!applySnapshot(fresh)) {
         await requireReview(uid, item.id);
         return;
