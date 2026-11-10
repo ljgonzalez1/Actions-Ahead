@@ -1059,7 +1059,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       {!compact && multiSelection.length > 0 && <button type="button" className="btn btn-filled selection-complete" onClick={async () => {
         try {
           const state = getState();
-          const steps = multiSelection.map((id) => plan.nodes[id]).filter((node) => node?.checkable).map((node) => ({ uid: node.uid, version: state.nodes[node.uid]?.version ?? 0 }));
+          const steps = multiSelection.map((id) => plan.nodes[id]).filter((node): node is NonNullable<typeof node> => !!node?.checkable).map((node) => ({ uid: node.uid, version: state.nodes[node.uid]?.version ?? 0 }));
           if (!steps.length || steps.length !== multiSelection.length) return;
           const result = await api.completeSelection(steps);
           mergeRecords(result.records);

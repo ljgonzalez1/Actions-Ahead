@@ -32,9 +32,9 @@ describe('the gateway and the routes', () => {
     expect(cfg.registration).toBe(true);
     expect(cfg.attachments.map((a) => a.kind)).toEqual(['image', 'pdf', 'markdown', 'text']);
     expect(cfg.attachments.every((a) => a.maxPerOwner === 32)).toBe(true);
-    // v7 limits: 64 MB of YAML (bytes) and 1 048 576 steps, from the server
+    // v8 limits: 64 MiB of YAML (bytes) and 1 048 576 steps, from the server
     const full = await c.ok<{ yamlMaxBytes: number; stepsMax: number }>(c.get('/api/config'));
-    expect(full.yamlMaxBytes).toBe(64_000_000);
+    expect(full.yamlMaxBytes).toBe(67_108_864);
     expect(full.stepsMax).toBe(1_048_576);
   });
 
