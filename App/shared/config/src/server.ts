@@ -142,7 +142,7 @@ export const SHARES = {
   tokenLength: 16,
   tokenAlphabet: 'abcdefghijklmnopqrstuvwxyz0123456789',
   tokenPattern: /^[a-z0-9]{16}$/,
-  /** Links an account keeps (revoked ones included) */
+  /** Concurrently usable links per account (revoked and expired links do not count) */
   maxPerUser: 100,
   labelMax: 80,
   /** The tabs chosen: «*» is the whole plan */
