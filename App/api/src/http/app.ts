@@ -25,7 +25,7 @@ import { installOps, opRoutes } from './ops.ts';
  *  · Requests must come through the gateway: it adds a secret header (x-gateway-key) that the API
  *    checks (the health check excepted, used by Docker inside the container).
  *  · Only the hosts of ALLOWED_HOSTS are answered.
- *  · CORS: CORS_ORIGINS (default «*»: any origin, reflected with credentials). The session travels
+ *  · CORS: CORS_ORIGINS (default «*»: public bearer requests only, never wildcard cookies). The session travels
  *    in a SameSite=Lax cookie (browsers) or as «Authorization: Bearer» (apps).
  *  · Everything needs a session except the routes marked public. User routes refuse the
  *    administrator (who has no plan) and admin routes refuse users.
@@ -42,7 +42,17 @@ const UPLOAD_SLACK = 64 * KIB;
 export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[]): void {
   const origin = req.headers.origin;
   if (typeof origin === 'string' && origin.length < ORIGIN_MAX) {
-    if (allowed !== '*' && !allowed.includes(origin.replace(/\/+$/, ''))) return;
+    if (allowed === '*') {
+      // A wildcard is intentionally public for bearer-token clients, never
+      // credentialed: reflecting arbitrary origins with cookies is unsafe.
+      reply.header('Access-Control-Allow-Origin', '*');
+      reply.header('Vary', 'Origin');
+      reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id');
+      reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
+      return;
+    }
+    if (!allowed.includes(origin.replace(/\/+$/, ''))) return;
     reply.header('Access-Control-Allow-Origin', origin);
     reply.header('Vary', 'Origin');
     reply.header('Access-Control-Allow-Credentials', 'true');
@@ -55,6 +65,20 @@ export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*'
 
 /** The request came over HTTPS (directly or through the gateway): only then is the cookie «Secure» */
 export const isHttps = (req: FastifyRequest): boolean => req.protocol === 'https';
+
+/** Cookie-based cross-origin writes require an explicit, HTTPS origin allowlist. */
+export function cookieOriginAllowed(origin: string | undefined, host: string | undefined, allowed: '*' | string[], splitMode: boolean): boolean {
+  if (!origin) return !splitMode;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.origin !== origin) return false;
+    // The origin of the API is always allowed for same-origin browser writes.
+    if (parsed.host === host) return true;
+    return allowed !== '*' && allowed.includes(origin) && (!splitMode || parsed.protocol === 'https:');
+  } catch {
+    return false;
+  }
+}
 
 export function sessionToken(req: FastifyRequest, cookieName: string): string | null {
   const header = req.headers.authorization;
@@ -82,7 +106,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Cache-Control', 'no-store');
-    if (req.url === HEALTH) return;
+    if (req.url === HEALTH || req.url === '/api/live' || req.url === '/api/ready') return;
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.cookies[deps.accounts.cookieName] && !req.headers.authorization &&
+        !cookieOriginAllowed(req.headers.origin, req.headers.host, deps.cfg.corsOrigins, deps.cfg.crossOriginCookies)) {
+      return reply.code(403).send({ error: { code: 'origin-not-allowed', message: 'This origin cannot perform authenticated changes' } } satisfies ApiErrorBody);
+    }
     // Only through the gateway
     if (deps.gatewayKey) {
       const given = req.headers[SERVER.gatewayHeader];
@@ -117,7 +145,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   app.addHook('onResponse', async (req) => {
-    if (req.url !== HEALTH) deps.ipStats.hit(req.ip, req.user?.id ?? null);
+    if (req.url !== HEALTH && req.url !== '/api/live' && req.url !== '/api/ready') deps.ipStats.hit(req.ip, req.user?.id ?? null);
   });
 
   app.setErrorHandler((err: FastifyError | AppError, req, reply) => {

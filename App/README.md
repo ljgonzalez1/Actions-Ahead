@@ -1,6 +1,6 @@
 # Action Plan v8
 
-Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English and Português (three shipped message bundles).
+Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English, Português and further translated regional variants through the language picker.
 
 ## Start a fresh instance
 
@@ -28,8 +28,14 @@ Use `docker compose down` to stop the stack. Preserve its volumes. Never run `do
 - `migrate` initializes PostgreSQL, the account and signing configuration and the object store before the API starts. It is a one-shot service.
 - `api` and `web` scale independently through `API_REPLICAS` and `WEB_REPLICAS`. API processes share PostgreSQL, the gateway key and S3. The supplied Compose configuration runs on one Docker host.
 - `db` and `s3` are enabled by the default Compose profiles. For external services, remove the matching profile and configure the endpoint and credentials in `.env`. PostgreSQL supports TLS verification, a mounted CA file and managed RDS roots. S3 supports path-style or virtual-host-style requests.
-- For a separate public API entry point, the gateway can route its API virtual host to the same API pool. Add that host to `ALLOWED_HOSTS`, authorize the intended origins and use HTTPS with bearer authentication for external clients. The supplied browser client uses relative API routes through its gateway.
+- For a separate public API entry point, the gateway can route its API virtual host to the same API pool. Add that host to `ALLOWED_HOSTS`, authorize the intended origins and use HTTPS with bearer authentication for external clients. The supplied browser client uses same-origin API routes by default, or an independently configured HTTPS API origin through `API_PUBLIC_URL` at runtime.
 - Configure your HTTPS reverse proxy using [gateway/reverse-proxy.example.conf](gateway/reverse-proxy.example.conf) as a starting point. Match body limits, use `TRUSTED_PROXIES` for proxies that actually connect to the gateway, and include the public host in `ALLOWED_HOSTS`.
+
+### Production multi-host deployment
+
+For true host-level redundancy, use the [Swarm multihost deployment and recovery guide](docs/SWARM_HA_DEPLOYMENT.md). It includes [swarm/stack.yml](swarm/stack.yml), a versioned-secret deployment script (`node swarm/deploy.mjs`), a separate TLS gateway on each edge host and the [Keepalived VIP templates](swarm/keepalived/keepalived.conf.example). **Multiple containers on one server are not host-level HA**: Swarm needs three independent healthy managers, at least two edge hosts, an independently redundant public entry, and external shared PostgreSQL and S3. The gateway runs behind a host-level VIP or redundant external load balancer, not on a single proxy. See the guide for migration ordering, maintenance, health checks, failover tests and rollback.
+
+The [API client integration guide](docs/API_CLIENT_GUIDE.md) covers public API origins, browser cookies, bearer tokens, CORS, CSRF, retries and examples for external clients. The [timeout matrix](docs/V8_TIMEOUT_MATRIX.md) distinguishes client deadlines, proxy inactivity, S3 requests and Word generation. The new `npm run test:infra` runs deployment invariants and live HTTP server tests without third-party dependencies; `npm test` includes it, and both production Dockerfiles require it in their test stages.
 
 ### Optional PostgreSQL snapshot service
 

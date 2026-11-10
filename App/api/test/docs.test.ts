@@ -76,7 +76,7 @@ describe('document for assistants in every language', () => {
 
   it('the place to upload a plan uses the names of the interface of each locale', () => {
     expect(uiLocale('es-CL')).toBe('es_CL');
-    expect(uiLocale('fr')).toBe('fr_CA');
+    expect(uiLocale('fr')).toBe(FALLBACK_LOCALE);
     expect(uiLocale('xx')).toBe(FALLBACK_LOCALE);
     for (const l of LOCALES) {
       const s = localeSync(l.code).m.docs;
@@ -132,7 +132,7 @@ describe('document for assistants in every language', () => {
     expect(xml).toContain('plan.2026-11-07_14.30.part1.yaml');
     expect(xml).toContain(`${YAML_PARTS.splitAt.toLocaleString('en-GB')} steps or more`);
     expect(xml).toContain('1,048,576 steps');
-    expect(xml).toContain('67,108,864 bytes');
-    expect(xml).toContain('the person writes in Spanish');
+    expect(xml).toContain('64,000,000 bytes');
+    expect(xml).toContain('the person writes in French');
   });
 });

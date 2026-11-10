@@ -1,4 +1,4 @@
-import { loadPlanText } from '@plan/core/file';
+import { loadPlanDocument } from '@plan/core/file';
 import { describe, expect, it } from 'vitest';
 import { selectionComponents } from '../src/services/selectionWork.ts';
 import { uid } from './helpers.ts';
@@ -12,7 +12,7 @@ plan:
   title: Component test
 lines:
   - uid: ${uid('componentline')}
-    id: COMP
+    id: COMPONENTS
     name: Steps
     steps:
       - { uid: ${uid('componenta')}, id: A, title: Action A }
@@ -21,7 +21,7 @@ lines:
       - { uid: ${uid('componentd')}, id: D, title: Blocked D, blocked_if: A }
       - { uid: ${uid('componente')}, id: E, title: Relative E, date: 'A.done + 1 d' }
 `;
-    const loaded = loadPlanText(yaml);
+    const loaded = loadPlanDocument(yaml);
     expect(loaded.ok, JSON.stringify(loaded.issues)).toBe(true);
     if (!loaded.plan) throw new Error('Plan did not compile');
     const component = selectionComponents(loaded.plan);
@@ -48,7 +48,7 @@ lines:
     steps:
 ${steps}
 `;
-    const loaded = loadPlanText(yaml);
+    const loaded = loadPlanDocument(yaml);
     expect(loaded.ok, JSON.stringify(loaded.issues.slice(0, 4))).toBe(true);
     if (!loaded.plan) throw new Error('Large fixture did not compile');
     expect(loaded.plan.topo.length).toBeGreaterThan(5_000);

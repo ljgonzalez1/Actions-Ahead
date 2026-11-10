@@ -59,11 +59,18 @@ const PREFIX = ${JSON.stringify(OFFLINE.cachePrefix)};
 const APP = PREFIX + '-app-${build}';
 const RUNTIME = PREFIX + '-runtime-${build}';
 const PRECACHE = ${JSON.stringify(precache)};
+// Deployment-supplied API origin. Cache the last valid version for offline startup.
+const CONFIG_PATH = '/runtime-config.js';
 const RUNTIME_MAX = ${OFFLINE.runtimeCacheMaxEntries};
 
 self.addEventListener('install', (event) => {
   // A new version takes over at once: the pages of the site reload into it (see app/pwa.ts)
-  event.waitUntil(caches.open(APP).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(APP).then(async (c) => {
+    await c.addAll(PRECACHE);
+    // Do not fail the entire service-worker installation on a transient config request.
+    const response = await fetch(CONFIG_PATH, { cache: 'no-store' }).catch(() => null);
+    if (response && response.ok) await c.put(CONFIG_PATH, response);
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -111,6 +118,17 @@ self.addEventListener('fetch', (event) => {
   const path = url.pathname;
 
   if (path.startsWith('/api/') || path === '/version.json' || path === '/sw.js') return;
+  if (path === CONFIG_PATH) {
+    event.respondWith((async () => {
+      const cache = await caches.open(APP);
+      try {
+        const response = await fetch(req, { cache: 'no-store' });
+        if (response.ok) { event.waitUntil(cache.put(CONFIG_PATH, response.clone())); return response; }
+      } catch { /* Offline; fall back to the last approved deployment setting. */ }
+      return (await cache.match(CONFIG_PATH)) || new Response('window.__ACTION_PLAN_API_ORIGIN__="";', { headers: { 'Content-Type': 'application/javascript' } });
+    })());
+    return;
+  }
 
   // Each worker serves the shell that matches its precached application modules.
   if (req.mode === 'navigate') {

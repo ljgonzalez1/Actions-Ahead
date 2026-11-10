@@ -63,7 +63,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   if (mailer.enabled)
     void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
   else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
-  const backups = new BackupFiles(cfg.dataDir, log);
+  const backups = new BackupFiles(cfg.dataDir, log, cfg.localBackupFiles);
   const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
   const plans = new Plans(cfg, db, audit, backups, secret);
   const store = opts.store ?? createStore(cfg, log);

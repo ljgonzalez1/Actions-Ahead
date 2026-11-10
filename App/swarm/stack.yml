@@ -1,0 +1,221 @@
+# Production-ready service topology (external PostgreSQL and S3; no node-local data).
+# Render with `node swarm/deploy.mjs config` and deploy with `node swarm/deploy.mjs deploy`.
+# All secret values are provided via Docker secrets, not service environment variables.
+version: '3.9'
+services:
+  gateway:
+    image: ${SWARM_GATEWAY_IMAGE}
+    environment:
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key
+      TLS_CERT_FILE: /run/secrets/tls_cert
+      TLS_KEY_FILE: /run/secrets/tls_key
+      API_UPSTREAM: api:3001
+      WEB_UPSTREAM: web:3000
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-98s}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
+    secrets:
+      - source: gateway_key
+        target: gateway_key
+      - source: tls_cert
+        target: tls_cert
+      - source: tls_key
+        target: tls_key
+    networks: [appnet]
+    ports:
+      - target: 8443
+        published: ${SWARM_GATEWAY_PORT:-443}
+        protocol: tcp
+        mode: host
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- --no-check-certificate https://127.0.0.1:8443/gateway-health >/dev/null || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.labels.actionplan.edge == true]
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first # a host-mode port cannot be bound twice on one node
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+  web:
+    image: ${SWARM_WEB_IMAGE}
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS}
+      PUBLIC_URL: ${PUBLIC_URL}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
+      TZ: ${TZ:-UTC}
+    networks: [appnet]
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/readyz >/dev/null || exit 1']
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+    stop_grace_period: 30s
+    deploy:
+      replicas: ${SWARM_WEB_REPLICAS:-3}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first # single replica per node prevents temporary duplicate placement
+        monitor: 30s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+  api:
+    image: ${SWARM_API_IMAGE}
+    environment:
+      NODE_ENV: production
+      GATEWAY_REQUIRED: 'true'
+      GATEWAY_KEY_FILE: /run/secrets/gateway_key
+      LOCAL_BACKUP_FILES: 'false'
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      INITIAL_USER_USERNAME: ${INITIAL_USER_USERNAME:-}
+      INITIAL_USER_FIRST_NAMES: ${INITIAL_USER_FIRST_NAMES:-}
+      INITIAL_USER_LAST_NAMES: ${INITIAL_USER_LAST_NAMES:-}
+      INITIAL_USER_BIRTH_DATE: ${INITIAL_USER_BIRTH_DATE:-}
+      INITIAL_USER_PHONE: ${INITIAL_USER_PHONE:-}
+      INITIAL_USER_EMAIL: ${INITIAL_USER_EMAIL:-}
+      DB_CLIENT: postgres
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      DB_SSL: ${DB_SSL:-require}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      S3_ENDPOINT: ${S3_ENDPOINT}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET}
+      S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key
+      S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_PREFIX: ${S3_PREFIX:-}
+      S3_TIMEOUT_S: ${S3_TIMEOUT_S:-39}
+      PUBLIC_URL: ${PUBLIC_URL}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      CROSS_ORIGIN_COOKIES: ${CROSS_ORIGIN_COOKIES:-false}
+      TRUST_PROXY: 'true'
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      PASSWORD_RESET_ENABLED: ${PASSWORD_RESET_ENABLED:-false}
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      ACK_MINOR_MS: ${ACK_MINOR_MS:-2600}
+      ACK_MAJOR_MS: ${ACK_MAJOR_MS:-39000}
+      OPS_EARLY_REPLY_MS: ${OPS_EARLY_REPLY_MS:-10400}
+      OPS_FLEX_MS: ${OPS_FLEX_MS:-13000}
+      OPS_POLL_MS: ${OPS_POLL_MS:-1300}
+      OPS_POLL_WINDOW_MS: ${OPS_POLL_WINDOW_MS:-13000}
+      SYNC_INTERVAL_S: ${SYNC_INTERVAL_S:-30}
+      PLAN_STEPS_MAX: ${PLAN_STEPS_MAX:-1048576}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-67108864}
+      STORAGE_QUOTA_MB: ${STORAGE_QUOTA_MB:-10240}
+      STORAGE_WARN_MB: ${STORAGE_WARN_MB:-9216}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_GRACE_MS: ${SHUTDOWN_GRACE_MS:-110000}
+      SMTP_HOST: ${SMTP_HOST:-mail.smtp2go.com}
+      SMTP_PORT: ${SMTP_PORT:-2525}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    secrets:
+      - source: admin_password
+        target: admin_password
+      - source: db_password
+        target: db_password
+      - source: s3_access_key
+        target: s3_access_key
+      - source: s3_secret_key
+        target: s3_secret_key
+      - source: gateway_key
+        target: gateway_key
+    networks: [appnet]
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/api/ready >/dev/null || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    stop_grace_period: 120s
+    deploy:
+      replicas: ${SWARM_API_REPLICAS:-3}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first # single replica per node prevents temporary duplicate placement
+        monitor: 60s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+networks:
+  appnet:
+    external: true
+    name: ${SWARM_BACKEND_NETWORK}
+secrets:
+  admin_password:
+    external: true
+    name: ${SWARM_ADMIN_PASSWORD_SECRET}
+  db_password:
+    external: true
+    name: ${SWARM_DB_PASSWORD_SECRET}
+  s3_access_key:
+    external: true
+    name: ${SWARM_S3_ACCESS_KEY_SECRET}
+  s3_secret_key:
+    external: true
+    name: ${SWARM_S3_SECRET_KEY_SECRET}
+  gateway_key:
+    external: true
+    name: ${SWARM_GATEWAY_SECRET}
+  tls_cert:
+    external: true
+    name: ${SWARM_TLS_CERT_SECRET}
+  tls_key:
+    external: true
+    name: ${SWARM_TLS_KEY_SECRET}

@@ -333,7 +333,6 @@ export default function messages(f: Fmt): Messages {
     'plan-conflict': () => 'O plano mudou noutro dispositivo. Foi recarregado: verifique e tente novamente.',
     'plan-invalid': (p) => `A alteração não foi guardada: ${f.plural(Number(p['count'] ?? 1), { one: 'há # problema', other: 'há # problemas' })}.`,
     'state-conflict': () => 'A etapa mudou noutro dispositivo entretanto, por isso a sua alteração não foi aplicada.',
-    'selection-too-complex': () => 'A seleção exige demasiado processamento. Divida as tarefas em grupos mais pequenos.',
     'ack-timeout': () => 'O servidor não confirmou a alteração a tempo, por isso não foi aplicada. Verifique a sua ligação e tente novamente.',
     'upload-too-large': (p) => `O ficheiro é demasiado grande (máximo ${f.bytes(Number(p['max']))}).`,
     'upload-empty': () => 'O ficheiro está vazio.',

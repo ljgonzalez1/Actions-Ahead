@@ -40,6 +40,7 @@ export class BackupFiles {
   constructor(
     private readonly dataDir: string,
     private readonly log: Log,
+    private readonly enabled = true,
   ) {}
 
   private path(username: string): string {
@@ -47,6 +48,7 @@ export class BackupFiles {
   }
 
   schedule(userId: number): void {
+    if (!this.enabled) return;
     const prev = this.timers.get(userId);
     if (prev) clearTimeout(prev);
     const t = setTimeout(() => {
@@ -58,6 +60,7 @@ export class BackupFiles {
   }
 
   async write(userId: number): Promise<void> {
+    if (!this.enabled) return;
     try {
       const r = await this.source?.(userId);
       if (!r) return;
@@ -73,6 +76,7 @@ export class BackupFiles {
 
   /** The backup of a deleted account goes to data/trash/ */
   trash(username: string): void {
+    if (!this.enabled) return;
     try {
       const file = this.path(username);
       if (!existsSync(file)) return;
@@ -85,6 +89,7 @@ export class BackupFiles {
   }
 
   rename(from: string, to: string): void {
+    if (!this.enabled) return;
     try {
       const a = this.path(from);
       if (existsSync(a)) renameSync(a, this.path(to));

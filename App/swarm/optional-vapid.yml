@@ -1,0 +1,14 @@
+version: '3.9'
+services:
+  api:
+    environment:
+      VAPID_PRIVATE_KEY_FILE: /run/secrets/vapid_private_key
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
+      VAPID_SUBJECT: ${VAPID_SUBJECT}
+    secrets:
+      - source: vapid_private_key
+        target: vapid_private_key
+secrets:
+  vapid_private_key:
+    external: true
+    name: ${SWARM_VAPID_PRIVATE_KEY_SECRET}

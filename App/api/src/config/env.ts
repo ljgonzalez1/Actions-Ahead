@@ -3,6 +3,7 @@ import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileF
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseAllowedHosts, type AllowedHosts } from './hosts.ts';
+import { resolveSecretFiles } from './secrets.ts';
 
 /**
  * Deployment settings from environment variables (the project's single .env, shared by every
@@ -61,6 +62,8 @@ export interface ServerConfig {
   logLevel: string;
   /** Data folder: tasks.<user>.yaml backups, examples, schema */
   dataDir: string;
+  /** False for a stateless API replica: database/S3 must remain the sole durable store. */
+  localBackupFiles: boolean;
   publicUrl: string | null;
   allowedHosts: AllowedHosts;
   /** Requests come through a proxy (client container, CDN): trust X-Forwarded-* */
@@ -87,6 +90,10 @@ export interface ServerConfig {
   passwordReset: boolean;
   /** Origins allowed by CORS: «*» (any) or a list */
   corsOrigins: '*' | string[];
+  /** Enable cross-site cookies only with explicit HTTPS origins and origin checking. */
+  crossOriginCookies: boolean;
+  /** Maximum graceful shutdown duration for in-flight requests, in milliseconds. */
+  shutdownGraceMs: number;
   /** Key the gateway (nginx) adds to every request (null: read from keyFile, or not checked) */
   gatewaySecret: string | null;
   gatewayKeyFile: string;
@@ -228,7 +235,9 @@ function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean):
   return { username, password };
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+export function loadConfig(input: NodeJS.ProcessEnv = process.env): ServerConfig {
+  let env: NodeJS.ProcessEnv;
+  try { env = resolveSecretFiles(input); } catch (error) { throw new ConfigError(error instanceof Error ? error.message : 'Invalid secret file'); }
   const url = env['DATABASE_URL']?.trim() || null;
   const client = clientFrom(env['DB_CLIENT'], url);
   const sslCaFile = env['DB_SSL_CA_FILE']?.trim() || null;
@@ -277,6 +286,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const warnMb = int(env['STORAGE_WARN_MB'], Math.round(USER_QUOTA_WARN_BYTES / MIB), 1, quotaMb);
   const corsRaw = (env['CORS_ORIGINS'] ?? '*').trim();
   const corsOrigins: '*' | string[] = corsRaw === '' || corsRaw === '*' ? '*' : corsRaw.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+  const crossOriginCookies = bool(env['CROSS_ORIGIN_COOKIES'], false);
+  if (crossOriginCookies && (corsOrigins === '*' || !corsOrigins.length || corsOrigins.some((origin) => !origin.startsWith('https://'))))
+    throw new ConfigError('CROSS_ORIGIN_COOKIES requires explicit HTTPS origins in CORS_ORIGINS (wildcard is unsafe for credentials)');
   for (const o of corsOrigins === '*' ? [] : corsOrigins) if (!/^https?:\/\/[^\s/]+$/.test(o) && !/^[a-z][a-z0-9+.-]*:\/\/[^\s]*$/.test(o)) throw new ConfigError(`CORS_ORIGINS: «${o}» is not an origin (scheme://host[:port])`);
   const gatewaySecret = env['GATEWAY_SECRET']?.trim() || null;
   if (gatewaySecret && gatewaySecret.length < JWT_SECRET_MIN) throw new ConfigError(`GATEWAY_SECRET must have at least ${JWT_SECRET_MIN} characters (or leave it empty to have one generated)`);
@@ -309,6 +321,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     db,
     logLevel: env['LOG_LEVEL'] || 'info',
     dataDir: env['DATA_DIR'] ? resolve(env['DATA_DIR']) : (findDataDir(process.cwd()) ?? '/app/data'),
+    localBackupFiles: bool(env['LOCAL_BACKUP_FILES'], true),
     publicUrl,
     allowedHosts,
     trustProxy: bool(env['TRUST_PROXY'], true),
@@ -332,6 +345,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     registration: bool(env['REGISTRATION_ENABLED'], true),
     passwordReset: bool(env['PASSWORD_RESET_ENABLED'], false),
     corsOrigins,
+    crossOriginCookies,
+    shutdownGraceMs: int(env['SHUTDOWN_GRACE_MS'], SERVER.shutdownGraceMs, 1000, 180000),
     gatewaySecret,
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
     gatewayRequired: bool(env['GATEWAY_REQUIRED'], false),

@@ -1,3 +1,4 @@
+import { apiUrl } from './apiOrigin.ts';
 import { UI_TIMING, type AttachmentOwnerKind, type LocaleCode } from '@plan/config';
 import type {
   ActivityResponse,
@@ -83,7 +84,7 @@ async function send(method: string, path: string, body?: unknown, opts: SendOpti
   } else timer = window.setTimeout(() => ctrl.abort(), opts.timeoutMs ?? UI_TIMING.requestTimeoutMs);
   let res: Response;
   try {
-    res = await fetch(path, { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
+    res = await fetch(apiUrl(path), { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
   } catch {
     if (ctrl.signal.aborted && !opts.ack) throw new ApiError(0, 'unavailable', 'The server took too long to answer', {}, true);
     throw ctrl.signal.aborted ? timeoutError() : opts.ack ? offlineError() : new ApiError(0, 'unavailable', 'The server cannot be reached', {}, true);
@@ -111,7 +112,7 @@ async function json<T>(method: string, path: string, body?: unknown, opts?: Send
 /** One try of a change with fetch (small bodies: sent at once) */
 function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
-  const outcome = fetch(path, { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
+  const outcome = fetch(apiUrl(path), { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
     (): Outcome => ({ kind: 'lost' }),
   );
@@ -129,7 +130,7 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
     markSent = r;
   });
   const outcome = new Promise<Outcome>((resolve) => {
-    xhr.open('POST', path);
+    xhr.open('POST', apiUrl(path));
     xhr.withCredentials = true;
     xhr.responseType = 'text';
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
@@ -255,7 +256,7 @@ export const api = {
   /** A file for a step or a line (same kinds and limits) */
   upload: (ownerKind: AttachmentOwnerKind, owner: string, file: Blob, name: string, onProgress?: (f: number) => void) => uploadFile(`/api/${ownerKind === 'line' ? 'lines' : 'steps'}/${enc(owner)}/attachments`, file, name, onProgress),
   removeAttachment: (uid: string) => change<Head & { storage: StorageUsage }>('DELETE', `/api/attachments/${enc(uid)}`, undefined, 'minor'),
-  attachmentUrl: (uid: string, inline = false) => `/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`,
+  attachmentUrl: (uid: string, inline = false) => apiUrl(`/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`),
   thumbUrl: (uid: string) => `/api/attachments/${enc(uid)}/thumb`,
   downloadAttachment: (uid: string, fallback: string) => download(`/api/attachments/${enc(uid)}`, fallback),
 

@@ -1,0 +1,44 @@
+#!/bin/sh
+# Sourced by the nginx Docker entrypoint. Never `exit` on the no-TLS path:
+# exiting a sourced .envsh would prevent nginx from starting under Compose.
+if [ -n "${TLS_CERT_FILE:-}" ] || [ -n "${TLS_KEY_FILE:-}" ]; then
+  if [ ! -r "${TLS_CERT_FILE:-/nonexistent}" ] || [ ! -r "${TLS_KEY_FILE:-/nonexistent}" ]; then
+    echo 'gateway: TLS_CERT_FILE and TLS_KEY_FILE must both be readable' >&2
+    exit 1
+  fi
+  case "$TLS_CERT_FILE:$TLS_KEY_FILE" in
+    *[!A-Za-z0-9_./:-]*) echo 'gateway: invalid TLS secret file path' >&2; exit 1 ;;
+  esac
+  cat > /etc/nginx/conf.d/40-swarm-tls.conf <<TLS
+server {
+  listen 8443 ssl;
+  server_name _;
+  ssl_certificate ${TLS_CERT_FILE};
+  ssl_certificate_key ${TLS_KEY_FILE};
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_tickets off;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+  client_max_body_size ${GATEWAY_BODY_MAX:-134217728};
+  client_body_timeout 39s;
+  client_header_timeout 19500ms;
+  send_timeout 78s;
+  proxy_http_version 1.1;
+  proxy_connect_timeout 6500ms;
+  proxy_read_timeout ${GATEWAY_PROXY_TIMEOUT:-13s};
+  proxy_send_timeout ${GATEWAY_PROXY_TIMEOUT:-13s};
+  proxy_set_header Host \$host;
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header X-Forwarded-For \$remote_addr;
+  proxy_set_header X-Real-IP \$remote_addr;
+  location = /api/docs/assistant {
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT:-98s};
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT:-98s};
+    proxy_buffering off;
+    proxy_pass http://127.0.0.1:8080;
+  }
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+  }
+}
+TLS
+fi

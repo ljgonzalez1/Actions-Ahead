@@ -22,7 +22,7 @@ describe('password reset links stop working after credential changes', () => {
     if (!token) throw new Error('No reset link in captured mail');
     return token;
   };
-  const redeem = (token: string) => t.client().post('/api/auth/password-reset/confirm', { token, password: 'New-pass8word-6!ok' });
+  const redeem = (token: string) => t.client().post('/api/auth/password-reset/confirm', { token, password: 'New-password-8675' });
 
   beforeEach(async () => {
     sent.length = 0;
@@ -48,11 +48,11 @@ describe('password reset links stop working after credential changes', () => {
 
   it('invalidates a link after the owner changes their password', async () => {
     const token = await requestLink('personareset@example.com');
-    await user.ok(user.post('/api/me/password', { current: 'Original-password-32', next: 'Owner-pass4word-3!ok' }));
+    await user.ok(user.post('/api/me/password', { current: 'Original-password-32', next: 'Owner-password-43' }));
     const result = await redeem(token);
     expect(result.statusCode).toBe(400);
     expect(codeOf(result)).toBe('upload-token');
-    await t.login({ username: 'resetperson', password: 'Owner-pass4word-3!ok' });
+    await t.login({ username: 'resetperson', password: 'Owner-password-43' });
   });
 
   it('invalidates a link after changing the owner recovery address', async () => {

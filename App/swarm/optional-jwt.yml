@@ -1,0 +1,12 @@
+version: '3.9'
+services:
+  api:
+    environment:
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+    secrets:
+      - source: jwt_secret
+        target: jwt_secret
+secrets:
+  jwt_secret:
+    external: true
+    name: ${SWARM_JWT_SECRET}

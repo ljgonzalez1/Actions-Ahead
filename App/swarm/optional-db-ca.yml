@@ -1,0 +1,12 @@
+version: '3.9'
+services:
+  api:
+    environment:
+      DB_SSL_CA_FILE: /run/secrets/db_ca
+    secrets:
+      - source: db_ca
+        target: db_ca
+secrets:
+  db_ca:
+    external: true
+    name: ${SWARM_DB_CA_SECRET}
