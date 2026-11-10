@@ -4,7 +4,7 @@ import { api, ApiError } from './api.ts';
 import { accessOfflineQueue, deviceId, type OfflineQueue } from './offline.ts';
 import { ackTime, opTimes } from './http.ts';
 import { newOpId } from './ops.ts';
-import { mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
+import { applySnapshot, mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
 import { getState, update } from './store.ts';
 
 function showQueue(queue: OfflineQueue | null): void {
@@ -89,10 +89,43 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
     }
     if (getState().session?.uid !== uid) return;
     let answer: IntentResponse | undefined;
+    let confirmed: PlanResponse | undefined;
     const valid = snapshot.serverNow !== undefined && withinReplayWindow(queue.anchor.at, snapshot.serverNow) &&
       snapshot.document.plan.uid === queue.anchor.planUid && queue.anchor.device === deviceId();
     try {
       if (receipt?.status === 'done' && receipt.result) answer = receipt.result as IntentResponse;
+      else if (receipt?.status === 'applied') {
+        // The commit is durable, but its answer may still be in flight or have been lost.
+        // Give the worker a bounded chance to publish `done` before rebuilding from
+        // authoritative server state. Never resend an already applied operation.
+        const serverNow = snapshot.serverNow;
+        if (valid && serverNow !== undefined) {
+          if (item.appliedSince === undefined) {
+            queue = await accessOfflineQueue(uid, (current) => {
+              const first = current?.entries[0];
+              return current && first?.id === item.id
+                ? { ...current, entries: [{ ...first, appliedSince: serverNow }, ...current.entries.slice(1)] }
+                : current;
+            });
+            if (getState().session?.uid === uid) showQueue(queue);
+            return;
+          }
+          if (Number.isSafeInteger(item.appliedSince) && item.appliedSince <= serverNow && serverNow - item.appliedSince < runningWaitMs()) return;
+        }
+        // A committed change without a saved answer must be recovered from a fresh
+        // snapshot, including after the six-hour offline replay window expires.
+        confirmed = await api.plan();
+        if (getState().session?.uid !== uid || getState().conn !== 'live') return;
+        // An applied receipt proves that the request committed, not that its intended
+        // change succeeded. Do not discard a queued action until the fresh state also
+        // confirms its projected versions (or leave it for explicit review).
+        if (confirmed.seq <= queue.base.seq ||
+          confirmed.document.plan.uid !== queue.anchor.planUid ||
+          Object.entries(item.projection).some(([nodeId, projected]) => (confirmed.nodes[nodeId]?.version ?? 0) < projected.version)) {
+          await requireReview(uid, item.id);
+          return;
+        }
+      }
       else if (receipt?.status === 'running') {
         const serverNow = snapshot.serverNow;
         if (valid && serverNow !== undefined) {
@@ -132,12 +165,30 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
       }
     } catch (error) {
       // A failed settlement is uncertain; never resend the same change with another ID.
-      // Expose copy/discard controls instead of leaving the entire queue silently blocked.
+      // An applied operation is already committed: a failed snapshot fetch must not
+      // falsely put it into review. A later reconciliation can try the fetch again.
+      if (receipt?.status === 'applied') return;
       if (!(error instanceof ApiError) || error.network || error.status >= 500) {
         if (receipt?.status !== 'running') return;
       }
     }
     if (getState().session?.uid !== uid) return;
+    if (confirmed) {
+      const fresh = confirmed;
+      if (queue.entries[0]?.id !== item.id) return;
+      if (!applySnapshot(fresh)) {
+        await requireReview(uid, item.id);
+        return;
+      }
+      rememberPlan();
+      queue = await accessOfflineQueue(uid, (current) => {
+        if (!current || current.entries[0]?.id !== item.id) return current;
+        const entries = current.entries.slice(1);
+        return entries.length ? { ...current, base: { seq: fresh.seq, hash: fresh.seqHash }, entries } : null;
+      });
+      snapshot = fresh;
+      continue;
+    }
     if (!answer || !Object.keys(answer.records).length) {
       await requireReview(uid, item.id);
       return;

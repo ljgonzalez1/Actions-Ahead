@@ -13,6 +13,11 @@ const fake = vi.hoisted(() => ({
   abandons: 0,
   replays: 0,
   merges: 0,
+  snapshots: 0,
+  planCalls: 0,
+  planFails: false,
+  planSnapshot: null as PlanResponse | null,
+  receiptForLater: null as Record<string, unknown> | null,
 }));
 
 vi.mock('../src/app/offline.ts', () => ({
@@ -22,19 +27,32 @@ vi.mock('../src/app/offline.ts', () => ({
   },
   deviceId: () => 'test-device',
 }));
-vi.mock('../src/app/api.ts', () => ({
-  ApiError: class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } },
-  api: {
-    operation: async () => { fake.operations++; return fake.receipt; },
+vi.mock('../src/app/api.ts', () => {
+  class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
+  return { ApiError, api: {
+    operation: async (id: string) => {
+      fake.operations++;
+      if (id === 'later') {
+        if (fake.receiptForLater) return fake.receiptForLater;
+        throw new ApiError(404, 'op-unknown');
+      }
+      return fake.receipt;
+    },
+    plan: async () => {
+      fake.planCalls++;
+      if (fake.planFails || !fake.planSnapshot) throw new TypeError('Could not download confirmed plan');
+      return fake.planSnapshot;
+    },
     abandonOperation: async () => {
       fake.abandons++;
       if (fake.abandonFails) throw new TypeError('Connection interrupted');
       return fake.abandonment;
     },
     replayIntent: async () => { fake.replays++; throw new Error('An existing running receipt must never be replayed'); },
-  },
-}));
+  } };
+});
 vi.mock('../src/app/plan.ts', () => ({
+  applySnapshot: (plan: PlanResponse) => { fake.snapshots++; fake.state.head = { seq: plan.seq, hash: plan.seqHash }; return true; },
   mergeRecords: () => { fake.merges++; },
   rememberPlan: () => undefined,
   planOf: () => null,
@@ -61,6 +79,15 @@ function queue(runningSince?: number): OfflineQueue {
   };
 }
 const snapshot = (serverNow: number) => ({ serverNow, document: { plan: { uid: planUid } } }) as PlanResponse;
+const serverSnapshot = (serverNow: number, seq: number) => ({ ...snapshot(serverNow), seq, seqHash: `head-${seq}` }) as PlanResponse;
+const completed = (seq: number, id = 'step-1'): IntentResponse => ({
+  seq, hash: `head-${seq}`,
+  records: { [id]: {
+    version: 1, checked: true, choice: null, value: null, iteration: 0,
+    doneAt: new Date(anchor).toISOString(), failedAck: null, updatedAt: new Date(anchor).toISOString(),
+  } },
+  msg: { code: 'done', params: { title: id } },
+});
 
 let mod: typeof import('../src/app/offlineProgress.ts');
 
@@ -82,7 +109,10 @@ beforeEach(async () => {
   fake.receipt = { id: 'first', status: 'running', httpStatus: null, result: null };
   fake.abandonment = { id: 'first', status: 'abandoned', httpStatus: 409, result: null };
   fake.abandonFails = false;
-  fake.operations = fake.abandons = fake.replays = fake.merges = 0;
+  fake.operations = fake.abandons = fake.replays = fake.merges = fake.snapshots = fake.planCalls = 0;
+  fake.planFails = false;
+  fake.planSnapshot = null;
+  fake.receiptForLater = null;
   mod = await import('../src/app/offlineProgress.ts');
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -151,6 +181,101 @@ describe('offline replay with a stranded running operation', () => {
     expect(fake.abandons).toBe(1);
     expect(fake.queue?.review).toBe(true);
     expect(fake.queue?.entries).toHaveLength(1);
+    expect(fake.replays).toBe(0);
+  });
+});
+
+
+describe('offline replay after a committed operation without an answer', () => {
+  it('does not enter review on applied and later handles done, then the following entry', async () => {
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.queue?.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
+    await replay(anchor + 1_000);
+    expect(fake.queue?.entries[0]?.appliedSince).toBe(anchor + 1_000);
+    expect(fake.queue?.review).toBeUndefined();
+    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.planCalls).toBe(0);
+    expect(fake.replays).toBe(0);
+
+    fake.receipt = { id: 'first', status: 'done', httpStatus: 200, result: completed(2) };
+    fake.receiptForLater = { id: 'later', status: 'done', httpStatus: 200, result: completed(3, 'step-2') };
+    await replay(anchor + 2_000);
+    expect(fake.merges).toBe(2);
+    expect(fake.queue).toBeNull();
+    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.state.head).toEqual({ seq: 3, hash: 'head-3' });
+    expect(fake.replays).toBe(0);
+  });
+
+  it('recovers a committed change with a missing answer from fresh state and advances the rest', async () => {
+    fake.queue = queue();
+    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    fake.queue.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.receiptForLater = { id: 'later', status: 'done', httpStatus: 200, result: completed(3, 'step-2') };
+    fake.planSnapshot = serverSnapshot(anchor + 61_000, 2);
+    await replay(anchor + 61_000);
+    expect(fake.planCalls).toBe(1);
+    expect(fake.snapshots).toBe(1);
+    expect(fake.queue).toBeNull();
+    expect(fake.state.head).toEqual({ seq: 3, hash: 'head-3' });
+    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.replays).toBe(0);
+  });
+
+  it('recovers applied state even after the six-hour replay window expires', async () => {
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.planSnapshot = serverSnapshot(anchor + 6 * 60 * 60 * 1_000 + 1, 2);
+    await replay(anchor + 6 * 60 * 60 * 1_000 + 1);
+    expect(fake.planCalls).toBe(1);
+    expect(fake.queue).toBeNull();
+    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.replays).toBe(0);
+    expect(fake.abandons).toBe(0);
+  });
+
+  it('keeps the committed entry pending when the plan cannot be fetched', async () => {
+    fake.queue = queue();
+    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.planFails = true;
+    await replay(anchor + 61_000);
+    expect(fake.planCalls).toBe(1);
+    expect(fake.queue?.entries.map((entry) => entry.id)).toEqual(['first']);
+    expect(fake.queue?.review).toBeUndefined();
+    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.replays).toBe(0);
+
+    fake.planFails = false;
+    fake.planSnapshot = serverSnapshot(anchor + 62_000, 2);
+    await replay(anchor + 62_000);
+    expect(fake.queue).toBeNull();
+    expect(fake.state.offlineReview).toBe(false);
+  });
+
+  it('offers review only after a fresh snapshot cannot confirm the committed change', async () => {
+    fake.queue = queue();
+    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.planSnapshot = serverSnapshot(anchor + 61_000, 1);
+    await replay(anchor + 61_000);
+    expect(fake.planCalls).toBe(1);
+    expect(fake.snapshots).toBe(0);
+    expect(fake.queue?.entries).toHaveLength(1);
+    expect(fake.queue?.review).toBe(true);
+    expect(fake.replays).toBe(0);
+  });
+
+  it('does not advance when the server version is behind the queued projection', async () => {
+    fake.queue = queue();
+    fake.queue.entries[0].appliedSince = anchor + 1_000;
+    fake.queue.entries[0].projection = { 'step-1': completed(2).records['step-1']! };
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    fake.planSnapshot = { ...serverSnapshot(anchor + 61_000, 2), nodes: {} };
+    await replay(anchor + 61_000);
+    expect(fake.queue?.entries).toHaveLength(1);
+    expect(fake.queue?.review).toBe(true);
+    expect(fake.snapshots).toBe(0);
     expect(fake.replays).toBe(0);
   });
 });

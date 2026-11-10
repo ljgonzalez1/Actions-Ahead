@@ -129,6 +129,8 @@ export interface PendingIntent {
   projection: Record<string, VersionedRecord>;
   /** Server time when this operation was first observed running (survives reloads). */
   runningSince?: number;
+  /** Server time when a committed operation was first observed without its saved answer. */
+  appliedSince?: number;
 }
 
 export interface OfflineQueue {
