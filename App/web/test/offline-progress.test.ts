@@ -118,7 +118,23 @@ describe('offline replay with a stranded running operation', () => {
 
   it('recovers an operation committed just before abandonment instead of replaying it', async () => {
     fake.queue = queue(anchor + 1_000);
-    const committed: IntentResponse = { seq: 2, hash: 'confirmed', records: { 'step-1': { version: 1, checked: true } } } as IntentResponse;
+    const committed: IntentResponse = {
+      seq: 2,
+      hash: 'confirmed',
+      records: {
+        'step-1': {
+          version: 1,
+          checked: true,
+          choice: null,
+          value: null,
+          iteration: 0,
+          doneAt: new Date(anchor).toISOString(),
+          failedAck: null,
+          updatedAt: new Date(anchor).toISOString(),
+        },
+      },
+      msg: { code: 'done', params: { title: 'Step 1' } },
+    };
     fake.abandonment = { id: 'first', status: 'done', httpStatus: 200, result: committed };
     await replay(anchor + 61_000);
     expect(fake.abandons).toBe(1);
