@@ -1,0 +1,388 @@
+
+{
+  "strictness": 1,
+  "commentTypes": [
+    "logic",
+    "syntax",
+    "style"
+  ],
+  "effort": "apex",
+  "autoReview": [
+    "open",
+    "push"
+  ],
+  "statusCheck": true,
+  "statusCommentsEnabled": true,
+  "shouldUpdateDescription": false,
+  "updateSummaryOnly": false,
+  "fixWithAI": true,
+  "hideFooter": false,
+  "autoApprove": {
+    "enabled": false
+  },
+  "ignorePatterns": "**/node_modules/**\n**/dist/**\n**/build/**\n**/coverage/**\n**/.cache/**\n**/.vite/**\n**/*.min.js\n**/*.min.css\n**/*.tsbuildinfo",
+  "summarySection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "issuesTableSection": {
+    "included": true,
+    "collapsible": false,
+    "defaultOpen": true
+  },
+  "confidenceScoreSection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "sequenceDiagramSection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": false
+  },
+  "instructions": "Perform an intensive, security-first review of the Action Plan application. Inspect affected behavior across the React/TypeScript frontend, Node.js API, shared core and configuration packages, relational databases, S3-compatible storage, Nginx gateway, Docker Compose, and tests. Prioritize exploitable security issues, data corruption, incorrect business logic, race conditions, edge cases, regressions, and serious performance defects. Enforce Clean Code and appropriate design patterns without promoting speculative abstractions or unrelated refactoring. Review changed code using relevant unchanged code as context. Examine trust boundaries, state transitions, cross-user isolation, offline behavior, and failure recovery. Distinguish implemented features from proposed features. Report only evidence-backed findings with precise locations, preconditions, impact, remediation, and appropriate regression tests. Never claim exhaustive repository coverage without evidence. Do not modify code automatically.",
+  "rules": [
+    {
+      "id": "SEC-001",
+      "severity": "high",
+      "rule": "Every protected endpoint and operation must verify authentication, effective permissions, and resource ownership on the server. Detect authorization bypasses, IDOR/BOLA, privilege escalation, confused deputy problems, and cross-user data leaks.",
+      "scope": [
+        "api/src/**",
+        "web/src/app/**"
+      ]
+    },
+    {
+      "id": "SEC-002",
+      "severity": "high",
+      "rule": "Inspect authentication, password management, recovery, sessions, tokens, and administrative privileges. Detect enumeration, timing leaks, replay, credential disclosure, token misuse, and session invalidation defects.",
+      "scope": [
+        "api/src/http/routes/auth.ts",
+        "api/src/http/routes/account.ts",
+        "api/src/http/routes/admin.ts",
+        "api/src/services/accounts.ts",
+        "web/src/app/account.ts",
+        "web/src/app/session.ts",
+        "shared/core/src/policy.ts",
+        "shared/config/src/identity.ts"
+      ]
+    },
+    {
+      "id": "SEC-003",
+      "severity": "high",
+      "rule": "Track untrusted input from entry points to sensitive operations. Check SQL injection, command injection, XSS, SSRF, CSRF, path traversal, unsafe deserialization, prototype pollution, regex denial of service, and unsafe URL handling.",
+      "scope": [
+        "api/src/**",
+        "web/src/**",
+        "shared/core/src/**"
+      ]
+    },
+    {
+      "id": "SEC-004",
+      "severity": "high",
+      "rule": "Verify tenant isolation in every database query, transaction, backup, attachment, note, plan, change-log operation, and shared-resource lookup. Never rely on client-supplied ownership or user identifiers.",
+      "scope": [
+        "api/src/db/**",
+        "api/src/http/**",
+        "api/src/services/**"
+      ]
+    },
+    {
+      "id": "SEC-005",
+      "severity": "high",
+      "rule": "Review shared links for unintentional disclosure, weak token generation, excessive permissions, incorrect tab filtering, stale authorization, cache leaks, expiration bypasses, and revocation failures.",
+      "scope": [
+        "api/src/http/routes/shares.ts",
+        "api/src/http/routes/public.ts",
+        "api/src/services/shares.ts",
+        "web/src/app/share.ts",
+        "web/src/views/share/**",
+        "shared/core/src/file/share.ts"
+      ]
+    },
+    {
+      "id": "SEC-006",
+      "severity": "high",
+      "rule": "Inspect file upload, processing, retrieval, and deletion for ownership bypass, path traversal, unsafe content, MIME spoofing, decompression bombs, excessive resource use, object-key collision, and unauthorized access to original files or thumbnails.",
+      "scope": [
+        "api/src/http/routes/attachments.ts",
+        "api/src/services/attachments/**",
+        "api/src/services/storage/**",
+        "web/src/app/files.ts",
+        "web/src/views/attachments/**"
+      ]
+    },
+    {
+      "id": "SEC-007",
+      "severity": "high",
+      "rule": "Treat imported YAML, JSON, Markdown, DOCX, and other user-controlled documents as untrusted input. Check parser limits, malicious embedded content, unsafe rendering, resource exhaustion, and prompt injection wherever AI-facing instructions or documents are generated.",
+      "scope": [
+        "api/src/docs/**",
+        "api/src/services/docs.ts",
+        "shared/core/src/file/**",
+        "web/src/lib/markdown.ts",
+        "web/src/lib/sanitize.ts",
+        "web/src/views/dialogs/AssistantDialog.tsx"
+      ]
+    },
+    {
+      "id": "SEC-008",
+      "severity": "high",
+      "rule": "Inspect Docker, reverse-proxy, database, and object-storage configuration for unintended public exposure, insecure privilege settings, dangerous mounts, leaked credentials, unsafe request forwarding, forged trusted headers, and missing production safeguards.",
+      "scope": [
+        "compose.yaml",
+        "gateway/**",
+        "api/Dockerfile",
+        "web/Dockerfile",
+        "storage/**",
+        "s3/**",
+        ".github/workflows/**"
+      ]
+    },
+    {
+      "id": "SEC-009",
+      "severity": "high",
+      "rule": "Verify security-sensitive configuration and limits are validated at startup and enforced at the correct trust boundary. Detect permissive fail-open behavior, unsafe fallback values, integer overflow, request smuggling assumptions, and inconsistent proxy/API limits.",
+      "scope": [
+        "api/src/config/**",
+        "shared/config/src/**",
+        "gateway/**",
+        "compose.yaml"
+      ]
+    },
+    {
+      "id": "SEC-010",
+      "severity": "high",
+      "rule": "Check for secret exposure, insecure logging, sensitive browser caches, unsafe frontend configuration, unsafe defaults, dependency supply-chain risks, and missing security controls. Review package manifests and lockfiles for security-relevant changes.",
+      "scope": [
+        "**/package.json",
+        "package-lock.json",
+        "api/src/**",
+        "web/src/**",
+        "compose.yaml",
+        ".github/**"
+      ]
+    },
+    {
+      "id": "DATA-001",
+      "severity": "high",
+      "rule": "Detect non-atomic writes, missing transaction boundaries, lost updates, stale reads, partial commits, duplicate mutations, and inconsistent persistent state under concurrency or failures.",
+      "scope": [
+        "api/src/db/**",
+        "api/src/services/**",
+        "api/src/http/ops.ts"
+      ]
+    },
+    {
+      "id": "DATA-002",
+      "severity": "high",
+      "rule": "Review operation identifiers, retries, acknowledgment handling, and synchronization for exactly-once-effect expectations, duplicate requests, lost responses, inconsistent replay handling, and non-idempotent retries.",
+      "scope": [
+        "api/src/http/ops.ts",
+        "api/src/db/opScope.ts",
+        "api/src/services/ops.ts",
+        "api/src/services/ack.ts",
+        "api/src/services/changes.ts",
+        "web/src/app/ops.ts",
+        "web/src/app/sync.ts"
+      ]
+    },
+    {
+      "id": "DATA-003",
+      "severity": "high",
+      "rule": "Review schema evolution and database migrations for atomicity, compatibility, partial failure, retries, concurrent instances, schema drift, rollback or recovery, and preservation of existing user data.",
+      "scope": [
+        "api/src/db/**",
+        "api/src/services/init.ts",
+        "api/docker-entrypoint.sh"
+      ]
+    },
+    {
+      "id": "DATA-004",
+      "severity": "high",
+      "rule": "Review consistency between database metadata and S3 objects. Detect orphaned files, missing objects, ownership mismatches, unsafe deletion sequences, key collisions, and inadequate compensation after partial failures.",
+      "scope": [
+        "api/src/services/attachments/**",
+        "api/src/services/storage/**",
+        "api/src/services/backups.ts",
+        "api/src/db/**"
+      ]
+    },
+    {
+      "id": "CORE-001",
+      "severity": "high",
+      "rule": "Verify plan dependency graph invariants: valid references, cycle detection, topological ordering, coherent parent-child dependencies, logical expression semantics, legal state transitions, and consistent treatment of cancelled, blocked, failed, completed, and overridden nodes.",
+      "scope": [
+        "shared/core/src/engine/**",
+        "shared/core/src/expr/**",
+        "shared/core/src/edit/**",
+        "shared/core/src/model.ts"
+      ]
+    },
+    {
+      "id": "CORE-002",
+      "severity": "high",
+      "rule": "Verify YAML import, export, normalization, merging, repair, and schema validation preserve meaning and progress. Detect silent truncation, dropped fields, unsafe coercion, broken references, duplicate IDs, and unsupported expressions.",
+      "scope": [
+        "shared/core/src/file/**",
+        "api/src/services/plans.ts",
+        "api/src/http/routes/plan.ts",
+        "data/schema/**"
+      ]
+    },
+    {
+      "id": "CORE-003",
+      "severity": "high",
+      "rule": "Check date calculations, relative and business-day dependencies, DST transitions, timezone conversions, leap days, date-only semantics, inclusive and exclusive bounds, clock skew, and recalculation following prerequisite changes.",
+      "scope": [
+        "shared/core/src/dates.ts",
+        "shared/core/src/expr/date.ts",
+        "shared/core/src/engine/**",
+        "shared/core/src/calendar/**",
+        "shared/core/src/notify/**"
+      ]
+    },
+    {
+      "id": "CORE-004",
+      "severity": "high",
+      "rule": "Verify checklist nesting, completion constraints, reordering, node deletion, connection removal, and manual overrides cannot produce impossible or internally inconsistent plan states.",
+      "scope": [
+        "shared/core/src/checklist.ts",
+        "shared/core/src/edit/**",
+        "web/src/views/editor/**",
+        "web/src/views/dialogs/DeleteDialogs.tsx",
+        "web/src/views/wizard/**"
+      ]
+    },
+    {
+      "id": "SYNC-001",
+      "severity": "high",
+      "rule": "Inspect multi-tab, multi-device, offline, and reconnect behavior for conflicting writes, replay attacks, stale snapshots, lost unsynchronized changes, out-of-order events, session changes, and incorrect reconciliation.",
+      "scope": [
+        "web/src/app/**",
+        "api/src/services/changes.ts",
+        "api/src/services/ops.ts",
+        "shared/core/src/file/reconcile.ts",
+        "shared/core/src/file/merge.ts"
+      ]
+    },
+    {
+      "id": "SYNC-002",
+      "severity": "high",
+      "rule": "Inspect PWA and service-worker behavior for offline usability, stale or sensitive caches, version incompatibilities, update races, storage exhaustion, and safe recovery after reconnect.",
+      "scope": [
+        "web/src/app/pwa.ts",
+        "web/src/app/connection.ts",
+        "web/src/app/sync.ts",
+        "web/src/app/store.ts",
+        "web/src/app/session.ts",
+        "web/src/**"
+      ]
+    },
+    {
+      "id": "ARCH-001",
+      "severity": "medium",
+      "rule": "Enforce separation of concerns, dependency inversion, clear ownership of domain rules, and appropriate module boundaries. Report circular dependencies, excessive coupling, duplicated business logic, and misplaced responsibilities only when they cause concrete risks.",
+      "scope": [
+        "api/src/**",
+        "web/src/**",
+        "shared/**"
+      ]
+    },
+    {
+      "id": "ARCH-002",
+      "severity": "medium",
+      "rule": "Check applied design patterns for correctness and suitability. Prefer simple established architecture, existing abstractions, and composition. Detect god objects, service locators, unnecessary singletons, inappropriate inheritance, premature abstraction, and misleading pattern implementations.",
+      "scope": [
+        "api/src/**",
+        "web/src/**",
+        "shared/**"
+      ]
+    },
+    {
+      "id": "CLEAN-001",
+      "severity": "medium",
+      "rule": "Review code against applicable Clean Code and SOLID principles, including meaningful naming, cohesive functions, explicit contracts, simple control flow, limited side effects, minimal duplication, clear error handling, and testability. Do not enforce arbitrary function-length limits or subjective formatting.",
+      "scope": [
+        "api/src/**",
+        "web/src/**",
+        "shared/**"
+      ]
+    },
+    {
+      "id": "CLEAN-002",
+      "severity": "medium",
+      "rule": "Detect unnecessary complexity, dead code, inconsistent abstractions, hidden mutable state, surprising side effects, boolean blindness, excessive parameter coupling, duplicated constants, and ambiguous domain terminology.",
+      "scope": [
+        "api/src/**",
+        "web/src/**",
+        "shared/**"
+      ]
+    },
+    {
+      "id": "PERF-001",
+      "severity": "high",
+      "rule": "Detect unbounded memory consumption, expensive repeated graph traversals, quadratic or worse behavior on large plans, unnecessary recomputation, synchronous blocking, and excessive allocation on performance-critical paths.",
+      "scope": [
+        "shared/core/src/**",
+        "web/src/views/diagram/**",
+        "web/src/app/**",
+        "api/src/services/plans.ts"
+      ]
+    },
+    {
+      "id": "PERF-002",
+      "severity": "medium",
+      "rule": "Review React rendering and animation code for unnecessary rerenders, unstable dependencies, stale closures, missing cleanup, timer leaks, layout thrashing, unnecessary DOM work, and incorrect virtualization or visibility culling.",
+      "scope": [
+        "web/src/views/**",
+        "web/src/app/**",
+        "web/src/lib/**"
+      ]
+    },
+    {
+      "id": "PERF-003",
+      "severity": "high",
+      "rule": "Check API scalability, memory buffering, database query complexity, backpressure, worker resource limits, cancellation, request lifecycle management, and failure isolation under concurrent load.",
+      "scope": [
+        "api/src/**",
+        "gateway/**",
+        "compose.yaml"
+      ]
+    },
+    {
+      "id": "TEST-001",
+      "severity": "medium",
+      "rule": "Detect tests that assert implementation details rather than observable behavior, incorrect mocks, nondeterministic timing, missing negative cases, weak assertions, and tests that can pass while the intended functionality is broken.",
+      "scope": [
+        "**/test/**",
+        "**/tests/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ]
+    },
+    {
+      "id": "UI-001",
+      "severity": "medium",
+      "rule": "Review interactive UI for keyboard accessibility, focus management, screen-reader semantics, contrast, reduced-motion support, small-screen usability, and predictable error messages. Focus on concrete regressions and accessibility barriers.",
+      "scope": [
+        "web/src/views/**",
+        "web/src/styles/**"
+      ]
+    },
+    {
+      "id": "I18N-001",
+      "severity": "medium",
+      "rule": "Check translation completeness, placeholder compatibility, locale fallback, safe interpolation, pluralization, date and time formatting, and preservation of meaning in localized validation and error messages.",
+      "scope": [
+        "shared/i18n/**",
+        "web/src/i18n/**",
+        "api/src/docs/text/**",
+        "web/src/views/**"
+      ]
+    }
+  ],
+  "disabledRules": []
+}
