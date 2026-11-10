@@ -43,20 +43,23 @@ export function Hotkeys({ compact }: { compact: boolean }) {
         return;
       }
       hide();
-      if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey) return;
+      // Command-S on macOS is the same save action as Ctrl-S, not a browser Save Page.
+      const commandSave = event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey &&
+        (event.code === 'KeyS' || event.key.toLowerCase() === 's');
+      if (event.defaultPrevented || event.isComposing || (event.repeat && !commandSave) || (event.metaKey && !commandSave)) return;
       if (event.key === 'Escape' && !compact && !s.dialog && !s.editor && (s.multiSelection.length || s.selected || s.section)) {
         if (s.multiSelection.length || s.selected) clearSelection();
         else closeSection();
         if (event.cancelable) event.preventDefault();
         return;
       }
-      const command = (Object.keys(keys) as Hotkey[]).find((key) => keys[key] === hotkeyOf(event));
+      const command = commandSave ? 'save' : (Object.keys(keys) as Hotkey[]).find((key) => keys[key] === hotkeyOf(event));
       if (!command || (s.dialog && command !== 'save')) return;
       const target = event.target instanceof Element ? event.target : null;
       if (command === 'save') {
         const button = focusedSave(target);
         if (!button) return;
-        button.click();
+        if (!event.repeat) button.click();
       } else if (command === 'contextMenu') {
         if (!target?.closest('[data-node],[data-lane-menu],[data-agenda-date]')) return;
         const box = target.getBoundingClientRect();
