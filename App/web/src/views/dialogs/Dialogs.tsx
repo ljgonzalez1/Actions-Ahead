@@ -1,4 +1,4 @@
-import { LANGUAGE_CHOICES, localeLabel, LOCALES, MORE_LOCALES, OTHER_LANGUAGES, type LocaleCode } from '@plan/config';
+import { LANGUAGE_CHOICES, localeLabel, type LocaleCode } from '@plan/config';
 import type { Issue } from '@plan/core';
 import { bcp47 } from '@plan/i18n';
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ import type { Dialog, ErrorInfo, Theme } from '../../app/types.ts';
 import { continueSetup } from '../../app/setup.ts';
 import { closeDialog, showSnack, toggleSection } from '../../app/ui.ts';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
-import { Flag, Globe } from '../../i18n/flags.tsx';
+import { Flag } from '../../i18n/flags.tsx';
 import { t, useI18n } from '../../i18n/index.ts';
 import { copyText } from '../../lib/files.ts';
 import { issuesAsText } from '../../lib/issues.ts';
@@ -426,28 +426,9 @@ function LanguageDialog({ first }: { first: boolean }) {
       <p className="mb-3">{m.language.subtitle}</p>
       <ul className="lang-grid" aria-label={m.a11y.languageList}>
         {LANGUAGE_CHOICES.map((c) => option(c.code, c.name, <Flag country={c.flag} className="lang-flag" />, bcp47(c.code)))}
-        {option(
-          OTHER_LANGUAGES.code,
-          <>
-            {OTHER_LANGUAGES.name}
-            <small>{OTHER_LANGUAGES.hint}</small>
-          </>,
-          <Globe className="lang-flag lang-globe" />,
-          'en',
-        )}
+
       </ul>
-      <details className="lang-more" open={MORE_LOCALES.includes(locale)}>
-        <summary>
-          <span className="flex-1">{m.language.more}</span>
-          <Icon name="expandMore" className="lang-more-chevron" />
-        </summary>
-        <ul className="lang-grid" aria-label={m.language.more}>
-          {MORE_LOCALES.map((code) => {
-            const info = LOCALES.find((l) => l.code === code);
-            return info ? option(code, info.name, <Flag country={info.country} className="lang-flag" />, info.bcp47) : null;
-          })}
-        </ul>
-      </details>
+
     </Modal>
   );
 }

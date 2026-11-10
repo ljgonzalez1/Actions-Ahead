@@ -31,6 +31,10 @@ COPY web web
 COPY data/examples data/examples
 COPY data/schema data/schema
 FROM sources AS test
+RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
+ && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
+ && ./node_modules/.bin/tsc -p shared/core --noEmit \
+ && ./node_modules/.bin/tsc -p web --noEmit
 RUN npm test -w shared/core && npm test -w shared/i18n && npm test -w web
 RUN touch /tests-passed
 

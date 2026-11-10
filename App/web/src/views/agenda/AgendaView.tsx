@@ -15,6 +15,7 @@ import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { CalendarFilterMenu, CalendarFilterRow, type FilterProps } from './CalendarFilters.tsx';
+import { CALENDAR_HOURS, readAgendaSlot } from './slots.ts';
 
 /**
  * Calendar of the plan. Large screens: month grid (ranges as bars), week columns or a list.
@@ -75,10 +76,10 @@ export interface AgendaFilters {
   set: (hidden: CalendarGroup[]) => void;
 }
 
-function createEvent(date: string): void {
+function createEvent(date: string, time = ''): void {
   const s = getState();
   const lanes = s.data?.plan.lanes.filter((lane) => !lane.synthetic && !lane.archived && (!s.prefs.tab || s.lineTabs[lane.uid]?.includes(s.prefs.tab))) ?? [];
-  openDialog({ kind: 'wizard', mode: 'step', line: lanes.length === 1 ? (lanes[0]?.uid ?? null) : null, date });
+  openDialog({ kind: 'wizard', mode: 'step', line: lanes.length === 1 ? (lanes[0]?.uid ?? null) : null, date, time });
 }
 
 function useCalendarCursor(plan: CompiledPlan, today: Date, part: string) {
@@ -126,7 +127,7 @@ export default function AgendaView({
   simple?: boolean;
 }) {
   const { m, locale } = useI18n();
-  const [menu, setMenu] = useState<{ date: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ date: string; time: string; x: number; y: number } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const readOnly = useStore((s) => !!s.share);
   const prefMode = useStore((s) => s.prefs.calendarMode);
@@ -174,10 +175,10 @@ export default function AgendaView({
     <ShownContext.Provider value={shown}>
       <div className={`agenda ${compact ? 'agenda-compact' : ''}`} style={{ paddingRight: right }} onContextMenu={(event) => {
         if (readOnly || !(event.target instanceof Element) || event.target.closest('.event-row')) return;
-        const date = event.target.closest('[data-agenda-date]')?.getAttribute('data-agenda-date');
-        if (!date) return;
+        const slot = readAgendaSlot(event.target);
+        if (!slot) return;
         event.preventDefault();
-        setMenu({ date, x: event.clientX, y: event.clientY });
+        setMenu({ ...slot, x: event.clientX, y: event.clientY });
       }}>
         {!readOnly && <div className="agenda-filter-row">
           <button type="button" className="btn btn-tonal btn-sm" aria-pressed={confirmed} onClick={() => setConfirmed(!confirmed)}>
@@ -189,7 +190,7 @@ export default function AgendaView({
         ) : (
           <DesktopAgenda plan={plan} ev={ev} entries={entries} weekStart={weekStart} mode={mode} simple={simple} />
         )}
-        {menu && <Menu anchor={menu} label={m.wizard.newStep} items={[{ icon: 'add', label: m.wizard.newStep, onSelect: () => createEvent(menu.date) }]} onClose={() => setMenu(null)} />}
+        {menu && <Menu anchor={menu} label={m.wizard.newStep} items={[{ icon: 'add', label: m.wizard.newStep, onSelect: () => createEvent(menu.date, menu.time) }]} onClose={() => setMenu(null)} />}
       </div>
     </ShownContext.Provider>
   );
@@ -380,7 +381,8 @@ function MonthGrid({ plan, ev, entries, weekStart, cursor, picked, onPick }: { p
 }
 
 function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number; cursor: Date }) {
-  const { fmt } = useI18n();
+  const { m, fmt } = useI18n();
+  const readOnly = useStore((s) => !!s.share);
   const { keep } = useShown();
   const week = useMemo(() => agendaWeek(cursor, entries, plan, ev, weekStart, keep), [cursor, entries, plan, ev, weekStart, keep]);
   return (
@@ -392,6 +394,14 @@ function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledP
             <span className={`day-number ${d.today ? 'calendar' : ''}`}>{d.date.getDate()}</span>
           </h3>
           <EventList events={eventsOfDay(week, d.iso)} compact />
+          {!readOnly && <div className="week-time-slots" aria-label={m.calendar.title}>
+            {CALENDAR_HOURS.map((time) => {
+              return <button key={time} type="button" className="week-time-slot" data-agenda-time={time}
+                aria-label={`${m.wizard.newStep}: ${d.iso} ${time}`} onClick={() => createEvent(d.iso, time)}>
+                <span>{time}</span><Icon name="add" />
+              </button>;
+            })}
+          </div>}
         </section>
       ))}
     </div>

@@ -33,6 +33,10 @@ COPY api api
 COPY data/examples data/examples
 COPY data/schema data/schema
 FROM sources AS test
+RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
+ && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
+ && ./node_modules/.bin/tsc -p shared/core --noEmit \
+ && ./node_modules/.bin/tsc -p api --noEmit
 RUN npm test -w shared/core && npm test -w shared/i18n && npm test -w api
 RUN touch /tests-passed
 

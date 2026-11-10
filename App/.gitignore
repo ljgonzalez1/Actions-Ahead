@@ -21,9 +21,9 @@ coverage/
 
 *.env
 *.env.*
-!exmaple.env
+!example.env
 !template.env
-!.exmaple.env
+!.example.env
 !.template.env
 
 *.key

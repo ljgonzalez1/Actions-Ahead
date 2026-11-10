@@ -8,27 +8,27 @@ import { loadLocale, LOCALE_LIST } from '../src/index.ts';
 
 describe('the first language', () => {
   it('follows the saved choice, then the device, the IP country, the time zone, other hints, and English', () => {
-    expect(detectLocale({ saved: 'pt_PT', languages: ['es-CL'] })).toEqual({ locale: 'pt_PT', source: 'saved' });
+    expect(detectLocale({ saved: 'pt_BR', languages: ['es-CL'] })).toEqual({ locale: 'pt_BR', source: 'saved' });
     expect(detectLocale({ saved: 'xx_XX', languages: ['es-CL'] })).toEqual({ locale: 'es_CL', source: 'device' });
-    expect(detectLocale({ languages: ['de-DE'], country: 'AR' })).toEqual({ locale: 'es_AR', source: 'ip' });
+    expect(detectLocale({ languages: ['de-DE'], country: 'AR' })).toEqual({ locale: 'es_CL', source: 'ip' });
     expect(detectLocale({ languages: ['de-DE'], timeZone: 'America/Santiago' })).toEqual({ locale: 'es_CL', source: 'timezone' });
-    expect(detectLocale({ timeZone: 'America/Argentina/Salta' })).toEqual({ locale: 'es_AR', source: 'timezone' });
-    expect(detectLocale({ languages: ['de'], extra: ['it-IT'] })).toEqual({ locale: 'it_IT', source: 'other' });
+    expect(detectLocale({ timeZone: 'America/Argentina/Salta' })).toEqual({ locale: 'es_CL', source: 'timezone' });
+    expect(detectLocale({ languages: ['de'], extra: ['it-IT'] })).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
     expect(detectLocale({ languages: ['de', 'ja'], timeZone: 'Asia/Tokyo' })).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
     expect(detectLocale({})).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
   });
 
   it('takes the region from the tag, else from the country or the time zone, else the default of the language', () => {
-    expect(detectLocale({ languages: ['es_AR'] }).locale).toBe('es_AR');
-    expect(detectLocale({ languages: ['es-UY'] }).locale).toBe('es_AR');
-    expect(detectLocale({ languages: ['es-419'], country: 'MX' }).locale).toBe('es_MX');
-    expect(detectLocale({ languages: ['fr'], country: 'CA' }).locale).toBe('fr_CA');
-    expect(detectLocale({ languages: ['en'], country: 'IN' }).locale).toBe('en_IN');
-    expect(detectLocale({ languages: ['hi'], country: 'IN' }).locale).toBe('hi_IN');
-    expect(detectLocale({ languages: ['es'], timeZone: 'America/Mexico_City' }).locale).toBe('es_MX');
+    expect(detectLocale({ languages: ['es_AR'] }).locale).toBe('es_CL');
+    expect(detectLocale({ languages: ['es-UY'] }).locale).toBe('es_CL');
+    expect(detectLocale({ languages: ['es-419'], country: 'MX' }).locale).toBe('es_CL');
+    expect(detectLocale({ languages: ['fr'], country: 'CA' }).locale).toBe('en_GB');
+    expect(detectLocale({ languages: ['en'], country: 'IN' }).locale).toBe('en_GB');
+    expect(detectLocale({ languages: ['hi'], country: 'IN' }).locale).toBe('en_GB');
+    expect(detectLocale({ languages: ['es'], timeZone: 'America/Mexico_City' }).locale).toBe('es_CL');
     // A time zone of another language does not decide the region of this one
     expect(detectLocale({ languages: ['pt'], timeZone: 'America/Santiago' }).locale).toBe('pt_BR');
-    expect(detectLocale({ languages: ['es'] }).locale).toBe('es_ES');
+    expect(detectLocale({ languages: ['es'] }).locale).toBe('es_CL');
     expect(isLocale('es_CL')).toBe(true);
     expect(isLocale('es-CL')).toBe(false);
     expect(isLocale(42)).toBe(false);
@@ -55,12 +55,12 @@ describe('outside a browser', () => {
 
 describe('loading a language', () => {
   it('loads each language on demand, and English for a code it does not know', async () => {
-    const pt = await loadLocale('pt_PT');
-    expect(pt.locale).toBe('pt_PT');
+    const pt = await loadLocale('pt_BR');
+    expect(pt.locale).toBe('pt_BR');
     expect(pt.m.tabs.main).toBeTruthy();
     const unknown = await loadLocale('xx_XX' as never);
     expect(unknown.locale).toBe(FALLBACK_LOCALE);
-    expect(LOCALE_LIST.length).toBe(14);
+    expect(LOCALE_LIST.length).toBe(3);
   });
 
   it('builds the same messages again in 12 or 24 hours without loading them again', async () => {

@@ -76,7 +76,7 @@ describe('document for assistants in every language', () => {
 
   it('the place to upload a plan uses the names of the interface of each locale', () => {
     expect(uiLocale('es-CL')).toBe('es_CL');
-    expect(uiLocale('fr')).toBe('fr_CA');
+    expect(uiLocale('fr')).toBe(FALLBACK_LOCALE);
     expect(uiLocale('xx')).toBe(FALLBACK_LOCALE);
     for (const l of LOCALES) {
       const s = localeSync(l.code).m.docs;
@@ -124,7 +124,7 @@ describe('document for assistants in every language', () => {
   });
 
   it('asks to change only what was asked, multi-step tasks as chained steps, the whole plan, its name and its parts', async () => {
-    const { xml } = await xmlOf({ locale: 'fr_FR', mode: 'update', request: 'x', stamp: '2026-11-07_14.30', maxSteps: 1_048_576, maxBytes: 64_000_000 });
+    const { xml } = await xmlOf({ locale: 'es_CL', mode: 'update', request: 'x', stamp: '2026-11-07_14.30', maxSteps: 1_048_576, maxBytes: 67_108_864 });
     expect(xml).toContain('must NOT delete any content of the plan');
     expect(xml).toContain('several steps, one per action, chained with «requires»');
     expect(xml).toContain('Never leave out, shorten or summarize anything');

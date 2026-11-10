@@ -1,18 +1,18 @@
 # Action Plan v8
 
-Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services.
+Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English and Português (three shipped message bundles).
 
 ## Start a fresh instance
 
 Use a new directory and empty PostgreSQL and S3 storage. The default Compose project is `action-plan-v8`. `data` and `s3` are bind mounts. The database uses the `pgdata` volume.
 
-1. Copy [template.env](template.env) to `.env`, then replace the marked example passwords and S3 keys. Set `ALLOWED_HOSTS` and, when publishing, `PUBLIC_URL`. Keep `.env` private; it is not committed.
+1. Copy [example.env](example.env) to `.env`, then replace the marked example passwords and S3 keys. Set `ALLOWED_HOSTS` and, when publishing, `PUBLIC_URL`. Keep `.env` private; it is not committed.
 2. Run the commands below.
 3. Open `http://localhost:8080` for the local example. Sign in with the configured administrator account to create or approve the first user.
 4. Sign in as a user and import [data/examples/complex-v8/tasks.yaml](data/examples/complex-v8/tasks.yaml) from Options to try the example.
 
 ```sh
-cp template.env .env
+cp example.env .env
 chmod 600 .env
 docker compose config --quiet
 docker compose build
@@ -33,7 +33,7 @@ Use `docker compose down` to stop the stack. Preserve its volumes. Never run `do
 
 ### Optional PostgreSQL snapshot service
 
-Add `backup` to `COMPOSE_PROFILES` and set `BACKUP_DB_PASSWORD` and `BACKUP_CONFIRM_TARGET` as described in [template.env](template.env). The worker dumps a consistent source snapshot and applies it in one transaction to the dedicated second PostgreSQL cluster. It checks the cluster IDs before restoring. The interval defaults to 300 seconds. Inspect `docker compose logs backup` for the result of each snapshot.
+Add `backup` to `COMPOSE_PROFILES` and set `BACKUP_DB_PASSWORD` and `BACKUP_CONFIRM_TARGET` as described in [example.env](example.env). The worker dumps a consistent source snapshot and applies it in one transaction to the dedicated second PostgreSQL cluster. It checks the cluster IDs before restoring. The interval defaults to 300 seconds. Inspect `docker compose logs backup` for the result of each snapshot.
 
 This profile implements periodic database snapshots, **not** commit-by-commit replication or automatic restoration to the primary. Backup alerts and administrator controls are not supplied by this profile. Test restoring a backup before relying on it. S3 object bytes are managed separately from PostgreSQL and need their own backup.
 
@@ -49,11 +49,13 @@ curl -fsS -H "Authorization: Bearer ${PLAN_TOKEN}" https://plan.example.com/api/
 
 Send edits with the plan revision `rev` and progress with the node record's `version`. Use a unique `X-Op-Id` for a write and keep it when retrying the same request. The API checks the route and body under that identifier. A `202` means the receipt is still pending. A `409` requires resolving a conflict or retrieving the original receipt. User writes are serialized in PostgreSQL.
 
-[template.env](template.env) documents the example configuration values read by the v8 code and its deployment services. The default normal proxy idle timeout is 13 seconds. Minor and major acknowledgments are 2.6 and 39 seconds. The Word download has a 65-second generation deadline and a 98-second proxy idle allowance. Nginx permits 128 MiB in the request body with 768 connections per worker. Adjust both proxies if changing deployment limits.
+[example.env](example.env) documents the example configuration values read by the v8 code and its deployment services. The default normal proxy idle timeout is 13 seconds. Minor and major acknowledgments are 2.6 and 39 seconds. The Word download has a 65-second generation deadline and a 98-second proxy idle allowance. Nginx permits 128 MiB in the request body with 768 connections per worker. Adjust both proxies if changing deployment limits.
 
 Password reset is visible when explicitly enabled and an HTTPS `PUBLIC_URL` and mail transport are configured. Configure a verified sender, then use `docker compose exec api node server.mjs mail:check recipient@example.com` to verify delivery in your deployment.
 
 ## YAML and Word
+
+Independent HTTP clients can use the [v8 API client guide](docs/API_CLIENT_GUIDE.md).
 
 The schema is [data/schema/tasks.schema.json](data/schema/tasks.schema.json). New plans use `format: 8`. The plan UID and the UIDs of tabs, lines and steps identify those elements. Keep them when renaming or moving items. Keys and fixed values use English. Plan text can use any supported language.
 
@@ -82,7 +84,7 @@ npm audit
 npm run schema
 ```
 
-The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) have independent test and build stages; their builds require the test-stage marker. The root `npm test` also runs the local documentation-link check. **This checkout does not ship a CI workflow that starts a disposable Compose stack**, and a successful image build does not demonstrate that the deployed stack is healthy. No separate verification report is included.
+The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) have independent typecheck, test and build steps; their builds require the test-stage marker. The root `npm test` also runs the local documentation-link check. **This checkout does not ship a CI workflow that starts a disposable Compose stack**, and a successful image build does not demonstrate that the deployed stack is healthy. No separate verification report is included.
 
 For a **manual** deployment smoke test, use the configuration in `.env`, then run:
 
@@ -96,3 +98,10 @@ curl -fsS http://localhost:8080/api/health
 ```
 
 Check service health and logs before accepting the deployment. Manual acceptance work still includes browser-based offline/reconnection and session scenarios, database migrations with existing data, backup restoration, S3 persistence, HTTPS/reverse-proxy behavior, and SMTP delivery where configured. These are **not** proven by the unit tests or image builds.
+
+## v8 contract status
+
+**Do not treat successful Vitest suites as acceptance of the complete v8 implementation.**
+The current backup profile is periodic snapshots (not commit-ordered replication with five-second debounce), the provided Compose stack is single-host rather than a validated multi-host orchestrator with redundant ingress, and device-specific PWA behavior has not been proven on physical devices. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
+
+The Dockerfile stages run TypeScript checking and unit/integration tests available in the workspaces before building the corresponding artifact. The build **does not** currently run full Playwright E2E, multi-host failover, performance, backup-recovery or physical-device suites.

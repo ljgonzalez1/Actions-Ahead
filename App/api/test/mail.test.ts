@@ -165,11 +165,11 @@ describe('account e-mails', () => {
   it('tell someone the administrator made an account for, in the administrator’s language, without the password', async () => {
     const admin = await t.login(ADMIN);
     const before = sink.inbox.length;
-    await admin.ok(admin.post('/api/admin/users', { username: 'dario', password: 'Dario-p4ss-w0rd', ...profile(22), mailLocale: 'pt_PT' }));
+    await admin.ok(admin.post('/api/admin/users', { username: 'dario', password: 'Dario-p4ss-w0rd', ...profile(22), mailLocale: 'pt_BR' }));
     await mailer.settle();
     const m = sink.inbox.slice(before).find((x) => x.to.some((y) => y.includes('persona22@example.com')));
     const text = m ? decoded(m) : '';
-    expect(text).toContain('criou para si a conta');
+    expect(text).toContain('criou para você a conta');
     expect(text).not.toContain('Dario-p4ss-w0rd');
     // Without an e-mail address nothing is sent
     const n = sink.inbox.length;

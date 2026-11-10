@@ -18,7 +18,7 @@ describe('v8 localized recovery and status text', () => {
   });
 
   it('does not fall back to English for any supported non-English locale', () => {
-    const english = localeSync('en_CA').m;
+    const english = localeSync('en_GB').m;
     for (const { code } of LOCALES) {
       if (code.startsWith('en_')) continue;
       const { m } = localeSync(code);
@@ -30,20 +30,20 @@ describe('v8 localized recovery and status text', () => {
         expect(eventLabels(m)[status]).not.toBe(eventLabels(english)[status]);
       }
       for (const choice of ['very_high', 'low', ''] as const) {
-        expect(priorityLabel(m, code, choice)).not.toBe(priorityLabel(english, 'en_CA', choice));
+        expect(priorityLabel(m, code, choice)).not.toBe(priorityLabel(english, 'en_GB', choice));
       }
     }
   });
 
-  it('uses Italian and Hindi for event statuses and priority choices', () => {
-    for (const code of ['it_IT', 'hi_IN'] as const) {
+  it('uses Spanish and Portuguese for event statuses and priority choices', () => {
+    for (const code of ['es_CL', 'pt_BR'] as const) {
       const { m } = localeSync(code);
-      const english = localeSync('en_CA').m;
+      const english = localeSync('en_GB').m;
       for (const status of Object.keys(eventLabels(m)) as (keyof typeof m.status.events)[]) {
         expect(eventLabels(m)[status]).not.toBe(eventLabels(english)[status]);
       }
       for (const choice of ['very_high', 'low', ''] as const) {
-        expect(priorityLabel(m, code, choice)).not.toBe(priorityLabel(english, 'en_CA', choice));
+        expect(priorityLabel(m, code, choice)).not.toBe(priorityLabel(english, 'en_GB', choice));
       }
     }
   });

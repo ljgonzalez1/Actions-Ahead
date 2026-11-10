@@ -293,8 +293,8 @@ describe('the account itself', () => {
     expect(codeOf(await juan.post('/api/me/password', { current: 'wrong', next: 'Juan-n3w-p4ss' }))).toBe('password-wrong');
     await juan.ok(juan.post('/api/me/password', { current: 'juan-pass', next: 'Juan-n3w-p4ss' }));
     expect((await juan.ok<SessionResponse>(juan.get('/api/auth/me'))).user.locale).toBeNull();
-    const me = await juan.ok<SessionResponse>(juan.put('/api/me/locale', { locale: 'pt_PT' }));
-    expect(me.user.locale).toBe('pt_PT');
+    const me = await juan.ok<SessionResponse>(juan.put('/api/me/locale', { locale: 'pt_BR' }));
+    expect(me.user.locale).toBe('pt_BR');
     // The first language of a new account starts its first steps (sizes, then the tutorial); later changes do not
     expect(me.user.prefs.setup).toBe('sizes');
     await juan.ok(juan.put('/api/me/prefs', { setup: 'done' }));

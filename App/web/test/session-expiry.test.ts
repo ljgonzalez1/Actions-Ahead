@@ -15,7 +15,7 @@ const fake = vi.hoisted(() => ({
   releaseLogout: null as (() => void) | null,
 }));
 
-const account = (uid: string) => ({ uid, username: uid, role: 'user' as const, locale: 'en_IN' as const });
+const account = (uid: string) => ({ uid, username: uid, role: 'user' as const, locale: 'en_GB' as const });
 
 vi.mock('../src/app/api.ts', () => {
   class ApiError extends Error {
