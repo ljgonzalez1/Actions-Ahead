@@ -83,6 +83,10 @@ function nudgeProfile(uid: string): void {
 // login writes a fresh snapshot, so an old cleanup cannot erase the new account's cache.
 let expiredCacheCleanup: Promise<void> = Promise.resolve();
 
+// A late logout response clears the session cookie. Never begin another login before
+// that response (and account-local cleanup) has settled.
+let logoutInFlight: Promise<void> | null = null;
+
 function clearExpiredCache(): void {
   expiredCacheCleanup = expiredCacheCleanup.then(clearExpiredOfflineSnapshots);
 }
@@ -218,6 +222,7 @@ function openFromUrl(): void {
 }
 
 export async function login(username: string, password: string): Promise<void> {
+  if (logoutInFlight) await logoutInFlight;
   const r = await api.login(username, password);
   update({ snack: null });
   await startSession(r.user);
@@ -229,13 +234,18 @@ export async function register(fields: Record<string, string>): Promise<void> {
   await api.register(fields);
 }
 
-export async function logout(): Promise<void> {
+export function logout(): Promise<void> {
+  if (logoutInFlight) return logoutInFlight;
   const uid = getState().session?.uid;
   stopSync();
   authorizeOfflineAccount(null);
   update({ ...initialState(), boot: 'ready', session: null, config: getState().config, conn: 'live' });
-  await Promise.allSettled([api.logout(), purgeUserCaches(), clearOfflineSnapshots(uid)]);
-  showSnack(t().session.loggedOut);
+  const finish = async (): Promise<void> => {
+    await Promise.allSettled([api.logout(), purgeUserCaches(), clearOfflineSnapshots(uid)]);
+    showSnack(t().session.loggedOut);
+  };
+  logoutInFlight = finish().finally(() => { logoutInFlight = null; });
+  return logoutInFlight;
 }
 
 /** Without connection at start: try again */

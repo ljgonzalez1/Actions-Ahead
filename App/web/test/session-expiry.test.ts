@@ -8,6 +8,11 @@ const fake = vi.hoisted(() => ({
   meFails: false,
   offered: [] as string[],
   stopped: 0,
+  cookie: null as string | null,
+  loginCalls: [] as string[],
+  logoutCalls: 0,
+  deferLogout: false,
+  releaseLogout: null as (() => void) | null,
 }));
 
 const account = (uid: string) => ({ uid, username: uid, role: 'user' as const, locale: 'en_IN' as const });
@@ -24,8 +29,16 @@ vi.mock('../src/app/api.ts', () => {
       config: async () => ({}),
       me: async () => { if (fake.meFails) throw new ApiError(401); return { user: account('alice') }; },
       plan: async () => ({ seq: 2, seqHash: 'current', document: { plan: { uid: 'plan-1' } } }),
-      login: async (username: string) => ({ user: account(username) }),
-      logout: async () => undefined,
+      login: async (username: string) => {
+        fake.loginCalls.push(username);
+        fake.cookie = username; // Simulate the Set-Cookie response.
+        return { user: account(username) };
+      },
+      logout: async () => {
+        fake.logoutCalls++;
+        if (fake.deferLogout) await new Promise<void>((resolve) => { fake.releaseLogout = resolve; });
+        fake.cookie = null; // Simulate the late Clear-Cookie response.
+      },
     },
   };
 });
@@ -145,6 +158,11 @@ beforeEach(() => {
   fake.meFails = false;
   fake.offered = [];
   fake.stopped = 0;
+  fake.cookie = null;
+  fake.loginCalls = [];
+  fake.logoutCalls = 0;
+  fake.deferLogout = false;
+  fake.releaseLogout = null;
   memory = database();
   local = new Map();
   vi.stubGlobal('indexedDB', memory.indexedDB);
@@ -169,6 +187,45 @@ async function prepareQueue() {
   });
   return offline;
 }
+
+describe('logout and login response ordering', () => {
+  it('does not send a new login until a delayed logout response has cleared the old cookie', async () => {
+    const session = await import('../src/app/session.ts');
+    await session.login('alice', 'password');
+    expect(fake.cookie).toBe('alice');
+    fake.deferLogout = true;
+
+    const signingOut = session.logout();
+    expect(fake.state.session).toBeNull(); // The sign-in screen may already be visible.
+    expect(fake.logoutCalls).toBe(1);
+    expect(fake.releaseLogout).toBeTypeOf('function');
+
+    const signingIn = session.login('bob', 'password');
+    await Promise.resolve();
+    expect(fake.loginCalls).toEqual(['alice']); // Never send Set-Cookie before Clear-Cookie.
+    expect(fake.cookie).toBe('alice');
+
+    fake.releaseLogout?.();
+    await Promise.all([signingOut, signingIn]);
+    expect(fake.loginCalls).toEqual(['alice', 'bob']);
+    expect(fake.cookie).toBe('bob');
+    expect(fake.state.session?.uid).toBe('bob');
+  });
+
+  it('coalesces concurrent logout calls and permits subsequent login', async () => {
+    const session = await import('../src/app/session.ts');
+    await session.login('alice', 'password');
+    fake.deferLogout = true;
+    const first = session.logout();
+    const second = session.logout();
+    expect(first).toBe(second);
+    expect(fake.logoutCalls).toBe(1);
+    fake.releaseLogout?.();
+    await Promise.all([first, second]);
+    await session.login('bob', 'password');
+    expect(fake.cookie).toBe('bob');
+  });
+});
 
 describe('session expiry and offline work', () => {
   it('keeps queued progress after a 401, then makes it available only to the same account', async () => {
