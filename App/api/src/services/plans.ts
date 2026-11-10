@@ -360,16 +360,18 @@ export class Plans implements OwnerLookup {
       const now = new Date();
       const iso = now.toISOString();
       const records: Record<string, Record2> = {};
-      const evaluation = evaluatePlan(plan, byKey, now);
       for (const key of plan.topo) {
         const req = wanted.get(key);
         if (!req) continue;
+        // Each action must see the progress of the preceding actions in this transaction.
+        const evaluation = evaluatePlan(plan, byKey, now);
         const uid = req.intent.nodeId;
         if ((states[uid]?.version ?? 0) !== req.version || evaluation.nodes[key]?.status !== 'available') throw conflict('state-conflict', 'The selection changed or is no longer available');
         const action = planIntent(plan, evaluation, { type: 'check', nodeId: key });
         if (action.rejected || action.needsInput || action.loopRestarted || action.ops.length !== 1) throw badRequest('invalid-body', 'A selected step must be completed individually');
         const next = applyOps({ [key]: byKey[key] }, action.ops, iso)[key];
         if (!next) throw badRequest('invalid-body', 'Invalid selection');
+        byKey[key] = next;
         const version = req.version + 1;
         records[uid] = { ...next, version };
         await this.upsertState(trx, userId, uid, next, version, false);
