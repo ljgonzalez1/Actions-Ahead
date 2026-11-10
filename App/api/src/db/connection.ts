@@ -52,14 +52,16 @@ export function describeDb(cfg: DbConfig): string {
   return `${cfg.client}://${cfg.user}:***@${cfg.host}:${cfg.port}/${cfg.database}${cfg.ssl === 'off' ? '' : ` (ssl: ${cfg.ssl})`}`;
 }
 
-export function connect(cfg: DbConfig): Db {
-  const ssl = sslOptions(cfg);
+export function pgClientOptions(cfg: DbConfig): pg.ClientConfig {
+  const ssl = sslOptions(cfg) || undefined;
+  return cfg.url
+    ? { connectionString: cfg.url, ssl }
+    : { host: cfg.host, port: cfg.port, database: cfg.database, user: cfg.user, password: cfg.password, ssl };
+}
+
+export function connect(cfg: DbConfig, applicationName = 'action-plan-api'): Db {
   pg.types.setTypeParser(PG_INT8, (v) => Number(v));
-  const pool = new pg.Pool(
-    cfg.url
-      ? { connectionString: cfg.url, max: cfg.poolMax, ssl: ssl || undefined }
-      : { host: cfg.host, port: cfg.port, database: cfg.database, user: cfg.user, password: cfg.password, max: cfg.poolMax, ssl: ssl || undefined },
-  );
+  const pool = new pg.Pool({ ...pgClientOptions(cfg), max: cfg.poolMax, application_name: applicationName });
   pool.on('error', () => {
     /* Dropped pool connections are replaced by the pool */
   });

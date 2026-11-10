@@ -3,6 +3,7 @@ export { loadPlanText, loadPlanDocument, loadPlanUpload, loadPlanParts, readPlan
 export { orderParts, partNumber, isYamlName, normalizeYamlName, combineParts, type PartFile, type PartNameProblem } from './parts.ts';
 export { mergeLines, type MergeResult } from './merge.ts';
 export { renderYaml, type RenderOptions } from './render.ts';
+export { compareUpload } from './uploadDiff.ts';
 export { minimalDocument, isoDay } from './minimal.ts';
 export { buildJsonSchema } from './jsonSchema.ts';
 export { sanitizeId, slugWords, naturalCompare, type DocFix, type UidOwner } from './build.ts';

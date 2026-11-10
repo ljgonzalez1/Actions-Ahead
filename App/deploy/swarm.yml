@@ -1,0 +1,118 @@
+version: '3.9'
+
+# The stack runs against the same external PostgreSQL and S3 from every host.
+# Build, publish and migrate once using the procedure in deploy/README.md.
+services:
+  api:
+    image: ${SWARM_API_IMAGE:?Set SWARM_API_IMAGE}
+    env_file: [../.env]
+    environment:
+      GATEWAY_REQUIRED: "true"
+      GATEWAY_SECRET: ""
+      GATEWAY_KEY_FILE: /run/secrets/plan_gateway_key
+      DATA_DIR: /app/data
+    secrets:
+      - source: plan_gateway_key
+        uid: '1000'
+        gid: '1000'
+        mode: 0400
+    tmpfs: [/app/data, /tmp]
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:3001/api/livez']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    stop_grace_period: 80s
+    networks: [app, egress]
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+      endpoint_mode: dnsrr
+      placement:
+        max_replicas_per_node: 1
+      restart_policy:
+        condition: any
+      update_config:
+        order: stop-first
+        parallelism: 1
+        failure_action: rollback
+        monitor: 90s
+      rollback_config:
+        parallelism: 1
+
+  web:
+    image: ${SWARM_WEB_IMAGE:?Set SWARM_WEB_IMAGE}
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
+    stop_grace_period: 80s
+    networks: [app]
+    deploy:
+      replicas: ${WEB_REPLICAS:-2}
+      endpoint_mode: dnsrr
+      placement:
+        max_replicas_per_node: 1
+      restart_policy:
+        condition: any
+      update_config:
+        order: stop-first
+        parallelism: 1
+        failure_action: rollback
+        monitor: 90s
+
+  gateway:
+    image: ${SWARM_GATEWAY_IMAGE:?Set SWARM_GATEWAY_IMAGE}
+    environment:
+      GATEWAY_KEY_FILE: /run/secrets/plan_gateway_key
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-98s}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
+    secrets:
+      - source: plan_gateway_key
+        mode: 0400
+    ports:
+      - target: 8080
+        published: ${HOST_PORT:-8080}
+        protocol: tcp
+        mode: host
+    stop_grace_period: 100s
+    networks: [app, edge]
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.labels.plan_edge == true]
+      restart_policy:
+        condition: any
+      update_config:
+        order: stop-first
+        parallelism: 1
+        failure_action: rollback
+        monitor: 50s
+
+networks:
+  app:
+    driver: overlay
+    internal: true
+    driver_opts:
+      encrypted: 'true'
+  egress:
+    driver: overlay
+  edge:
+    driver: overlay
+
+secrets:
+  plan_gateway_key:
+    external: true

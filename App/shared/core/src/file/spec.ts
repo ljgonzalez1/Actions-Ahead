@@ -1,4 +1,5 @@
-import { COLOR_ALIASES, FORMAT_VERSION, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, TAB_ICONS } from '@plan/config';
+import { COLOR_ALIASES, FORMAT_VERSION, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, TAB_ICONS, YAML_PARTS } from '@plan/config';
+import { STATE_EXCEPTION_RULES } from '../model.ts';
 
 /**
  * Specification of tasks.yaml (format 8). One source for the reader and the JSON Schema.
@@ -14,7 +15,7 @@ import { COLOR_ALIASES, FORMAT_VERSION, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMI
  */
 
 export type Spec =
-  | { kind: 'string'; desc: string; enum?: readonly string[]; enumAliases?: Readonly<Record<string, string>>; examples?: readonly string[] }
+  | { kind: 'string'; desc: string; enum?: readonly string[]; enumAliases?: Readonly<Record<string, string>>; examples?: readonly string[]; pattern?: string }
   | { kind: 'number'; desc: string; min?: number; max?: number; integer?: boolean }
   | { kind: 'boolean'; desc: string }
   | { kind: 'date'; desc: string; examples?: readonly string[] }
@@ -125,12 +126,85 @@ function checklistItem(levels: number): Spec {
   };
 }
 
+const STATE_SPEC: Spec = {
+      kind: 'union',
+      desc: 'Declared state: applied to the database whenever this declaration changes',
+      of: [
+        str('done or pending (also true/false; for decisions: the chosen option)', { examples: ['done', 'pending'] }),
+        {
+          kind: 'object',
+          desc: 'Detailed state',
+          fields: {
+            started_at: date('Instant when the step started'),
+            phase: str('Explicit progress phase of an unfinished step', { enum: ['doing', 'cancelled', 'failed'] }),
+            exceptions: { kind: 'object', desc: 'Exact rule scopes preserved by an exported correction', fields: Object.fromEntries(STATE_EXCEPTION_RULES.map((rule) => [rule, str('Previously approved scope')])) },
+            timer_paused: bool('An expired timer was reopened manually and is awaiting resumption'),
+            done: bool('Checked'),
+            at: date('When it was done (for dates depending on «STEP.done»)', ['2026-11-03', '2026-11-03 10:00']),
+            choice: { kind: 'union', desc: 'Chosen option (decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
+            decision: {
+              kind: 'object', desc: 'Explicit decision state. Each label appears only once across both lists. An empty confirmed list leaves the decision open.',
+              required: ['confirmed', 'discarded'],
+              fields: {
+                confirmed: { kind: 'list', desc: 'Confirmed labels (at most one with decision_mode: one)', of: str('Option label') },
+                discarded: { kind: 'list', desc: 'Explicitly discarded labels', of: str('Option label') },
+              },
+            },
+            value: { kind: 'union', desc: 'Entered value (input); null to clear', of: [str('Value'), { kind: 'any', desc: 'null' }] },
+          },
+          aliases: {
+            completed: 'done', checked: 'done', hecho: 'done', completado: 'done',
+            when: 'at', date: 'at', done_at: 'at', fecha: 'at', cuando: 'at',
+            option: 'choice', chosen: 'choice', eleccion: 'choice', opcion: 'choice',
+            entered: 'value', valor: 'value', dato: 'value',
+          },
+        },
+      ],
+    };
+
 export const STEP_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Step',
   desc: 'A step of a line',
   required: ['id', 'title'],
   fields: {
+    quantity: {
+      kind: 'object', desc: 'Progress measured in exact nonnegative decimal quantities.',
+      required: ['unit', 'target', 'collected'],
+      fields: { unit: str('Unit of measure'), target: str('Positive decimal string'), collected: str('Quantity already collected as a decimal string') },
+    },
+    funds: {
+      kind: 'object', desc: 'A funding source, with mutually exclusive free, reserved and paid amounts.',
+      required: ['currency', 'total'],
+      fields: { currency: str('Three-letter currency code'), total: str('Total funding in a decimal string'),
+        reserved: str('Reserved amount in the same currency'), paid: str('Confirmed payments in the same currency') },
+    },
+    amounts: {
+      kind: 'object', desc: 'Quantitative conditions in addition to the regular requirements.',
+      required: ['mode', 'items'],
+      fields: {
+        mode: str('All conditions or any condition', { enum: ['all', 'any'] }),
+        items: { kind: 'list', desc: 'Quantitative conditions', of: {
+          kind: 'object', desc: 'One threshold', required: ['source', 'metric', 'unit', 'minimum'],
+          fields: {
+            source: { kind: 'uid', desc: 'Stable UID of the step that provides the amount' },
+            metric: str('Amount to compare', { enum: ['collected', 'free', 'reserved', 'paid'] }),
+            unit: str('Matching unit or currency code'),
+            minimum: str('Positive minimum as a decimal string'),
+          },
+        } },
+      },
+    },
+    gate: {
+      kind: 'object', desc: 'Directed event blocker or mutual-exclusion group. Scheduled windows are [from, to).',
+      required: ['mode'],
+      fields: {
+        mode: str('Activation by progress (doing) or a confirmed schedule (scheduled)', { enum: ['doing', 'scheduled'] }),
+        targets: { kind: 'list', desc: 'Stable UIDs of affected nodes or lines', of: { kind: 'uid', desc: 'Target UID' } },
+        exclusive: str('Stable resource key shared by mutually exclusive events'),
+        reason: str('Why the event blocks these actions'),
+      },
+    },
     priority: str('Priority of the step; inherits the line when absent', { enum: LINE_PRIORITIES }),
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short unique key (UPPERCASE letters, digits and _) used to refer to the step from other steps' },
@@ -146,6 +220,15 @@ export const STEP_SPEC: ObjectSpec = {
     },
     suggested: { kind: 'idList', desc: 'Recommended order (dotted edge): does not block' },
     shared_with: { kind: 'idList', desc: 'Other lines this step belongs to (it counts in them and shows their colors)' },
+    group: {
+      kind: 'object', desc: 'Containment independent of requires. A container is an automatic milestone that completes after its active members.',
+      fields: {
+        container: bool('Makes this milestone a group container'),
+        parent: { kind: 'uid', desc: 'UID of the parent group in the same line' },
+        order: { kind: 'number', integer: true, min: 0, max: PLAN_LIMITS.steps, desc: 'Sibling position. Unspecified positions follow the ordered entries.' },
+      },
+    },
+    decision_mode: str('Decisions only: confirm one or several options. Defaults to one.', { enum: ['one', 'many'] }),
     options: {
       kind: 'union',
       desc: 'Decisions only: options (list, or map name → details)',
@@ -159,7 +242,7 @@ export const STEP_SPEC: ObjectSpec = {
     not_before: date('Cannot be done before this date', DATE_EX),
     due: date('Soft deadline: when it passes the step is «late», but it is not blocked', DATE_EX),
     deadline: date('Hard deadline: when it passes without completion, the step fails and so does everything depending on it', DATE_EX),
-    auto_complete: date('Waits only: completes by itself on this date', DATE_EX),
+    auto_complete: date('A checkable step completes automatically at this time once its requirements hold', DATE_EX),
     expected: {
       kind: 'union',
       desc: 'Waits only: window in which the answer may arrive {from, to}. The app flags the risk when a late answer would break something',
@@ -205,6 +288,16 @@ export const STEP_SPEC: ObjectSpec = {
           required: ['times'],
           fields: {
             times: { kind: 'number', desc: 'Number of instances', integer: true, min: 1, max: PLAN_LIMITS.repeatTimes },
+            successes: { kind: 'number', desc: 'Required successes among these opportunities; defaults to all', integer: true },
+            closes: date('Optional close of the opportunity period', DATE_EX),
+            occurrences: { kind: 'list', desc: 'Overrides keyed by the original ordinal. Moving a date retains the occurrence UID.', of: {
+              kind: 'object', desc: 'An individual occurrence', required: ['n'], fields: {
+                n: { kind: 'number', desc: 'Original ordinal', integer: true },
+                date: { kind: 'union', desc: 'New date or range', of: [date('Scheduled date', DATE_EX), RANGE] },
+                state: STATE_SPEC,
+              },
+            } },
+            timezone: str('IANA time zone of this series, e.g. America/Santiago', { examples: ['America/Santiago'] }),
             every: { kind: 'duration', desc: 'Spacing between instances (shifts all their dates)', examples: ['1 w', '2 bd'] },
             chained: bool('Each instance requires the previous one (default: true)'),
             title: str('Title of each instance; {n} = number, {total} = count', { examples: ['Session {n} of {total}'] }),
@@ -219,7 +312,7 @@ export const STEP_SPEC: ObjectSpec = {
         { kind: 'number', desc: 'Number of instances', integer: true, min: 1, max: PLAN_LIMITS.repeatTimes },
       ],
     },
-    restarts: { kind: 'id', desc: 'Loop: when this step is completed, the plan goes back to the given step and restarts everything in between' },
+    restarts: { kind: 'id', desc: 'Loop: completing this step restarts the given earlier step and the path between them. Use the current step key for explicit retries with normal completion as the exit.' },
     annotates: { kind: 'id', desc: 'Notes only: the step this note accompanies' },
     blocked: { kind: 'union', desc: 'Manual block: true or the reason', of: [bool('Blocked'), str('Reason of the block')] },
     blocked_if: { kind: 'req', desc: 'Conditional block: blocked while the expression holds. Accepts «not»: "A and not B" blocks from when A is done until B is' },
@@ -227,30 +320,7 @@ export const STEP_SPEC: ObjectSpec = {
     links: { kind: 'list', desc: 'Links of the step', of: LINK },
     contacts: { kind: 'list', desc: 'E-mails, phones or other contacts', of: str('Contact') },
     checklist: { kind: 'list', desc: `Optional checklist (APP_CHECKLIST): items to tick before the step can be completed, with sub-items up to ${PLAN_LIMITS.checklistDepth} levels`, of: checklistItem(PLAN_LIMITS.checklistDepth) },
-    state: {
-      kind: 'union',
-      desc: 'Declared state: applied to the database whenever this declaration changes',
-      of: [
-        str('done or pending (also true/false; for decisions: the chosen option)', { examples: ['done', 'pending'] }),
-        {
-          kind: 'object',
-          desc: 'Detailed state',
-          fields: {
-            phase: str('Explicit progress phase of an unfinished step', { enum: ['doing', 'cancelled'] }),
-            done: bool('Checked'),
-            at: date('When it was done (for dates depending on «STEP.done»)', ['2026-11-03', '2026-11-03 10:00']),
-            choice: { kind: 'union', desc: 'Chosen option (decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
-            value: { kind: 'union', desc: 'Entered value (input); null to clear', of: [str('Value'), { kind: 'any', desc: 'null' }] },
-          },
-          aliases: {
-            completed: 'done', checked: 'done', hecho: 'done', completado: 'done',
-            when: 'at', date: 'at', done_at: 'at', fecha: 'at', cuando: 'at',
-            option: 'choice', chosen: 'choice', eleccion: 'choice', opcion: 'choice',
-            entered: 'value', valor: 'value', dato: 'value',
-          },
-        },
-      ],
-    },
+    state: STATE_SPEC,
   },
   aliases: {
     uuid: 'uid', guid: 'uid', key: 'id', code: 'id', clave: 'id', identificador: 'id',
@@ -383,6 +453,7 @@ export const PLAN_SPEC: ObjectSpec = {
     subtitle: str('Subtitle'),
     start: date('Base date of relative dates («start + 2 w»). Default: the creation date', ['2026-11-04']),
     goal: { kind: 'id', desc: 'Step meaning «plan accomplished» (optional)' },
+    timezone: str('IANA time zone for local times, business days and automatic completion', { examples: ['America/Santiago'] }),
     workdays: { kind: 'list', desc: 'Working days used to count «business days»', of: DAY },
     holidays: { kind: 'list', desc: 'Holidays (not counted as business days)', of: date('Holiday', ['2026-12-25']) },
   },
@@ -419,6 +490,23 @@ export const TIMELINE_SPEC: ObjectSpec = {
   },
 };
 
+export const PART_DELIVERY_PATTERN = '^[A-Za-z0-9_-]{16,64}$';
+
+export const PART_SPEC: ObjectSpec = {
+  kind: 'object',
+  desc: 'Envelope of a numbered YAML part. The part header and end_part footer must be identical.',
+  required: ['format', 'plan_uid', 'delivery', 'base', 'index', 'total', 'declarations'],
+  fields: {
+    format: { kind: 'number', desc: 'Version of the part', integer: true, min: FORMAT_VERSION, max: FORMAT_VERSION },
+    plan_uid: { kind: 'uid', desc: 'UID of the plan in this delivery' },
+    delivery: { kind: 'string', desc: 'Opaque delivery identifier, shared only by parts of this delivery', pattern: PART_DELIVERY_PATTERN },
+    base: str('File name without the .partN.yaml or .partN.yml suffix'),
+    index: { kind: 'number', desc: 'One-based part index', integer: true, min: 1, max: YAML_PARTS.max },
+    total: { kind: 'number', desc: 'Number of parts in this delivery', integer: true, min: 1, max: YAML_PARTS.max },
+    declarations: { kind: 'number', desc: 'Number of entries under lines[].steps in this part, before expansion', integer: true, min: 0, max: YAML_PARTS.declarationsPerFile },
+  },
+};
+
 export const ROOT_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Plan file',
@@ -427,12 +515,14 @@ export const ROOT_SPEC: ObjectSpec = {
   fields: {
     private_backup: { kind: 'any', desc: 'Signed private export metadata. Only the originating account can restore it.' },
     format: { kind: 'number', desc: `Version of the file format (${FORMAT_VERSION})`, integer: true, min: FORMAT_VERSION, max: FORMAT_VERSION },
-    mode: str('Upload mode: full (default: the file replaces the whole plan) or lines (only the lines in the file are replaced or added)', { enum: UPLOAD_MODES, enumAliases: { complete: 'full', whole: 'full', partial: 'lines', merge: 'lines', parcial: 'lines', lineas: 'lines' } }),
-    remove_lines: { kind: 'idList', desc: 'Only with «mode: lines»: keys of the lines to delete' },
+    part: PART_SPEC,
+    mode: str('Upload mode: full (the file describes the whole plan) or lines (updates supplied lines and steps and retains omitted elements)', { enum: UPLOAD_MODES, enumAliases: { complete: 'full', whole: 'full', partial: 'lines', merge: 'lines', parcial: 'lines', lineas: 'lines' } }),
+    remove_lines: { kind: 'idList', desc: 'Only with «mode: lines»: keys or UIDs of the whole lines to delete after confirmation' },
     plan: PLAN_SPEC,
     tabs: { kind: 'list', desc: 'Tabs that group lines by topic (optional)', of: TAB_SPEC },
     timeline: { kind: 'list', desc: 'Context dates that are not steps (holidays, other people’s trips, closings…)', of: TIMELINE_SPEC },
     lines: { kind: 'list', desc: 'Lines of steps (order does not matter)', of: LINE_SPEC },
+    end_part: PART_SPEC,
   },
   aliases: {
     version: 'format', formato: 'format',

@@ -194,6 +194,17 @@ export class S3Store implements ObjectStore {
     await res.arrayBuffer().catch(() => undefined);
   }
 
+  async create(key: string, data: Buffer, contentType: string): Promise<boolean> {
+    const res = await this.send('PUT', key, { body: data, headers: { 'content-type': contentType, 'if-none-match': '*' }, retry: false });
+    if (res.status === 412 || res.status === 409) {
+      await res.arrayBuffer().catch(() => undefined);
+      return false;
+    }
+    if (!res.ok) await this.fail(res, 'The file could not be created');
+    await res.arrayBuffer().catch(() => undefined);
+    return true;
+  }
+
   async get(key: string): Promise<Buffer | null> {
     const res = await this.send('GET', key);
     if (res.status === 404) {

@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_HOTKEYS, hotkeyOf, readHotkeys, saveHotkeys, type Hotkey, type Hotkeys as Bindings } from '../../app/hotkeys.ts';
+import { activateSaveShortcut, DEFAULT_HOTKEYS, hotkeyAction, readHotkeys, saveHotkeys, type Hotkey, type Hotkeys as Bindings } from '../../app/hotkeys.ts';
 import { getState, store, update, useStore } from '../../app/store.ts';
 import { clearSelection, closeSection, openDialog, setKanban, setView } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 
 function labels(m: ReturnType<typeof useI18n>['m']): Record<Hotkey, string> {
-  return { importYaml: m.settings.uploadYaml, diagram: m.nav.diagram, board: m.nav.board, calendar: m.nav.calendar, kanban: 'Kanban', settings: m.nav.settings, save: m.notes.save, contextMenu: m.nav.menu };
+  return { importYaml: m.settings.uploadYaml, diagram: m.nav.diagram, board: m.nav.board, calendar: m.nav.calendar, kanban: 'Kanban', settings: m.nav.settings, save: m.common.save, contextMenu: m.nav.menu };
 }
 
 function focusedSave(target: Element | null): HTMLButtonElement | null {
-  const editor = target?.closest('[data-hotkey-editor]') ?? document.querySelector('[role="dialog"] [data-hotkey-save]')?.parentElement;
-  return editor?.querySelector<HTMLButtonElement>('[data-hotkey-save]:not(:disabled)') ?? null;
+  const modal = Array.from(document.querySelectorAll('[role="dialog"]')).findLast((dialog) => !dialog.closest('[inert]'));
+  const scope = modal ?? target?.closest('[data-hotkey-editor]');
+  return scope?.querySelector<HTMLButtonElement>('[data-hotkey-save]:not(:disabled)') ?? null;
+}
+
+const CONTEXT_TARGET = '[data-node],[data-lane-menu],[data-agenda-date]';
+const TEXT_FIELD = 'input,textarea,select,[contenteditable="true"]';
+
+function availableInFocus(command: Hotkey, target: Element | null): boolean {
+  const state = getState();
+  if (command === 'save') return !!focusedSave(target);
+  if (state.dialog || state.editor) return false;
+  if (command === 'contextMenu') return !!target?.closest(CONTEXT_TARGET);
+  return !target?.closest(TEXT_FIELD);
 }
 
 export function Hotkeys({ compact }: { compact: boolean }) {
@@ -31,6 +43,7 @@ export function Hotkeys({ compact }: { compact: boolean }) {
 
   useEffect(() => {
     let timer: number | undefined;
+    const held = new Set<string>();
     const hide = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -38,34 +51,31 @@ export function Hotkeys({ compact }: { compact: boolean }) {
     };
     const keydown = (event: KeyboardEvent) => {
       const s = getState();
-      if (event.key === 'Control' && !event.repeat) {
-        if (!compact && !s.selected && !s.multiSelection.length && !s.dialog && !event.altKey && !event.shiftKey && !event.metaKey) timer = window.setTimeout(() => setShow(true), 450);
+      if (!event.repeat) held.add(event.code || event.key);
+      if (event.key === 'Control') {
+        if (!compact && held.size === 1 && !event.repeat && !event.altKey && !event.shiftKey && !event.metaKey &&
+            !event.defaultPrevented && !event.isComposing) timer = window.setTimeout(() => setShow(true), 450);
         return;
       }
       hide();
-      // Command-S on macOS is the same save action as Ctrl-S, not a browser Save Page.
-      const commandSave = event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey &&
-        (event.code === 'KeyS' || event.key.toLowerCase() === 's');
-      if (event.defaultPrevented || event.isComposing || (event.repeat && !commandSave) || (event.metaKey && !commandSave)) return;
-      if (event.key === 'Escape' && !compact && !s.dialog && !s.editor && (s.multiSelection.length || s.selected || s.section)) {
+      if (event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (event.key === 'Escape' && !event.metaKey && !compact && !s.dialog && !s.editor && (s.multiSelection.length || s.selected || s.section)) {
         if (s.multiSelection.length || s.selected) clearSelection();
         else closeSection();
         if (event.cancelable) event.preventDefault();
         return;
       }
-      const command = commandSave ? 'save' : (Object.keys(keys) as Hotkey[]).find((key) => keys[key] === hotkeyOf(event));
-      if (!command || (s.dialog && command !== 'save')) return;
+      const command = hotkeyAction(event, keys);
       const target = event.target instanceof Element ? event.target : null;
+      if (!command || !availableInFocus(command, target)) return;
       if (command === 'save') {
-        const button = focusedSave(target);
-        if (!button) return;
-        if (!event.repeat) button.click();
+        activateSaveShortcut(event, focusedSave(target));
+        return;
       } else if (command === 'contextMenu') {
-        if (!target?.closest('[data-node],[data-lane-menu],[data-agenda-date]')) return;
+        if (!target) return;
         const box = target.getBoundingClientRect();
-        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }));
+        if (target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }))) return;
       } else {
-        if (s.editor || target?.closest('input,textarea,select,[contenteditable="true"]')) return;
         if (command === 'importYaml') openDialog({ kind: 'routes', via: 'yaml' });
         else if (command === 'settings') update({ section: 'settings', sheetOpen: false });
         else if (command === 'kanban') setKanban(true);
@@ -74,31 +84,39 @@ export function Hotkeys({ compact }: { compact: boolean }) {
       }
       if (event.cancelable) event.preventDefault();
     };
-    const keyup = (event: KeyboardEvent) => { if (event.key === 'Control') hide(); };
+    const keyup = (event: KeyboardEvent) => {
+      held.delete(event.code || event.key);
+      if (event.key === 'Control') hide();
+    };
+    const reset = () => { held.clear(); hide(); };
+    let before = getState();
     const unsubscribe = store.subscribe(() => {
-      const s = getState();
-      if (s.selected || s.multiSelection.length || s.dialog) hide();
+      const next = getState();
+      if (next.dialog !== before.dialog || next.editor !== before.editor || next.session?.uid !== before.session?.uid) hide();
+      before = next;
     });
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
-    window.addEventListener('blur', hide);
+    window.addEventListener('blur', reset);
     window.addEventListener('pointermove', hide, { passive: true });
-    document.addEventListener('visibilitychange', hide);
+    document.addEventListener('visibilitychange', reset);
     return () => {
       window.clearTimeout(timer);
       unsubscribe();
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
-      window.removeEventListener('blur', hide);
+      window.removeEventListener('blur', reset);
       window.removeEventListener('pointermove', hide);
-      document.removeEventListener('visibilitychange', hide);
+      document.removeEventListener('visibilitychange', reset);
     };
   }, [compact, keys]);
 
   if (compact || !show) return null;
   const names = labels(m);
+  const items = (Object.keys(keys) as Hotkey[]).filter((key) => availableInFocus(key, document.activeElement));
+  if (!items.length) return null;
   return <aside className="hotkey-map glass-strong" aria-label={m.panels.keysTitle}>
-    <dl>{(Object.keys(keys) as Hotkey[]).map((key) => <div key={key}><dt>{names[key]}</dt><dd><kbd>{keys[key]}</kbd></dd></div>)}</dl>
+    <dl>{items.map((key) => <div key={key}><dt>{names[key]}</dt><dd><kbd>{keys[key]}</kbd></dd></div>)}</dl>
   </aside>;
 }
 

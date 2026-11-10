@@ -56,6 +56,8 @@ export const ISSUE_CODES = [
   'expected-reversed', 'input-range-reversed',
   // other fields
   'line-remove-unknown', 'line-remove-kept', 'state-invalid', 'state-ignored', 'repeat-invalid', 'link-invalid', 'link-fixed', 'color-invalid', 'color-reserved', 'checklist-empty', 'checklist-ignored', 'title-missing', 'type-inferred', 'lines-empty', 'line-empty',
+  'decision-state-conflict',
+  'group-parent-invalid', 'group-cycle', 'group-dependency-cycle',
   // declared progress that contradicts the plan (warnings, each with its fix)
   'progress-early', 'progress-branch', 'progress-blocked', 'progress-order', 'progress-future', 'progress-at-pending',
   // plans in several files (the problem names both files)

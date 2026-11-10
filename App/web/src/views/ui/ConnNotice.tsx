@@ -1,4 +1,5 @@
-import { copyPendingProgress, discardPendingProgress } from '../../app/offlineProgress.ts';
+import { v8Messages } from '@plan/i18n';
+import { openDialog } from '../../app/ui.ts';
 import { useStore } from '../../app/store.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { Icon } from './Icon.tsx';
@@ -9,17 +10,17 @@ import { Icon } from './Icon.tsx';
  * when it comes back. It takes very little space and never covers anything that can be tapped.
  */
 export function ConnNotice() {
-  const { m, fmt } = useI18n();
+  const { m, fmt, locale } = useI18n();
   const notice = useStore((s) => s.connNotice);
   const saved = useStore((s) => s.conn === 'offline' ? s.offlineSavedAt : null);
   const count = useStore((s) => s.offlineCount);
   const review = useStore((s) => s.offlineReview);
+  const copy = v8Messages(locale).offline;
   return (
     <div className="conn-notice-slot" role="status" aria-live="polite">
       {count > 0 && <span className="conn-notice">
-        {review ? m.connection.reviewChanges : m.connection.pendingChanges} ({count})
-        {review && <><button type="button" onClick={() => void copyPendingProgress()}>{m.common.copy}</button>
-          <button type="button" onClick={() => { if (window.confirm(m.leave.unsaved)) void discardPendingProgress(); }}>{m.common.delete}</button></>}
+        {review ? copy.review : copy.pending} ({count})
+        {review && <button type="button" onClick={() => openDialog({ kind: 'offline-review' })}>{m.common.view}</button>}
       </span>}
       {notice && (
         <span className={`conn-notice conn-notice-${notice}`}>

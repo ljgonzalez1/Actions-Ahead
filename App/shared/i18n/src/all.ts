@@ -1,16 +1,38 @@
 import type { LocaleCode } from '@plan/config';
+import enCA from '../messages/en_CA.ts';
 import enGB from '../messages/en_GB.ts';
+import enUS from '../messages/en_US.ts';
+import enIN from '../messages/en_IN.ts';
+import esAR from '../messages/es_AR.ts';
 import esCL from '../messages/es_CL.ts';
+import esES from '../messages/es_ES.ts';
+import esMX from '../messages/es_MX.ts';
+import frCA from '../messages/fr_CA.ts';
+import frFR from '../messages/fr_FR.ts';
+import hiIN from '../messages/hi_IN.ts';
+import itIT from '../messages/it_IT.ts';
 import ptBR from '../messages/pt_BR.ts';
+import ptPT from '../messages/pt_PT.ts';
 import { buildMessages } from './build.ts';
 import { makeFmt, type FmtOptions, type HourCycle } from './format.ts';
 import type { LoadedLocale, MessagesFactory } from './index.ts';
 
 /** Every locale loaded at once (server side: notifications, documents, page metadata) */
 const FACTORIES: Readonly<Record<LocaleCode, MessagesFactory>> = {
+  es_ES: esES,
+  es_MX: esMX,
+  es_AR: esAR,
   es_CL: esCL,
+  en_CA: enCA,
   en_GB: enGB,
+  en_US: enUS,
+  fr_CA: frCA,
+  en_IN: enIN,
   pt_BR: ptBR,
+  pt_PT: ptPT,
+  fr_FR: frFR,
+  it_IT: itIT,
+  hi_IN: hiIN,
 };
 
 const cache = new Map<string, LoadedLocale>();

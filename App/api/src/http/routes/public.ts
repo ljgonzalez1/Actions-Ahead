@@ -1,7 +1,7 @@
 import { ATTACHMENT_KINDS, ATTACHMENT_KIND_ORDER, CONNECTION, HTTP_CACHE } from '@plan/config';
 import type { HealthResponse, LocaleHintResponse, PublicConfig } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
-import { ping } from '../../db/connection.ts';
+import { backupMaintenance } from '../../services/backup/references.ts';
 import type { AppDeps } from '../context.ts';
 
 /** Health check (containers), public configuration and the language hint (before signing in) */
@@ -12,12 +12,14 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  // 503 only when the database is down: without the file storage everything but files keeps working
+  app.get('/api/livez', { config: { public: true } }, async (_req, reply) => reply.code(204).send());
+
+  // Readiness checks PostgreSQL. Without the file storage only file operations are unavailable.
   app.get('/api/health', { config: { public: true } }, async (_req, reply) => {
     const store = deps.attachments.objectStore;
-    const [up, stored] = await Promise.all([ping(deps.db), store.kind === 'memory' ? Promise.resolve(true) : store.reachable().catch(() => false)]);
-    const body: HealthResponse = { ok: up, version: deps.cfg.version, db: up ? 'up' : 'down', storage: store.kind === 'memory' ? 'memory' : stored ? 'up' : 'down' };
-    return reply.code(up ? 200 : 503).send(body);
+    const [maintenance, stored] = await Promise.all([backupMaintenance(deps.db.kysely).catch(() => null), store.kind === 'memory' ? Promise.resolve(true) : store.reachable().catch(() => false)]);
+    const body: HealthResponse = { ok: maintenance === false, version: deps.cfg.version, db: maintenance === null ? 'down' : 'up', storage: store.kind === 'memory' ? 'memory' : stored ? 'up' : 'down' };
+    return reply.code(body.ok ? 200 : 503).send(body);
   });
 
   app.get('/api/config', { config: { public: true } }, async () => {
@@ -27,7 +29,7 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
       ackMajorMs: deps.cfg.ack.majorMs,
       syncIntervalMs: deps.cfg.syncIntervalMs,
       registration: deps.cfg.registration,
-      passwordReset: deps.accounts.canResetPassword,
+      passwordReset: await deps.accounts.canResetPassword(),
       quotaBytes: deps.cfg.quota.bytes,
       quotaWarnBytes: deps.cfg.quota.warnBytes,
       attachments: ATTACHMENT_KIND_ORDER.map((k) => {

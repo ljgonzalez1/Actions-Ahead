@@ -1,4 +1,4 @@
-import { ATTACHMENT_KINDS, CLIENT_FILES, IMAGE, type AttachmentKind, type AttachmentOwnerKind, type ReplaceConfirmation } from '@plan/config';
+import { ATTACHMENT_KINDS, CLIENT_FILES, IMAGE, type AttachmentKind, type AttachmentOwnerKind, type UploadConfirmation } from '@plan/config';
 import type { AttachmentMeta, UploadFileBody } from '@plan/core';
 import { orderParts } from '@plan/core/file';
 import { kindOfFile } from '@plan/core/sanitize/text';
@@ -192,11 +192,12 @@ export async function chooseYaml(route: PlanRoute): Promise<void> {
 }
 
 /** Sends the files (their exact bytes): the API reads them as one plan and tells what would change */
-export async function previewYaml(route: PlanRoute, files: readonly File[]): Promise<void> {
+export async function previewYaml(route: PlanRoute, files: readonly File[], showFileProblem = true): Promise<void> {
   try {
     const parts: UploadFileBody[] = await Promise.all(files.map(async (file) => ({ name: file.name, base64: await fileToBase64(file) })));
     await previewYamlParts(route, parts);
   } catch (error) {
+    if (!showFileProblem) throw error;
     openDialog({ kind: 'yamlFiles', route, files: [...files], problem: errorInfo(error) });
   }
 }
@@ -207,7 +208,7 @@ export async function previewYamlParts(route: PlanRoute, files: UploadFileBody[]
 }
 
 /** Applies a previewed upload (with both confirmations when it replaces a plan with content) */
-export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: ReplaceConfirmation[], opId: string): Promise<'done' | 'failed' | 'unknown'> {
+export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: UploadConfirmation[], opId: string): Promise<'done' | 'failed' | 'unknown'> {
   const m = t().upload;
   try {
     await working(m.applying, async () => {

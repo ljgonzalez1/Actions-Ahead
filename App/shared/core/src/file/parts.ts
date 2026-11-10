@@ -1,8 +1,10 @@
-import { YAML_PARTS } from '@plan/config';
+import { FORMAT_VERSION, YAML_PARTS } from '@plan/config';
 import type { Issue } from '../issues.ts';
 import type { SourcePath } from '../model.ts';
+import { isUid } from '../uid.ts';
 import type { Ctx } from './ctx.ts';
 import { isPlainObject } from './normalize.ts';
+import { PART_DELIVERY_PATTERN, PART_SPEC } from './spec.ts';
 
 /**
  * A plan delivered in several files (APP_YAML_NOMBRES, APP_YAML_COMBINAR).
@@ -12,7 +14,8 @@ import { isPlainObject } from './normalize.ts';
  * without case), all with the same name before «.part», numbered from 1 without gaps or repeats.
  * They are put in the order of their number (never the alphabetical one, nor the order chosen).
  *
- * Combination: every part is a complete document (format and plan in each). The parts must agree
+ * Combination: every part is a complete document with matching `part` and `end_part` envelopes.
+ * The header identifies the delivery and the declared entry count. The parts must agree
  * on everything they share: format, mode, the data of the plan (its uid is its identity), tabs,
  * context dates and the data of a line split between files; a line split between files gets the
  * steps of every part, in order. Anything that disagrees, or a step written twice, is reported
@@ -32,6 +35,8 @@ export type PartNameProblem =
 
 const YAML_NAME = /\.ya?ml$/i;
 const PART_NAME = /^(.*)\.part0*(\d{1,6})\.ya?ml$/i;
+const DELIVERY_ID = new RegExp(PART_DELIVERY_PATTERN);
+const ENVELOPE_FIELDS = Object.keys(PART_SPEC.fields);
 
 export const normalizeYamlName = (name: string): string => name.trim().replace(/(\.ya?ml)\.txt$/i, "$1");
 export const isYamlName = (name: string): boolean => YAML_NAME.test(normalizeYamlName(name));
@@ -70,7 +75,7 @@ export function orderParts<T extends { name: string }>(files: readonly T[]): { o
     // One file needs no «.partN»; «plan.part3.yaml» alone lacks the parts before it
     const p = partNumber((files[0] as T).name);
     if (p && p.n !== 1) return { ok: false, problem: { code: 'upload-parts', params: { missing: ranges(Array.from({ length: p.n - 1 }, (_, i) => i + 1)) } } };
-    return { ok: true, files: [...files], split: false };
+    return { ok: true, files: [...files], split: !!p };
   }
   const numbered = files.map((f) => ({ f, p: partNumber(f.name) }));
   const first = numbered.find((x) => x.p)?.p;
@@ -124,6 +129,51 @@ const short = (v: unknown): string => {
   return s.length > 60 ? `${s.slice(0, 57)}…` : s;
 };
 
+export function countDeclarations(doc: Record<string, unknown>): number {
+  return Array.isArray(doc.lines)
+    ? doc.lines.reduce((total: number, line: unknown) => total + (isPlainObject(line) && Array.isArray(line.steps) ? line.steps.length : 0), 0)
+    : 0;
+}
+
+export interface PartEnvelope {
+  format: number;
+  plan_uid: string;
+  delivery: string;
+  base: string;
+  index: number;
+  total: number;
+  declarations: number;
+}
+
+/** Validates one complete part before any graph or merged document is built. */
+export function checkPartEnvelope(raw: Record<string, unknown>, name: string, count: number, documents: number, ctx: Ctx): PartEnvelope | null {
+  const numbered = partNumber(name);
+  const invalid = (field: string, actual: unknown, allowed: string): null => {
+    const value = typeof actual === 'object' ? (actual === null ? 'null' : '') : String(actual ?? '').slice(0, 60);
+    ctx.issue('error', 'value-not-allowed', { field, value, allowed }, field.split('.'));
+    return null;
+  };
+  if (!numbered) return invalid('part', name, '<base>.partN.yaml, <base>.partN.yml');
+  if (documents !== 1) return invalid('part', documents, '1 YAML document');
+  const keys = Object.keys(raw);
+  const header = raw.part;
+  const footer = raw.end_part;
+  if (keys[0] !== 'format' || keys[1] !== 'part' || !isPlainObject(header)) return invalid('part', header, 'format, then part');
+  if (keys.at(-1) !== 'end_part' || !isPlainObject(footer) || Object.keys(header).length !== ENVELOPE_FIELDS.length || Object.keys(footer).length !== ENVELOPE_FIELDS.length || ENVELOPE_FIELDS.some((field) => header[field] !== footer[field])) {
+    return invalid('end_part', footer, 'an identical copy of part as the last key');
+  }
+  const { format, plan_uid, delivery, base, index, total, declarations } = header;
+  if (format !== FORMAT_VERSION) return invalid('part.format', format, String(FORMAT_VERSION));
+  if (!isUid(plan_uid) || !isPlainObject(raw.plan) || plan_uid !== raw.plan.uid) return invalid('part.plan_uid', plan_uid, 'the 64-character plan.uid');
+  if (typeof delivery !== 'string' || !DELIVERY_ID.test(delivery)) return invalid('part.delivery', delivery, PART_DELIVERY_PATTERN);
+  if (typeof base !== 'string' || base.normalize('NFC').toLowerCase() !== numbered.base.toLowerCase()) return invalid('part.base', base, numbered.base);
+  if (index !== numbered.n) return invalid('part.index', index, String(numbered.n));
+  if (total !== count) return invalid('part.total', total, String(count));
+  const expectedDeclarations = countDeclarations(raw);
+  if (declarations !== expectedDeclarations) return invalid('part.declarations', declarations, String(expectedDeclarations));
+  return { format, plan_uid, delivery, base, index, total, declarations };
+}
+
 export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names: readonly string[], ctx: Ctx): Combined {
   const partOf = new WeakMap<Issue, number>();
   const conflict = (part: number, other: number, what: string, path: SourcePath, value?: unknown, expected?: unknown) => {
@@ -136,12 +186,13 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   // Format and mode: one value for every part that writes them
   for (const key of ['format', 'mode']) {
     docs.forEach((d, k) => {
-      if (d[key] === undefined) return;
+      const value = key === 'mode' ? (d[key] ?? 'full') : d[key];
+      if (value === undefined) return;
       const from = rootFrom.get(key);
       if (from === undefined) {
-        out[key] = d[key];
+        out[key] = value;
         rootFrom.set(key, k);
-      } else if (!same(d[key], out[key])) conflict(k, from, key, [key], d[key], out[key]);
+      } else if (!same(value, out[key])) conflict(k, from, key, [key], value, out[key]);
     });
   }
 

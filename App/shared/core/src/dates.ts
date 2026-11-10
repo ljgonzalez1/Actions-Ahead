@@ -1,24 +1,27 @@
 import { BUSINESS_DAY_SEARCH_LIMIT, DAY_MS, DEFAULT_WORKDAYS, HOUR_MS, MINUTE_MS } from '@plan/config';
+import { instantAt, wallAt, wallDate } from './timeZone.ts';
 import type { DateExpr, DateField, DateOffset, Duration, StateMap, Timing } from './model.ts';
 
 /** A resolved date. `dateOnly` = it stands for a whole day in local time. */
 export interface ResolvedDate {
   date: Date;
   dateOnly: boolean;
+  zone?: string;
 }
 
 /** "2026-11-27" or "2026-11-10T09:50[:ss]" (local time) or ISO with a zone */
-export function parseLocal(input: string): ResolvedDate | null {
+export function parseLocal(input: string, zone?: string): ResolvedDate | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(input.trim());
   if (m) {
     const [, y, mo, d, h, mi, s] = m;
-    const date = new Date(Number(y), Number(mo) - 1, Number(d), Number(h ?? 0), Number(mi ?? 0), Number(s ?? 0));
+    const fields = [Number(y), Number(mo) - 1, Number(d), Number(h ?? 0), Number(mi ?? 0), Number(s ?? 0)] as const;
+    const date = zone ? instantAt(wallDate(...fields), zone) : new Date(...fields);
     if (Number.isNaN(date.getTime())) return null;
-    return { date, dateOnly: h === undefined };
+    return { date, dateOnly: h === undefined, ...(zone ? { zone } : {}) };
   }
   const t = Date.parse(input);
   if (Number.isNaN(t)) return null;
-  return { date: new Date(t), dateOnly: false };
+  return { date: new Date(t), dateOnly: false, ...(zone ? { zone } : {}) };
 }
 
 export function startOfDay(d: Date): Date {
@@ -42,19 +45,36 @@ export function toISODate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Has it passed? (whole days expire when the day ends) */
-export function isPast(d: ResolvedDate, now: Date): boolean {
-  return now.getTime() > (d.dateOnly ? endOfDay(d.date) : d.date).getTime();
+/** Display an all-day date on its civil day even when the viewer is in a different zone. */
+export function displayDate(value: ResolvedDate): Date {
+  if (!value.dateOnly || !value.zone) return value.date;
+  const wall = wallAt(value.date, value.zone);
+  return new Date(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
 }
 
-/** Has it arrived? (whole days arrive when the day starts) */
-export function hasArrived(d: ResolvedDate, now: Date): boolean {
-  return now.getTime() >= (d.dateOnly ? startOfDay(d.date) : d.date).getTime();
+export const resolvedStartMs = (value: ResolvedDate): number =>
+  (value.dateOnly && !value.zone ? startOfDay(value.date) : value.date).getTime();
+
+export function resolvedEndMs(value: ResolvedDate): number {
+  if (!value.dateOnly) return value.date.getTime();
+  if (!value.zone) return endOfDay(value.date).getTime();
+  const wall = wallAt(value.date, value.zone);
+  const next = wallDate(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + 1);
+  return instantAt(next, value.zone).getTime() - 1;
 }
 
-/** Calendar days until the date (negative = past) */
-export function daysUntil(d: ResolvedDate, now: Date): number {
-  return Math.round((startOfDay(d.date).getTime() - startOfDay(now).getTime()) / DAY_MS);
+export function isPast(value: ResolvedDate, now: Date): boolean {
+  return now.getTime() > resolvedEndMs(value);
+}
+
+export function hasArrived(value: ResolvedDate, now: Date): boolean {
+  return now.getTime() >= resolvedStartMs(value);
+}
+
+export function daysUntil(value: ResolvedDate, now: Date): number {
+  if (!value.zone) return Math.round((startOfDay(value.date).getTime() - startOfDay(now).getTime()) / DAY_MS);
+  const day = (d: Date) => Math.floor(wallAt(d, value.zone!).getTime() / DAY_MS);
+  return day(value.date) - day(now);
 }
 
 /** Compares two resolved dates (a whole day = its start) */
@@ -94,13 +114,35 @@ export function addBusinessDays(d: Date, n: number, cal: Calendar): Date {
   return cur;
 }
 
+function applyCalendarOffset(r: ResolvedDate & { zone: string }, o: DateOffset, cal: Calendar): ResolvedDate {
+  const wall = wallAt(r.date, r.zone);
+  if (o.unit === 'mo' || o.unit === 'y') {
+    const day = wall.getUTCDate();
+    wall.setUTCDate(1);
+    wall.setUTCMonth(wall.getUTCMonth() + o.n * (o.unit === 'y' ? 12 : 1));
+    const last = wallDate(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0).getUTCDate();
+    wall.setUTCDate(Math.min(day, last));
+  } else if (o.unit === 'bd') {
+    const step = o.n < 0 ? -1 : 1;
+    let left = Math.abs(o.n);
+    for (let days = 0; left > 0 && days < BUSINESS_DAY_SEARCH_LIMIT; days++) {
+      wall.setUTCDate(wall.getUTCDate() + step);
+      if (cal.workdays.has(((wall.getUTCDay() + 6) % 7) + 1) && !cal.holidays.has(wall.toISOString().slice(0, 10))) left--;
+    }
+  } else {
+    wall.setUTCDate(wall.getUTCDate() + o.n * (o.unit === 'w' ? 7 : 1));
+  }
+  return { ...r, date: instantAt(wall, r.zone) };
+}
+
 export function applyOffset(r: ResolvedDate, o: DateOffset, cal: Calendar): ResolvedDate {
   const d = new Date(r.date);
+  if (r.zone && o.unit !== 'min' && o.unit !== 'h') return applyCalendarOffset({ ...r, zone: r.zone }, o, cal);
   switch (o.unit) {
     case 'min':
-      return { date: new Date(d.getTime() + o.n * MINUTE_MS), dateOnly: false };
+      return { ...r, date: new Date(d.getTime() + o.n * MINUTE_MS), dateOnly: false };
     case 'h':
-      return { date: new Date(d.getTime() + o.n * HOUR_MS), dateOnly: false };
+      return { ...r, date: new Date(d.getTime() + o.n * HOUR_MS), dateOnly: false };
     case 'd':
       return { date: addDays(d, o.n), dateOnly: r.dateOnly };
     case 'bd':
@@ -128,11 +170,19 @@ export function addDuration(r: ResolvedDate, dur: Duration, cal: Calendar): Reso
   return dur.offsets.reduce((acc, o) => applyOffset(acc, o, cal), r);
 }
 
+function wholeDay(value: ResolvedDate): ResolvedDate {
+  if (!value.zone) return { date: startOfDay(value.date), dateOnly: true };
+  const wall = wallAt(value.date, value.zone);
+  const midnight = wallDate(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
+  return { ...value, date: instantAt(midnight, value.zone), dateOnly: true };
+}
+
 /* ───────────── Resolving expressions ───────────── */
 
 export interface DatePlanView {
   nodes: Readonly<Record<string, { timing: Timing } | undefined>>;
   start: string | null;
+  timezone?: string;
   workdays: readonly number[];
   holidays: readonly string[];
 }
@@ -158,7 +208,7 @@ export function createDateResolver(plan: DatePlanView, state: StateMap, now: Dat
   /** Done dates of steps that completed by themselves (set by the evaluation) */
   const autoDone = new Map<string, ResolvedDate>();
   const stack = new Set<string>();
-  const start = plan.start ? parseLocal(plan.start) : null;
+  const start = plan.start ? parseLocal(plan.start, plan.timezone) : null;
 
   const field = (id: string, f: DateField): ResolvedDate | null => {
     const key = `${id}.${f}`;
@@ -170,16 +220,17 @@ export function createDateResolver(plan: DatePlanView, state: StateMap, now: Dat
     const t = plan.nodes[id]?.timing;
     switch (f) {
       case 'value':
-        out = rec?.value ? parseLocal(rec.value) : null;
+        out = rec?.value ? parseLocal(rec.value, plan.timezone) : null;
         break;
       case 'done': {
-        out = rec?.doneAt ? parseLocal(rec.doneAt) : (autoDone.get(id) ?? null);
+        if (rec?.phase === 'cancelled' || rec?.phase === 'failed' || rec?.timerPaused) break;
+        out = rec?.doneAt ? parseLocal(rec.doneAt, plan.timezone) : (autoDone.get(id) ?? null);
         // Without an evaluation (static checks), a step with «auto_complete» is taken as done on that
         // date once it arrived. In an evaluation only the steps that really completed by themselves
         // have it (APP_ESPERAS_AUTO: never one whose requirements are not met).
         if (!out && t?.auto && !opts.evaluated) {
           const a = resolve(t.auto);
-          out = a && now.getTime() >= (a.dateOnly ? startOfDay(a.date) : a.date).getTime() ? a : null;
+          out = a && hasArrived(a, now) ? a : null;
         }
         break;
       }
@@ -222,13 +273,14 @@ export function createDateResolver(plan: DatePlanView, state: StateMap, now: Dat
       }
       return null;
     }
+    const zone = e.zone ?? plan.timezone;
     let base: ResolvedDate | null;
     switch (e.base.type) {
       case 'abs':
-        base = parseLocal(e.base.iso);
+        base = parseLocal(e.base.iso, zone);
         break;
       case 'today':
-        base = { date: startOfDay(now), dateOnly: true };
+        base = wholeDay({ date: now, dateOnly: false, zone });
         break;
       case 'start':
         base = start;
@@ -238,13 +290,21 @@ export function createDateResolver(plan: DatePlanView, state: StateMap, now: Dat
         break;
     }
     if (!base) return null;
+    if (zone && zone !== base.zone) {
+      base = base.dateOnly ? parseLocal(toISODate(displayDate(base)), zone) : { ...base, zone };
+      if (!base) return null;
+    }
     // Counting days, weeks or months from ANOTHER step's date gives a whole day (no time):
     // «C2 + 8 bd» is a day, not «that day at 11:30». To keep the time, add hours («C2 + 24 h»).
     // An absolute date with a time keeps it («2026-11-28 10:00 + 7 d»).
     if (e.base.type === 'ref' && !base.dateOnly && e.offsets.length && e.offsets.every((o) => o.unit !== 'h' && o.unit !== 'min')) {
-      base = { date: startOfDay(base.date), dateOnly: true };
+      base = wholeDay(base);
     }
-    return e.offsets.reduce((acc, o) => applyOffset(acc, o, calendar), base);
+    for (const offset of e.offsets) {
+      base = applyOffset(base, offset, calendar);
+      if (!Number.isFinite(base.date.getTime())) return null;
+    }
+    return base;
   };
 
   const setDone = (id: string, at: ResolvedDate): void => {

@@ -51,7 +51,7 @@ const styles = (language: string) => ({
 });
 
 export const title = (text: string): Block => new Paragraph({ style: 'Title', children: [new TextRun(text)] });
-export const h1 = (text: string): Block => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(text)] });
+export const h1 = (text: string, pageBreakBefore = false): Block => new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore, children: [new TextRun(text)] });
 export const h2 = (text: string): Block => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(text)] });
 
 /** Paragraph. When it starts with a rule code («B.3.1», «E2.», «1)», «- ») it is indented */

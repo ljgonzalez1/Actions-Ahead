@@ -5,17 +5,30 @@ import { runIntent } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
 import { openNode } from '../../app/ui.ts';
 import { eventLabels } from '../../i18n/v8.ts';
+import { Segmented } from '../ui/Field.tsx';
 import { useI18n } from '../../i18n/index.ts';
 
 type Column = 'todo' | 'doing' | 'done';
 const COLUMNS: readonly Column[] = ['todo', 'doing', 'done'];
 const PAGE_SIZE = 100;
 
-export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
-  const { m } = useI18n();
-  const labels = eventLabels(m);
+const isColumn = (value: string | null): value is Column => COLUMNS.some((column) => column === value);
+
+export function Kanban({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
+  const { m, locale } = useI18n();
+  const labels = eventLabels(locale);
   const outside = useOutsideTab();
   const readOnly = useStore((s) => !!s.share);
+  const { account, tab } = useStore((s) => ({ account: s.session?.uid, tab: s.prefs.tab }));
+  const scope = account ? `ap:board-column:${account}:${plan.uid}:${tab ?? 'all'}` : null;
+  const [mobile, setMobile] = useState<{ scope: string | null; column: Column } | null>(null);
+  const selected = useMemo<Column>(() => {
+    if (mobile && mobile.scope === scope) return mobile.column;
+    try {
+      const value = scope ? localStorage.getItem(scope) : null;
+      return isColumn(value) ? value : 'todo';
+    } catch { return 'todo'; }
+  }, [mobile, scope]);
   const [filter, setFilter] = useState<EventStatus | 'all'>('all');
   const [pages, setPages] = useState({ todo: 1, doing: 1, done: 1 });
   const groups = useMemo(() => {
@@ -51,8 +64,13 @@ export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
           {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
+      {compact && <Segmented label="Kanban" value={selected} options={COLUMNS.map((column) => ({ value: column, label: labels[column] }))}
+        onChange={(column) => {
+          setMobile({ scope, column });
+          try { if (scope) localStorage.setItem(scope, column); } catch { /* Storage is optional. */ }
+        }} />}
       <div className="board-columns scroll-area" aria-label="Kanban">
-        {COLUMNS.map((column) => (
+        {(compact ? [selected] : COLUMNS).map((column) => (
           <section className="board-col" key={column} onDragOver={(e) => { if (!readOnly) e.preventDefault(); }} onDrop={(e) => {
             e.preventDefault();
             const id = e.dataTransfer.getData('application/x-action-plan-step');

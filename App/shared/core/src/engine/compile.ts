@@ -21,6 +21,10 @@ import {
   type SourcePath,
   type TaskDef,
 } from '../model.ts';
+import { validateAmounts } from './quantities.ts';
+import { graphCycles, stableTopology } from './topology.ts';
+import { compileGroups } from './groups.ts';
+import { validateGates } from './gates.ts';
 import { deriveUid } from '../uid.ts';
 
 /**
@@ -53,7 +57,7 @@ function sub(path: SourcePath | null, ...more: Array<string | number>): SourcePa
 }
 
 export function compileDefinition(def: PlanDefinition): CompileResult {
-  const issues: Issue[] = [];
+  const issues: Issue[] = [...validateGates(def), ...validateAmounts(def)];
   const fatal = (code: IssueCode, params: IssueParams, path?: SourcePath, nodeId?: string) => issues.push({ severity: 'fatal', code, params, path, nodeId });
   const warn = (code: IssueCode, params: IssueParams, path?: SourcePath, nodeId?: string) => issues.push({ severity: 'warning', code, params, path, nodeId });
 
@@ -169,6 +173,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     const restarts = t.restarts ? resolveId(t.restarts, sub(t.src, 'restarts'), t.id, 'restarts') : null;
     const annotates = t.annotates ? resolveId(t.annotates, sub(t.src, 'annotates'), t.id, 'annotates') : null;
     for (const [key, , label] of TIMING_FIELDS) checkDateRefs(t.timing[key] as DateExpr | null, t, sub(t.src, ...label.split('.')), t.id);
+    if (t.successGoal) checkDateRefs(t.successGoal.closes, t, sub(t.src, 'repeat', 'closes'), t.id);
     if (t.input) {
       checkDateRefs(t.input.min, t, sub(t.src, 'input', 'min'), t.id);
       checkDateRefs(t.input.max, t, sub(t.src, 'input', 'max'), t.id);
@@ -197,6 +202,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   for (const t of tasks) {
     for (const a of atomsOf(t.req))
       addEdge(a.id, t.id, a.strong ? 'strong' : 'flow', { label: a.label ?? a.option, option: a.option });
+    for (const source of t.successGoal?.opportunities ?? []) addEdge(source, t.id, 'flow', { implicit: true });
     for (const s of t.soft) addEdge(s, t.id, 'soft');
   }
   for (const t of tasks) if (t.kind !== 'start' && t.kind !== 'note' && !t.req && !t.soft.length) addEdge(START_ID, t.id, 'flow', { implicit: true });
@@ -207,19 +213,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   const fwd = edges.filter((e) => e.kind !== 'link' && !e.back);
   const outF = new Map<string, string[]>(ids.map((id) => [id, []]));
   for (const e of fwd) outF.get(e.from)?.push(e.to);
-  const color = new Map<string, number>();
-  const cycles: string[][] = [];
-  const visit = (id: string, path: string[]) => {
-    color.set(id, 1);
-    for (const nx of outF.get(id) ?? []) {
-      const c = color.get(nx) ?? 0;
-      if (c === 1) cycles.push([...path.slice(path.indexOf(nx)), nx]);
-      else if (c === 0) visit(nx, [...path, nx]);
-    }
-    color.set(id, 2);
-  };
-  for (const id of ids) if (!color.get(id)) visit(id, [id]);
-  for (const cyc of cycles.slice(0, MAX_CYCLES_REPORTED)) {
+  for (const cyc of graphCycles(outF, MAX_CYCLES_REPORTED)) {
     const first = byId.get(cyc[0] ?? '');
     fatal('cycle', { cycle: cyc.join(' → '), step: first?.id ?? '', ref: cyc[1] ?? '' }, sub(first?.src ?? null, 'requires'), first?.id);
   }
@@ -228,64 +222,54 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   const dateGraph = new Map<string, string[]>();
   for (const t of tasks)
     for (const [key, f] of TIMING_FIELDS) {
-      if (!f) continue;
-      dateGraph.set(
-        `${t.id}.${f}`,
-        refsOfDate(t.timing[key] as DateExpr | null)
-          .filter((r) => r.field !== 'value' && r.field !== 'done')
-          .map((r) => `${r.id}.${r.field}`),
-      );
+      if (!f || !t.timing[key]) continue;
+      const links = refsOfDate(t.timing[key] as DateExpr | null)
+        .filter((r) => r.field !== 'value' && r.field !== 'done')
+        .map((r) => `${r.id}.${r.field}`);
+      if (links.length) dateGraph.set(`${t.id}.${f}`, links);
     }
-  // «end» without a range falls back to «date»
-  for (const t of tasks) if (!t.timing.dateEnd) dateGraph.set(`${t.id}.end`, [`${t.id}.date`]);
-  const dColor = new Map<string, number>();
-  const dateCycles: string[][] = [];
-  const dVisit = (k: string, path: string[]) => {
-    dColor.set(k, 1);
-    for (const nx of dateGraph.get(k) ?? []) {
-      const c = dColor.get(nx) ?? 0;
-      if (c === 1) dateCycles.push([...path.slice(path.indexOf(nx)), nx]);
-      else if (c === 0) dVisit(nx, [...path, nx]);
-    }
-    dColor.set(k, 2);
-  };
-  for (const k of dateGraph.keys()) if (!dColor.get(k)) dVisit(k, [k]);
-  for (const cyc of dateCycles.slice(0, MAX_CYCLES_REPORTED)) {
+  // «end» without a range falls back to «date».
+  for (const t of tasks) if (!t.timing.dateEnd && t.timing.date) dateGraph.set(`${t.id}.end`, [`${t.id}.date`]);
+  for (const cyc of graphCycles(dateGraph, MAX_CYCLES_REPORTED)) {
     const id = cyc[0]?.split('.')[0] ?? '';
     fatal('date-cycle', { cycle: cyc.join(' → '), step: id, field: '' }, sub(byId.get(id)?.src ?? null), id);
   }
 
+  const groups = compileGroups(tasks);
+  issues.push(...groups.issues);
   if (issues.some((i) => i.severity === 'fatal')) return { plan: null, issues };
 
   /* ── Topological order and ranks ── */
   // The evaluation order also respects «blocked_if»: the condition must be evaluated before the
   // step it blocks (without drawing edges nor changing the rows of the diagram)
-  const order = new Map(tasks.map((t, i) => [t.id, i]));
-  const sortTopo = (extra: Array<[string, string]>): string[] => {
-    const succ = new Map<string, string[]>(ids.map((id) => [id, [...(outF.get(id) ?? [])]]));
-    for (const [a, b] of extra) succ.get(a)?.push(b);
-    const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
-    for (const list of succ.values()) for (const b of list) indeg.set(b, (indeg.get(b) ?? 0) + 1);
-    const ready = ids.filter((id) => (indeg.get(id) ?? 0) === 0);
-    const out: string[] = [];
-    while (ready.length) {
-      ready.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-      const id = ready.shift();
-      if (id === undefined) break;
-      out.push(id);
-      for (const nx of succ.get(id) ?? []) {
-        const d = (indeg.get(nx) ?? 0) - 1;
-        indeg.set(nx, d);
-        if (d === 0) ready.push(nx);
+  const groupDeps = Object.entries(groups.index?.parents ?? {});
+  const groupDates: Array<[string, string]> = [];
+  if (groups.index) {
+    for (const task of tasks) for (const [field] of TIMING_FIELDS) {
+      for (const ref of refsOfDate(task.timing[field] as DateExpr | null)) {
+        if (ref.field === 'done' && groups.index.children[ref.id]) groupDates.push([ref.id, task.id]);
       }
     }
-    return out;
+  }
+  const sortTopo = (extra: Array<[string, string]>): string[] => {
+    if (!extra.length && !groupDeps.length && !groupDates.length) return stableTopology(ids, outF);
+    const succ = new Map(ids.map((id) => [id, [...(outF.get(id) ?? [])]]));
+    for (const [from, to] of [...groupDeps, ...groupDates, ...extra]) succ.get(from)?.push(to);
+    return stableTopology(ids, succ);
   };
   const blockDeps: Array<[string, string]> = [];
   for (const t of tasks) for (const a of atomsOf(t.blockIf)) if (byId.has(a.id) && a.id !== t.id) blockDeps.push([a.id, t.id]);
   let topo = sortTopo(blockDeps);
   if (topo.length < ids.length) {
     topo = sortTopo([]);
+    if (topo.length < ids.length) {
+      const evaluated = new Set(topo);
+      const group = groupDeps.find(([child, parent]) => !evaluated.has(child) && !evaluated.has(parent))?.[1]
+        ?? groupDates.find(([source, target]) => !evaluated.has(source) && !evaluated.has(target))?.[0];
+      const task = group ? byId.get(group) : undefined;
+      fatal('group-dependency-cycle', { step: group ?? '' }, sub(task?.src ?? null, 'group'), group);
+      return { plan: null, issues };
+    }
     warn('block-cycle', {});
   }
   const rank = new Map<string, number>(ids.map((id) => [id, 0]));
@@ -316,6 +300,11 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   for (const t of tasks) {
     if (!t.restarts) continue;
     const head = t.restarts;
+    if (head === t.id) {
+      if (!['task', 'wait', 'doc', 'cloud'].includes(t.kind) || t.timing.auto || (t.kind === 'wait' && t.timing.date)) fatal('restarts-invalid', { step: t.id, target: head }, sub(t.src, 'restarts'), t.id);
+      // A same-node retry is explicit. Checking the step is its normal exit.
+      continue;
+    }
     const down = reach(head, true);
     if (!down.has(t.id)) {
       fatal('restarts-invalid', { step: t.id, target: head }, sub(t.src, 'restarts'), t.id);
@@ -439,6 +428,8 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   const uidToId: Record<string, string> = {};
   for (const n of Object.values(nodes)) uidToId[n.uid] = n.id;
 
+  let maxRank = 0;
+  for (const value of rank.values()) maxRank = Math.max(maxRank, value);
   return {
     plan: {
       uid: def.uid,
@@ -446,6 +437,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
       tabs: def.tabs,
       subtitle: def.subtitle,
       start: def.start,
+      ...(def.timezone ? { timezone: def.timezone } : {}),
       objective: def.objective,
       nodes,
       topo,
@@ -457,9 +449,11 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
       decisions,
       loops,
       loopByTail,
+      gates: tasks.filter((task) => task.gate).map((task) => task.id),
+      ...(groups.index ? { groups: groups.index } : {}),
       uidToId,
       timeline: def.timeline,
-      maxRank: Math.max(0, ...[...rank.values()]),
+      maxRank,
       workdays: def.workdays,
       holidays: def.holidays,
     },

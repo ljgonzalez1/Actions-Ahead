@@ -4,7 +4,8 @@ import type { ApiErrorBody } from '@plan/core';
 import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { isHostAllowed } from '../config/hosts.ts';
 import { sameSecret } from '../db/util.ts';
-import { AppError, forbidden, unauthorized } from '../services/errors.ts';
+import { backupMaintenance } from '../services/backup/references.ts';
+import { AppError, forbidden, unavailable, unauthorized } from '../services/errors.ts';
 import type { AppDeps } from './context.ts';
 import { accountRoutes } from './routes/account.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -24,7 +25,7 @@ import { installOps, opRoutes } from './ops.ts';
  *  · Requests must come through the gateway: it adds a secret header (x-gateway-key) that the API
  *    checks (the health check excepted, used by Docker inside the container).
  *  · Only the hosts of ALLOWED_HOSTS are answered.
- *  · CORS: CORS_ORIGINS (default «*»: any origin, reflected with credentials). The session travels
+ *  · CORS allows external clients by default. Credentialed browser requests require a trusted origin. The session travels
  *    in a SameSite=Lax cookie (browsers) or as «Authorization: Bearer» (apps).
  *  · Everything needs a session except the routes marked public. User routes refuse the
  *    administrator (who has no plan) and admin routes refuse users.
@@ -35,19 +36,20 @@ const ORIGIN_MAX = 300;
 const CORS_MAX_AGE_S = 600;
 const BEARER = 'Bearer ';
 const HEALTH = '/api/health';
+const LIVE = '/api/livez';
 /** Room on top of the largest original photo (multipart framing is not used: raw bodies) */
 const UPLOAD_SLACK = 64 * KIB;
 
-export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[]): void {
+export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[], trustedOrigin: boolean): void {
   const origin = req.headers.origin;
   if (typeof origin === 'string' && origin.length < ORIGIN_MAX) {
-    if (allowed !== '*' && !allowed.includes(origin.replace(/\/+$/, ''))) return;
-    reply.header('Access-Control-Allow-Origin', origin);
+    if (!trustedOrigin && allowed !== '*' && !allowed.includes(origin.replace(/\/+$/, ''))) return;
+    reply.header('Access-Control-Allow-Origin', trustedOrigin || allowed !== '*' ? origin : '*');
     reply.header('Vary', 'Origin');
-    reply.header('Access-Control-Allow-Credentials', 'true');
+    if (trustedOrigin) reply.header('Access-Control-Allow-Credentials', 'true');
   } else if (allowed === '*') reply.header('Access-Control-Allow-Origin', '*');
   reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id');
+  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id, X-Plan-Account');
   reply.header('Access-Control-Expose-Headers', 'Content-Disposition, Retry-After, X-Op-Replay');
   reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
 }
@@ -76,12 +78,24 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(cookie);
 
   app.addHook('onRequest', async (req, reply) => {
-    applyCors(req, reply, deps.cfg.corsOrigins);
+    const origin = req.headers.origin;
+    const trustedOrigin = typeof origin === 'string' && origin !== 'null' &&
+      (origin === `${req.protocol}://${req.headers.host}` || origin === deps.cfg.publicUrl ||
+        (deps.cfg.corsOrigins !== '*' && deps.cfg.corsOrigins.includes(origin)));
+    applyCors(req, reply, deps.cfg.corsOrigins, trustedOrigin);
+    // An untrusted origin may call public endpoints or authenticate with a bearer token.
+    // Block cookie reads and writes even when the other origin happens to be on the same site.
+    const cookieChange = req.routeOptions.url === '/api/auth/login' || req.routeOptions.url === '/api/auth/logout';
+    if (origin && !trustedOrigin && (cookieChange ||
+      (req.headers.cookie?.includes(`${deps.accounts.cookieName}=`) && !req.headers.authorization?.startsWith(BEARER)))) {
+      const body: ApiErrorBody = { error: { code: 'forbidden', message: 'This browser origin cannot use the session cookie' } };
+      return reply.code(403).send(body);
+    }
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Cache-Control', 'no-store');
-    if (req.url === HEALTH) return;
+    if (req.url === HEALTH || req.url === LIVE) return;
     // Only through the gateway
     if (deps.gatewayKey) {
       const given = req.headers[SERVER.gatewayHeader];
@@ -102,26 +116,33 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const config = req.routeOptions.config;
     // Unknown addresses answer 404 (without asking for a session first)
     if (req.routeOptions.url === undefined) return;
+    if (req.routeOptions.url === HEALTH || req.routeOptions.url === LIVE || req.routeOptions.url === '/api/ping') return;
+    if (req.routeOptions.url !== '/api/auth/logout' && await backupMaintenance(deps.db.kysely).catch(() => true))
+      throw unavailable('unavailable', 'The database is unavailable or in maintenance. Try again shortly.', { retryAfterS: 5 });
     const token = sessionToken(req, deps.accounts.cookieName);
     if (config.public) {
       // Public routes still know who is signed in (for the statistics)
-      if (token) req.user = await deps.accounts.verify(token);
+      if (token && req.routeOptions.url !== HEALTH && req.routeOptions.url !== '/api/ping') {
+        const verified = deps.accounts.verify(token);
+        // Always allow the browser to clear its cookie, including during a database outage.
+        req.user = req.routeOptions.url === '/api/auth/logout' ? await verified.catch(() => null) : await verified;
+      }
       return;
     }
     const user = await deps.accounts.verify(token);
-    if (!user) throw unauthorized();
+    const expectedAccount = req.headers['x-plan-account'];
+    if (!user || (expectedAccount !== undefined && expectedAccount !== user.uid)) throw unauthorized();
     const allowed = config.roles ?? 'user';
     if (allowed !== 'any' && user.role !== allowed) throw forbidden();
     req.user = user;
   });
 
   app.addHook('onResponse', async (req) => {
-    if (req.url !== HEALTH) deps.ipStats.hit(req.ip, req.user?.id ?? null);
+    if (req.url !== HEALTH && req.url !== LIVE) deps.ipStats.hit(req.ip, req.user?.id ?? null);
   });
 
   app.setErrorHandler((err: FastifyError | AppError, req, reply) => {
     if (err instanceof AppError) {
-      if (err.status === 401) reply.clearCookie(deps.accounts.cookieName, { path: '/' });
       if (err.extra.retryAfterS) reply.header('Retry-After', String(err.extra.retryAfterS));
     }
     const a = errorAnswer(err, req);

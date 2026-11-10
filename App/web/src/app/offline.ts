@@ -1,5 +1,5 @@
 import { FORMAT_VERSION } from '@plan/config';
-import { DEVICE_ID, type Head, type IntentRequest, type OfflineAnchor, type PlanResponse, type SessionUser, type VersionedRecord } from '@plan/core';
+import { DEVICE_ID, type EditRequest, type Head, type IntentRequest, type OfflineAnchor, type PlanResponse, type SessionUser, type VersionedRecord } from '@plan/core';
 import type { DeviceState, Prefs } from './types.ts';
 
 const DATABASE = 'action-plan-private-v8';
@@ -18,6 +18,9 @@ export interface OfflineSnapshot {
   savedAt: number;
 }
 
+export type OfflineCacheProblem = 'missing' | 'unreadable' | 'storage';
+type SnapshotRead = { snapshot: OfflineSnapshot } | { problem: OfflineCacheProblem };
+
 let opening: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -27,7 +30,11 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       if (!request.result.objectStoreNames.contains(QUEUE)) request.result.createObjectStore(QUEUE);
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); opening = undefined; };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error: unknown) => {
     opening = undefined;
@@ -61,9 +68,9 @@ export function onOfflineAccountChanged(callback: () => void): void {
   });
 }
 
-export async function readOfflineSnapshot(): Promise<OfflineSnapshot | null> {
+export async function readOfflineSnapshot(): Promise<SnapshotRead> {
   const uid = offlineAccount();
-  if (!uid || uid === LOGGED_OUT) return null;
+  if (!uid || uid === LOGGED_OUT) return { problem: 'missing' };
   try {
     const db = await openDatabase();
     const value = await new Promise<OfflineSnapshot | undefined>((resolve, reject) => {
@@ -71,60 +78,55 @@ export async function readOfflineSnapshot(): Promise<OfflineSnapshot | null> {
       request.onsuccess = () => resolve(request.result as OfflineSnapshot | undefined);
       request.onerror = () => reject(request.error);
     });
-    if (uid !== offlineAccount() || value?.user?.uid !== uid || value.user.role !== 'user' || value.plan?.document?.format !== FORMAT_VERSION) return null;
-    return value;
+    if (!value || uid !== offlineAccount()) return { problem: 'missing' };
+    if (value.user?.uid !== uid || value.user.role !== 'user' || value.plan?.document?.format !== FORMAT_VERSION ||
+        !Array.isArray(value.plan.tabs) || !value.prefs || !Number.isFinite(value.savedAt)) return { problem: 'unreadable' };
+    return { snapshot: value };
   } catch {
-    return null;
+    return { problem: 'storage' };
   }
 }
 
-export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void> {
+export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<boolean> {
   const uid = value.user.uid;
-  if (uid !== offlineAccount()) return;
+  if (uid !== offlineAccount()) return false;
   const db = await openDatabase();
-  if (uid !== offlineAccount()) return;
-  await new Promise<void>((resolve, reject) => {
+  if (uid !== offlineAccount()) return false;
+  return new Promise<boolean>((resolve, reject) => {
     const transaction = db.transaction(STORE, 'readwrite');
     const records = transaction.objectStore(STORE);
     const request = records.get(uid);
+    let written = false;
     request.onsuccess = () => {
+      if (uid !== offlineAccount()) return;
       const current = request.result as OfflineSnapshot | undefined;
-      if (!current || value.plan.seq >= current.plan.seq || value.plan.document.plan.uid !== current.plan.document.plan.uid) records.put(value, uid);
+      if (isNewSnapshot(value, current)) {
+        records.put(value, uid);
+        written = true;
+      }
     };
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = () => resolve(written && uid === offlineAccount());
     transaction.onabort = () => reject(transaction.error);
   });
 }
 
-/** Expired authentication must not delete unsent work. Only explicit sign-out clears the queue. */
-async function clearOfflineData(includePending: boolean, queueAccount?: string): Promise<void> {
+async function deletePrivateRecord(store: typeof STORE | typeof QUEUE, uid: string): Promise<void> {
   try {
     const db = await openDatabase();
-    const transaction = db.transaction(includePending ? [STORE, QUEUE] : [STORE], 'readwrite');
-    transaction.objectStore(STORE).clear();
-    if (includePending) {
-      const pending = transaction.objectStore(QUEUE);
-      if (queueAccount) pending.delete(queueAccount);
-      else pending.clear();
-    }
+    const transaction = db.transaction(store, 'readwrite');
+    transaction.objectStore(store).delete(uid);
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error);
     });
   } catch {
-    // The authorization marker is already gone; stored data remains inaccessible.
+    // The authorization marker is already gone.
   }
 }
 
-/** Remove readable plan/user snapshots after a 401; keep account-keyed pending actions. */
-export function clearExpiredOfflineSnapshots(): Promise<void> {
-  return clearOfflineData(false);
-}
-
-/** Explicit logout removes cached snapshots and the signed-out account's queued actions. */
-export function clearOfflineSnapshots(uid?: string): Promise<void> {
-  return clearOfflineData(true, uid);
-}
+export const clearOfflineSnapshot = (uid: string): Promise<void> => deletePrivateRecord(STORE, uid);
+/** Explicit sign-out removes only this account's commands. Automatic expiry retains them. */
+export const clearOfflineCommands = (uid: string): Promise<void> => deletePrivateRecord(QUEUE, uid);
 
 export function deviceId(): string {
   try {
@@ -138,21 +140,20 @@ export function deviceId(): string {
   }
 }
 
-export interface PendingIntent {
-  id: string;
-  request: IntentRequest;
-  projection: Record<string, VersionedRecord>;
-  /** Server time when this operation was first observed running (survives reloads). */
-  runningSince?: number;
-  /** Server time when a committed operation was first observed without its saved answer. */
-  appliedSince?: number;
-}
+export type PendingOfflineCommand = (
+  | { kind?: 'progress'; request: IntentRequest; projection: Record<string, VersionedRecord> }
+  | { kind: 'edit'; request: EditRequest }
+) & { id: string; original?: unknown };
+
+export type OfflineReviewReason = 'conflict' | 'expired' | 'incompatible' | 'unconfirmed';
 
 export interface OfflineQueue {
   anchor: OfflineAnchor;
   base: Head;
-  entries: PendingIntent[];
+  entries: PendingOfflineCommand[];
+  rev?: number;
   review?: boolean;
+  reason?: OfflineReviewReason;
 }
 
 export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQueue | null) => OfflineQueue | null): Promise<OfflineQueue | null> {
@@ -177,5 +178,50 @@ export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQue
     };
     transaction.oncomplete = () => resolve(uid === offlineAccount() ? result : null);
     transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+function isNewSnapshot(value: OfflineSnapshot, current?: OfflineSnapshot): boolean {
+  if (current?.plan?.document?.format !== FORMAT_VERSION || !Number.isSafeInteger(current.plan.seq)) return true;
+  const epoch = value.plan.offlineAnchor?.epoch ?? 0;
+  const previousEpoch = current.plan.offlineAnchor?.epoch ?? 0;
+  const confirmedAt = value.plan.offlineAnchor?.at ?? 0;
+  const previousAt = current.plan.offlineAnchor?.at ?? 0;
+  return epoch > previousEpoch || (epoch === previousEpoch &&
+    (value.plan.seq > current.plan.seq || (value.plan.seq === current.plan.seq &&
+      (confirmedAt > previousAt || (confirmedAt === previousAt && value.savedAt >= current.savedAt)))));
+}
+
+/** Retire an acknowledged command and commit its replacement snapshot in the same transaction. */
+export async function settleOfflineCommand(
+  value: OfflineSnapshot,
+  id: string,
+  base: Head,
+  rev: number,
+): Promise<OfflineQueue | null> {
+  const uid = value.user.uid;
+  if (uid !== offlineAccount()) return null;
+  const db = await openDatabase();
+  if (uid !== offlineAccount()) return null;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE, QUEUE], 'readwrite');
+    const snapshots = tx.objectStore(STORE);
+    const queue = tx.objectStore(QUEUE);
+    const read = queue.get(uid);
+    let result: OfflineQueue | null = null;
+    read.onsuccess = () => {
+      result = (read.result as OfflineQueue | undefined) ?? null;
+      if (result?.entries[0]?.id !== id) return;
+      const entries = result.entries.slice(1);
+      result = entries.length ? { ...result, entries, rev, base } : null;
+      if (result) queue.put(result, uid);
+      else queue.delete(uid);
+      const current = snapshots.get(uid);
+      current.onsuccess = () => {
+        if (isNewSnapshot(value, current.result as OfflineSnapshot | undefined)) snapshots.put(value, uid);
+      };
+    };
+    tx.oncomplete = () => resolve(uid === offlineAccount() ? result : null);
+    tx.onabort = () => reject(tx.error);
   });
 }

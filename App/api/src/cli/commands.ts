@@ -1,7 +1,6 @@
 import { FILES, SERVER } from '@plan/config';
 import { newUid } from '@plan/core';
 import { loadPlanText, minimalDocument, renderYaml } from '@plan/core/file';
-import { isLocale } from '@plan/i18n';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { log, openDatabase } from '../bootstrap.ts';
@@ -11,9 +10,10 @@ import { exportAll, importAll, type DumpFile } from '../db/portable.ts';
 import { buildAssistantDocx } from '../docs/assistant.ts';
 import { SCENARIOS } from '../docs/scenarios.ts';
 import { buildApp } from '../http/app.ts';
-import { AccountMail } from '../services/accountMail.ts';
+import { runRestore } from '../services/backup/restore.ts';
+import { runBackup } from '../services/backup/worker.ts';
 import { gatewayKey, initInstance } from '../services/init.ts';
-import { Mailer } from '../services/mailer.ts';
+import { SmtpSettings } from '../services/smtpSettings.ts';
 import { createServices, startMaintenance, waitForStore } from '../wiring.ts';
 
 /** The passwords of the .env that ships with the project start like this */
@@ -47,8 +47,9 @@ async function serve(): Promise<void> {
     const force = setTimeout(() => process.exit(0), SERVER.shutdownGraceMs);
     force.unref();
     stopMaintenance();
-    deps.push.stop();
+    const pushStopped = deps.push.stop();
     await app.close().catch(() => undefined);
+    await Promise.all([deps.mailOutbox.settle(), pushStopped]);
     await deps.ipStats.stop();
     await deps.backups.flushAll();
     await deps.worker.stop();
@@ -111,29 +112,17 @@ function check(file?: string): void {
   if (!r.ok) process.exitCode = 1;
 }
 
-/**
- * mail:check [address] [locale] — the mail server of .env (APP_SMTP_CONFIG): signs in to it and,
- * given an address, sends it a real test e-mail and prints the mail server's answer. The password
- * is never printed.
- */
-async function mailCheck(to?: string, locale?: string): Promise<void> {
+/** Shows the delivery gate. Use the administration panel to test a sender. */
+async function mailCheck(): Promise<void> {
   const cfg = loadConfig();
-  const mailer = new Mailer(cfg.mail, log);
-  console.log(`Mail: ${mailer.describe()}`);
-  const v = await mailer.verify();
-  console.log(v.ok ? 'Sign-in to the mail server: OK' : `Sign-in to the mail server: FAILED (${v.error ?? ''})`);
-  if (!v.ok) {
-    process.exitCode = 1;
-    return;
+  const db = await openDatabase(cfg);
+  try {
+    const status = await new SmtpSettings(db, cfg, log).status();
+    console.log(status.settings?.enabled && status.verifiedAt ? 'Mail is enabled and verified' : 'Mail is disabled or unverified');
+    if (!status.settings?.enabled || !status.verifiedAt) process.exitCode = 1;
+  } finally {
+    await db.close();
   }
-  if (!to) {
-    console.log('Give an address to send a test e-mail: mail:check someone@example.com');
-    return;
-  }
-  const mail = new AccountMail(mailer, { publicUrl: cfg.publicUrl, adminEmail: cfg.mail?.adminEmail ?? null, siteName: cfg.mail?.fromName ?? null });
-  const r = await mail.test(to, isLocale(locale) ? locale : null);
-  console.log(r.ok ? `Test e-mail sent to ${to}: accepted by the mail server (${r.id ?? 'no id'})` : `Test e-mail to ${to}: NOT sent (${r.error ?? ''})`);
-  if (!r.ok) process.exitCode = 1;
 }
 
 export async function runCommand(args: string[]): Promise<void> {
@@ -141,6 +130,10 @@ export async function runCommand(args: string[]): Promise<void> {
   switch (cmd) {
     case 'serve':
       return serve();
+    case 'backup:run':
+      return runBackup();
+    case 'backup:restore':
+      return runRestore(args.slice(1));
     case 'migrate':
       return migrate();
     case 'docs':
@@ -179,8 +172,8 @@ export async function runCommand(args: string[]): Promise<void> {
       return;
     }
     case 'mail:check':
-      return mailCheck(arg, args[2]);
+      return mailCheck();
     default:
-      throw new Error(`Unknown command «${cmd}»: use serve, migrate, check, docs, uid, mail:check, db:export, db:import or db:rollback`);
+      throw new Error(`Unknown command «${cmd}»: use serve, migrate, check, docs, uid, mail:check, db:export, db:import, db:rollback, backup:run or backup:restore`);
   }
 }

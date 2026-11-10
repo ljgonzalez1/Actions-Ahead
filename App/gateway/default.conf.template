@@ -82,6 +82,13 @@ server {
     proxy_pass http://api_pool;
   }
 
+  location = /api/auth/register {
+    limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_pass http://api_pool;
+  }
+
   # Sign-in, requests for accounts and passwords: a slower pace per address
   location ^~ /api/auth/ {
     limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
@@ -96,7 +103,15 @@ server {
     proxy_pass http://api_pool;
   }
 
-  location ^~ /api/ {
+  # File streams, large previews, SMTP and avatar processing need the transfer allowance.
+  location ~ ^/api/(?:plan(?:$|/yaml$|/upload/)|(?:steps|lines)/[^/]+/attachments$|attachments/|me/(?:profile|avatar)$|admin/(?:mail/test$|users/[^/]+/avatar$)) {
+    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_pass http://api_pool;
+  }
+
+  location /api/ {
     limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
     proxy_pass http://api_pool;
   }

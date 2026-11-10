@@ -29,20 +29,25 @@ export { confirmOp, opAbandoned, opScope, type OpScope } from '../db/opScope.ts'
 export const opUnknown = () => new AppError(404, 'op-unknown', 'There is no change with this identifier');
 
 const ROUTE_MAX = 120;
-/** Waiting for the commit of a change that is being given up (PostgreSQL; MySQL uses its own wait) */
+/** PostgreSQL lock wait for abandoning a change while its transaction is committing. */
 const ABANDON_LOCK_MS = 5000;
 
-type Row = Pick<Selectable<Database['operations']>, 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
+const RECEIPT_COLUMNS = ['op_id', 'status', 'http_status', 'result', 'route', 'request_hash', 'created_at', 'committed_head'] as const;
+type Row = Pick<Selectable<Database['operations']>, (typeof RECEIPT_COLUMNS)[number]>;
 
 function info(r: Row): OpInfo {
-  return { id: r.op_id, status: r.status as OpStatus, httpStatus: r.http_status, result: r.result ? parseJson<unknown>(r.result, null) : null };
+  const committedHead = r.committed_head ? parseJson<OpInfo['committedHead']>(r.committed_head, undefined) : undefined;
+  return {
+    id: r.op_id, status: r.status as OpStatus, httpStatus: r.http_status, result: r.result ? parseJson<unknown>(r.result, null) : null,
+    ageMs: Math.max(0, Date.now() - Date.parse(r.created_at)), ...(committedHead ? { committedHead } : {}),
+  };
 }
 
 export class Ops {
   constructor(private readonly db: Db) {}
 
   private async row(userId: number, opId: string): Promise<Row | undefined> {
-    return this.db.kysely.selectFrom('operations').select(['op_id', 'status', 'http_status', 'result', 'route', 'request_hash']).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
+    return this.db.kysely.selectFrom('operations').select(RECEIPT_COLUMNS).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
   }
 
   /** Inserts a row unless one exists (two requests with the same identifier: only one runs) */
@@ -94,7 +99,7 @@ export class Ops {
     if (await this.insert(userId, opId, 'abandoned', 'abandoned')) return { id: opId, status: 'abandoned', httpStatus: null, result: null };
     const set = { status: 'abandoned', http_status: 409, updated_at: nowIso() };
     await this.db.kysely.transaction().execute(async (trx) => {
-      if (this.db.dialect === 'postgres') await sql`select set_config('lock_timeout', ${String(ABANDON_LOCK_MS)}, true)`.execute(trx);
+      await sql`select set_config('lock_timeout', ${String(ABANDON_LOCK_MS)}, true)`.execute(trx);
       // Waits for a change in the middle of its commit (the row lock taken by confirmOp)
       await trx.updateTable('operations').set(set).where('user_id', '=', userId).where('op_id', '=', opId).where('status', '=', 'running').execute();
     });

@@ -17,6 +17,8 @@ export interface StoredObject {
 export interface ObjectStore {
   readonly kind: 's3' | 'memory';
   put(key: string, data: Buffer, contentType: string): Promise<void>;
+  /** Store an immutable object. False means another object already exists under the key. */
+  create(key: string, data: Buffer, contentType: string): Promise<boolean>;
   /** null when the object does not exist */
   get(key: string): Promise<Buffer | null>;
   /** Deleting an object that does not exist is not an error */
@@ -40,6 +42,12 @@ export class MemoryStore implements ObjectStore {
 
   async put(key: string, data: Buffer, contentType: string): Promise<void> {
     this.objects.set(key, { data: Buffer.from(data), type: contentType, at: new Date().toISOString() });
+  }
+
+  async create(key: string, data: Buffer, contentType: string): Promise<boolean> {
+    if (this.objects.has(key)) return false;
+    await this.put(key, data, contentType);
+    return true;
   }
 
   async get(key: string): Promise<Buffer | null> {

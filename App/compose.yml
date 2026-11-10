@@ -33,6 +33,7 @@ x-api: &api
   build:
     context: .
     dockerfile: api/Dockerfile
+    target: app
   image: action-plan-api:${IMAGE_TAG:-8}
   env_file:
     - .env
@@ -107,6 +108,7 @@ services:
     environment:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       SITE_NAME: ${SITE_NAME:-}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
       ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
@@ -188,7 +190,7 @@ services:
 
   backup-db:
     image: postgres:18.6-trixie
-    profiles: [backup]
+    profiles: [backup-postgres]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
@@ -204,32 +206,30 @@ services:
       retries: 30
 
   backup:
-    image: postgres:18.6-trixie
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+      target: backup
+    image: action-plan-backup:${IMAGE_TAG:-8}
     profiles: [backup]
+    healthcheck:
+      disable: true
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/backup/snapshot.sh"]
+    env_file: [.env]
     environment:
-      DB_HOST: ${DB_HOST:-db}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_NAME: ${DB_NAME:-plan}
-      DB_USER: ${DB_USER:-plan}
-      DB_PASSWORD: ${DB_PASSWORD:-}
-      BACKUP_HOST: backup-db
-      BACKUP_PORT: "5432"
-      BACKUP_DB_NAME: ${BACKUP_DB_NAME:-plan_backup}
-      BACKUP_DB_USER: ${BACKUP_DB_USER:-plan_backup}
-      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:-}
-      BACKUP_CONFIRM_TARGET: ${BACKUP_CONFIRM_TARGET:-}
-      BACKUP_INTERVAL_S: ${BACKUP_INTERVAL_S:-300}
-      BACKUP_SOURCE_SSLMODE: ${BACKUP_SOURCE_SSLMODE:-disable}
-    volumes:
-      - ./backup/snapshot.sh:/backup/snapshot.sh:ro
-    networks: [data, backup-data, egress]
+      BACKUP_HOST: ${BACKUP_HOST:-backup-db}
+      BACKUP_PORT: ${BACKUP_PORT:-5432}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt:
+      - no-new-privileges:true
+    networks: [data, backup-data, storage, egress]
     depends_on:
       migrate:
         condition: service_completed_successfully
       backup-db:
         condition: service_healthy
+        required: false
 
 networks:
   # The published port of the gateway

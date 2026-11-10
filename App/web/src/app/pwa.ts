@@ -5,16 +5,7 @@ import { detectPlatform } from '../lib/platform.ts';
 import { getState, update } from './store.ts';
 import { openDialog, showSnack } from './ui.ts';
 
-/**
- * Installable app (PWA), site updates and the «reload everything» button.
- *  · Android / Chrome / Edge: the browser offers to install → «Install the app» button.
- *  · iPhone / iPad: only Safari can install (Share → Add to Home Screen). The icon is chosen
- *    automatically for the device (adaptive icon on Android, light or dark icon by the theme of
- *    the device on iOS); nothing is asked.
- *  · Update: when the published site is another version, the new one is installed and the page
- *    reloads.
- */
-
+/** Installation prompts, manual guides, app updates and cache recovery. */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -24,17 +15,23 @@ const WAITING_TIMEOUT_MS = 10 * SECOND_MS;
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let registration: ServiceWorkerRegistration | null = null;
+let installed = false;
+let installing = false;
+let initialized = false;
 
 export function initPwa(): void {
+  if (initialized) return;
+  initialized = true;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     update({ installPrompt: true });
   });
   window.addEventListener('appinstalled', () => {
+    installed = true;
     deferred = null;
-    update({ installPrompt: false });
-    showSnack(t().pwa.installed);
+    update({ installPrompt: false, installedApp: true });
+    if (getState().boot === 'ready') showSnack(t().pwa.installed);
   });
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
   const hadController = !!navigator.serviceWorker.controller;
@@ -68,30 +65,44 @@ export function initPwa(): void {
   window.setInterval(() => void checkSiteVersion(), UI_TIMING.versionCheckMs);
 }
 
-export type InstallMode = 'installed' | 'prompt' | 'ios-safari' | 'ios-other' | 'mac-safari' | 'manual' | 'unsupported';
+export type InstallMode = 'installed' | 'prompt' | 'manual';
+export const INSTALL_GUIDES = ['ios-safari', 'ios-other', 'mac-safari', 'chrome-desktop', 'chrome-android', 'edge-desktop', 'edge-android', 'firefox-android', 'firefox-windows', 'other'] as const;
+export type InstallGuide = (typeof INSTALL_GUIDES)[number];
+
+export function installGuide(userAgent = navigator.userAgent, platform = detectPlatform()): InstallGuide {
+  if (platform.ios) return platform.safari ? 'ios-safari' : 'ios-other';
+  if (platform.inApp) return 'other';
+  if (platform.macSafari) return 'mac-safari';
+  if (/Edg(?:A)?\//i.test(userAgent)) return platform.android ? 'edge-android' : 'edge-desktop';
+  if (platform.firefox) {
+    if (platform.android) return 'firefox-android';
+    return /Windows NT/i.test(userAgent) ? 'firefox-windows' : 'other';
+  }
+  if (/(?:Chrome|Chromium)\//i.test(userAgent)) return platform.android ? 'chrome-android' : 'chrome-desktop';
+  return 'other';
+}
 
 export function installMode(): InstallMode {
-  const p = detectPlatform();
-  if (p.standalone) return 'installed';
-  if (getState().installPrompt) return 'prompt';
-  if (p.ios) return p.safari ? 'ios-safari' : 'ios-other';
-  if (p.macSafari) return 'mac-safari';
-  if (p.firefox) return 'manual';
-  return 'manual';
+  if (installed || detectPlatform().standalone) return 'installed';
+  return deferred ? 'prompt' : 'manual';
 }
 
 export async function install(): Promise<void> {
-  if (installMode() === 'installed') return;
-  if (installMode() === 'prompt' && deferred) {
-    const ev = deferred;
+  const mode = installMode();
+  if (mode === 'installed' || installing) return;
+  if (mode === 'prompt' && deferred) {
+    const event = deferred;
     deferred = null;
+    installing = true;
     update({ installPrompt: false });
     try {
-      await ev.prompt();
-      await ev.userChoice;
+      await event.prompt();
+      await event.userChoice;
       return;
     } catch {
-      // The browser invalidated the event. The manual instructions are still available.
+      // The browser invalidated the prompt. Offer the manual instructions.
+    } finally {
+      installing = false;
     }
   }
   openDialog({ kind: 'install' });

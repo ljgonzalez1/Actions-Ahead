@@ -1,5 +1,6 @@
-import type { PlanChangeResponse, PlanResponse, UploadPreviewResponse } from '@plan/core';
+import type { PlanChangeResponse, PlanResponse, UploadChangePage, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { partYaml } from '../../shared/core/test/partFixture.ts';
 import { ADMIN, ANA, codeOf, startApp, type Client, type TestApp } from './helpers.ts';
 
 /**
@@ -46,6 +47,7 @@ const other = `${head(PLAN_B, 'Otro plan')}lines:
       - { id: VIA1, title: Comprar pasajes }
 `;
 const files = (...list: Array<[string, string]>) => list.map(([name, text]) => ({ name, text }));
+const numbered = (body: string, index: number) => partYaml(body, PLAN_A, 'plan', index, 2, 2);
 
 const preview = (body: Record<string, unknown>) => ana.post('/api/plan/upload/preview', body);
 async function upload(body: Record<string, unknown>, confirmations?: string[]) {
@@ -56,13 +58,13 @@ const plan = () => ana.ok<PlanResponse>(ana.get('/api/plan'));
 
 describe('plans in several files', () => {
   it('a new account takes a plan in parts (any order chosen, .yaml and .yml), without confirmations', async () => {
-    const body = { files: files(['Plan.PART2.yml', part2()], ['plan.part1.yaml', part1()]), intent: 'replace' };
+    const body = { files: files(['Plan.PART2.yml', numbered(part2(), 2)], ['plan.part1.yaml', numbered(part1(), 1)]), intent: 'replace' };
     const p = await ana.ok<UploadPreviewResponse>(preview(body));
     expect(p.files).toEqual(['plan.part1.yaml', 'Plan.PART2.yml']);
     expect(p.intent).toBe('replace');
     // Empty plan: nothing to lose, no double confirmation (APP_REEMPLAZO_EXCEPCION)
     expect(p.replace).toMatchObject({ confirm: false, lines: 0 });
-    expect(p.bytes).toBe(Buffer.byteLength(part1()) + Buffer.byteLength(part2()));
+    expect(p.bytes).toBe(body.files.reduce((bytes, file) => bytes + Buffer.byteLength(file.text), 0));
     const r = await ana.post('/api/plan/upload/apply', { ...body, token: p.token });
     expect(r.statusCode).toBe(200);
     const doc = (await plan()).document;
@@ -83,12 +85,12 @@ describe('plans in several files', () => {
   });
 
   it('problems name the file, with the line inside it', async () => {
-    const broken = part2().replace('requires: CAJ3', 'requires: NOPE');
-    const r = await preview({ files: files(['plan.part1.yaml', part1()], ['plan.part2.yaml', broken]), intent: 'modify' });
+    const broken = numbered(part2(), 2).replace('requires: CAJ3', 'requires: NOPE');
+    const r = await preview({ files: files(['plan.part1.yaml', numbered(part1(), 1)], ['plan.part2.yaml', broken]), intent: 'modify' });
     expect(r.statusCode).toBe(422);
     const issue = (r.json() as { error: { issues: Array<{ code: string; file?: string; line?: number }>; llm: string } }).error;
-    expect(issue.issues.find((i) => i.code === 'ref-unknown')).toMatchObject({ file: 'plan.part2.yaml', line: 15 });
-    expect(issue.llm).toContain('plan.part2.yaml, line 15');
+    expect(issue.issues.find((i) => i.code === 'ref-unknown')).toMatchObject({ file: 'plan.part2.yaml', line: 16 });
+    expect(issue.llm).toContain('plan.part2.yaml, line 16');
   });
 
   it('the parts count together against the largest plan (MAX_UPLOAD_BYTES)', async () => {
@@ -106,7 +108,7 @@ describe('replacing and modifying', () => {
     const admin = await t.login(ADMIN);
     await admin.ok(admin.post('/api/admin/users', { username: 'bea', password: 'Bea-pass-12345' }));
     ana = await t.login({ username: 'bea', password: 'Bea-pass-12345' });
-    await upload({ files: files(['plan.part1.yaml', part1()], ['plan.part2.yaml', part2()]), intent: 'replace' });
+    await upload({ files: files(['plan.part1.yaml', numbered(part1(), 1)], ['plan.part2.yaml', numbered(part2(), 2)]), intent: 'replace' });
   });
 
   it('a plan with content is replaced only with both confirmations', async () => {
@@ -124,7 +126,7 @@ describe('replacing and modifying', () => {
   });
 
   it('«modify» refuses another plan, and «replace» refuses a file of some lines', async () => {
-    const r = await preview({ files: files(['plan.yaml', part1() + part2().split('lines:\n')[1]]), intent: 'modify' });
+    const r = await preview({ files: files(['plan.yaml', part1()]), intent: 'modify' });
     expect(codeOf(r)).toBe('upload-intent');
     expect((r.json() as { error: { params: Record<string, string> } }).error.params).toEqual({ expected: 'replace' });
     const lines = `format: 8\nmode: lines\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
@@ -160,4 +162,32 @@ describe('replacing and modifying', () => {
     // The same plan again: a modification (no confirmations)
     expect((await upload({ fileName: 'tasks.yaml', text: part1().replace('Comprar cajas', 'Comprar cajas grandes') })).statusCode).toBe(200);
   });
+});
+
+it('pages the exact approved changes, including generated UIDs, and rejects a changed byte digest', async () => {
+  const admin = await t.login(ADMIN);
+  const credentials = { username: 'caro', password: 'Caro-pass-12345' };
+  await admin.ok(admin.post('/api/admin/users', credentials));
+  const client = await t.login(credentials);
+  const text = `${head(PLAN_A, 'Paged preview')}lines:\n  - id: BIG\n    name: Big\n    steps:\n${Array.from({ length: 93 }, (_, index) => `      - { id: S${index + 1}, title: Step ${index + 1} }\n`).join('')}`;
+  const body = { text, intent: 'replace' };
+  const preview = await client.ok<UploadPreviewResponse>(client.post('/api/plan/upload/preview', body));
+  const items: UploadChangePage['items'] = [];
+  for (let offset: number | null = 0; offset !== null;) {
+    const page: UploadChangePage = await client.ok<UploadChangePage>(client.post('/api/plan/upload/details', { token: preview.token, offset }));
+    expect(page.offset).toBe(offset);
+    items.push(...page.items);
+    offset = page.next;
+  }
+  expect(items).toHaveLength(preview.detailCount);
+  const steps = items.filter((item) => item.target === 'step');
+  expect(steps).toHaveLength(93);
+  expect(steps.at(-1)).toMatchObject({ kind: 'create', label: 'Step 93', fields: expect.arrayContaining([{ name: 'title', after: 'Step 93' }]) });
+  expect(codeOf(await ana.post('/api/plan/upload/details', { token: preview.token, offset: 0 }))).toBe('upload-token');
+  const base64 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]).toString('base64');
+  expect(codeOf(await client.post('/api/plan/upload/apply', { base64, intent: 'replace', token: preview.token }))).toBe('upload-token');
+  await client.ok(client.post('/api/plan/upload/apply', { ...body, token: preview.token }));
+  const plan = await client.ok<PlanResponse>(client.get('/api/plan'));
+  expect(plan.document.lines[0]?.steps.map((step) => step.uid)).toEqual(steps.map((step) => step.uid));
+  expect(codeOf(await client.post('/api/plan/upload/details', { token: preview.token, offset: 0 }))).toBe('upload-token');
 });

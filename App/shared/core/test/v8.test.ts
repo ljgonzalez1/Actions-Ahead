@@ -49,3 +49,22 @@ describe('v8 contracts', () => {
     expect(withinReplayWindow(start, start - 1)).toBe(false);
   });
 });
+
+it('does not publish automatic completion dates for cancelled steps', () => {
+  const source = `format: 8
+plan: { title: Ensayo }
+lines:
+  - id: AGENDA
+    name: Agenda
+    steps:
+      - { id: A, title: Cancelado, auto_complete: '2026-11-09 05:00' }
+      - { id: B, title: Espera, type: wait, requires: none, auto_complete: 'A.done + 1 h' }
+`;
+  const plan = loadPlanText(source, { now }).plan!;
+  const before = new Date('2026-11-09T04:00:00');
+  const cancel = planIntent(plan, evaluatePlan(plan, {}, before), { type: 'phase', nodeId: 'A', phase: 'cancelled' });
+  const result = evaluatePlan(plan, applyOps({}, cancel.ops, before.toISOString()), now);
+  expect(result.nodes.A?.status).toBe('cancelled');
+  expect(result.dates.field('A', 'done')).toBeNull();
+  expect(result.nodes.B?.done).toBe(false);
+});

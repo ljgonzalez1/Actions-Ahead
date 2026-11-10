@@ -1,5 +1,7 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
+import { decisionMessages } from '../src/decisions.ts';
+import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
@@ -116,7 +118,11 @@ export default function messages(f: Fmt): Messages {
     tabs: 'le tabulazioni sono state sostituite da spazi',
   };
 
+  const decision = decisionMessages(f.locale);
+  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
+    ...decision.issues,
+    ...group.issues,
     'yaml-syntax': (p) => `Errore YAML: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `L’alias ${q(p['name'])} non si può risolvere (o ci sono troppi alias).`,
     'documents-merged': (p) => `Il file conteneva ${f.number(Number(p['count']))} documenti YAML (---): si legge solo il primo.`,
@@ -226,6 +232,7 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
+    ...decision.intents,
     'step-unknown': () => 'Questa tappa non esiste più.',
     'value-saved': (p) => `Data salvata: ${s(p['title'])}`,
     'failure-accepted': (p) => `Accettato: ${q(p['title'])} è fallita`,
@@ -270,6 +277,8 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'alta', normal: 'normale', secondary: 'secondaria', optional: 'facoltativa' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
+    ...decision.changes,
+    ...group.changes,
     'plan-new': (p) => `Nuovo piano ${q(p['title'])}: ${lines(Number(p['lines']))} e ${steps(Number(p['steps']))}`,
     'plan-different': () => 'È un altro piano (un altro uid): solo le tappe che mantengono l’uid mantengono l’avanzamento',
     'plan-renamed': (p) => `Il piano ora si chiama ${q(p['to'])} (prima ${q(p['from'])})`,
@@ -457,7 +466,6 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entra',
       signingIn: 'Accesso in corso…',
       remember: 'La sessione resta aperta su questo dispositivo.',
-      reset: { title: 'Reimposta la password', updated: 'Password aggiornata.', requested: 'Se l’account esiste, riceverai un’e-mail.', email: 'Indirizzo e-mail' },
       slides: [
         { title: 'Ogni linea, un obiettivo', text: 'Dividi quello che devi fare in linee di attività che avanzano insieme.' },
         { title: 'Decisioni e deviazioni', text: 'Prevedi i percorsi che dipendono da una risposta e tieni solo quello che prendi.' },
@@ -584,7 +592,6 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'A breve',
       risk: 'A rischio',
       impossible: 'Impossibile come previsto',
-      events: { failed: 'Non riusciti', cancelled: 'Annullati', outside: 'Fuori percorso', conflict: 'Conflitto di orario', doing: 'In corso', done: 'Completati', todo: 'Da fare', waiting: 'In attesa' },
     },
     lineStatus: {
       active: 'In corso',
@@ -1550,7 +1557,6 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Priorità',
       hint: 'Le linee ad alta priorità vengono prima nella bacheca e negli elenchi; quelle facoltative possono aspettare.',
-      choices: { very_high: 'Molto alta', low: 'Bassa', inherit: 'Eredita' },
       names: {
         high: 'Alta',
         normal: 'Normale',
@@ -1795,8 +1801,6 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Connessione con il server persa',
       recovered: 'Connessione con il server ripristinata',
-      pendingChanges: 'Modifiche in sospeso',
-      reviewChanges: 'Modifiche da verificare',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Una modifica che non era stata confermata in tempo è stata fatta comunque: il piano è stato aggiornato.', other: `${f.number(p.n)} modifiche che non erano state confermate in tempo sono state fatte comunque: il piano è stato aggiornato.` }),
     },
     routes: {

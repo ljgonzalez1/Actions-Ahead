@@ -1,5 +1,7 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
+import { decisionMessages } from '../src/decisions.ts';
+import { groupMessages } from '../src/groups.ts';
 import type { Messages } from '../src/index.ts';
 
 /**
@@ -116,7 +118,11 @@ export default function messages(f: Fmt): Messages {
     tabs: 'los tabuladores se cambiaron por espacios',
   };
 
+  const decision = decisionMessages(f.locale);
+  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
+    ...decision.issues,
+    ...group.issues,
     'yaml-syntax': (p) => `Error de YAML: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `El alias ${q(p['name'])} no se puede resolver (o hay demasiados alias).`,
     'documents-merged': (p) => `El archivo tenía ${f.number(Number(p['count']))} documentos YAML (---): solo se lee el primero.`,
@@ -225,6 +231,7 @@ export default function messages(f: Fmt): Messages {
   };
 
   const intents: Sentences<IntentCode> = {
+    ...decision.intents,
     'step-unknown': () => 'Ese paso ya no existe.',
     'value-saved': (p) => `Fecha guardada: ${s(p['title'])}`,
     'failure-accepted': (p) => `Aceptado: ${q(p['title'])} falló`,
@@ -269,6 +276,8 @@ export default function messages(f: Fmt): Messages {
 
   const prio = (v: string | number | undefined): string => ({ high: 'alta', normal: 'normal', secondary: 'secundaria', optional: 'opcional' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
+    ...decision.changes,
+    ...group.changes,
     'plan-new': (p) => `Plan nuevo ${q(p['title'])}: ${lines(Number(p['lines']))} y ${steps(Number(p['steps']))}`,
     'plan-different': () => 'Es un plan distinto (otro uid): solo los pasos que conservan su uid conservan su avance',
     'plan-renamed': (p) => `El plan ahora se llama ${q(p['to'])} (antes ${q(p['from'])})`,
@@ -456,7 +465,6 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entrar',
       signingIn: 'Entrando…',
       remember: 'Tu sesión queda abierta en este dispositivo.',
-      reset: { title: 'Restablecer contraseña', updated: 'Contraseña actualizada.', requested: 'Si la cuenta existe, recibirás un correo.', email: 'Correo electrónico' },
       slides: [
         { title: 'Cada línea, una meta', text: 'Dividí lo que tenés que hacer en líneas de tareas que avanzan juntas.' },
         { title: 'Decisiones y desvíos', text: 'Planificá las rutas que dependen de una respuesta y quedate solo con la que tomes.' },
@@ -583,7 +591,6 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Próximo',
       risk: 'En riesgo',
       impossible: 'Imposible según lo planificado',
-      events: { failed: 'Fallidos', cancelled: 'Cancelados', outside: 'Fuera de ruta', conflict: 'Conflicto temporal', doing: 'Haciendo', done: 'Hechos', todo: 'Sin hacer', waiting: 'En espera' },
     },
     lineStatus: {
       active: 'En curso',
@@ -1549,7 +1556,6 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Prioridad',
       hint: 'Las líneas de prioridad alta van primero en el tablero y en las listas; las opcionales pueden esperar.',
-      choices: { very_high: 'Muy alta', low: 'Baja', inherit: 'Heredar' },
       names: {
         high: 'Alta',
         normal: 'Normal',
@@ -1794,8 +1800,6 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Perdió conexión con el servidor',
       recovered: 'Recuperó conexión con el servidor',
-      pendingChanges: 'Cambios pendientes',
-      reviewChanges: 'Cambios por revisar',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Un cambio que no se pudo confirmar a tiempo sí se hizo: el plan se actualizó.', other: `${f.number(p.n)} cambios que no se pudieron confirmar a tiempo sí se hicieron: el plan se actualizó.` }),
     },
     routes: {

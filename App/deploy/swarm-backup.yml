@@ -1,0 +1,21 @@
+version: '3.9'
+
+# Optional overlay for deploy/swarm.yml. Primary and backup PostgreSQL are external to Swarm.
+services:
+  backup:
+    image: ${SWARM_BACKUP_IMAGE:?Set SWARM_BACKUP_IMAGE}
+    env_file: [../.env]
+    environment:
+      DATA_DIR: /app/data
+    tmpfs: [/tmp, /app/data]
+    healthcheck:
+      disable: true
+    stop_grace_period: 100s
+    networks: [egress]
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      update_config:
+        parallelism: 1
+        order: stop-first

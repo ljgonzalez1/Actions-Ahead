@@ -1,5 +1,6 @@
 import { ALL_DAY_NOTIFY_HOUR, HOUR_MS, NOTIFY_OFFSETS_HOURS } from '@plan/config';
 import type { ResolvedDate } from '../dates.ts';
+import { instantAt, wallAt, wallDate } from '../timeZone.ts';
 import type { Evaluation } from '../engine/evaluate.ts';
 import type { CompiledPlan } from '../model.ts';
 
@@ -35,6 +36,10 @@ export interface DueNotification {
 /** Reference time of whole-day dates (no reminders in the middle of the night) */
 function targetOf(d: ResolvedDate): Date {
   if (!d.dateOnly) return d.date;
+  if (d.zone) {
+    const wall = wallAt(d.date, d.zone);
+    return instantAt(wallDate(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(), ALL_DAY_NOTIFY_HOUR), d.zone);
+  }
   return new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate(), ALL_DAY_NOTIFY_HOUR, 0, 0, 0);
 }
 

@@ -136,7 +136,15 @@ export const API_TOKENS = {
   cacheMs: 30_000,
 } as const;
 
-/* ───────────── Password reset (prepared, disabled until a mail transport exists) ───────────── */
+/** Profile photo upload limits and the format stored by the API. */
+export const AVATAR = {
+  maxBytes: 3 * 1024 * 1024,
+  maxPixels: 20_000_000,
+  maxSide: 256,
+  mime: 'image/webp',
+} as const;
+
+/* ───────────── Password reset ───────────── */
 
 export const PASSWORD_RESET = {
   /** A reset link is valid this long */

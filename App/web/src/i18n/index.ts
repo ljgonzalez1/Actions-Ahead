@@ -1,3 +1,4 @@
+import { apiUrl } from '../app/apiOrigin.ts';
 import { FALLBACK_LOCALE, LOCALES, type HourCyclePref, type LocaleCode, type LocaleInfo } from '@plan/config';
 import type { LocaleHintResponse } from '@plan/core';
 import { detectLocale, isLocale, loadLocale, type HourCycle, type LoadedLocale, type LocaleSource } from '@plan/i18n';
@@ -36,7 +37,7 @@ async function hint(): Promise<LocaleHintResponse | null> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), HINT_TIMEOUT_MS);
   try {
-    const res = await fetch('/api/locale-hint', { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/locale-hint'), { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' });
     return res.ok ? ((await res.json()) as LocaleHintResponse) : null;
   } catch {
     return null;
@@ -54,7 +55,7 @@ export async function initLocale(): Promise<LoadedLocale> {
   const signals = browserSignals();
   let picked = detectLocale({ saved, ...signals });
   if (picked.source !== 'saved') {
-    // Region and country signals select among the three supported locales.
+    // The country helps to choose the variant (es-419 → es_MX / es_AR…) or decides when the device language is not ours
     const h = await hint();
     if (h) picked = detectLocale({ saved, ...signals, country: h.country });
   }
