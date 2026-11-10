@@ -708,6 +708,44 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     block = bb === true ? '' : bb === false ? null : String(o['blocked']).slice(0, PLAN_LIMITS.label);
   }
 
+  /** Read controlled destinations and exclusive resources without converting UIDs to mutable keys. */
+  const parsedWindow = (obj: Record<string, unknown>, field: 'blocks' | 'xor') => {
+    const when = obj['when'] === undefined ? 'doing' as const : obj['when'];
+    if (when !== 'doing' && when !== 'window') ctx.issue('error', 'state-invalid', { step: id, value: `${field}.when` }, p(field, 'when'), { nodeId: id });
+    const from = obj['from'] !== undefined ? parseDate(obj['from'], p(field, 'from'), `${field}.from`, h, id) : null;
+    const until = obj['until'] !== undefined ? parseDate(obj['until'], p(field, 'until'), `${field}.until`, h, id) : null;
+    if (when === 'window' && (!from || !until)) ctx.issue('error', 'state-invalid', { step: id, value: `${field} requires from and until` }, p(field), { nodeId: id });
+    if (when === 'doing' && (from || until)) ctx.issue('error', 'state-invalid', { step: id, value: `${field}: doing must not specify from/until` }, p(field), { nodeId: id });
+    return { when: when === 'window' ? 'window' as const : 'doing' as const, from, until };
+  };
+  let blocks: TaskDef['blocks'] = null;
+  if (has('blocks')) {
+    const value = o['blocks'];
+    if (!isPlainObject(value) || !Array.isArray(value['targets']) || value['targets'].length === 0 || value['targets'].length > 256) ctx.issue('error', 'state-invalid', { step: id, value: 'blocks.targets' }, p('blocks'), { nodeId: id });
+    else {
+      const targets: NonNullable<TaskDef['blocks']>['targets'] = [];
+      value['targets'].forEach((raw, i) => {
+        if (!isPlainObject(raw) || Object.keys(raw).length !== 1 || (raw['step'] === undefined) === (raw['line'] === undefined)) {
+          ctx.issue('error', 'state-invalid', { step: id, value: 'blocks.targets' }, p('blocks', 'targets', i), { nodeId: id }); return;
+        }
+        const kind = raw['step'] === undefined ? 'line' : 'step';
+        const target = raw[kind];
+        if (typeof target !== 'string' || !/^[A-Za-z0-9]{64}$/.test(target)) {
+          ctx.issue('error', 'state-invalid', { step: id, value: 'blocks target UID' }, p('blocks', 'targets', i), { nodeId: id }); return;
+        }
+        targets.push({ kind, uid: target });
+      });
+      const reason = typeof value['reason'] === 'string' ? clip(value['reason'], PLAN_LIMITS.label, 'blocks.reason', p('blocks', 'reason'), ctx, id) : '';
+      blocks = { targets, reason, ...parsedWindow(value, 'blocks') };
+    }
+  }
+  let xor: TaskDef['xor'] = null;
+  if (has('xor')) {
+    const value = o['xor'];
+    if (!isPlainObject(value) || typeof value['group'] !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value['group'])) ctx.issue('error', 'state-invalid', { step: id, value: 'xor.group' }, p('xor'), { nodeId: id });
+    else xor = { group: value['group'], ...parsedWindow(value, 'xor') };
+  }
+
   const description = has('description') ? clip(String(o['description']).trim(), PLAN_LIMITS.description, 'description', p('description'), ctx, id) : null;
   const tags = Array.isArray(o['tags'])
     ? [...new Set(o['tags'].map((x) => String(x).trim().replace(/^#/, '').slice(0, PLAN_LIMITS.tag)).filter(Boolean))].slice(0, PLAN_LIMITS.tags)
@@ -749,6 +787,8 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     req,
     soft: Array.isArray(o['suggested']) ? o['suggested'].map((x) => h.substId(String(x))) : [],
     block,
+    blocks,
+    xor,
     blockIf: any([has('blocked_if') ? parseReqField(o['blocked_if'], p('blocked_if'), 'blocked_if', h, id) : null, liftedBlock].filter((x): x is ReqExpr => !!x)),
     restarts: has('restarts') ? h.substId(String(o['restarts'])) : null,
     annotates: has('annotates') ? h.substId(String(o['annotates'])) : null,

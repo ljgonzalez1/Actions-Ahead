@@ -423,6 +423,7 @@ function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boole
                 {e.eventStatus ? eventLabels(m)[e.eventStatus] : m.calendar.kinds[e.kind]}
                 {e.allDay ? (compact ? '' : ` · ${m.calendar.allDay}`) : ` · ${fmt.time(e.start)}`}
                 {dayIdx(e.end) > dayIdx(e.start) ? ` · ${fmt.date(e.start)} – ${fmt.date(e.end)}` : ''}
+                {e.blockInfo.length ? ` · ${e.blockInfo.join('; ')}` : ''}
                 {e.impossible ? ` · ${m.status.impossible}` : e.risky ? ` · ${m.status.risk}` : e.upcoming && e.status !== 'done' ? ` · ${m.status.upcoming}` : ''}
               </span>
             </span>

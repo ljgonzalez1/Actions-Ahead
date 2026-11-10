@@ -1,3 +1,4 @@
+import { blockingLabels } from '../../lib/blockingLabels.ts';
 import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { priorityLabel } from '../../i18n/v8.ts';
 import { LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
@@ -75,6 +76,15 @@ interface Form {
   blockedOn: boolean;
   blockedReason: string;
   blockedIf: string;
+  blockTargets: string[];
+  blockReason: string;
+  blockWhen: 'doing' | 'window';
+  blockFrom: DateValue;
+  blockUntil: DateValue;
+  xorGroup: string;
+  xorWhen: 'doing' | 'window';
+  xorFrom: DateValue;
+  xorUntil: DateValue;
   address: string;
   links: LinkRow[];
   contacts: string[];
@@ -132,6 +142,15 @@ function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form 
     blockedOn: d?.blocked !== undefined && d.blocked !== false,
     blockedReason: typeof d?.blocked === 'string' ? d.blocked : '',
     blockedIf: typeof d?.blocked_if === 'string' ? d.blocked_if : d?.blocked_if ? JSON.stringify(d.blocked_if) : '',
+    blockTargets: (d?.blocks?.targets ?? []).map((target) => target.step ? `step:${target.step}` : `line:${target.line}`),
+    blockReason: d?.blocks?.reason ?? '',
+    blockWhen: d?.blocks?.when ?? 'doing',
+    blockFrom: dateFromDoc(d?.blocks?.from),
+    blockUntil: dateFromDoc(d?.blocks?.until),
+    xorGroup: d?.xor?.group ?? '',
+    xorWhen: d?.xor?.when ?? 'doing',
+    xorFrom: dateFromDoc(d?.xor?.from),
+    xorUntil: dateFromDoc(d?.xor?.until),
     address: d?.address ?? '',
     links: (d?.links ?? []).map((l) => (typeof l === 'string' ? { text: '', url: l } : { text: l.text ?? '', url: l.url })),
     contacts: d?.contacts ?? [],
@@ -193,6 +212,16 @@ function toFields(f: Form): Fields {
     repeat: f.repeatOn && times > 1 ? { times: Math.min(times, PLAN_LIMITS.repeatTimes), ...(durationToDoc(f.repeatEvery) ? { every: durationToDoc(f.repeatEvery) } : {}), ...(f.repeatChained ? { chained: true } : {}), ...(f.repeatTitle.trim() ? { title: cleanLine(f.repeatTitle, PLAN_LIMITS.title) } : {}) } : undefined,
     blocked: f.blockedOn ? cleanLine(f.blockedReason, PLAN_LIMITS.label) || true : undefined,
     blocked_if: cleanLine(f.blockedIf, PLAN_LIMITS.expression) || undefined,
+    blocks: f.blockTargets.length ? {
+      targets: f.blockTargets.map((ref) => ref.startsWith('step:') ? { step: ref.slice(5) } : { line: ref.slice(5) }),
+      ...(f.blockReason.trim() ? { reason: cleanLine(f.blockReason, PLAN_LIMITS.label) } : {}),
+      when: f.blockWhen,
+      ...(f.blockWhen === 'window' ? { ...(first(dateToDoc(f.blockFrom)) ? { from: first(dateToDoc(f.blockFrom)) } : {}), ...(first(dateToDoc(f.blockUntil)) ? { until: first(dateToDoc(f.blockUntil)) } : {}) } : {}),
+    } : undefined,
+    xor: f.xorGroup.trim() ? {
+      group: f.xorGroup.trim(), when: f.xorWhen,
+      ...(f.xorWhen === 'window' ? { ...(first(dateToDoc(f.xorFrom)) ? { from: first(dateToDoc(f.xorFrom)) } : {}), ...(first(dateToDoc(f.xorUntil)) ? { until: first(dateToDoc(f.xorUntil)) } : {}) } : {}),
+    } : undefined,
     address: cleanLine(f.address, PLAN_LIMITS.address) || undefined,
     links: f.links.some((l) => l.url.trim())
       ? f.links
@@ -219,7 +248,7 @@ function patchOf(before: Fields, after: Fields): StepPatch {
   return set as StepPatch;
 }
 
-type Tab = 'basics' | 'connections' | 'dates' | 'options' | 'checklist' | 'details' | 'files' | 'advanced';
+type Tab = 'basics' | 'connections' | 'dates' | 'blocking' | 'options' | 'checklist' | 'details' | 'files' | 'advanced';
 /** Steps checked by hand can have a checklist */
 const CHECKLIST_TYPES = new Set<StepType>(['task', 'wait', 'document', 'uncertainty']);
 const TAB_FIELDS: Record<Tab, readonly string[]> = {
@@ -227,6 +256,7 @@ const TAB_FIELDS: Record<Tab, readonly string[]> = {
   connections: ['requires', 'suggested', 'shared_with', 'restarts', 'annotates'],
   dates: ['date', 'end', 'duration', 'not_before', 'notBefore', 'due', 'deadline', 'auto', 'auto_complete', 'expected', 'validity'],
   options: ['options', 'selection'],
+  blocking: ['blocks', 'xor'],
   checklist: ['checklist'],
   details: ['address', 'links', 'contacts', 'tags'],
   files: [],
@@ -237,6 +267,7 @@ const TAB_FIELDS: Record<Tab, readonly string[]> = {
 export function StepEditor({ uid }: { uid: string }) {
   const { m, locale } = useI18n();
   const e = m.editor;
+  const bl = blockingLabels(locale);
   const plan = usePlan() as CompiledPlan;
   const doc = useStore((s) => s.data?.document);
   const selected = useStore((s) => s.selected);
@@ -298,6 +329,7 @@ export function StepEditor({ uid }: { uid: string }) {
       { id: 'dates', label: e.sections.dates, icon: 'event' },
       ...(form.type === 'decision' ? [{ id: 'options' as const, label: e.sections.options, icon: 'callSplit' as const }] : []),
       ...(CHECKLIST_TYPES.has(form.type) ? [{ id: 'checklist' as const, label: m.checklist.title, icon: 'checklist' as const }] : []),
+      { id: 'blocking', label: bl.tab, icon: 'block' },
       { id: 'details', label: e.sections.details, icon: 'info' },
       { id: 'files', label: e.sections.files, icon: 'attachFile' },
       { id: 'advanced', label: e.sections.advanced, icon: 'tune' },
@@ -456,6 +488,35 @@ export function StepEditor({ uid }: { uid: string }) {
             <RowList items={form.contacts} onChange={(contacts) => set({ contacts })} make={() => ''} addLabel={e.addContact} removeLabel={e.remove} max={PLAN_LIMITS.contacts} render={(c, setC, i) => <TextField label={`${e.contacts} ${i + 1}`} value={c} onChange={setC} maxLength={PLAN_LIMITS.contact} />} />
           </div>
           <TextField label={e.tags} value={form.tags} onChange={(v) => set({ tags: v })} hint={e.tagsHint} icon="tag" className="span-2" />
+        </div>
+      )}
+
+      {tab === 'blocking' && (
+        <div className="form-grid">
+          <div className="span-2 stack-sm card-flat">
+            <MultiPick label={bl.targets} values={form.blockTargets} options={[
+              ...plan.topo.filter((id) => id !== key && plan.nodes[id]?.kind !== 'start').map((id) => ({ value: `step:${plan.nodes[id]!.uid}`, label: `${plan.nodes[id]!.title} (${id})` })),
+              ...plan.lanes.filter((lane) => !lane.synthetic && lane.uid !== plan.lanes.find((l) => l.id === node?.lane)?.uid).map((lane) => ({ value: `line:${lane.uid}`, label: lane.name })),
+            ]} onChange={(blockTargets) => set({ blockTargets })} />
+            {form.blockTargets.length > 0 && <>
+              <TextField label={bl.reason} value={form.blockReason} onChange={(blockReason) => set({ blockReason })} maxLength={PLAN_LIMITS.label} />
+              <SelectField label={bl.when} value={form.blockWhen} onChange={(blockWhen) => set({ blockWhen: blockWhen as Form['blockWhen'] })} options={[{ value: 'doing', label: bl.doing }, { value: 'window', label: bl.window }]} />
+              {form.blockWhen === 'window' && <div className="grid-2">
+                <DateInput label={bl.from} value={form.blockFrom} onChange={(blockFrom) => set({ blockFrom })} plan={plan} self={key ?? null} error={errorOf('blocks')} />
+                <DateInput label={bl.until} value={form.blockUntil} onChange={(blockUntil) => set({ blockUntil })} plan={plan} self={key ?? null} />
+              </div>}
+            </>}
+          </div>
+          <div className="span-2 stack-sm card-flat">
+            <TextField label={bl.xor} hint={bl.xorHint} value={form.xorGroup} onChange={(v) => set({ xorGroup: v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) })} maxLength={64} error={errorOf('xor')} />
+            {form.xorGroup && <>
+              <SelectField label={bl.when} value={form.xorWhen} onChange={(xorWhen) => set({ xorWhen: xorWhen as Form['xorWhen'] })} options={[{ value: 'doing', label: bl.doing }, { value: 'window', label: bl.window }]} />
+              {form.xorWhen === 'window' && <div className="grid-2">
+                <DateInput label={bl.from} value={form.xorFrom} onChange={(xorFrom) => set({ xorFrom })} plan={plan} self={key ?? null} error={errorOf('xor')} />
+                <DateInput label={bl.until} value={form.xorUntil} onChange={(xorUntil) => set({ xorUntil })} plan={plan} self={key ?? null} />
+              </div>}
+            </>}
+          </div>
         </div>
       )}
 

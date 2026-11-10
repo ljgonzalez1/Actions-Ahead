@@ -1,3 +1,4 @@
+import { blockingSummary } from '../../lib/blockingLabels.ts';
 import { classifyEvent, type CompiledPlan, type Evaluation, type EventStatus } from '@plan/core';
 import { useMemo, useState } from 'react';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
@@ -12,7 +13,7 @@ const COLUMNS: readonly Column[] = ['todo', 'doing', 'done'];
 const PAGE_SIZE = 100;
 
 export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const labels = eventLabels(m);
   const outside = useOutsideTab();
   const readOnly = useStore((s) => !!s.share);
@@ -65,6 +66,7 @@ export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
                   <button type="button" className="board-step-main" onClick={() => openNode(id, { sheet: true })}>
                     <span className="board-step-title">{plan.nodes[id]?.title}</span>
                     <span className="muted small">{labels[status]}</span>
+                    {ev.nodes[id]?.blockedBy[0] && <span className="muted small">{blockingSummary(ev.nodes[id]!.blockedBy[0]!, plan, locale)}</span>}
                   </button>
                   {!readOnly && plan.nodes[id]?.checkable && (status === 'todo' || status === 'doing' || status === 'done') && (
                     <select value="" aria-label={m.common.change} onChange={(e) => move(id, e.target.value as Column)}>

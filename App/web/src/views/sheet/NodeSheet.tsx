@@ -1,3 +1,4 @@
+import { blockingSummary, blockingLabels } from '../../lib/blockingLabels.ts';
 import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
@@ -342,6 +343,24 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
         {node.block !== null && (
           <Row icon="block" label={m.status.blocked} tone="text-error">
             {s.blockedManual({ reason: node.block })}
+          </Row>
+        )}
+        {ne.blockedBy.length > 0 && (
+          <Row icon="block" label={blockingLabels(locale).tab} tone="text-error">
+            <ul className="req-list">
+              {ne.blockedBy.map((source, index) => (
+                <li key={`${source.controller}-${index}`}>
+                  <button type="button" className="link-btn" onClick={() => openNode(source.controller, { sheet: true })}>
+                    {blockingSummary(source, plan, locale)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
+        {node.xor && (
+          <Row icon="block" label={blockingLabels(locale).xor}>
+            {node.xor.group}
           </Row>
         )}
         <Dates node={node} ne={ne} now={ev.now} />

@@ -3,6 +3,7 @@ import { addDuration, createDateResolver, daysUntil, endOfDay, hasArrived, isPas
 import { EMPTY_RECORD, START_LANE, type ChecklistItem, type CompiledPlan, type LineStateMap, type NodeRecord, type ReqExpr, type StateMap } from '../model.ts';
 import { checklistLeaves } from '../checklist.ts';
 import { analyzeSchedule, type ImpossibleInfo, type RiskInfo } from './analysis.ts';
+import { collectBlocking, type ActiveBlocker } from './blocking.ts';
 
 export { FAIL_GRACE_HOURS, UPCOMING_HOURS };
 
@@ -28,7 +29,7 @@ export type EdgeStatus = 'taken' | 'active' | 'pending' | 'suspended' | 'exclude
 export type EdgeMark = 'roadblock' | 'impossible' | 'risk';
 
 /** Why a step is blocked: a manual block (with its reason, maybe empty) or its «blocked_if» */
-export type BlockReason = { kind: 'manual'; text: string } | { kind: 'condition' };
+export type BlockReason = { kind: 'manual'; text: string } | { kind: 'condition' } | ActiveBlocker;
 
 export interface NodeTimingEval {
   scheduled: ResolvedDate | null;
@@ -71,6 +72,8 @@ export interface NodeEval {
   softWaitingOn: string[];
   /** Manual or conditional block */
   blockReason: BlockReason | null;
+  /** Every active controller; empty when no dynamic block is active. */
+  blockedBy: ActiveBlocker[];
   excludedBy: 'route' | 'prune' | 'cancel' | null;
   failedBy: 'deadline' | 'late' | 'upstream' | 'downstream' | null;
   /** Root steps whose failure explains this failure */
@@ -135,6 +138,8 @@ export interface Evaluation {
   progress: { done: number; total: number };
   planCompleted: boolean;
   dates: DateResolver;
+  xorConflicts: Record<string, string[]>;
+  xorOccupants: Record<string, string[]>;
 }
 
 type Branch = 'open' | 'taken' | 'suspended' | 'dead';
@@ -169,6 +174,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
   const nodes: Record<string, NodeEval> = {};
   const dates = createDateResolver(plan, state, now, { evaluated: true });
+  const blocking = collectBlocking(plan, state, now, dates);
   const laneByKey = new Map(plan.lanes.map((l) => [l.id, l]));
   const lineOf = (laneId: string): { collapsed: boolean; archived: boolean; cancelled: boolean } => {
     const l = laneByKey.get(laneId);
@@ -355,8 +361,11 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const line = n.lane === START_LANE ? null : lineOf(n.lane);
     const manual = n.block !== null;
     const cond = n.blockIf ? evalReq(n.blockIf).sat : false;
-    const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : null;
-    const ready = !req.dead && req.sat && !blockReason;
+    const blockedBy = blocking.byStep[id] ?? [];
+    const structuralReady = !req.dead && req.sat && !manual && !cond;
+    // A confirmed historical action remains done if a new controller activates later.
+    const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : blockedBy[0] ?? null;
+    const ready = structuralReady && blockedBy.length === 0;
 
     const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
     let choice: string | null = null;
@@ -374,7 +383,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         case 'decision': {
           choices = selectedOptions(id, r);
           discarded = discardedOptions(id, r);
-          if (!ready) choices = [];
+          if (!structuralReady) choices = [];
           if (n.selection === 'single') choices = choices.slice(0, 1);
           choice = choices[0] ?? null;
           done = choices.length > 0;
@@ -382,7 +391,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         }
         default:
           if (n.auto) done = ready;
-          else if (r.checked) done = ready;
+          else if (r.checked) done = structuralReady;
           else {
             // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time
             const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
@@ -430,6 +439,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       waitingOn: req.dead ? [] : uniq(req.waiting),
       softWaitingOn,
       blockReason,
+      blockedBy,
       excludedBy,
       failedBy,
       failRoots,
@@ -667,6 +677,8 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     progress: { done, total },
     planCompleted: !!planGoal?.done,
     dates,
+    xorConflicts: blocking.conflicts,
+    xorOccupants: blocking.occupants,
   };
 }
 

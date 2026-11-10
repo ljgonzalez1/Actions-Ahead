@@ -56,6 +56,22 @@ export interface LinkDoc {
   url: string;
 }
 
+/** Targets are persistent identities, not mutable YAML keys. */
+export interface BlockRuleDoc {
+  targets: Array<{ step?: string; line?: string }>;
+  reason?: string;
+  when?: 'doing' | 'window';
+  from?: DateText;
+  until?: DateText;
+}
+
+export interface XorRuleDoc {
+  group: string;
+  when?: 'doing' | 'window';
+  from?: DateText;
+  until?: DateText;
+}
+
 export interface StepDoc {
   priority?: LinePriority;
   uid: string;
@@ -84,6 +100,8 @@ export interface StepDoc {
   annotates?: string;
   blocked?: boolean | string;
   blocked_if?: RequirementDoc;
+  blocks?: BlockRuleDoc;
+  xor?: XorRuleDoc;
   address?: string;
   links?: Array<string | LinkDoc>;
   contacts?: string[];

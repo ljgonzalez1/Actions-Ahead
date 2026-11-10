@@ -105,6 +105,23 @@ export interface Timing {
   validity: Duration | null;
 }
 
+/** A directed block emitted by a controller, independently of the controlled node's dependencies. */
+export interface BlockRule {
+  targets: Array<{ kind: 'step' | 'line'; uid: string }>;
+  reason: string;
+  when: 'doing' | 'window';
+  from: DateExpr | null;
+  until: DateExpr | null;
+}
+
+/** Exclusive resource lease: an active member prevents other members from starting. */
+export interface XorRule {
+  group: string;
+  when: 'doing' | 'window';
+  from: DateExpr | null;
+  until: DateExpr | null;
+}
+
 export interface InputSpec {
   type: 'date';
   label: string;
@@ -182,6 +199,8 @@ export interface TaskDef {
   block: string | null;
   /** Conditional block */
   blockIf: ReqExpr | null;
+  blocks: BlockRule | null;
+  xor: XorRule | null;
   /** When completed, goes back to this step and restarts the loop */
   restarts: string | null;
   /** Notes: the step it accompanies */

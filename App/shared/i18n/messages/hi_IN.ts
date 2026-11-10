@@ -241,6 +241,8 @@ export default function messages(f: Fmt): Messages {
     'failed-dependency': () => 'अब यह नहीं किया जा सकता: यह किसी विफल चीज़ पर निर्भर है',
     'blocked-manual': (p) => (p['reason'] ? `अवरुद्ध: ${s(p['reason'])}` : 'योजना में अवरुद्ध'),
     'blocked-condition': () => 'योजना की एक शर्त से अवरुद्ध',
+    'blocked-event': (p) => `ईवेंट ${s(p['controller'])} द्वारा अवरुद्ध${p['reason'] ? `: ${s(p['reason'])}` : ''}`,
+    'blocked-xor': (p) => `अवरुद्ध: ईवेंट ${s(p['controller'])} समूह ${s(p['group'])} उपयोग कर रहा है`,
     'requirements-pending': () => 'इसकी पूर्व-शर्तें अभी बाकी हैं',
     'input-needed': (p) => `बताएं: ${s(p['label'])}`,
     'loop-restarted': (p) => `चक्र फिर से शुरू: ${q(p['title'])} पर वापस (प्रयास ${f.number(Number(p['attempt']))})`,

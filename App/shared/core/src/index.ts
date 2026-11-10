@@ -24,3 +24,5 @@ export * from './checklist.ts';
 export * from './engine/eventStatus.ts';
 
 export * from './offline.ts';
+
+export { collectBlocking, type ActiveBlocker, type BlockingSnapshot } from './engine/blocking.ts';

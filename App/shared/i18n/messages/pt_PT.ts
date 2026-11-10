@@ -247,6 +247,8 @@ export default function messages(f: Fmt): Messages {
     'failed-dependency': () => 'Já não pode ser feita: depende de algo que falhou',
     'blocked-manual': (p) => (p['reason'] ? `Bloqueada: ${s(p['reason'])}` : 'Bloqueada no plano'),
     'blocked-condition': () => 'Bloqueada por uma condição do plano',
+    'blocked-event': (p) => `Bloqueado pelo evento ${s(p['controller'])}${p['reason'] ? `: ${s(p['reason'])}` : ''}`,
+    'blocked-xor': (p) => `Bloqueado: o evento ${s(p['controller'])} ocupa o grupo ${s(p['group'])}`,
     'requirements-pending': () => 'Ainda tem pré-requisitos pendentes',
     'input-needed': (p) => `Informe: ${s(p['label'])}`,
     'loop-restarted': (p) => `Ciclo reiniciado: de volta a ${q(p['title'])} (tentativa ${f.number(Number(p['attempt']))})`,

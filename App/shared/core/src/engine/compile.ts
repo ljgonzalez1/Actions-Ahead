@@ -75,6 +75,8 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     soft: [],
     block: null,
     blockIf: null,
+    blocks: null,
+    xor: null,
     restarts: null,
     annotates: null,
     options: null,
@@ -173,6 +175,21 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     if (!lanes.has(t.lane)) fatal('ref-unknown', { owner: t.id, field: 'line', ref: t.lane }, sub(t.src), t.id);
     const req = fixReq(t.req, t, 'requires');
     const blockIf = fixReq(t.blockIf, t, 'blocked_if');
+    if (t.blocks) {
+      if (!['task', 'doc', 'cloud', 'wait', 'decision'].includes(t.kind)) fatal('state-invalid', { step: t.id, value: 'automatic or informational controller cannot own blocks' }, sub(t.src, 'blocks'), t.id);
+      for (const target of t.blocks.targets) {
+        const found = target.kind === 'step' ? defTasks.some((node) => node.uid === target.uid) : def.lanes.some((lane) => lane.uid === target.uid);
+        if (!found) fatal('ref-unknown', { owner: t.id, field: 'blocks.targets', ref: target.uid }, sub(t.src, 'blocks', 'targets'), t.id);
+        if (target.kind === 'step' && target.uid === t.uid) fatal('requires-self', { owner: t.id }, sub(t.src, 'blocks', 'targets'), t.id);
+      }
+      checkDateRefs(t.blocks.from, t, sub(t.src, 'blocks', 'from'), t.id);
+      checkDateRefs(t.blocks.until, t, sub(t.src, 'blocks', 'until'), t.id);
+    }
+    if (t.xor) {
+      if (!['task', 'doc', 'cloud', 'wait', 'decision'].includes(t.kind)) fatal('state-invalid', { step: t.id, value: 'automatic or informational step cannot acquire XOR group' }, sub(t.src, 'xor'), t.id);
+      checkDateRefs(t.xor.from, t, sub(t.src, 'xor', 'from'), t.id);
+      checkDateRefs(t.xor.until, t, sub(t.src, 'xor', 'until'), t.id);
+    }
     const soft = t.soft.map((s, i) => resolveId(s, sub(t.src, 'suggested', i), t.id, 'suggested')).filter((s): s is string => !!s);
     const restarts = t.restarts ? resolveId(t.restarts, sub(t.src, 'restarts'), t.id, 'restarts') : null;
     const annotates = t.annotates ? resolveId(t.annotates, sub(t.src, 'annotates'), t.id, 'annotates') : null;
@@ -191,6 +208,46 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     checkDateRefs(tl.date, null, sub(tl.src, 'date'), 'timeline');
     checkDateRefs(tl.until, null, sub(tl.src, 'end'), 'timeline');
     if (tl.node && !byId.has(tl.node)) fatal('ref-unknown', { owner: 'timeline', field: 'step', ref: tl.node }, sub(tl.src, 'step'));
+  }
+
+  /* ── Directed blocking cycles ── */
+  const byUid = new Map(tasks.map((t) => [t.uid, t.id]));
+  const byLaneUid = new Map(def.lanes.map((l) => [l.uid, l.id]));
+  const targets = new Map<string, string[]>();
+  const tasksByLane = new Map<string, string[]>();
+  for (const task of tasks) {
+    const members = tasksByLane.get(task.lane) ?? [];
+    members.push(task.id);
+    tasksByLane.set(task.lane, members);
+  }
+  for (const task of tasks) {
+    const connected: string[] = [];
+    for (const target of task.blocks?.targets ?? []) {
+      if (target.kind === 'step') {
+        const key = byUid.get(target.uid);
+        if (key) connected.push(key);
+      } else {
+        const lane = byLaneUid.get(target.uid);
+        if (lane) for (const member of tasksByLane.get(lane) ?? []) if (member !== task.id) connected.push(member);
+      }
+    }
+    if (connected.length) targets.set(task.id, [...new Set(connected)]);
+  }
+  const marks = new Map<string, number>();
+  for (const origin of targets.keys()) {
+    if (marks.has(origin)) continue;
+    const stack: Array<{ id: string; next: number }> = [{ id: origin, next: 0 }];
+    marks.set(origin, 1);
+    while (stack.length) {
+      const frame = stack[stack.length - 1]!;
+      const linked = targets.get(frame.id) ?? [];
+      if (frame.next >= linked.length) { marks.set(frame.id, 2); stack.pop(); continue; }
+      const neighbor = linked[frame.next++]!;
+      if (marks.get(neighbor) === 1) {
+        const path = stack.slice(stack.findIndex((entry) => entry.id === neighbor)).map((entry) => entry.id);
+        fatal('cycle', { cycle: [...path, neighbor].join(' → '), step: frame.id, ref: neighbor }, sub(byId.get(frame.id)?.src ?? null, 'blocks'), frame.id);
+      } else if (!marks.has(neighbor)) { marks.set(neighbor, 1); stack.push({ id: neighbor, next: 0 }); }
+    }
   }
 
   /* ── Edges ── */

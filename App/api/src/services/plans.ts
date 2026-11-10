@@ -69,6 +69,20 @@ export class Plans implements OwnerLookup {
     private readonly secret: string,
   ) {}
 
+  /** The account lock protects XOR acquisition from concurrent requests and replica races.
+   * It also prevents imports and edits from silently creating a second occupant.
+   */
+  private assertXorCapacity(plan: CompiledPlan, states: Record<string, Record2>): void {
+    const byKey: Record<string, NodeRecord> = {};
+    for (const [uid, record] of Object.entries(states)) {
+      const id = plan.uidToId[uid];
+      if (id) byKey[id] = record;
+    }
+    const conflicts = evaluatePlan(plan, byKey, new Date()).xorConflicts;
+    const clash = Object.entries(conflicts)[0];
+    if (clash) throw conflict('state-conflict', `Exclusive group ${clash[0]} has multiple active occupants: ${clash[1].join(', ')}`);
+  }
+
   /* ───────── reading ───────── */
 
   private async planRow(q: Q, userId: number) {
@@ -269,6 +283,7 @@ export class Plans implements OwnerLookup {
         const selected = rec?.choices ?? (rec?.choice ? oldDecision.options?.filter((o) => o.label === rec.choice).map((o) => o.uid) ?? [] : []);
         if (selected.length > 1) throw conflict('state-conflict', 'Multiple options are still selected: resolve them before switching to single-choice');
       }
+      if (r.load.plan) this.assertXorCapacity(r.load.plan, currentStates);
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, doc, newRev);
       const steps = stepUidsOf(r.load.definition);
@@ -338,7 +353,7 @@ export class Plans implements OwnerLookup {
       const linesByKey: Record<string, LineState> = {};
       for (const l of plan.lanes) {
         const st = lines[l.uid];
-        if (st) linesByKey[l.id] = st;
+        if (st) linesByKey[l.uid] = st;
       }
       const now = new Date();
       const ev = evaluatePlan(plan, byKey, now, linesByKey);
@@ -733,6 +748,7 @@ export class Plans implements OwnerLookup {
       }
       const gone = await this.cascade(trx, user.id, steps, lineUids);
       await this.applyDeclared(trx, user.id, split.states, def);
+      if (r.plan) this.assertXorCapacity(r.plan, await this.states(trx, user.id));
       let head = await appendChange(trx, user.id, { kind: 'plan', rev: newRev, ops: null, reason: 'upload' }, []);
       if (gone.files.uids.length) head = await this.appendFiles(trx, user.id, gone.files.uids);
       head = await this.appendTabs(trx, user.id);
@@ -840,6 +856,7 @@ export class Plans implements OwnerLookup {
       const load = loadPlanDocument(doc, { now: new Date(), maxSteps: Number.POSITIVE_INFINITY });
       if (!load.document || !load.definition) throw unprocessable('plan-invalid', 'The previous plan cannot be read');
       const savedStates = parseJson<Record<string, Record2>>(b.states, {});
+      if (load.plan) this.assertXorCapacity(load.plan, savedStates);
       const savedTabs = parseJson<{ tabs: TabDoc[]; lineTabs: Record<string, string[]> }>(b.tabs, { tabs: [], lineTabs: {} });
       // The plan being replaced becomes the backup (restoring twice goes back)
       await this.backup(trx, user.id, 'restore');

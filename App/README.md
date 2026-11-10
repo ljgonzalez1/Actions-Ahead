@@ -102,7 +102,7 @@ Check service health and logs before accepting the deployment. Manual acceptance
 ## v8 contract status
 
 **Do not treat successful Vitest suites as acceptance of the complete v8 implementation.**
-The optional backup now includes PostgreSQL logical replication and a guarded offline restore CLI, but its real-PostgreSQL failover/restore drill has not been run. Swarm and multihost HA were deliberately removed to retain the original Docker Compose architecture. Device-specific PWA behavior has not been proven on physical devices. The v8 decision, XOR, quantitative-goal, nested-subbox, SMTP-admin and avatar contracts are also incomplete. A four-finding P1 safety patch is included; it is not a substitute for these missing functions. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
+The optional backup now includes PostgreSQL logical replication and a guarded offline restore CLI, but its real-PostgreSQL failover/restore drill has not been run. Swarm and multihost HA were deliberately removed to retain the original Docker Compose architecture. Device-specific PWA behavior has not been proven on physical devices. The v8 decision and directed-event/XOR contracts now have code and regression tests, but their complete integration acceptance has not been executed. Quantitative goals, nested subboxes, SMTP administration and avatars remain incomplete. A four-finding P1 safety patch is included; it is not a substitute for these missing functions. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
 
 The Dockerfile stages run TypeScript checking and unit/integration tests available in the workspaces before building the corresponding artifact. The build **does not** currently run full Playwright E2E, multi-host failover, performance, backup-recovery or physical-device suites.
 
@@ -118,3 +118,5 @@ The draft workflow has new unit/integration tests, but full multi-device/browser
 ### V8 multi-route decisions
 
 Decision routes support single/multiple selection and reversible discarded alternatives. See [docs/DECISION_ROUTES.md](docs/DECISION_ROUTES.md) for the data contract and acceptance tests. Docker Compose is the supported deployment; no Docker Swarm services are provided.
+
+- [Directed event blockers and exclusive resource groups](docs/EVENT_BLOCKING_XOR.md).

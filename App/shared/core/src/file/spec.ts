@@ -225,6 +225,25 @@ export const STEP_SPEC: ObjectSpec = {
     annotates: { kind: 'id', desc: 'Notes only: the step this note accompanies' },
     blocked: { kind: 'union', desc: 'Manual block: true or the reason', of: [bool('Blocked'), str('Reason of the block')] },
     blocked_if: { kind: 'req', desc: 'Conditional block: blocked while the expression holds. Accepts «not»: "A and not B" blocks from when A is done until B is' },
+    blocks: {
+      kind: 'object', desc: 'Directed event block: a controller blocks step and/or line UIDs while doing or within [from, until)', required: ['targets'],
+      fields: {
+        targets: { kind: 'list', desc: 'Destination identities', of: { kind: 'object', desc: 'Exactly one stable UID', fields: { step: { kind: 'uid', desc: 'Step UID' }, line: { kind: 'uid', desc: 'Line UID' } } } },
+        reason: str('Explanation shown on the affected actions'),
+        when: str('Activation: doing (default) or a time window', { enum: ['doing', 'window'] }),
+        from: date('Inclusive beginning of a time window'),
+        until: date('Exclusive end of a time window'),
+      },
+    },
+    xor: {
+      kind: 'object', desc: 'Mutually exclusive resource group (a single active occupant)', required: ['group'],
+      fields: {
+        group: str('Shared group key (1–64 ASCII letters, digits, underscore or hyphen)'),
+        when: str('Acquisition: doing (default) or a time window', { enum: ['doing', 'window'] }),
+        from: date('Inclusive beginning of a timed occupation'),
+        until: date('Exclusive end of a timed occupation'),
+      },
+    },
     address: str('Physical address (offered to open in a map)'),
     links: { kind: 'list', desc: 'Links of the step', of: LINK },
     contacts: { kind: 'list', desc: 'E-mails, phones or other contacts', of: str('Contact') },

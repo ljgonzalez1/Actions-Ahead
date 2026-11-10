@@ -240,6 +240,8 @@ export default function messages(f: Fmt): Messages {
     'failed-dependency': () => 'It can no longer be done: it depends on something that failed',
     'blocked-manual': (p) => (p['reason'] ? `Blocked: ${s(p['reason'])}` : 'Blocked in the plan'),
     'blocked-condition': () => 'Blocked by a condition of the plan',
+    'blocked-event': (p) => `Blocked by event ${s(p['controller'])}${p['reason'] ? `: ${s(p['reason'])}` : ''}`,
+    'blocked-xor': (p) => `Blocked: event ${s(p['controller'])} occupies group ${s(p['group'])}`,
     'requirements-pending': () => 'It still has pending requirements',
     'input-needed': (p) => `Enter: ${s(p['label'])}`,
     'loop-restarted': (p) => `Loop restarted: back to ${q(p['title'])} (attempt ${f.number(Number(p['attempt']))})`,

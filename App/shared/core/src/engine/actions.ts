@@ -97,6 +97,8 @@ export const INTENT_CODES = [
   'failed-dependency',
   'blocked-manual',
   'blocked-condition',
+  'blocked-event',
+  'blocked-xor',
   'requirements-pending',
   'input-needed',
   'loop-restarted',
@@ -143,7 +145,7 @@ function rejection(ne: Evaluation['nodes'][string]): IntentMessage {
     case 'failed':
       return say('failed-dependency');
     case 'blocked':
-      return ne.blockReason?.kind === 'manual' ? say('blocked-manual', { reason: ne.blockReason.text }) : say('blocked-condition');
+      return ne.blockReason?.kind === 'manual' ? say('blocked-manual', { reason: ne.blockReason.text }) : ne.blockReason?.kind === 'event' ? say('blocked-event', { controller: ne.blockReason.controller, reason: ne.blockReason.reason }) : ne.blockReason?.kind === 'xor' || ne.blockReason?.kind === 'xor-conflict' ? say('blocked-xor', { controller: ne.blockReason.controller, group: ne.blockReason.group ?? '' }) : say('blocked-condition');
     default:
       return say('requirements-pending');
   }

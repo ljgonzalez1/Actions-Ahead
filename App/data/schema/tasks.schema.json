@@ -551,6 +551,14 @@
                     }
                   ]
                 },
+                "selection": {
+                  "description": "Decision cardinality: one option (single, default) or any number (multiple)",
+                  "type": "string",
+                  "enum": [
+                    "single",
+                    "multiple"
+                  ]
+                },
                 "options": {
                   "description": "Decisions only: options (list, or map name → details)",
                   "anyOf": [
@@ -639,6 +647,11 @@
                             "description": "Option of a decision",
                             "type": "object",
                             "properties": {
+                              "uid": {
+                                "description": "Stable identity of this option; retain it when renaming",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9]{64}$"
+                              },
                               "name": {
                                 "description": "Name of the option (used in «requires: DECISION=«Option»»)",
                                 "type": "string"
@@ -698,14 +711,6 @@
                         ]
                       }
                     }
-                  ]
-                },
-                "selection": {
-                  "description": "Decision cardinality: one option (single, default) or any number (multiple)",
-                  "type": "string",
-                  "enum": [
-                    "single",
-                    "multiple"
                   ]
                 },
                 "date": {
@@ -1276,6 +1281,131 @@
                     }
                   ]
                 },
+                "blocks": {
+                  "description": "Directed event block: a controller blocks step and/or line UIDs while doing or within [from, until)",
+                  "type": "object",
+                  "properties": {
+                    "targets": {
+                      "description": "Destination identities",
+                      "type": "array",
+                      "items": {
+                        "description": "Exactly one stable UID",
+                        "type": "object",
+                        "properties": {
+                          "step": {
+                            "description": "Step UID",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{64}$"
+                          },
+                          "line": {
+                            "description": "Line UID",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{64}$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "reason": {
+                      "description": "Explanation shown on the affected actions",
+                      "type": "string"
+                    },
+                    "when": {
+                      "description": "Activation: doing (default) or a time window",
+                      "type": "string",
+                      "enum": [
+                        "doing",
+                        "window"
+                      ]
+                    },
+                    "from": {
+                      "description": "Inclusive beginning of a time window",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "description": "Exclusive end of a time window",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "targets"
+                  ],
+                  "additionalProperties": false
+                },
+                "xor": {
+                  "description": "Mutually exclusive resource group (a single active occupant)",
+                  "type": "object",
+                  "properties": {
+                    "group": {
+                      "description": "Shared group key (1–64 ASCII letters, digits, underscore or hyphen)",
+                      "type": "string"
+                    },
+                    "when": {
+                      "description": "Acquisition: doing (default) or a time window",
+                      "type": "string",
+                      "enum": [
+                        "doing",
+                        "window"
+                      ]
+                    },
+                    "from": {
+                      "description": "Inclusive beginning of a timed occupation",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "description": "Exclusive end of a timed occupation",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "group"
+                  ],
+                  "additionalProperties": false
+                },
                 "address": {
                   "description": "Physical address (offered to open in a map)",
                   "type": "string"
@@ -1571,7 +1701,7 @@
                           ]
                         },
                         "choice": {
-                          "description": "Chosen option (decisions); null to reopen",
+                          "description": "Chosen option (single decisions); null to reopen",
                           "anyOf": [
                             {
                               "description": "Option",
