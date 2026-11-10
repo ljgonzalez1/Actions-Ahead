@@ -603,7 +603,10 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     liftedBlock = l.block;
   }
 
-  const options: OptionDef[] | null = has('options') ? parseOptions(o['options'], p('options'), h, id) : null;
+  const options: OptionDef[] | null = has('options') ? parseOptions(o['options'], p('options'), h, id, uid) : null;
+  const selection = o['selection'] === 'multiple' ? 'multiple' : 'single';
+  if (has('selection') && o['selection'] !== 'single' && o['selection'] !== 'multiple') ctx.issue('error', 'state-invalid', { step: id, value: String(o['selection']) }, p('selection'), { nodeId: id });
+  if (has('selection') && kind !== 'decision') ctx.issue('error', 'state-invalid', { step: id, value: 'selection on a non-decision' }, p('selection'), { nodeId: id });
 
   const timing = { ...EMPTY_TIMING };
   if (has('date')) {
@@ -750,6 +753,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     restarts: has('restarts') ? h.substId(String(o['restarts'])) : null,
     annotates: has('annotates') ? h.substId(String(o['annotates'])) : null,
     options,
+    selection,
     timing,
     input,
     checklist,
@@ -818,6 +822,16 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
     if (s['done'] !== undefined && typeof s['done'] !== 'boolean') ctx.issue('error', 'value-not-canonical', { field: 'state.done', value: String(s['done']), expected: String(hb ?? false) }, [...path, 'done'], { nodeId: id });
     if (hb !== null) declared.checked = hb;
     if (s['choice'] !== undefined) declared.choice = s['choice'] === null ? null : stripQuotes(String(s['choice']));
+    for (const field of ['choices', 'discarded'] as const) {
+      const raw = s[field];
+      if (raw === undefined) continue;
+      if (!Array.isArray(raw) || raw.length > PLAN_LIMITS.options || !raw.every((x) => typeof x === 'string')) {
+        ctx.issue('error', 'state-invalid', { step: id, value: `state.${field}` }, [...path, field], { nodeId: id });
+      } else declared[field] = [...new Set(raw)];
+    }
+    if (declared.choices && declared.choice !== undefined) ctx.issue('error', 'state-invalid', { step: id, value: 'state.choice and state.choices cannot both be present' }, path, { nodeId: id });
+    if (declared.choices?.some((x) => declared.discarded?.includes(x))) ctx.issue('error', 'state-invalid', { step: id, value: 'selected and discarded option overlap' }, path, { nodeId: id });
+    if (kind !== 'decision' && (declared.choices || declared.discarded)) ctx.issue('error', 'state-invalid', { step: id, value: 'option state on a non-decision' }, path, { nodeId: id });
     if (s['value'] !== undefined) {
       if (s['value'] === null) declared.value = null;
       else {
@@ -904,7 +918,7 @@ function expandSeries(task: TaskDef, r: unknown, path: SourcePath, h: Helpers, t
   return out;
 }
 
-function parseOptions(v: unknown, path: SourcePath, h: Helpers, nodeId: string): OptionDef[] {
+function parseOptions(v: unknown, path: SourcePath, h: Helpers, nodeId: string, decisionUid: string): OptionDef[] {
   const out: OptionDef[] = [];
   const one = (rawLabel: string, raw: unknown, p: SourcePath) => {
     const label = stripQuotes(rawLabel).replace(/\s+/g, ' ').trim().slice(0, PLAN_LIMITS.option);
@@ -913,7 +927,10 @@ function parseOptions(v: unknown, path: SourcePath, h: Helpers, nodeId: string):
       return;
     }
     const o = isPlainObject(raw) ? raw : {};
+    const optionUid = typeof o['uid'] === 'string' && /^[A-Za-z0-9]{64}$/.test(o['uid']) ? o['uid'] : deriveUid(decisionUid, `option:${label}`);
+    if (o['uid'] !== undefined && optionUid !== o['uid']) h.ctx.issue('error', 'state-invalid', { step: nodeId, value: 'invalid option UID' }, [...p, 'uid'], { nodeId });
     out.push({
+      uid: optionUid,
       label,
       note: o['note'] !== undefined ? String(o['note']).slice(0, PLAN_LIMITS.label) : null,
       hard: parseDate(o['expires'], [...p, 'expires'], 'options.expires', h, nodeId),

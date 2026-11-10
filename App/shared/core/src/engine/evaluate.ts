@@ -64,6 +64,8 @@ export interface NodeEval {
   ready: boolean;
   record: NodeRecord;
   choice: string | null;
+  choices: string[];
+  discarded: string[];
   /** Requirements not met yet (keys) */
   waitingOn: string[];
   softWaitingOn: string[];
@@ -89,6 +91,8 @@ export interface NodeEval {
 }
 
 export interface OptionEval {
+  uid: string;
+  discarded: boolean;
   label: string;
   exception: boolean;
   selected: boolean;
@@ -164,7 +168,6 @@ const endMs = (d: ResolvedDate): number => (d.dateOnly ? endOfDay(d.date) : d.da
 export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lineStates: LineStateMap = {}): Evaluation {
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
   const nodes: Record<string, NodeEval> = {};
-  const effChoice = new Map<string, string | null>();
   const dates = createDateResolver(plan, state, now, { evaluated: true });
   const laneByKey = new Map(plan.lanes.map((l) => [l.id, l]));
   const lineOf = (laneId: string): { collapsed: boolean; archived: boolean; cancelled: boolean } => {
@@ -179,15 +182,22 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     return !!d && isPast(d, now);
   };
 
+  const selectedOptions = (id: string, r: NodeRecord): string[] => {
+    const opts = plan.decisions[id] ?? [];
+    if (r.choices) return opts.filter((o) => r.choices?.includes(o.uid)).map((o) => o.label);
+    return r.choice ? opts.filter((o) => o.label === r.choice).map((o) => o.label) : [];
+  };
+  const discardedOptions = (id: string, r: NodeRecord): string[] => (plan.decisions[id] ?? []).filter((o) => r.discarded?.includes(o.uid)).map((o) => o.label);
+
   const branch = (decision: string, label: string): Branch => {
     const de = nodes[decision];
     if (!de || de.status === 'excluded' || de.status === 'failed' || de.status === 'cancelled') return 'dead';
-    const choice = effChoice.get(decision) ?? null;
-    if (choice === null) return optionExpired(decision, label) ? 'dead' : 'open';
-    if (choice === label) return 'taken';
-    const chosen = plan.decisions[decision]?.find((o) => o.label === choice);
-    if (chosen?.exception && !optionExpired(decision, label)) return 'suspended';
-    return 'dead';
+    const selected = de.choices;
+    if (selected.includes(label)) return 'taken';
+    if (de.discarded.includes(label) || optionExpired(decision, label)) return 'dead';
+    if (plan.nodes[decision]?.selection === 'multiple' || selected.length === 0) return 'open';
+    const chosen = plan.decisions[decision]?.find((o) => o.label === selected[0]);
+    return chosen?.exception ? 'suspended' : 'dead';
   };
 
   const deadInfo = (id: string): { deadBy: DeadReason[]; failRoots: string[] } => {
@@ -297,7 +307,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     if (!e) return Number.NEGATIVE_INFINITY;
     if (e.op === 'atom') {
       const ne = nodes[e.atom.id];
-      const ok = e.atom.option !== null ? effChoice.get(e.atom.id) === e.atom.option : !!ne?.done;
+      const ok = e.atom.option !== null ? !!ne?.choices.includes(e.atom.option) : !!ne?.done;
       if (!ok) return null;
       const d = dates.field(e.atom.id, 'done');
       return d ? d.date.getTime() : Number.NEGATIVE_INFINITY;
@@ -350,6 +360,8 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
 
     const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
     let choice: string | null = null;
+    let choices: string[] = [];
+    let discarded: string[] = [];
     let done = false;
     // A cancelled step must not publish an automatic completion date, even after its time arrives.
     if (r.phase !== 'cancelled') {
@@ -360,9 +372,12 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         case 'note':
           break;
         case 'decision': {
-          const valid = !!r.choice && (plan.decisions[id] ?? []).some((o) => o.label === r.choice);
-          choice = ready && valid ? r.choice : null;
-          done = choice !== null;
+          choices = selectedOptions(id, r);
+          discarded = discardedOptions(id, r);
+          if (!ready) choices = [];
+          if (n.selection === 'single') choices = choices.slice(0, 1);
+          choice = choices[0] ?? null;
+          done = choices.length > 0;
           break;
         }
         default:
@@ -376,7 +391,6 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
           }
       }
     }
-    effChoice.set(id, choice);
 
     let status: NodeStatus;
     let excludedBy: NodeEval['excludedBy'] = null;
@@ -402,7 +416,6 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     else if (ready && !timing.notYet) status = 'available';
     else status = 'locked';
 
-    if (status === 'cancelled') effChoice.set(id, null);
     const failAcknowledged = failRoots.length > 0 && failRoots.every((root) => !!rec(root).failedAck);
 
     nodes[id] = {
@@ -412,6 +425,8 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       ready,
       record: r,
       choice: status === 'cancelled' ? null : choice,
+      choices: status === 'cancelled' ? [] : choices,
+      discarded,
       waitingOn: req.dead ? [] : uniq(req.waiting),
       softWaitingOn,
       blockReason,
@@ -420,7 +435,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       failRoots,
       failAcknowledged,
       roadblock: status === 'failed' && !failAcknowledged,
-      stale: !done && (r.checked || (!!r.choice && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
+      stale: !done && (r.checked || ((!!r.choice || !!r.choices?.length) && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
       needsInput: !!n.input?.required && !r.value,
       checklist: checklistProgress(n.checklist, r),
       timing: { ...timing, overdue: timing.overdue && !done, late: timing.late && !done, upcoming: timing.upcoming && !done && (status === 'available' || status === 'locked' || status === 'blocked') },
@@ -528,13 +543,16 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     options[id] = opts.map((o) => {
       const hard = o.hard ? dates.resolve(o.hard) : null;
       const expired = !!hard && isPast(hard, now);
-      const selected = ne?.choice === o.label;
+      const selected = !!ne?.choices.includes(o.label);
+      const discarded = !!ne?.discarded.includes(o.label);
       return {
+        uid: o.uid,
+        discarded,
         label: o.label,
         exception: o.exception,
         selected,
         expired,
-        disabled: !ne || ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled' || !ne.ready || (expired && !selected),
+        disabled: !ne || ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled' || !ne.ready || (expired && !selected) || discarded,
         hard,
         note: o.note,
       };
@@ -670,10 +688,16 @@ export function explainReq(plan: CompiledPlan, ev: Evaluation, e: ReqExpr | null
   const walk = (x: ReqExpr, depth: number): { sat: boolean; dead: boolean } => {
     if (x.op === 'atom') {
       const ne = ev.nodes[x.atom.id];
-      const choice = ne?.choice ?? null;
-      const sat = x.atom.option !== null ? choice === x.atom.option : !!ne?.done;
+      const sat = x.atom.option !== null ? !!ne?.choices.includes(x.atom.option) : !!ne?.done;
       const deadNode = ne?.status === 'excluded' || ne?.status === 'failed' || ne?.status === 'cancelled';
-      const dead = deadNode || (x.atom.option !== null && choice !== null && choice !== x.atom.option && !plan.decisions[x.atom.id]?.find((o) => o.label === choice)?.exception);
+      const option = x.atom.option;
+      const selected = ne?.choices ?? [];
+      const excludedOption = option !== null && !sat && (
+        !!ne?.discarded.includes(option) ||
+        !!ev.options[x.atom.id]?.find((o) => o.label === option)?.expired ||
+        (plan.nodes[x.atom.id]?.selection === 'single' && selected.length > 0 && !plan.decisions[x.atom.id]?.find((o) => o.label === selected[0])?.exception)
+      );
+      const dead = deadNode || excludedOption;
       out.push({ depth, kind: 'atom', id: x.atom.id, option: x.atom.option, label: x.atom.label, strong: x.atom.strong, sat, dead });
       return { sat, dead };
     }

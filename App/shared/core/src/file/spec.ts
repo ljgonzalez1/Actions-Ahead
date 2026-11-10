@@ -83,6 +83,7 @@ export const OPTION_SPEC: ObjectSpec = {
   kind: 'object',
   desc: 'Option of a decision',
   fields: {
+    uid: { kind: 'uid', desc: 'Stable identity of this option; retain it when renaming' },
     name: str('Name of the option (used in «requires: DECISION=«Option»»)'),
     note: str('Explanation of the option'),
     expires: date('After this date the option can no longer be chosen (unless chosen before)', DATE_EX),
@@ -146,6 +147,7 @@ export const STEP_SPEC: ObjectSpec = {
     },
     suggested: { kind: 'idList', desc: 'Recommended order (dotted edge): does not block' },
     shared_with: { kind: 'idList', desc: 'Other lines this step belongs to (it counts in them and shows their colors)' },
+    selection: str('Decision cardinality: one option (single, default) or any number (multiple)', { enum: ['single', 'multiple'] }),
     options: {
       kind: 'union',
       desc: 'Decisions only: options (list, or map name → details)',
@@ -239,7 +241,9 @@ export const STEP_SPEC: ObjectSpec = {
             phase: str('Explicit progress phase of an unfinished step', { enum: ['doing', 'cancelled'] }),
             done: bool('Checked'),
             at: date('When it was done (for dates depending on «STEP.done»)', ['2026-11-03', '2026-11-03 10:00']),
-            choice: { kind: 'union', desc: 'Chosen option (decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
+            choice: { kind: 'union', desc: 'Chosen option (single decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
+            choices: { kind: 'list', desc: 'Selected option labels (multiple decisions)', of: str('Option label') },
+            discarded: { kind: 'list', desc: 'Discarded option labels; reversible without making a selection', of: str('Option label') },
             value: { kind: 'union', desc: 'Entered value (input); null to clear', of: [str('Value'), { kind: 'any', desc: 'null' }] },
           },
           aliases: {

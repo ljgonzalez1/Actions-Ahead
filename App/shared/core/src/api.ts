@@ -704,9 +704,15 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
       return { ok: true, value: { version, intent: v === undefined ? { type, nodeId, confirmLate } : { type, nodeId, value: v, confirmLate } } };
     }
     case 'choose': {
-      const o = intent['option'];
-      if (o !== null && (typeof o !== 'string' || o.length > PLAN_LIMITS.option || CONTROL_CHARS.test(o))) return bad('option');
-      return { ok: true, value: { version, intent: { type, nodeId, option: o } } };
+      const option = intent['option'];
+      if (option !== null && (typeof option !== 'string' || option.length > PLAN_LIMITS.option || CONTROL_CHARS.test(option))) return bad('option');
+      return { ok: true, value: { version, intent: { type, nodeId, option } } };
+    }
+    case 'discard':
+    case 'restore': {
+      const option = intent['option'];
+      if (typeof option !== 'string' || !option || option.length > PLAN_LIMITS.option || CONTROL_CHARS.test(option)) return bad('option');
+      return { ok: true, value: { version, intent: { type, nodeId, option } } };
     }
     case 'value': {
       const v = intent['value'];

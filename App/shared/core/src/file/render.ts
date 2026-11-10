@@ -1,5 +1,6 @@
 import { stringify } from 'yaml';
 import { DEFAULT_LINE_PRIORITY } from '@plan/config';
+import { deriveUid } from '../uid.ts';
 import type { NodeRecord } from '../model.ts';
 import type { ChecklistItemDoc, LineDoc, PlanDocument, StateDoc, StepDoc, TabDoc } from './document.ts';
 import { LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
@@ -48,9 +49,16 @@ function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   const s: StateDoc = {};
   if (rec?.phase) s.phase = rec.phase;
   if (step.type === 'decision') {
-    if (rec?.choice) s.choice = rec.choice;
+    const identities = (step.options ?? []).map((o) => typeof o === 'string' ? { uid: deriveUid(step.uid, `option:${o}`), name: o } : { uid: o.uid ?? deriveUid(step.uid, `option:${o.name}`), name: o.name });
+    const labels = (uids: readonly string[] | undefined): string[] => (uids ?? []).map((uid) => identities.find((o) => o.uid === uid)?.name).filter((label): label is string => !!label);
+    const selected = rec?.choices ? labels(rec.choices) : (rec?.choice ? [rec.choice] : []);
+    const discarded = labels(rec?.discarded);
+    if (step.selection === 'multiple') {
+      if (selected.length) s.choices = selected;
+    } else if (selected.length || rec?.choice) s.choice = selected[0] ?? rec?.choice;
+    if (discarded.length) s.discarded = discarded;
   } else if (rec?.checked) s.done = true;
-  if ((rec?.checked || rec?.choice) && rec.doneAt) s.at = rec.doneAt;
+  if ((rec?.checked || rec?.choice || rec?.choices?.length) && rec.doneAt) s.at = rec.doneAt;
   if (rec?.value) s.value = rec.value;
   if (!Object.keys(s).length) return 'pending';
   if (Object.keys(s).length === 1 && s.done) return 'done';

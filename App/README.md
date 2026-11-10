@@ -114,3 +114,7 @@ Requests prepared in the AI creation/update dialog are saved to PostgreSQL under
 The primary language selector offers Español, English, Português and Français; the other previously translated regional variants remain under *Other languages*. This is intentionally the more inclusive interpretation of conflicting v8 locale specifications.
 
 The draft workflow has new unit/integration tests, but full multi-device/browser acceptance has not been performed for this source archive. See `docs/V8_GAP_ASSESSMENT.md` before treating this build as a release.
+
+### V8 multi-route decisions
+
+Decision routes support single/multiple selection and reversible discarded alternatives. See [docs/DECISION_ROUTES.md](docs/DECISION_ROUTES.md) for the data contract and acceptance tests. Docker Compose is the supported deployment; no Docker Swarm services are provided.

@@ -18,7 +18,7 @@ export type NodeKind =
   | 'start' // implicit start of the plan (added by the compiler; shows the current date and time)
   | 'task' // checkable action
   | 'wait' // waiting for a third party
-  | 'decision' // exactly one option is chosen
+  | 'decision' // single- or multi-route choice, with independently reversible discards
   | 'junction' // explicit merge of routes (automatic)
   | 'milestone' // milestone/result (automatic)
   | 'doc' // document to obtain (checkable)
@@ -115,6 +115,8 @@ export interface InputSpec {
 }
 
 export interface OptionDef {
+  /** Stable option identity, retained through label changes when supplied in the plan. */
+  uid: string;
   label: string;
   note: string | null;
   /** The option can no longer be chosen after this date (unless chosen before) */
@@ -130,6 +132,9 @@ export interface DeclaredState {
   phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
+  /** Option labels in a YAML declaration. */
+  choices?: string[];
+  discarded?: string[];
   value?: string | null;
   /** When it was done (ISO). Without it, the moment the declaration is applied is used */
   doneAt?: string;
@@ -182,6 +187,7 @@ export interface TaskDef {
   /** Notes: the step it accompanies */
   annotates: string | null;
   options: OptionDef[] | null;
+  selection: 'single' | 'multiple';
   timing: Timing;
   input: InputSpec | null;
   /** Optional checklist: every item must be done before the step can be completed */
@@ -311,6 +317,7 @@ export interface PlanLane {
 }
 
 export interface DecisionOption {
+  uid: string;
   label: string;
   exception: boolean;
   hard: DateExpr | null;
@@ -357,6 +364,9 @@ export interface NodeRecord {
   phase?: WorkPhase | null;
   checked: boolean;
   choice: string | null;
+  /** Stable option UIDs. Old records only carry `choice`. */
+  choices?: string[];
+  discarded?: string[];
   value: string | null;
   iteration: number;
   doneAt: string | null;
@@ -381,6 +391,9 @@ export interface NodePatch {
   phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
+  /** Replace the complete selection/discard set, by option UID. */
+  choices?: string[];
+  discarded?: string[];
   value?: string | null;
   iteration?: number;
   failedAck?: boolean;
@@ -390,7 +403,7 @@ export interface NodePatch {
   checklist?: string[];
 }
 
-export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
+export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'discard' | 'restore' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
 
 export interface Op {
   /** Step uid (or its key, which the server translates) */

@@ -1,6 +1,7 @@
+import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { priorityLabel } from '../../i18n/v8.ts';
 import { LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
-import type { CompiledPlan, PlanNode } from '@plan/core';
+import { deriveUid, newUid, type CompiledPlan, type PlanNode } from '@plan/core';
 import type { EditOp, StepPatch } from '@plan/core/edit';
 import { STEP_TYPES, type StepDoc, type StepFields, type StepType } from '@plan/core/file';
 import { useMemo, useState } from 'react';
@@ -22,6 +23,7 @@ import { EditorShell, type EditorTab } from './Shell.tsx';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 
 interface OptionRow {
+  uid: string;
   name: string;
   note: string;
   expires: DateValue;
@@ -47,6 +49,7 @@ interface Form {
   restarts: string;
   annotates: string;
   options: OptionRow[];
+  selection: 'single' | 'multiple';
   dateRange: boolean;
   date: DateValue;
   dateTo: DateValue;
@@ -102,7 +105,8 @@ function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form 
     shared: d?.shared_with ?? [],
     restarts: d?.restarts ?? '',
     annotates: d?.annotates ?? '',
-    options: (d?.options ?? []).map((o) => (typeof o === 'string' ? { name: o, note: '', expires: { ...EMPTY_DATE }, detour: false } : { name: o.name, note: o.note ?? '', expires: dateFromDoc(o.expires), detour: !!o.detour })),
+    options: (d?.options ?? []).map((o) => (typeof o === 'string' ? { uid: deriveUid(d?.uid ?? '', `option:${o}`), name: o, note: '', expires: { ...EMPTY_DATE }, detour: false } : { uid: o.uid ?? deriveUid(d?.uid ?? '', `option:${o.name}`), name: o.name, note: o.note ?? '', expires: dateFromDoc(o.expires), detour: !!o.detour })),
+    selection: d?.selection ?? 'single',
     dateRange: !!range,
     date: range ? dateFromDoc(range.from) : dateFromDoc(typeof d?.date === 'string' ? d.date : undefined),
     dateTo: range ? dateFromDoc(range.to) : { ...EMPTY_DATE },
@@ -156,6 +160,7 @@ function toFields(f: Form): Fields {
     shared_with: f.shared.length ? f.shared : undefined,
     restarts: f.restarts || undefined,
     annotates: f.type === 'note' ? f.annotates || undefined : undefined,
+    selection: f.type === 'decision' ? f.selection : undefined,
     options:
       f.type === 'decision' && f.options.some((o) => o.name.trim())
         ? f.options
@@ -165,7 +170,7 @@ function toFields(f: Form): Fields {
               const name = cleanLine(o.name, PLAN_LIMITS.option);
               const expires = first(dateToDoc(o.expires));
               const note = cleanLine(o.note, PLAN_LIMITS.label);
-              return note || expires || o.detour ? { name, ...(note ? { note } : {}), ...(expires ? { expires } : {}), ...(o.detour ? { detour: true } : {}) } : name;
+              return { uid: o.uid, name, ...(note ? { note } : {}), ...(expires ? { expires } : {}), ...(o.detour ? { detour: true } : {}) };
             })
         : undefined,
     date: date as Fields['date'],
@@ -221,7 +226,7 @@ const TAB_FIELDS: Record<Tab, readonly string[]> = {
   basics: ['title', 'type', 'id', 'line', 'description'],
   connections: ['requires', 'suggested', 'shared_with', 'restarts', 'annotates'],
   dates: ['date', 'end', 'duration', 'not_before', 'notBefore', 'due', 'deadline', 'auto', 'auto_complete', 'expected', 'validity'],
-  options: ['options'],
+  options: ['options', 'selection'],
   checklist: ['checklist'],
   details: ['address', 'links', 'contacts', 'tags'],
   files: [],
@@ -395,10 +400,13 @@ export function StepEditor({ uid }: { uid: string }) {
       {tab === 'options' && (
         <div className="stack">
           <p className="field-hint">{m.stepTypes.decision.hint}</p>
+          <SelectField label={decisionLabels(locale).selectionMode} value={form.selection} onChange={(value) => set({ selection: value as 'single' | 'multiple' })} options={[{ value: 'single', label: decisionLabels(locale).single }, { value: 'multiple', label: decisionLabels(locale).multiple }]} />
+          {form.selection === 'single' && node?.selection === 'multiple' && (getState().nodes[uid]?.choices?.length ?? 0) > 1 && <p role="alert" className="field-error">{decisionLabels(locale).reduceWarning}</p>
+          }
           <RowList
             items={form.options}
             onChange={(options) => set({ options })}
-            make={() => ({ name: '', note: '', expires: { ...EMPTY_DATE }, detour: false })}
+            make={() => ({ uid: newUid(), name: '', note: '', expires: { ...EMPTY_DATE }, detour: false })}
             addLabel={e.addOption}
             removeLabel={e.remove}
             max={PLAN_LIMITS.options}

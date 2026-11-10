@@ -1,10 +1,12 @@
+import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
 import { classifyEvent, checklistLeaves, explainReq, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
 import { useState, type ReactNode } from 'react';
-import { acknowledgeFailure, choose, setValue, tickItem, toggle } from '../../app/progress.ts';
+import { acknowledgeFailure, choose, discardOption, restoreOption, setValue, tickItem, toggle } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
-import { backToList, closeSheet, openDialog, openEditor, openNode, sheetOpenedAt, showOnDiagram } from '../../app/ui.ts';
+import { usePlan } from '../../app/plan.ts';
+import { backToList, closeSheet, confirmAction, openDialog, openEditor, openNode, sheetOpenedAt, showOnDiagram } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { statusIcon, statusLine } from '../../lib/describe.ts';
@@ -145,28 +147,43 @@ function Checklist({ node, ne, busy }: { node: PlanNode; ne: NodeEval; busy: boo
 }
 
 function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEval }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const busy = useStore((st) => !!st.busy[node.uid]);
+  const plan = usePlan();
   const [day, setDay] = useState((ne.record.value ?? '').slice(0, 10));
   const [time, setTime] = useState((ne.record.value ?? '').slice(11, 16));
   const lateOk = ne.status === 'failed' && ne.ready && (ne.failedBy === 'late' || ne.failedBy === 'deadline');
   const out: ReactNode[] = [];
   if (node.kind === 'decision') {
     const opts = ev.options[node.id] ?? [];
+    const words = decisionLabels(locale);
+    const affected = (label: string) => (plan?.edges ?? []).filter((edge) => edge.from === node.id && edge.option === label).map((edge) => plan?.nodes[edge.to]?.title ?? edge.to).slice(0, 8).join(', ');
     out.push(
-      <div key="opts" className="option-list" role="group" aria-label={m.sheet.options}>
+      <div key="opts" className="option-list" role={node.selection === 'single' ? 'radiogroup' : 'group'} aria-label={m.sheet.options}>
         {opts.map((o) => {
-          const chosen = ne.choice === o.label;
+          const chosen = o.selected;
+          const groupId = `decision-${node.uid}-${o.uid}`;
+          const discard = () => confirmAction({ title: words.confirmDiscard, message: `${o.label}. ${words.impact}${affected(o.label) ? ` ${affected(o.label)}` : ''}`, confirm: words.discard, danger: true, onConfirm: () => discardOption(node.id, o.label) });
+          const select = () => {
+            const changingSingle = node.selection === 'single' && !!ne.choice && ne.choice !== o.label && !chosen;
+            if (changingSingle) confirmAction({ title: words.confirmSwitch, message: `${ne.choice} → ${o.label}. ${words.impact}${affected(ne.choice ?? '') ? ` ${affected(ne.choice ?? '')}` : ''}`, confirm: words.confirmSwitch, onConfirm: () => choose(node.id, o.label) });
+            else void choose(node.id, chosen && node.selection === 'single' ? null : o.label);
+          };
           return (
-            <button key={o.label} type="button" aria-pressed={chosen} disabled={(o.disabled && !chosen) || busy} className={`btn ${chosen ? 'btn-filled' : 'btn-outlined'} option-btn`} onClick={() => void choose(node.id, chosen ? null : o.label)}>
-              <Icon name={chosen ? 'checkCircle' : 'radio'} />
-              <span className="flex-1">
-                {o.label}
-                {o.exception && <small>{m.sheet.detour}</small>}
-                {o.note && <small>{o.note}</small>}
-                {o.hard && <small>{o.expired ? m.sheet.expired : m.sheet.expires({ date: o.hard.dateOnly ? toISODate(o.hard.date) : o.hard.date.toISOString() })}</small>}
-              </span>
-            </button>
+            <div key={o.uid} className="stack-sm" role="group" aria-labelledby={groupId}>
+              <button id={groupId} type="button" role={node.selection === 'multiple' ? 'checkbox' : 'radio'} aria-checked={chosen} disabled={(o.disabled && !chosen) || busy} className={`btn ${chosen ? 'btn-filled' : 'btn-outlined'} option-btn`} onClick={select}>
+                <Icon name={chosen ? 'checkCircle' : node.selection === 'multiple' ? 'checkbox' : 'radio'} />
+                <span className="flex-1">
+                  {o.label}
+                  {o.exception && <small>{m.sheet.detour}</small>}
+                  {o.note && <small>{o.note}</small>}
+                  {o.hard && <small>{o.expired ? m.sheet.expired : m.sheet.expires({ date: o.hard.dateOnly ? toISODate(o.hard.date) : o.hard.date.toISOString() })}</small>}
+                </span>
+              </button>
+              <button type="button" className="btn btn-outlined" disabled={busy || (chosen && !o.discarded)} onClick={o.discarded ? () => void restoreOption(node.id, o.label) : discard}>
+                {o.discarded ? words.restore : words.discard}
+              </button>
+            </div>
           );
         })}
       </div>,

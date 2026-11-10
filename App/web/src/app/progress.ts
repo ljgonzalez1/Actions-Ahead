@@ -85,7 +85,7 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     const message = m.intents[r.msg.code](r.msg.params);
     const opened = before && after ? newlyAvailable(before, after).map((id) => plan.nodes[id]?.title ?? id) : [];
     const extra = opened.length ? m.progress.unlocked({ steps: opened.slice(0, SHOWN_UNLOCKED).join(', '), more: Math.max(0, opened.length - SHOWN_UNLOCKED) }) : '';
-    const undo = opts.quiet ? undefined : undoOf(intent, s.nodes[node.uid]?.choice ?? null);
+    const undo = opts.quiet || (intent.type === 'choose' && node.selection === 'multiple') ? undefined : undoOf(intent, ev.nodes[intent.nodeId]?.choice ?? null);
     const list = after?.nodes[intent.nodeId]?.checklist;
     if (!opts.silent) showSnack(`${message}${extra}`, undo ? { label: m.history.undo, run: undo } : undefined);
     // The last item of a checklist: the step can be completed now
@@ -149,6 +149,8 @@ export const nextArchiveOffer = (): void => offerArchive();
 export const toggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId });
 export const confirmLateToggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId }, { confirmLate: true });
 export const choose = (nodeId: string, option: string | null): Promise<void> => runIntent({ type: 'choose', nodeId, option });
+export const discardOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'discard', nodeId, option });
+export const restoreOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'restore', nodeId, option });
 export const setValue = (nodeId: string, value: string | null): Promise<void> => runIntent({ type: 'value', nodeId, value });
 export const checkWithValue = (nodeId: string, value: string): Promise<void> => runIntent({ type: 'check', nodeId, value });
 export const acknowledgeFailure = (nodeId: string, value: boolean): Promise<void> => runIntent({ type: 'ack', nodeId, value });

@@ -91,6 +91,25 @@ export class Plans implements OwnerLookup {
     return c;
   }
 
+  /** Reject cardinality downgrades that would silently lose confirmed routes.
+   * This check runs during preview and again under the account's write lock on apply.
+   */
+  private ensureDecisionCardinality(previous: PlanDefinition | null, next: PlanDefinition, states: Record<string, Record2>, declared: Record<string, DeclaredState>): void {
+    for (const candidate of next.tasks) {
+      if (candidate.kind !== 'decision' || candidate.selection !== 'single') continue;
+      const old = previous?.tasks.find((task) => task.uid === candidate.uid);
+      if (old?.kind !== 'decision' || old.selection !== 'multiple') continue;
+      const record = states[candidate.uid];
+      const existing = record?.choices ?? (record?.choice ? (old.options ?? []).filter((option) => option.label === record.choice).map((option) => option.uid) : []);
+      if (existing.length <= 1) continue;
+      const requested = declared[candidate.uid];
+      if (requested?.choice === undefined && requested?.choices === undefined)
+        throw conflict('state-conflict', 'Multiple routes are selected: resolve the decision before reducing it to single-choice');
+      const resolved = requested.choices ?? (requested.choice ? [requested.choice] : []);
+      if (resolved.length > 1) throw conflict('state-conflict', 'A single-choice decision cannot retain multiple selected routes');
+    }
+  }
+
   /** Compiled plan of an account (outside any transaction) */
   current(userId: number): Promise<Compiled> {
     return this.compiled(this.db.kysely, userId);
@@ -109,6 +128,8 @@ export class Plans implements OwnerLookup {
         checked: toBool(r.checked),
         ...(r.phase === 'doing' || r.phase === 'cancelled' ? { phase: r.phase } : {}),
         choice: r.choice,
+        ...(r.choices !== null ? { choices: parseJson<string[]>(r.choices, []).filter((v) => typeof v === 'string') } : {}),
+        ...(r.discarded !== null ? { discarded: parseJson<string[]>(r.discarded, []).filter((v) => typeof v === 'string') } : {}),
         value: r.value,
         iteration: r.iteration,
         doneAt: r.done_at,
@@ -239,6 +260,15 @@ export class Plans implements OwnerLookup {
       const r = planEdit(row.doc, ops, { now: new Date(), previous: before.def, maxSteps: this.cfg.maxSteps });
       if (!r.ok || !r.load?.document || !r.load.definition) throw unprocessable('plan-invalid', 'The change leaves the plan inconsistent', { issues: blockingIssues(r.issues).length ? r.issues : r.issues });
       const doc = r.load.document;
+      const currentStates = await this.states(trx, user.id);
+      for (const newDecision of r.load.definition.tasks) {
+        if (newDecision.kind !== 'decision' || newDecision.selection !== 'single') continue;
+        const oldDecision = before.def?.tasks.find((t) => t.uid === newDecision.uid);
+        if (!oldDecision || oldDecision.selection !== 'multiple') continue;
+        const rec = currentStates[newDecision.uid];
+        const selected = rec?.choices ?? (rec?.choice ? oldDecision.options?.filter((o) => o.label === rec.choice).map((o) => o.uid) ?? [] : []);
+        if (selected.length > 1) throw conflict('state-conflict', 'Multiple options are still selected: resolve them before switching to single-choice');
+      }
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, doc, newRev);
       const steps = stepUidsOf(r.load.definition);
@@ -413,6 +443,8 @@ export class Plans implements OwnerLookup {
       checked: rec.checked,
       phase: rec.phase ?? null,
       choice: rec.choice,
+      choices: rec.choices === undefined ? null : JSON.stringify(rec.choices),
+      discarded: rec.discarded === undefined ? null : JSON.stringify(rec.discarded),
       value: rec.value,
       iteration: rec.iteration,
       done_at: rec.doneAt,
@@ -422,7 +454,7 @@ export class Plans implements OwnerLookup {
       updated_at: rec.updatedAt ?? nowIso(),
       checklist: rec.checklist?.length ? JSON.stringify(rec.checklist) : null,
     };
-    const set = { checked: row.checked, phase: row.phase, choice: row.choice, value: row.value, iteration: row.iteration, done_at: row.done_at, failed_ack: row.failed_ack, late: row.late, version, updated_at: row.updated_at, checklist: row.checklist };
+    const set = { checked: row.checked, phase: row.phase, choice: row.choice, choices: row.choices, discarded: row.discarded, value: row.value, iteration: row.iteration, done_at: row.done_at, failed_ack: row.failed_ack, late: row.late, version, updated_at: row.updated_at, checklist: row.checklist };
     const ins = trx.insertInto('node_state').values(row);
     await ins.onConflict((oc) => oc.columns(['user_id', 'node_uid']).doUpdateSet(set)).execute();
   }
@@ -652,6 +684,7 @@ export class Plans implements OwnerLookup {
       if (!r.ok || !r.document || !r.definition) throw unprocessable('plan-invalid', 'The file has problems', { issues: r.issues, llm: llmText(r.issues, r.files) });
       await readPrivateBackup(q, userId, r.privateBackup, this.secret);
       const states = await this.states(q, userId);
+      this.ensureDecisionCardinality(c.def, r.definition, states, splitDocument(r.document, r.definition).states);
       const files = await this.attachments.orphansOf(q, userId, stepUidsOf(r.definition), new Set(r.document.lines.map((l) => l.uid)));
       const summary = summarizeChanges(c.def, r.definition, states, files.perStep);
       return {
@@ -685,6 +718,9 @@ export class Plans implements OwnerLookup {
         if (content.confirm && !REPLACE_CONFIRMATIONS.every((c) => confirmations.includes(c)))
           throw badRequest('replace-unconfirmed', 'Replacing the whole plan needs both confirmations', { params: { needed: REPLACE_CONFIRMATIONS.join(',') } });
       }
+      const previous = await this.compiled(trx, user.id);
+      const persisted = await this.states(trx, user.id);
+      this.ensureDecisionCardinality(previous.def, def, persisted, split.states);
       await this.backup(trx, user.id, 'upload');
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, split.document, newRev);
@@ -750,8 +786,18 @@ export class Plans implements OwnerLookup {
     for (const [uid, d] of Object.entries(declared)) {
       const prev = states[uid];
       const checked = d.checked ?? prev?.checked ?? false;
-      const choice = d.choice !== undefined ? d.choice : (prev?.choice ?? null);
-      const done = checked || choice !== null;
+      const decision = tasks.get(uid);
+      const options = decision?.options ?? [];
+      const byName = (label: string): string | null => options.find((o) => o.label === label)?.uid ?? null;
+      const choices = d.choices !== undefined ? d.choices.map(byName).filter((x): x is string => x !== null) : d.choice !== undefined ? (d.choice === null ? [] : [byName(d.choice)].filter((x): x is string => x !== null)) : (prev?.choices ?? (prev?.choice ? [byName(prev.choice)].filter((x): x is string => x !== null) : []));
+      const discarded = d.discarded !== undefined ? d.discarded.map(byName).filter((x): x is string => x !== null) : (prev?.discarded ?? []);
+      const validChoiceUids = new Set(options.map((o) => o.uid));
+      const selected = [...new Set(choices)].filter((x) => validChoiceUids.has(x));
+      const ignored = [...new Set(discarded)].filter((x) => validChoiceUids.has(x) && !selected.includes(x));
+      // The single cardinality cannot silently truncate a multiple selection.
+      if (decision?.selection === 'single' && selected.length > 1) throw unprocessable('plan-invalid', 'Resolve multiple selections before changing this decision to single-choice');
+      const choice = options.find((o) => o.uid === selected[0])?.label ?? null;
+      const done = checked || selected.length > 0;
       // A step declared done has its whole checklist done (APP_CHECKLIST: never done with items pending)
       const items = tasks.get(uid)?.checklist ?? null;
       const leaves = items ? checklistLeaves(items) : [];
@@ -759,6 +805,8 @@ export class Plans implements OwnerLookup {
       const rec: NodeRecord = {
         checked,
         choice,
+        choices: selected,
+        discarded: ignored,
         value: d.value !== undefined ? d.value : (prev?.value ?? null),
         iteration: prev?.iteration ?? 0,
         phase: done ? null : d.phase !== undefined ? d.phase : prev?.phase ?? null,
@@ -768,7 +816,7 @@ export class Plans implements OwnerLookup {
         ...(list?.length ? { checklist: list.filter((x) => leaves.includes(x)) } : {}),
       };
       const sameList = JSON.stringify(prev?.checklist ?? []) === JSON.stringify(rec.checklist ?? []);
-      if (prev && prev.checked === rec.checked && prev.choice === rec.choice && prev.value === rec.value && prev.doneAt === rec.doneAt && (prev.phase ?? null) === (rec.phase ?? null) && sameList) continue;
+      if (prev && prev.checked === rec.checked && prev.choice === rec.choice && JSON.stringify(prev.choices ?? []) === JSON.stringify(rec.choices ?? []) && JSON.stringify(prev.discarded ?? []) === JSON.stringify(rec.discarded ?? []) && prev.value === rec.value && prev.doneAt === rec.doneAt && (prev.phase ?? null) === (rec.phase ?? null) && sameList) continue;
       await this.upsertState(trx, userId, uid, rec, (prev?.version ?? 0) + 1, false);
     }
   }

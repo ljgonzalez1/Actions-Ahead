@@ -19,6 +19,7 @@ export interface WizardForm {
   description: string;
   kind: Kind;
   options: string[];
+  selection: 'single' | 'multiple';
   lineUid: string | 'new';
   newLine: string;
   priority: LinePriority;

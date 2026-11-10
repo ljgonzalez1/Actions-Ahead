@@ -191,6 +191,8 @@ export const TABLES: readonly TableDef[] = [
       c('checked', 'bool', { default: false }),
       opt('phase', 'short'),
       opt('choice', 'name'),
+      opt('choices', 'longtext'),
+      opt('discarded', 'longtext'),
       opt('value', 'short'),
       c('iteration', 'int', { default: 0 }),
       opt('done_at', 'ts'),
@@ -391,6 +393,8 @@ export interface Database {
     checked: Bool;
     phase: ColumnType<string | null, string | null | undefined, string | null>;
     choice: string | null;
+    choices: ColumnType<string | null, string | null | undefined, string | null>;
+    discarded: ColumnType<string | null, string | null | undefined, string | null>;
     value: string | null;
     iteration: number;
     done_at: Ts | null;

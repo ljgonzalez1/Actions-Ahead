@@ -568,6 +568,11 @@
                             "description": "Option of a decision",
                             "type": "object",
                             "properties": {
+                              "uid": {
+                                "description": "Stable identity of this option; retain it when renaming",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9]{64}$"
+                              },
                               "name": {
                                 "description": "Name of the option (used in «requires: DECISION=«Option»»)",
                                 "type": "string"
@@ -693,6 +698,14 @@
                         ]
                       }
                     }
+                  ]
+                },
+                "selection": {
+                  "description": "Decision cardinality: one option (single, default) or any number (multiple)",
+                  "type": "string",
+                  "enum": [
+                    "single",
+                    "multiple"
                   ]
                 },
                 "date": {
@@ -1568,6 +1581,22 @@
                               "description": "null"
                             }
                           ]
+                        },
+                        "choices": {
+                          "description": "Selected option labels (multiple decisions)",
+                          "type": "array",
+                          "items": {
+                            "description": "Option label",
+                            "type": "string"
+                          }
+                        },
+                        "discarded": {
+                          "description": "Discarded option labels; reversible without making a selection",
+                          "type": "array",
+                          "items": {
+                            "description": "Option label",
+                            "type": "string"
+                          }
                         },
                         "value": {
                           "description": "Entered value (input); null to clear",

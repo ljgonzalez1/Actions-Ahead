@@ -9,9 +9,13 @@ import type { Evaluation } from './evaluate.ts';
  */
 export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIso: string): NodeRecord {
   const base = prev ?? EMPTY_RECORD;
+  const choices = patch.choices !== undefined ? [...new Set(patch.choices)] : patch.choice !== undefined ? undefined : base.choices;
+  const discarded = patch.discarded !== undefined ? [...new Set(patch.discarded)] : base.discarded;
   const next: NodeRecord = {
     checked: patch.checked ?? base.checked,
     choice: patch.choice !== undefined ? patch.choice : base.choice,
+    ...(choices !== undefined ? { choices } : {}),
+    ...(discarded !== undefined ? { discarded } : {}),
     value: patch.value !== undefined ? patch.value : base.value,
     iteration: patch.iteration ?? base.iteration,
     doneAt: base.doneAt,
@@ -19,12 +23,14 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
     updatedAt: nowIso,
   };
   const phase = patch.phase !== undefined ? patch.phase : base.phase;
-  if (phase && !next.checked && next.choice === null) next.phase = phase;
+  if (phase && !next.checked && next.choice === null && !next.choices?.length) next.phase = phase;
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
-  const wasDone = base.checked || base.choice !== null;
-  const isDone = next.checked || next.choice !== null;
-  if (isDone && (!wasDone || (patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
+  const wasDone = base.checked || base.choice !== null || !!base.choices?.length;
+  const isDone = next.checked || next.choice !== null || !!next.choices?.length;
+  // Adding or removing one selected route does not restart a previously completed
+  // multi-route decision. The first selection is the original completion instant.
+  if (isDone && (!wasDone || (!base.choices && patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
   if (isDone && patch.doneAt) next.doneAt = patch.doneAt;
   if (!isDone) next.doneAt = null;
   return next;
@@ -48,7 +54,7 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
     inv.push({
       nodeId: op.nodeId,
       action: 'undo',
-      patch: { phase: prev.phase ?? null, checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
+      patch: { phase: prev.phase ?? null, checked: prev.checked, choice: prev.choice, choices: prev.choices, discarded: prev.discarded, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
     });
   }
   return inv;
@@ -60,6 +66,8 @@ export type Intent =
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
   | { type: 'uncheck'; nodeId: string }
   | { type: 'choose'; nodeId: string; option: string | null }
+  | { type: 'discard'; nodeId: string; option: string }
+  | { type: 'restore'; nodeId: string; option: string }
   | { type: 'value'; nodeId: string; value: string | null }
   /** Accept (or stop accepting) that a step failed */
   | { type: 'ack'; nodeId: string; value: boolean }
@@ -77,6 +85,9 @@ export const INTENT_CODES = [
   'decision-unavailable',
   'decision-reopened',
   'option-chosen',
+  'option-discarded',
+  'option-restored',
+  'decision-cardinality-conflict',
   'auto-step',
   'choose-needed',
   'unchecked',
@@ -163,17 +174,35 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     };
   }
 
-  if (intent.type === 'choose') {
+  if (intent.type === 'choose' || intent.type === 'discard' || intent.type === 'restore') {
     if (node.kind !== 'decision') return { ops: [], msg: say('not-decision', { title }), rejected: true };
-    if (intent.option !== null) {
-      const opt = ev.options[node.id]?.find((o) => o.label === intent.option);
-      if (!opt || (opt.disabled && !opt.selected))
-        return { ops: [], msg: say(opt?.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option }), rejected: true };
+    const opts = ev.options[node.id] ?? [];
+    const opt = intent.option === null ? null : opts.find((o) => o.label === intent.option);
+    if (intent.option !== null && !opt) return { ops: [], msg: say('decision-unavailable', { title, option: intent.option }), rejected: true };
+    if (intent.type !== 'choose' && (ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled'))
+      return { ops: [], msg: rejection(ne), rejected: true };
+    const selected = new Set(ne.record.choices ?? (ne.record.choice ? opts.filter((o) => o.label === ne.record.choice).map((o) => o.uid) : []));
+    const discarded = new Set(ne.record.discarded ?? []);
+    if (opt && intent.type === 'discard' && discarded.has(opt.uid)) return { ops: [], msg: say('option-discarded', { title, option: opt.label }), rejected: true };
+    if (opt && intent.type === 'restore' && !discarded.has(opt.uid)) return { ops: [], msg: say('option-restored', { title, option: opt.label }), rejected: true };
+    if (intent.type === 'choose') {
+      if (opt && (opt.disabled && !opt.selected)) return { ops: [], msg: say(opt.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option ?? '' }), rejected: true };
+      if (opt) {
+        if (node.selection === 'single') { selected.clear(); selected.add(opt.uid); }
+        else if (selected.has(opt.uid)) selected.delete(opt.uid);
+        else selected.add(opt.uid);
+        discarded.delete(opt.uid);
+      } else selected.clear();
+    } else if (opt) {
+      if (intent.type === 'discard') {
+        if (selected.has(opt.uid)) return { ops: [], msg: say('decision-unavailable', { title, option: opt.label }), rejected: true };
+        discarded.add(opt.uid);
+      } else discarded.delete(opt.uid);
     }
-    return {
-      ops: [{ nodeId: node.id, action: intent.option === null ? 'unchoose' : 'choose', patch: { choice: intent.option } }],
-      msg: intent.option === null ? say('decision-reopened', { title }) : say('option-chosen', { title, option: intent.option }),
-    };
+    const selectedLabels = opts.filter((o) => selected.has(o.uid)).map((o) => o.label);
+    const patch: NodePatch = { choices: [...selected], discarded: [...discarded], choice: selectedLabels[0] ?? null };
+    const msg = intent.type === 'discard' ? say('option-discarded', { title, option: opt?.label ?? '' }) : intent.type === 'restore' ? say('option-restored', { title, option: opt?.label ?? '' }) : selectedLabels.length === 0 ? say('decision-reopened', { title }) : say('option-chosen', { title, option: opt?.label ?? '' });
+    return { ops: [{ nodeId: node.id, action: intent.type === 'choose' ? selectedLabels.length ? 'choose' : 'unchoose' : intent.type, patch }], msg };
   }
 
   if (intent.type === 'checklist') {

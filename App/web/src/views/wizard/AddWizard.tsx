@@ -1,3 +1,4 @@
+import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { priorityLabel } from '../../i18n/v8.ts';
 import { DOCUMENT_ACCEPT, LINE_PRIORITIES, PLAN_LIMITS } from '@plan/config';
 import { newUid, type CompiledPlan, type Issue } from '@plan/core';
@@ -102,6 +103,7 @@ export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 
     description: '',
     kind: 'task',
     options: [],
+    selection: 'single',
     lineUid: mode === 'line' ? 'new' : firstLine,
     newLine: '',
     priority: 'normal',
@@ -133,6 +135,7 @@ export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 
   const before = useRef<Set<string> | null>(null);
   /** Uids of what will be created: the same for the checks and for «Create» */
   const uids = useRef({ lane: newUid(), step: newUid() });
+  const optionUids = useRef(new Map<string, string>());
   const ev = useEvaluation();
   const nowMs = useStore((s) => s.nowMs);
   // Something written: leaving asks first (APP_CIERRE)
@@ -166,7 +169,7 @@ export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 
       if (form.kind !== 'task') st.type = form.kind;
       const description = cleanText(form.description, PLAN_LIMITS.description);
       if (description) st.description = description;
-      if (form.kind === 'decision') st.options = form.options;
+      if (form.kind === 'decision') { st.options = form.options.map((name) => { let uid = optionUids.current.get(name); if (!uid) { uid = newUid(); optionUids.current.set(name, uid); } return { uid, name }; }); if (form.selection === 'multiple') st.selection = 'multiple'; }
       // Notes neither wait for other steps nor are waited for
       const linked = form.kind !== 'note';
       if (linked && form.requires.length) st.requires = form.requires.length === 1 ? form.requires[0] : form.requires;
@@ -302,6 +305,11 @@ export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 
             {form.kind === 'decision' && (
               <fieldset>
                 <legend className="field-label">{w.options}</legend>
+                <label className="field-label" htmlFor="wizard-selection">{decisionLabels(locale).selectionMode}</label>
+                <select id="wizard-selection" value={form.selection} onChange={(event) => set('selection', event.target.value as 'single' | 'multiple')}>
+                  <option value="single">{decisionLabels(locale).single}</option>
+                  <option value="multiple">{decisionLabels(locale).multiple}</option>
+                </select>
                 <div className="chip-row">
                   {form.options.map((o) => (
                     <button key={o} type="button" className="tag tag-removable" onClick={() => set('options', form.options.filter((x) => x !== o))}>

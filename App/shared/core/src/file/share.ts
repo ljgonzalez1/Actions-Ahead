@@ -174,7 +174,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     if (known) return known;
     const key = freshKey(`EXT_${hidden.length + 1}`);
     const ne = ev.nodes[a.id];
-    const done = a.option ? ne?.choice === a.option : !!ne?.done;
+    const done = a.option ? !!ne?.choices.includes(a.option) : !!ne?.done;
     hidden.push({
       key,
       uid: deriveUid(input.seed, key),

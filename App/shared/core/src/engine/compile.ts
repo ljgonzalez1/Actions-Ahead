@@ -78,6 +78,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     restarts: null,
     annotates: null,
     options: null,
+    selection: 'single',
     timing: { ...EMPTY_TIMING },
     input: null,
     checklist: null,
@@ -100,6 +101,13 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     const prev = uidOwner.get(t.uid);
     if (prev) fatal('uid-duplicate', { kind: 'step', id: t.id, other: prev }, sub(t.src, 'uid'), t.id);
     else uidOwner.set(t.uid, t.id);
+  }
+  for (const t of defTasks) {
+    for (const o of t.options ?? []) {
+      const prev = uidOwner.get(o.uid);
+      if (prev) fatal('uid-duplicate', { kind: 'option', id: o.label, other: prev }, sub(t.src, 'options'), t.id);
+      else uidOwner.set(o.uid, `${t.id}=${o.label}`);
+    }
   }
   for (const l of def.lanes) {
     const prev = uidOwner.get(l.uid);
@@ -351,6 +359,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     t.options.forEach((o, i) => {
       if (labels.has(o.label)) fatal('option-duplicate', { step: t.id, option: o.label }, sub(t.src, 'options', i), t.id);
       labels.add(o.label);
+      if (t.options?.some((prior, j) => j < i && prior.uid === o.uid)) fatal('uid-duplicate', { kind: 'option', id: t.id, other: o.label }, sub(t.src, 'options', i), t.id);
     });
     const inLoops = loops.filter((l) => l.members.includes(t.id));
     decisions[t.id] = t.options.map((o, i) => {
@@ -358,7 +367,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
       if (!anyOption.has(t.id) && !usedOptions.get(t.id)?.has(o.label))
         warn('option-unused', { step: t.id, option: o.label }, sub(t.src, 'options', i), t.id);
       const auto = followers.some((f) => inLoops.some((l) => l.members.includes(f)));
-      return { label: o.label, exception: o.exception ?? auto, hard: o.hard, note: o.note };
+      return { uid: o.uid, label: o.label, exception: o.exception ?? auto, hard: o.hard, note: o.note };
     });
   }
   if (issues.some((i) => i.severity === 'fatal')) return { plan: null, issues };

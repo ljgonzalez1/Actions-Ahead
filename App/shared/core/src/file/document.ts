@@ -18,6 +18,7 @@ export type RequirementDoc =
   | { all?: RequirementDoc; any?: RequirementDoc[]; step?: string; label?: string; style?: 'critical' | 'normal' };
 
 export interface OptionDoc {
+  uid?: string;
   name: string;
   note?: string;
   expires?: DateText;
@@ -45,6 +46,8 @@ export interface StateDoc {
   done?: boolean;
   at?: DateText;
   choice?: string | null;
+  choices?: string[];
+  discarded?: string[];
   value?: DateText | null;
 }
 
@@ -66,6 +69,7 @@ export interface StepDoc {
   suggested?: string[];
   shared_with?: string[];
   options?: Array<string | OptionDoc>;
+  selection?: 'single' | 'multiple';
   date?: DateText | { from: DateText; to?: DateText };
   duration?: string | number;
   not_before?: DateText | DateText[];
