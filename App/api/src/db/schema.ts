@@ -203,6 +203,7 @@ export const TABLES: readonly TableDef[] = [
       c('updated_at', 'ts'),
       /** v7: items of its checklist that are done (JSON: item uid → when), APP_CHECKLIST */
       opt('checklist', 'longtext'),
+      opt('metrics', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
   },
@@ -403,6 +404,7 @@ export interface Database {
     version: ColumnType<number, number | undefined, number>;
     updated_at: Ts;
     checklist: ColumnType<string | null, string | null | undefined, string | null>;
+    metrics: ColumnType<string | null, string | null | undefined, string | null>;
   };
   line_state: { user_id: number; line_uid: string; collapsed: Bool; version: ColumnType<number, number | undefined, number>; updated_at: Ts };
   tabs: { user_id: number; uid: string; tab_key: string; name: string; icon: string | null; color: string | null; position: number; created_at: Ts; updated_at: Ts };

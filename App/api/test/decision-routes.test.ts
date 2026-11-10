@@ -70,9 +70,44 @@ describe('persistent multi-route decisions', () => {
     await client.ok(act('choose', 'Norte', 0));
     const before = await snapshot();
     const rejected = await act('discard', 'Norte', 1);
-    expect(rejected.statusCode).toBeGreaterThanOrEqual(400);
+    expect(rejected.statusCode).toBe(409);
+    expect(codeOf(rejected)).toBe('option-selected');
     const after = await snapshot();
     expect(after.nodes[U.decision]).toEqual(before.nodes[U.decision]);
+  });
+
+  it('keeps an invalid discard atomic and permits deselect, discard, and restore afterward', async () => {
+    await client.ok(act('choose', 'Norte', 0));
+    await client.ok(act('choose', 'Sur', 1));
+    const before = await snapshot();
+    const stale = await act('discard', 'Norte', 1);
+    expect(stale.statusCode).toBe(409);
+    expect(codeOf(stale)).toBe('state-conflict');
+    const rejected = await act('discard', 'Norte', 2);
+    expect(rejected.statusCode).toBe(409);
+    expect(codeOf(rejected)).toBe('option-selected');
+    expect((await snapshot()).nodes[U.decision]).toEqual(before.nodes[U.decision]);
+
+    const unchosen = await client.ok<IntentResponse>(act('choose', 'Norte', 2));
+    expect(unchosen.records[U.decision]?.choices).toEqual([U.s]);
+    const discarded = await client.ok<IntentResponse>(act('discard', 'Norte', 3));
+    expect(discarded.records[U.decision]?.choices).toEqual([U.s]);
+    expect(discarded.records[U.decision]?.discarded).toEqual([U.n]);
+    const restored = await client.ok<IntentResponse>(act('restore', 'Norte', 4));
+    expect(restored.records[U.decision]?.choices).toEqual([U.s]);
+    expect(restored.records[U.decision]?.discarded).toEqual([]);
+  });
+
+  it('rejects discarding the selected route in single-choice mode', async () => {
+    const source = plan('single');
+    const preview = await client.ok<UploadPreviewResponse>(client.post('/api/plan/upload/preview', { text: source, intent: 'modify' }));
+    await client.ok(client.post('/api/plan/upload/apply', { text: source, intent: 'modify', token: preview.token }));
+    await client.ok(act('choose', 'Norte', 0));
+    const before = await snapshot();
+    const rejected = await act('discard', 'Norte', 1);
+    expect(rejected.statusCode).toBe(409);
+    expect(codeOf(rejected)).toBe('option-selected');
+    expect((await snapshot()).nodes[U.decision]).toEqual(before.nodes[U.decision]);
   });
 
   it('rejects reducing cardinality through YAML upload without resolving existing selections', async () => {

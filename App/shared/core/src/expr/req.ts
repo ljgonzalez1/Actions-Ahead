@@ -59,7 +59,7 @@ const KEYWORDS_NOT = new Set(['not', 'no']);
 export const RESERVED_IDS = new Set(['and', 'or', 'not', 'y', 'o', 'no', 'none', 'ninguno', 'all', 'any', 'today', 'start', 'previous']);
 
 export function atom(id: string, option: string | null = null, extra: Partial<ReqAtom> = {}): ReqExpr {
-  return { op: 'atom', atom: { id, option, label: extra.label ?? null, strong: extra.strong ?? false } };
+  return { op: 'atom', atom: { id, option, label: extra.label ?? null, strong: extra.strong ?? false, ...(extra.atLeast ? { atLeast: extra.atLeast } : {}), ...(extra.paidAtLeast ? { paidAtLeast: extra.paidAtLeast } : {}) } };
 }
 
 export function all(items: ReqExpr[]): ReqExpr | null {

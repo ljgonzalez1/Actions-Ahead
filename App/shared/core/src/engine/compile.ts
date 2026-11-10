@@ -1,4 +1,5 @@
 import { refsOfDate } from '../expr/date.ts';
+import { decimalUnits } from '../metrics.ts';
 import { atomsOf } from '../expr/req.ts';
 import { autoHue } from '../file/color.ts';
 import { LINE_CHROMA, LINE_CHROMA_GRAY, START_LINE_HUE } from '@plan/config';
@@ -141,6 +142,16 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     if (id === t.id) {
       fatal('requires-self', { owner: t.id }, sub(t.src, field), t.id);
       return null;
+    }
+    if (e.atom.atLeast && !byId.get(id)?.partial) { fatal('requires-invalid', { field, value: 'at_least requires a partial step' }, sub(t.src, field), t.id); return null; }
+    if (e.atom.atLeast && byId.get(id)?.partial) {
+      try { decimalUnits(e.atom.atLeast, byId.get(id)!.partial!.decimals); } catch { fatal('requires-invalid', { field, value: 'Invalid at_least exact decimal' }, sub(t.src, field), t.id); return null; }
+    }
+    if (e.atom.paidAtLeast && !byId.get(id)?.money) { fatal('requires-invalid', { field, value: 'paid_at_least requires a money step' }, sub(t.src, field), t.id); return null; }
+    if (e.atom.paidAtLeast && byId.get(id)?.money) {
+      const m = byId.get(id)!.money!;
+      const fund = def.funds?.find((f) => f.id === m.fund);
+      try { decimalUnits(e.atom.paidAtLeast, fund?.decimals ?? 2); } catch { fatal('requires-invalid', { field, value: 'Invalid paid_at_least exact decimal' }, sub(t.src, field), t.id); return null; }
     }
     if (e.atom.option !== null) {
       const target = byId.get(id);
@@ -528,6 +539,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
       maxRank: Math.max(0, ...[...rank.values()]),
       workdays: def.workdays,
       holidays: def.holidays,
+      funds: def.funds ?? [],
     },
     issues,
   };

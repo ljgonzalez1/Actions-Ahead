@@ -100,6 +100,7 @@ describe('multiple-route decisions and reversible exclusions', () => {
     state = act(plan, state, { type: 'choose', nodeId: 'DEC', option: 'Norte' });
     const forbidden = planIntent(plan, evaluatePlan(plan, state, NOW), { type: 'discard', nodeId: 'DEC', option: 'Norte' });
     expect(forbidden.rejected).toBe(true);
+    expect(forbidden.msg.code).toBe('option-selected');
   });
 
   it('explains both selected and discarded options without pretending a multi-route choice is exclusive', () => {

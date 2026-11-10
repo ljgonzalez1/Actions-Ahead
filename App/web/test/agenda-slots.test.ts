@@ -6,7 +6,8 @@ function cell(date: string | null, time: string | null = null): Pick<Element, 'c
   return {
     closest: (selector: string) => {
       const value = selector === '[data-agenda-date]' ? date : selector === '[data-agenda-time]' ? time : null;
-      return value === null ? null : { getAttribute: () => value } as Element;
+      const attribute = selector === '[data-agenda-date]' ? 'data-agenda-date' : selector === '[data-agenda-time]' ? 'data-agenda-time' : null;
+      return value === null ? null : ({ getAttribute: (name: string) => (name === attribute ? value : null) } as unknown as Element);
     },
   } as unknown as Pick<Element, 'closest'>;
 }

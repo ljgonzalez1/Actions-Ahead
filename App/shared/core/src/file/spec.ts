@@ -145,6 +145,14 @@ export const STEP_SPEC: ObjectSpec = {
       desc: 'What must be done before. Text («A and (B or C)», «DEC=«Option»»), list (all) or object {all | any | step}',
       examples: ['FORM', 'PAYMENT and SIGNATURE', 'OFFER_A or OFFER_B', 'CHOOSE=«Yes»', 'none'],
     },
+    quota: { kind: 'object', desc: 'Count n successes among identified opportunities, per IANA period', required: ['required', 'time_zone', 'opportunities'], fields: {
+      required: { kind: 'number', desc: 'Required successful opportunities', min: 1, integer: true },
+      time_zone: str('IANA time zone, e.g. America/Santiago'),
+      opportunities: { kind: 'list', desc: 'Identified opportunities', of: { kind: 'object', desc: 'Opportunity', required: ['id', 'label'], fields: { id: str('Stable opportunity key'), label: str('Name'), period: str('Period key, required for multiple periods') } } },
+      periods: { kind: 'list', desc: 'Half-open periods [start, end) with explicit ISO offsets (DST safe)', of: { kind: 'object', desc: 'Period', required: ['id', 'start', 'end'], fields: { id: str('Stable period key'), start: str('ISO instant with UTC offset'), end: str('ISO instant with UTC offset') } } },
+    } },
+    partial: { kind: 'object', desc: 'Exact additive partial quantity', required: ['required', 'unit'], fields: { required: str('Exact target decimal'), unit: str('Measurement unit'), decimals: { kind: 'number', desc: 'Allowed decimal places (0 to 6)', integer: true, min: 0, max: 6 }, thresholds: { kind: 'list', desc: 'Explicit partial thresholds', of: str('Exact decimal') } } },
+    money: { kind: 'object', desc: 'Monetary goal funded from a named shared account; payments require confirmation', required: ['fund', 'currency', 'required'], fields: { fund: str('Fund ID'), currency: str('ISO 4217 currency'), required: str('Exact decimal monetary goal'), min: str('Slider minimum'), max: str('Slider maximum'), step: str('Slider increment') } },
     suggested: { kind: 'idList', desc: 'Recommended order (dotted edge): does not block' },
     shared_with: { kind: 'idList', desc: 'Other lines this step belongs to (it counts in them and shows their colors)' },
     selection: str('Decision cardinality: one option (single, default) or any number (multiple)', { enum: ['single', 'multiple'] }),
@@ -263,6 +271,7 @@ export const STEP_SPEC: ObjectSpec = {
             choice: { kind: 'union', desc: 'Chosen option (single decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
             choices: { kind: 'list', desc: 'Selected option labels (multiple decisions)', of: str('Option label') },
             discarded: { kind: 'list', desc: 'Discarded option labels; reversible without making a selection', of: str('Option label') },
+            metrics: { kind: 'any', desc: 'Replayable quantitative history. Validated against the goal and fund configuration on import' },
             value: { kind: 'union', desc: 'Entered value (input); null to clear', of: [str('Value'), { kind: 'any', desc: 'null' }] },
           },
           aliases: {
@@ -407,6 +416,7 @@ export const PLAN_SPEC: ObjectSpec = {
     start: date('Base date of relative dates («start + 2 w»). Default: the creation date', ['2026-11-04']),
     goal: { kind: 'id', desc: 'Step meaning «plan accomplished» (optional)' },
     workdays: { kind: 'list', desc: 'Working days used to count «business days»', of: DAY },
+    funds: { kind: 'list', desc: 'Shared available monetary funds (not per-step balance)', of: { kind: 'object', desc: 'Fund', required: ['id', 'currency', 'available'], fields: { id: str('Fund key'), currency: str('ISO 4217 currency'), available: str('Exact spendable total'), decimals: { kind: 'number', desc: 'Currency fractional precision (0..3)', integer: true, min: 0, max: 3 }, fx: { kind: 'object', desc: 'Documented conversion provenance; never mixes currencies implicitly', required: ['from', 'rate', 'date', 'rounding'], fields: { from: str('Source ISO currency'), rate: str('Exact rate to target currency'), date: str('Date YYYY-MM-DD'), rounding: str('Explicit rounding', { enum: ['half-up'] }) } } } } },
     holidays: { kind: 'list', desc: 'Holidays (not counted as business days)', of: date('Holiday', ['2026-12-25']) },
   },
   aliases: {
@@ -469,7 +479,7 @@ export const ROOT_SPEC: ObjectSpec = {
 };
 
 /** Root keys that actually belong to «plan» (moved there) */
-export const ROOT_PLAN_KEYS = ['title', 'subtitle', 'start', 'goal', 'workdays', 'holidays', 'uid'] as const;
+export const ROOT_PLAN_KEYS = ['title', 'subtitle', 'start', 'goal', 'workdays', 'holidays', 'funds', 'uid'] as const;
 
 /** Free keys allowed anywhere (YAML anchors and personal notes) */
 export function isFreeKey(key: string): boolean {

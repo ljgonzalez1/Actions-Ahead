@@ -48,6 +48,10 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   // A shared link is read only
   if (!node || s.busy[node.uid] || s.share) return;
   const m = t();
+  if (intent.type.startsWith('money.') && (s.conn !== 'live' || navigator.onLine === false)) {
+    showSnack('Financial movements require an active connection', undefined, 'error');
+    return;
+  }
   const withLate: Intent = opts.confirmLate && (intent.type === 'toggle' || intent.type === 'check') ? { ...intent, confirmLate: true } : intent;
   const local = planIntent(plan, ev, withLate);
   if (local.needsInput) {
@@ -61,7 +65,7 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     return;
   }
   if (local.rejected || !local.ops.length) {
-    showSnack(m.intents[local.msg.code](local.msg.params));
+    showSnack(local.detail ?? m.intents[local.msg.code](local.msg.params));
     return;
   }
   if (s.conn !== 'live' || navigator.onLine === false) {
@@ -82,7 +86,8 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     mergeRecords(r.records);
     advanceHead(r);
     const after = evaluationOf(getState());
-    const message = m.intents[r.msg.code](r.msg.params);
+    const message = intent.type.startsWith('money.') || intent.type.startsWith('quota.') || intent.type.startsWith('partial.')
+      ? (m.common.save) : m.intents[r.msg.code](r.msg.params);
     const opened = before && after ? newlyAvailable(before, after).map((id) => plan.nodes[id]?.title ?? id) : [];
     const extra = opened.length ? m.progress.unlocked({ steps: opened.slice(0, SHOWN_UNLOCKED).join(', '), more: Math.max(0, opened.length - SHOWN_UNLOCKED) }) : '';
     const undo = opts.quiet || (intent.type === 'choose' && node.selection === 'multiple') ? undefined : undoOf(intent, ev.nodes[intent.nodeId]?.choice ?? null);

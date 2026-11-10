@@ -1,3 +1,4 @@
+import type { QuotaSpec, PartialSpec, MoneySpec, FundSpec, MetricsRecord } from '../metrics.ts';
 import type { LinePriority } from '@plan/config';
 import type { StepType } from './spec.ts';
 
@@ -15,7 +16,7 @@ export type DateText = string;
 export type RequirementDoc =
   | string
   | RequirementDoc[]
-  | { all?: RequirementDoc; any?: RequirementDoc[]; step?: string; label?: string; style?: 'critical' | 'normal' };
+  | { all?: RequirementDoc; any?: RequirementDoc[]; step?: string; label?: string; style?: 'critical' | 'normal'; at_least?: string; paid_at_least?: string };
 
 export interface OptionDoc {
   uid?: string;
@@ -42,6 +43,7 @@ export interface RepeatDoc {
 }
 
 export interface StateDoc {
+  metrics?: MetricsRecord;
   phase?: "doing" | "cancelled";
   done?: boolean;
   at?: DateText;
@@ -107,6 +109,9 @@ export interface StepDoc {
   contacts?: string[];
   /** Optional checklist (the progress, «done», is kept in the database like «state») */
   checklist?: Array<string | ChecklistItemDoc>;
+  quota?: QuotaSpec;
+  partial?: PartialSpec;
+  money?: MoneySpec;
   state?: string | boolean | StateDoc;
 }
 
@@ -158,6 +163,7 @@ export interface PlanInfoDoc {
   goal?: string;
   workdays?: Array<string | number>;
   holidays?: DateText[];
+  funds?: FundSpec[];
 }
 
 export interface PlanDocument {

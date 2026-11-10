@@ -2,6 +2,8 @@
 
 Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English and Português (three shipped message bundles).
 
+The new quantitative features (n-of-m quotas, half-open IANA periods, partial amounts and exact monetary reservations/payments) are documented in [Quantitative progress](docs/QUANTITATIVE_PROGRESS.md).
+
 ## Start a fresh instance
 
 Use a new directory and empty PostgreSQL and S3 storage. The default Compose project is `action-plan-v8`. `data` and `s3` are bind mounts. The database uses the `pgdata` volume.

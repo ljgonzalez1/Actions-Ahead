@@ -2,7 +2,7 @@ import { blockingSummary, blockingLabels } from '../../lib/blockingLabels.ts';
 import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
-import { classifyEvent, checklistLeaves, explainReq, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
+import { classifyEvent, checklistLeaves, explainReq, metricCompletionAt, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
 import { useState, type ReactNode } from 'react';
 import { acknowledgeFailure, choose, discardOption, restoreOption, setValue, tickItem, toggle } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
@@ -20,6 +20,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Markdown } from '../ui/Markdown.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
+import { QuantitativeSection } from './QuantitativeSection.tsx';
 
 const SAFE_PROTOCOLS = ['https:', 'http:', 'mailto:', 'tel:'];
 /** Phone numbers have at least this many digits */
@@ -90,7 +91,8 @@ function Dates({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
   if (t.expectFrom && t.expectTo) rows.push(<Row key="exp" icon="hourglass" label={s.expected}>{`${short(t.expectFrom)} – ${short(t.expectTo)}`}</Row>);
   if (t.failAt && !ne.done && ne.status !== 'failed') rows.push(<Row key="fail" icon="dangerous" label={s.failsAt} tone="text-error">{full({ date: t.failAt, dateOnly: false })}</Row>);
   if (ne.done && t.validUntil) rows.push(<Row key="valid" icon="checkCircle" label={t.validityExpired ? m.status.failed : s.validity} tone={t.validityExpired ? 'text-error' : undefined}>{full(t.validUntil)}</Row>);
-  if (ne.record.doneAt && ne.done) rows.push(<Row key="done" icon="checkCircle" label={m.status.done}>{full({ date: new Date(ne.record.doneAt), dateOnly: false })}</Row>);
+  const completedAt = ne.metrics ? node.money ? ne.record.doneAt : metricCompletionAt(node, ne.record.metrics, now, []) : ne.record.doneAt;
+  if (completedAt && ne.done) rows.push(<Row key="done" icon="checkCircle" label={m.status.done}>{full({ date: new Date(completedAt), dateOnly: false })}</Row>);
   return rows.length ? (
     <section className="sheet-section" aria-label={s.dates}>
       {rows}
@@ -194,7 +196,7 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
     const listLeft = ne.checklist ? ne.checklist.total - ne.checklist.done : 0;
     const can = (ne.status === 'available' || ne.done || lateOk) && (ne.record.checked || listLeft === 0);
     if (node.checklist?.length) out.push(<Checklist key="list" node={node} ne={ne} busy={busy} />);
-    out.push(
+    if (!node.quota && !node.partial && !node.money) out.push(
       <button key="check" type="button" className={`btn ${ne.record.checked ? 'btn-tonal' : 'btn-filled'} w-full`} disabled={!can || busy} aria-busy={busy || undefined} aria-describedby={listLeft && !ne.record.checked ? `left-${node.uid}` : undefined} onClick={() => void toggle(node.id)}>
         {busy ? <Busy /> : <Icon name={ne.record.checked ? 'undo' : 'check'} />}
         {busy ? m.topbar.saving : ne.record.checked ? m.sheet.uncheck : lateOk ? m.sheet.checkLate : m.sheet.check}
@@ -245,7 +247,7 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
  * screens it is docked in the side bar (left); on phones it is a sheet from the bottom.
  */
 export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev: Evaluation; docked?: boolean }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const selected = useStore((st) => st.selected);
   const open = useStore((st) => st.sheetOpen);
   const view = useStore((st) => st.device.view);
@@ -340,6 +342,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
 
         <StepTimers ne={ne} now={ev.now} />
         <Actions key={`${node.uid}-${ne.record.updatedAt ?? ''}`} ev={ev} node={node} ne={ne} />
+        <QuantitativeSection key={`metrics-${node.uid}`} plan={plan} node={node} ne={ne} now={ev.now} />
         {node.block !== null && (
           <Row icon="block" label={m.status.blocked} tone="text-error">
             {s.blockedManual({ reason: node.block })}

@@ -1,3 +1,4 @@
+import { decimalUnits, metricSummary, releaseMoney, updateMoney, updatePartial, updateQuota, unitsText } from '../metrics.ts';
 import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap, WorkPhase } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
@@ -17,6 +18,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
     ...(choices !== undefined ? { choices } : {}),
     ...(discarded !== undefined ? { discarded } : {}),
     value: patch.value !== undefined ? patch.value : base.value,
+    ...(patch.metrics !== undefined || base.metrics ? { metrics: patch.metrics ?? base.metrics } : {}),
     iteration: patch.iteration ?? base.iteration,
     doneAt: base.doneAt,
     failedAck: patch.failedAck === undefined ? base.failedAck : patch.failedAck ? (base.failedAck ?? nowIso) : null,
@@ -33,6 +35,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   if (isDone && (!wasDone || (!base.choices && patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
   if (isDone && patch.doneAt) next.doneAt = patch.doneAt;
   if (!isDone) next.doneAt = null;
+  if (patch.metrics !== undefined) next.doneAt = patch.doneAt ?? null;
   return next;
 }
 
@@ -61,6 +64,12 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
 }
 
 export type Intent =
+  | { type: 'quota.result'; nodeId: string; id: string; period: string; opportunity: string; outcome: 'success' | 'failure' | 'pending'; reason?: string }
+  | { type: 'quota.close'; nodeId: string; period: string }
+  | { type: 'partial.update'; nodeId: string; id: string; contribution: string; amount: string | null; reason?: string }
+  | { type: 'money.set'; nodeId: string; id: string; amount: string; confirm: boolean; reason?: string }
+  | { type: 'money.pay'; nodeId: string; id: string; amount: string; confirm: boolean }
+  | { type: 'money.refund'; nodeId: string; id: string; amount: string; reason: string; confirm: boolean }
   | { type: 'phase'; nodeId: string; phase: WorkPhase | null }
   | { type: 'toggle'; nodeId: string; confirmLate?: boolean }
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
@@ -85,6 +94,7 @@ export const INTENT_CODES = [
   'decision-unavailable',
   'decision-reopened',
   'option-chosen',
+  'option-selected',
   'option-discarded',
   'option-restored',
   'decision-cardinality-conflict',
@@ -127,6 +137,8 @@ export interface IntentResult {
   /** A loop was restarted */
   loopRestarted?: { head: string; iteration: number };
   rejected?: boolean;
+  /** Detailed domain error for API/UI; not rendered as an untrusted HTML string. */
+  detail?: string;
   /** The step failed for lack of time: checking it needs an explicit confirmation (it reopens its line) */
   needsLateConfirm?: boolean;
 }
@@ -158,6 +170,46 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
   const title = node.title;
 
+  if (intent.type.startsWith('quota.') || intent.type.startsWith('partial.') || intent.type.startsWith('money.')) {
+    if (ne.status === 'cancelled' || ne.status === 'excluded') return { ops: [], msg: rejection(ne), rejected: true };
+    try {
+      const next = { ...(ne.record.metrics ?? {}) };
+      const now = ev.now;
+      if (intent.type === 'quota.result') {
+        if (!node.quota) throw new Error('This step has no quota');
+        next.quota = updateQuota(node.quota, next.quota, intent, now);
+      } else if (intent.type === 'quota.close') {
+        if (!node.quota) throw new Error('This step has no quota');
+        next.quota = updateQuota(node.quota, next.quota, { id: `close:${intent.period}`, period: intent.period, close: true }, now);
+      } else if (intent.type === 'partial.update') {
+        if (!node.partial) throw new Error('This step has no partial quantity');
+        next.partial = updatePartial(node.partial, next.partial, intent, now);
+      } else if (intent.type === 'money.set' || intent.type === 'money.pay' || intent.type === 'money.refund') {
+        if (!node.money) throw new Error('This step has no monetary requirement');
+        const fund = (plan.funds ?? []).find((f) => f.id === node.money?.fund);
+        if (!fund) throw new Error('Unknown monetary fund');
+        if (!intent.confirm) throw new Error('Money changes require explicit confirmation');
+        if (intent.type === 'money.set') {
+          const desired = decimalUnits(intent.amount, fund.decimals);
+          const min = decimalUnits(node.money.min, fund.decimals), max = decimalUnits(node.money.max, fund.decimals), step = decimalUnits(node.money.step, fund.decimals);
+          if (desired !== 0n && (desired < min || desired > max || (desired - min) % step !== 0n)) throw new Error('Reservation is outside minimum, maximum or increment');
+          const previous = decimalUnits(next.money?.reserved ?? '0', fund.decimals);
+          if (desired > previous) next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'reserve', amount: unitsText(desired - previous, fund.decimals) }, now);
+          else if (desired < previous) next.money = releaseMoney(fund, next.money, { id: intent.id, amount: unitsText(previous - desired, fund.decimals), reason: intent.reason?.trim() || 'Reservation adjustment confirmed by the user' }, now);
+          else return { ops: [], msg: say('value-saved', { title }), rejected: true };
+        } else if (intent.type === 'money.pay') next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'pay', amount: intent.amount }, now);
+        else next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'refund', amount: intent.amount, reason: intent.reason }, now);
+      }
+      const summary = metricSummary(node, { metrics: next }, plan.funds ?? [], {}, now);
+      const patch: NodePatch = { metrics: next, doneAt: summary?.completed ? (ne.metrics?.completed ? (ne.record.doneAt ?? now.toISOString()) : now.toISOString()) : undefined };
+      return { ops: [{ nodeId: node.id, patch }], msg: say('value-saved', { title }) };
+    } catch (e) {
+      return { ops: [], msg: say('requirements-pending'), rejected: true, detail: (e as Error).message };
+    }
+  }
+  if (node.quota || node.partial || node.money) {
+    if (['check', 'toggle', 'uncheck', 'phase'].includes(intent.type)) return { ops: [], msg: say('requirements-pending'), rejected: true };
+  }
   if (intent.type === 'phase') {
     if (!node.checkable && node.kind !== 'decision') return { ops: [], msg: say('auto-step', { title }), rejected: true };
     if (ne.done || (intent.phase === 'doing' && ne.status !== 'available')) return { ops: [], msg: rejection(ne), rejected: true };
@@ -197,7 +249,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
       } else selected.clear();
     } else if (opt) {
       if (intent.type === 'discard') {
-        if (selected.has(opt.uid)) return { ops: [], msg: say('decision-unavailable', { title, option: opt.label }), rejected: true };
+        if (selected.has(opt.uid)) return { ops: [], msg: say('option-selected', { title, option: opt.label }), rejected: true };
         discarded.add(opt.uid);
       } else discarded.delete(opt.uid);
     }

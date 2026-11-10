@@ -12,6 +12,7 @@ import type {
   UploadIntent,
   UploadPreviewResponse,
 } from '@plan/core';
+import { assertFunds, assertMetricsRecord, type MetricsRecord } from '@plan/core';
 import { applyOps, blockingIssues, checklistLeaves, evaluatePlan, newUid, planIntent, summarizeChanges, type CompiledPlan, type DeclaredState, type Issue, type LineState, type NodeRecord, type PlanDefinition } from '@plan/core';
 import { checkEditOps, planEdit, type EditOp } from '@plan/core/edit';
 import { loadPlanDocument, loadPlanParts, renderYaml, sanitizeId, splitDocument, stepUidsOf, type LoadResult, type PartFile, type PlanDocument, type TabDoc } from '@plan/core/file';
@@ -83,6 +84,20 @@ export class Plans implements OwnerLookup {
     if (clash) throw conflict('state-conflict', `Exclusive group ${clash[0]} has multiple active occupants: ${clash[1].join(', ')}`);
   }
 
+  /** Every balance and every payment is checked under withAccount's PostgreSQL lock. */
+  private assertMoneyCapacity(plan: CompiledPlan, states: Record<string, Record2> | Record<string, NodeRecord>): void {
+    const byKey: Record<string, NodeRecord> = {};
+    for (const [uid, rec] of Object.entries(states)) {
+      const key = plan.uidToId[uid];
+      if (key) byKey[key] = rec;
+    }
+    try {
+      for (const [id, rec] of Object.entries(byKey)) if (rec.metrics) assertMetricsRecord(plan.nodes[id] ?? {}, rec.metrics, plan.funds ?? []);
+      assertFunds(plan.funds ?? [], plan.nodes, byKey);
+    }
+    catch (e) { throw conflict('state-conflict', (e as Error).message); }
+  }
+
   /* ───────── reading ───────── */
 
   private async planRow(q: Q, userId: number) {
@@ -151,6 +166,7 @@ export class Plans implements OwnerLookup {
         updatedAt: r.updated_at,
         version: Number(r.version ?? 1),
         ...(r.checklist ? { checklist: parseJson<string[]>(r.checklist, []).filter((x) => typeof x === 'string') } : {}),
+        ...(r.metrics ? { metrics: parseJson<MetricsRecord>(r.metrics, {}) } : {}),
       };
     return out;
   }
@@ -283,7 +299,7 @@ export class Plans implements OwnerLookup {
         const selected = rec?.choices ?? (rec?.choice ? oldDecision.options?.filter((o) => o.label === rec.choice).map((o) => o.uid) ?? [] : []);
         if (selected.length > 1) throw conflict('state-conflict', 'Multiple options are still selected: resolve them before switching to single-choice');
       }
-      if (r.load.plan) this.assertXorCapacity(r.load.plan, currentStates);
+      if (r.load.plan) { this.assertXorCapacity(r.load.plan, currentStates); this.assertMoneyCapacity(r.load.plan, currentStates); }
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, doc, newRev);
       const steps = stepUidsOf(r.load.definition);
@@ -359,10 +375,20 @@ export class Plans implements OwnerLookup {
       const ev = evaluatePlan(plan, byKey, now, linesByKey);
       const intent = { ...req.intent, nodeId: key } as typeof req.intent;
       const result = planIntent(plan, ev, intent);
+      // A selected route must be deselected explicitly before it can be discarded.
+      // Reject atomically so HTTP clients cannot mistake an unsuccessful intent for a committed change.
+      if (result.rejected && result.msg.code === 'option-selected')
+        throw conflict('option-selected', 'Deselect this route before discarding it', { params: result.msg.params });
+      if (result.detail) throw badRequest('invalid-body', result.detail);
       if (result.rejected || !result.ops.length)
         return { head: head0, records: {}, result, late: false };
       const late = result.msg.code === 'done-late';
       const next = applyOps(byKey, result.ops, now.toISOString());
+      if (intent.type.startsWith('money.')) {
+        const recordByUid: Record<string, NodeRecord> = {};
+        for (const [k, r] of Object.entries(next)) if (plan.nodes[k]) recordByUid[plan.nodes[k]!.uid] = r;
+        this.assertMoneyCapacity(plan, recordByUid);
+      }
       const records: Record<string, Record2> = {};
       for (const op of result.ops) {
         const node = plan.nodes[op.nodeId];
@@ -468,8 +494,9 @@ export class Plans implements OwnerLookup {
       version,
       updated_at: rec.updatedAt ?? nowIso(),
       checklist: rec.checklist?.length ? JSON.stringify(rec.checklist) : null,
+      metrics: rec.metrics ? JSON.stringify(rec.metrics) : null,
     };
-    const set = { checked: row.checked, phase: row.phase, choice: row.choice, choices: row.choices, discarded: row.discarded, value: row.value, iteration: row.iteration, done_at: row.done_at, failed_ack: row.failed_ack, late: row.late, version, updated_at: row.updated_at, checklist: row.checklist };
+    const set = { checked: row.checked, phase: row.phase, choice: row.choice, choices: row.choices, discarded: row.discarded, value: row.value, iteration: row.iteration, done_at: row.done_at, failed_ack: row.failed_ack, late: row.late, version, updated_at: row.updated_at, checklist: row.checklist, metrics: row.metrics };
     const ins = trx.insertInto('node_state').values(row);
     await ins.onConflict((oc) => oc.columns(['user_id', 'node_uid']).doUpdateSet(set)).execute();
   }
@@ -748,7 +775,7 @@ export class Plans implements OwnerLookup {
       }
       const gone = await this.cascade(trx, user.id, steps, lineUids);
       await this.applyDeclared(trx, user.id, split.states, def);
-      if (r.plan) this.assertXorCapacity(r.plan, await this.states(trx, user.id));
+      if (r.plan) { const statesAfter = await this.states(trx, user.id); this.assertXorCapacity(r.plan, statesAfter); this.assertMoneyCapacity(r.plan, statesAfter); }
       let head = await appendChange(trx, user.id, { kind: 'plan', rev: newRev, ops: null, reason: 'upload' }, []);
       if (gone.files.uids.length) head = await this.appendFiles(trx, user.id, gone.files.uids);
       head = await this.appendTabs(trx, user.id);
@@ -825,6 +852,7 @@ export class Plans implements OwnerLookup {
         discarded: ignored,
         value: d.value !== undefined ? d.value : (prev?.value ?? null),
         iteration: prev?.iteration ?? 0,
+        ...(d.metrics !== undefined ? { metrics: d.metrics } : prev?.metrics ? { metrics: prev.metrics } : {}),
         phase: done ? null : d.phase !== undefined ? d.phase : prev?.phase ?? null,
         doneAt: done ? (d.doneAt ?? prev?.doneAt ?? now) : null,
         failedAck: prev?.failedAck ?? null,
@@ -832,7 +860,7 @@ export class Plans implements OwnerLookup {
         ...(list?.length ? { checklist: list.filter((x) => leaves.includes(x)) } : {}),
       };
       const sameList = JSON.stringify(prev?.checklist ?? []) === JSON.stringify(rec.checklist ?? []);
-      if (prev && prev.checked === rec.checked && prev.choice === rec.choice && JSON.stringify(prev.choices ?? []) === JSON.stringify(rec.choices ?? []) && JSON.stringify(prev.discarded ?? []) === JSON.stringify(rec.discarded ?? []) && prev.value === rec.value && prev.doneAt === rec.doneAt && (prev.phase ?? null) === (rec.phase ?? null) && sameList) continue;
+      if (prev && prev.checked === rec.checked && prev.choice === rec.choice && JSON.stringify(prev.choices ?? []) === JSON.stringify(rec.choices ?? []) && JSON.stringify(prev.discarded ?? []) === JSON.stringify(rec.discarded ?? []) && prev.value === rec.value && JSON.stringify(prev.metrics ?? null) === JSON.stringify(rec.metrics ?? null) && prev.doneAt === rec.doneAt && (prev.phase ?? null) === (rec.phase ?? null) && sameList) continue;
       await this.upsertState(trx, userId, uid, rec, (prev?.version ?? 0) + 1, false);
     }
   }
@@ -856,7 +884,7 @@ export class Plans implements OwnerLookup {
       const load = loadPlanDocument(doc, { now: new Date(), maxSteps: Number.POSITIVE_INFINITY });
       if (!load.document || !load.definition) throw unprocessable('plan-invalid', 'The previous plan cannot be read');
       const savedStates = parseJson<Record<string, Record2>>(b.states, {});
-      if (load.plan) this.assertXorCapacity(load.plan, savedStates);
+      if (load.plan) { this.assertXorCapacity(load.plan, savedStates); this.assertMoneyCapacity(load.plan, savedStates); }
       const savedTabs = parseJson<{ tabs: TabDoc[]; lineTabs: Record<string, string[]> }>(b.tabs, { tabs: [], lineTabs: {} });
       // The plan being replaced becomes the backup (restoring twice goes back)
       await this.backup(trx, user.id, 'restore');

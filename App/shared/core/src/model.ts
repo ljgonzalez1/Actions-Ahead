@@ -1,3 +1,4 @@
+import type { FundSpec, MoneySpec, PartialSpec, QuotaSpec, MetricsRecord } from './metrics.ts';
 import { START_KEY, START_LANE as START_LANE_ID, type LinePriority } from '@plan/config';
 
 /**
@@ -42,6 +43,10 @@ export interface ReqAtom {
   label: string | null;
   /** Critical edge (thicker) */
   strong: boolean;
+  /** Exact partial-quantity threshold. Only valid on a partial step. */
+  atLeast?: string | null;
+  /** Confirmed payment threshold. Only valid on a money step. */
+  paidAtLeast?: string | null;
 }
 
 /** «not»: the step is not done yet (or the option is not chosen). Used by blocked_if */
@@ -146,6 +151,7 @@ export interface OptionDef {
 export type WorkPhase = "doing" | "cancelled";
 
 export interface DeclaredState {
+  metrics?: MetricsRecord;
   phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
@@ -211,6 +217,9 @@ export interface TaskDef {
   input: InputSpec | null;
   /** Optional checklist: every item must be done before the step can be completed */
   checklist: ChecklistItem[] | null;
+  quota?: QuotaSpec | null;
+  partial?: PartialSpec | null;
+  money?: MoneySpec | null;
   declared: DeclaredState | null;
   series: { of: string; n: number; total: number } | null;
   src: SourcePath | null;
@@ -276,6 +285,7 @@ export interface PlanDefinition {
   /** ISO workdays (1 = Monday … 7 = Sunday) */
   workdays: number[];
   holidays: string[];
+  funds?: FundSpec[];
   tabs: TabDef[];
   lanes: LaneDef[];
   tasks: TaskDef[];
@@ -375,6 +385,7 @@ export interface CompiledPlan {
   maxRank: number;
   workdays: number[];
   holidays: string[];
+  funds?: FundSpec[];
 }
 
 /* ───────────────────────── Stored state ───────────────────────── */
@@ -394,6 +405,8 @@ export interface NodeRecord {
   updatedAt: string | null;
   /** Checklist: the items (without sub-items) that are done */
   checklist?: string[];
+  /** Quantitative progress, audit histories and confirmed transactions. */
+  metrics?: MetricsRecord;
 }
 
 export type StateMap = Readonly<Record<string, NodeRecord | undefined>>;
@@ -420,6 +433,7 @@ export interface NodePatch {
   doneAt?: string;
   /** The done items of the checklist (all of them, replacing the previous list) */
   checklist?: string[];
+  metrics?: MetricsRecord;
 }
 
 export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'discard' | 'restore' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';

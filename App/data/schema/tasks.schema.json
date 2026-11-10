@@ -104,6 +104,72 @@
             ]
           }
         },
+        "funds": {
+          "description": "Shared available monetary funds (not per-step balance)",
+          "type": "array",
+          "items": {
+            "description": "Fund",
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Fund key",
+                "type": "string"
+              },
+              "currency": {
+                "description": "ISO 4217 currency",
+                "type": "string"
+              },
+              "available": {
+                "description": "Exact spendable total",
+                "type": "string"
+              },
+              "decimals": {
+                "description": "Currency fractional precision (0..3)",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "fx": {
+                "description": "Documented conversion provenance; never mixes currencies implicitly",
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "description": "Source ISO currency",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "description": "Exact rate to target currency",
+                    "type": "string"
+                  },
+                  "date": {
+                    "description": "Date YYYY-MM-DD",
+                    "type": "string"
+                  },
+                  "rounding": {
+                    "description": "Explicit rounding",
+                    "type": "string",
+                    "enum": [
+                      "half-up"
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "rate",
+                  "date",
+                  "rounding"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "currency",
+              "available"
+            ],
+            "additionalProperties": false
+          }
+        },
         "holidays": {
           "description": "Holidays (not counted as business days)",
           "type": "array",
@@ -502,6 +568,14 @@
                             "critical"
                           ]
                         },
+                        "at_least": {
+                          "type": "string",
+                          "description": "Partial amount required, without completing the entire step"
+                        },
+                        "paid_at_least": {
+                          "type": "string",
+                          "description": "Confirmed amount paid, not merely reserved"
+                        },
                         "all": {
                           "$ref": "#/definitions/req"
                         },
@@ -522,6 +596,151 @@
                     "CHOOSE=«Yes»",
                     "none"
                   ]
+                },
+                "quota": {
+                  "description": "Count n successes among identified opportunities, per IANA period",
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "description": "Required successful opportunities",
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "time_zone": {
+                      "description": "IANA time zone, e.g. America/Santiago",
+                      "type": "string"
+                    },
+                    "opportunities": {
+                      "description": "Identified opportunities",
+                      "type": "array",
+                      "items": {
+                        "description": "Opportunity",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "description": "Stable opportunity key",
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "Name",
+                            "type": "string"
+                          },
+                          "period": {
+                            "description": "Period key, required for multiple periods",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "periods": {
+                      "description": "Half-open periods [start, end) with explicit ISO offsets (DST safe)",
+                      "type": "array",
+                      "items": {
+                        "description": "Period",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "description": "Stable period key",
+                            "type": "string"
+                          },
+                          "start": {
+                            "description": "ISO instant with UTC offset",
+                            "type": "string"
+                          },
+                          "end": {
+                            "description": "ISO instant with UTC offset",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "start",
+                          "end"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "required",
+                    "time_zone",
+                    "opportunities"
+                  ],
+                  "additionalProperties": false
+                },
+                "partial": {
+                  "description": "Exact additive partial quantity",
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "description": "Exact target decimal",
+                      "type": "string"
+                    },
+                    "unit": {
+                      "description": "Measurement unit",
+                      "type": "string"
+                    },
+                    "decimals": {
+                      "description": "Allowed decimal places (0 to 6)",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "thresholds": {
+                      "description": "Explicit partial thresholds",
+                      "type": "array",
+                      "items": {
+                        "description": "Exact decimal",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "required",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                "money": {
+                  "description": "Monetary goal funded from a named shared account; payments require confirmation",
+                  "type": "object",
+                  "properties": {
+                    "fund": {
+                      "description": "Fund ID",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency",
+                      "type": "string"
+                    },
+                    "required": {
+                      "description": "Exact decimal monetary goal",
+                      "type": "string"
+                    },
+                    "min": {
+                      "description": "Slider minimum",
+                      "type": "string"
+                    },
+                    "max": {
+                      "description": "Slider maximum",
+                      "type": "string"
+                    },
+                    "step": {
+                      "description": "Slider increment",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fund",
+                    "currency",
+                    "required"
+                  ],
+                  "additionalProperties": false
                 },
                 "suggested": {
                   "description": "Recommended order (dotted edge): does not block",
@@ -1267,6 +1486,14 @@
                             "critical"
                           ]
                         },
+                        "at_least": {
+                          "type": "string",
+                          "description": "Partial amount required, without completing the entire step"
+                        },
+                        "paid_at_least": {
+                          "type": "string",
+                          "description": "Confirmed amount paid, not merely reserved"
+                        },
                         "all": {
                           "$ref": "#/definitions/req"
                         },
@@ -1728,6 +1955,9 @@
                             "type": "string"
                           }
                         },
+                        "metrics": {
+                          "description": "Replayable quantitative history. Validated against the goal and fund configuration on import"
+                        },
                         "value": {
                           "description": "Entered value (input); null to clear",
                           "anyOf": [
@@ -1805,6 +2035,14 @@
                 "normal",
                 "critical"
               ]
+            },
+            "at_least": {
+              "type": "string",
+              "description": "Partial amount required, without completing the entire step"
+            },
+            "paid_at_least": {
+              "type": "string",
+              "description": "Confirmed amount paid, not merely reserved"
             },
             "all": {
               "$ref": "#/definitions/req"

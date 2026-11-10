@@ -2,7 +2,7 @@ import { blockingLabels } from '../../lib/blockingLabels.ts';
 import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { priorityLabel } from '../../i18n/v8.ts';
 import { LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
-import { deriveUid, newUid, type CompiledPlan, type PlanNode } from '@plan/core';
+import { deriveUid, newUid, type CompiledPlan, type PlanNode, type QuotaSpec, type PartialSpec, type MoneySpec } from '@plan/core';
 import type { EditOp, StepPatch } from '@plan/core/edit';
 import { STEP_TYPES, type StepDoc, type StepFields, type StepType } from '@plan/core/file';
 import { useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import { ChecklistEditor, docFromRows, rowsFromDoc, type CheckRow } from './Chec
 import { DateInput, DurationInput, MarkdownField, MultiPick, RowList, StepSelect } from './inputs.tsx';
 import { dateFromDoc, dateToDoc, durationFromDoc, durationToDoc, EMPTY_DATE, reqFromExpr, reqToDoc, same, type DateValue, type DurationValue, type ReqItem, type ReqValue } from './model.ts';
 import { EditorShell, type EditorTab } from './Shell.tsx';
+import { QuantitativeEditor } from './QuantitativeEditor.tsx';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 
 interface OptionRow {
@@ -89,6 +90,10 @@ interface Form {
   links: LinkRow[];
   contacts: string[];
   tags: string;
+  metricKind: 'none' | 'quota' | 'partial' | 'money';
+  quota: QuotaSpec;
+  partial: PartialSpec;
+  money: MoneySpec;
   /** The optional checklist (APP_CHECKLIST), as rows with their level */
   checklist: CheckRow[];
 }
@@ -156,6 +161,10 @@ function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form 
     contacts: d?.contacts ?? [],
     tags: (d?.tags ?? []).join(', '),
     checklist: rowsFromDoc(d?.checklist),
+    metricKind: d?.quota ? 'quota' : d?.partial ? 'partial' : d?.money ? 'money' : 'none',
+    quota: d?.quota ?? { required: 1, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', opportunities: [{ id: 'try_1', label: 'Attempt 1' }], periods: [] },
+    partial: d?.partial ?? { required: '1', unit: 'units', decimals: 0, thresholds: [] },
+    money: d?.money ?? { fund: '', currency: 'CLP', required: '1', min: '0', max: '2', step: '1' },
   };
 }
 
@@ -233,6 +242,9 @@ function toFields(f: Form): Fields {
     contacts: f.contacts.map((c) => cleanLine(c, PLAN_LIMITS.contact)).filter(Boolean).slice(0, PLAN_LIMITS.contacts),
     tags: cleanList(f.tags, PLAN_LIMITS.tag, PLAN_LIMITS.tags),
     checklist: CHECKLIST_TYPES.has(f.type) ? docFromRows(f.checklist) : undefined,
+    quota: f.metricKind === 'quota' ? f.quota : undefined,
+    partial: f.metricKind === 'partial' ? f.partial : undefined,
+    money: f.metricKind === 'money' ? f.money : undefined,
   };
   if (!out.contacts?.length) out.contacts = undefined;
   if (!out.tags?.length) out.tags = undefined;
@@ -248,11 +260,12 @@ function patchOf(before: Fields, after: Fields): StepPatch {
   return set as StepPatch;
 }
 
-type Tab = 'basics' | 'connections' | 'dates' | 'blocking' | 'options' | 'checklist' | 'details' | 'files' | 'advanced';
+type Tab = 'basics' | 'metrics' | 'connections' | 'dates' | 'blocking' | 'options' | 'checklist' | 'details' | 'files' | 'advanced';
 /** Steps checked by hand can have a checklist */
 const CHECKLIST_TYPES = new Set<StepType>(['task', 'wait', 'document', 'uncertainty']);
 const TAB_FIELDS: Record<Tab, readonly string[]> = {
   basics: ['title', 'type', 'id', 'line', 'description'],
+  metrics: ['quota', 'partial', 'money'],
   connections: ['requires', 'suggested', 'shared_with', 'restarts', 'annotates'],
   dates: ['date', 'end', 'duration', 'not_before', 'notBefore', 'due', 'deadline', 'auto', 'auto_complete', 'expected', 'validity'],
   options: ['options', 'selection'],
@@ -326,6 +339,7 @@ export function StepEditor({ uid }: { uid: string }) {
     [
       { id: 'basics', label: e.sections.basics, icon: 'editNote' },
       { id: 'connections', label: e.sections.connections, icon: 'sitemap' },
+      { id: 'metrics', label: locale.startsWith('es') ? 'Metas y cantidades' : 'Goals and quantities', icon: 'tune' },
       { id: 'dates', label: e.sections.dates, icon: 'event' },
       ...(form.type === 'decision' ? [{ id: 'options' as const, label: e.sections.options, icon: 'callSplit' as const }] : []),
       ...(CHECKLIST_TYPES.has(form.type) ? [{ id: 'checklist' as const, label: m.checklist.title, icon: 'checklist' as const }] : []),
@@ -382,6 +396,8 @@ export function StepEditor({ uid }: { uid: string }) {
           <MarkdownField label={e.description} value={form.description} onChange={(v) => set({ description: v })} rows={4} maxLength={PLAN_LIMITS.description} className="span-2" />
         </div>
       )}
+
+      {tab === 'metrics' && <QuantitativeEditor kind={form.metricKind} onKind={(metricKind) => set({ metricKind })} quota={form.quota} onQuota={(quota) => set({ quota })} partial={form.partial} onPartial={(partial) => set({ partial })} money={form.money} onMoney={(money) => set({ money })} funds={plan.funds ?? []} locale={locale} />}
 
       {tab === 'connections' && (
         <div className="form-grid">
@@ -590,11 +606,13 @@ function RequirementBuilder({ plan, self, value, onChange, decisions, error }: {
                 {opts.length > 0 && (
                   <SelectField label={e.option} value={it.option} onChange={(v) => setItem(i, { option: v })} options={[{ value: '', label: e.anyOption }, ...opts.map((o) => ({ value: o, label: o }))]} />
                 )}
+                {!!plan.nodes[it.step]?.partial && <label className="field-box"><span className="field-label">{localeMetricLabel(m, 'partial')}</span><input type="text" inputMode="decimal" value={it.atLeast} onChange={(evt) => setItem(i, { atLeast: evt.target.value })} /></label>}
+                {!!plan.nodes[it.step]?.money && <label className="field-box"><span className="field-label">{localeMetricLabel(m, 'money')}</span><input type="text" inputMode="decimal" value={it.paidAtLeast} onChange={(evt) => setItem(i, { paidAtLeast: evt.target.value })} /></label>}
                 <IconButton icon="close" label={m.chips.value({ label: e.remove, value: plan.nodes[it.step]?.title ?? it.step })} onClick={() => onChange({ ...value, items: value.items.filter((_, j) => j !== i) })} className="icon-btn-sm" />
               </div>
             );
           })}
-          <button type="button" className="btn btn-text btn-sm self-start" onClick={() => onChange({ ...value, items: [...value.items, { step: '', option: '', label: '', strong: false }] })}>
+          <button type="button" className="btn btn-text btn-sm self-start" onClick={() => onChange({ ...value, items: [...value.items, { step: '', option: '', label: '', strong: false, atLeast: '', paidAtLeast: '' }] })}>
             <Icon name="addLink" />
             {e.addRequirement}
           </button>
@@ -613,4 +631,8 @@ function RequirementBuilder({ plan, self, value, onChange, decisions, error }: {
 function reqToText(v: ReqValue): string | null {
   const d = reqToDoc(v);
   return typeof d === 'string' ? d : null;
+}
+
+function localeMetricLabel(_m: unknown, kind: 'partial' | 'money'): string {
+  return kind === 'partial' ? 'At least (quantity)' : 'Paid at least';
 }

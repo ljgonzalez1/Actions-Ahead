@@ -1,5 +1,6 @@
 /* Shared core (browser and server). The YAML reader is in '@plan/core/file' and the edit operations in '@plan/core/edit'. */
 export * from './model.ts';
+export * from './metrics.ts';
 export * from './uid.ts';
 export * from './dates.ts';
 export * from './issues.ts';
