@@ -10,7 +10,7 @@ import { startConnectionMonitor } from './connection.ts';
 import { installLeaveGuard } from './leave.ts';
 import { setOpTimes } from './http.ts';
 import { setAppliedHandler } from './ops.ts';
-import { authorizeOfflineAccount, clearOfflineSnapshots, offlineAccount, onOfflineAccountChanged, readOfflineSnapshot, signedOutLocally } from './offline.ts';
+import { authorizeOfflineAccount, clearExpiredOfflineSnapshots, clearOfflineSnapshots, offlineAccount, onOfflineAccountChanged, readOfflineSnapshot, signedOutLocally } from './offline.ts';
 import { warnStorage } from './files.ts';
 import { applySnapshot, planOf, rememberPlan } from './plan.ts';
 import { applyTextSize, applyTheme, loadDevice, watchSystemTheme, watchTextSize } from './prefs.ts';
@@ -79,7 +79,16 @@ function nudgeProfile(uid: string): void {
   showSnack(t().profile.incomplete, { label: t().profile.completeAction, run: () => openDialog({ kind: 'profile', required: false }) });
 }
 
+// Expiry cleanup runs asynchronously from the HTTP callback. Await it before a new
+// login writes a fresh snapshot, so an old cleanup cannot erase the new account's cache.
+let expiredCacheCleanup: Promise<void> = Promise.resolve();
+
+function clearExpiredCache(): void {
+  expiredCacheCleanup = expiredCacheCleanup.then(clearExpiredOfflineSnapshots);
+}
+
 async function startSession(user: SessionUser): Promise<void> {
+  await expiredCacheCleanup;
   if (offlineAccount() !== user.uid) {
     authorizeOfflineAccount(user.uid);
     update({ ...initialState(), boot: getState().boot, config: getState().config });
@@ -133,7 +142,7 @@ export async function boot(): Promise<void> {
     if (getState().session) {
       stopSync();
       authorizeOfflineAccount(null);
-      void clearOfflineSnapshots();
+      clearExpiredCache();
       update({ ...initialState(), boot: 'ready', session: null, config: getState().config, prefs: getState().prefs });
       showSnack(t().session.expired, undefined, 'error');
     }
@@ -186,7 +195,7 @@ function startFailed(e: unknown): void {
   stopSync();
   if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
     authorizeOfflineAccount(null);
-    void clearOfflineSnapshots();
+    clearExpiredCache();
     update({ ...initialState(), boot: getState().boot, config: getState().config, session: null, conn: 'live' });
     return;
   }
@@ -221,10 +230,11 @@ export async function register(fields: Record<string, string>): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
+  const uid = getState().session?.uid;
   stopSync();
   authorizeOfflineAccount(null);
   update({ ...initialState(), boot: 'ready', session: null, config: getState().config, conn: 'live' });
-  await Promise.allSettled([api.logout(), purgeUserCaches(), clearOfflineSnapshots()]);
+  await Promise.allSettled([api.logout(), purgeUserCaches(), clearOfflineSnapshots(uid)]);
   showSnack(t().session.loggedOut);
 }
 

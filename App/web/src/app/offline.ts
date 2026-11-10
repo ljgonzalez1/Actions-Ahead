@@ -96,19 +96,34 @@ export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void
   });
 }
 
-export async function clearOfflineSnapshots(): Promise<void> {
+/** Expired authentication must not delete unsent work. Only explicit sign-out clears the queue. */
+async function clearOfflineData(includePending: boolean, queueAccount?: string): Promise<void> {
   try {
     const db = await openDatabase();
-    const transaction = db.transaction([STORE, QUEUE], 'readwrite');
+    const transaction = db.transaction(includePending ? [STORE, QUEUE] : [STORE], 'readwrite');
     transaction.objectStore(STORE).clear();
-    transaction.objectStore(QUEUE).clear();
+    if (includePending) {
+      const pending = transaction.objectStore(QUEUE);
+      if (queueAccount) pending.delete(queueAccount);
+      else pending.clear();
+    }
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error);
     });
   } catch {
-    // The authorization marker is already gone.
+    // The authorization marker is already gone; stored data remains inaccessible.
   }
+}
+
+/** Remove readable plan/user snapshots after a 401; keep account-keyed pending actions. */
+export function clearExpiredOfflineSnapshots(): Promise<void> {
+  return clearOfflineData(false);
+}
+
+/** Explicit logout removes cached snapshots and the signed-out account's queued actions. */
+export function clearOfflineSnapshots(uid?: string): Promise<void> {
+  return clearOfflineData(true, uid);
 }
 
 export function deviceId(): string {
