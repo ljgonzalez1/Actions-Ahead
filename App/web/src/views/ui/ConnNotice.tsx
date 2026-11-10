@@ -9,16 +9,15 @@ import { Icon } from './Icon.tsx';
  * when it comes back. It takes very little space and never covers anything that can be tapped.
  */
 export function ConnNotice() {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   const notice = useStore((s) => s.connNotice);
   const saved = useStore((s) => s.conn === 'offline' ? s.offlineSavedAt : null);
   const count = useStore((s) => s.offlineCount);
   const review = useStore((s) => s.offlineReview);
-  const es = locale.startsWith('es');
   return (
     <div className="conn-notice-slot" role="status" aria-live="polite">
       {count > 0 && <span className="conn-notice">
-        {review ? (es ? 'Cambios por revisar' : 'Changes to review') : (es ? 'Cambios pendientes' : 'Pending changes')} ({count})
+        {review ? m.connection.reviewChanges : m.connection.pendingChanges} ({count})
         {review && <><button type="button" onClick={() => void copyPendingProgress()}>{m.common.copy}</button>
           <button type="button" onClick={() => { if (window.confirm(m.leave.unsaved)) void discardPendingProgress(); }}>{m.common.delete}</button></>}
       </span>}

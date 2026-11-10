@@ -181,7 +181,7 @@ export default function AgendaView({
       }}>
         {!readOnly && <div className="agenda-filter-row">
           <button type="button" className="btn btn-tonal btn-sm" aria-pressed={confirmed} onClick={() => setConfirmed(!confirmed)}>
-            {confirmed ? m.common.all : eventLabels(locale).todo}
+            {confirmed ? m.common.all : eventLabels(m).todo}
           </button>
         </div>}
         {compact ? (
@@ -399,7 +399,7 @@ function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledP
 }
 
 function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boolean }) {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   if (!events.length) return <p className="agenda-none">{m.calendar.noEvents}</p>;
   return (
     <ul className="event-list">
@@ -410,7 +410,7 @@ function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boole
             <span className="event-main">
               <span className="event-title">{e.label}</span>
               <span className="event-sub">
-                {e.eventStatus ? eventLabels(locale)[e.eventStatus] : m.calendar.kinds[e.kind]}
+                {e.eventStatus ? eventLabels(m)[e.eventStatus] : m.calendar.kinds[e.kind]}
                 {e.allDay ? (compact ? '' : ` · ${m.calendar.allDay}`) : ` · ${fmt.time(e.start)}`}
                 {dayIdx(e.end) > dayIdx(e.start) ? ` · ${fmt.date(e.start)} – ${fmt.date(e.end)}` : ''}
                 {e.impossible ? ` · ${m.status.impossible}` : e.risky ? ` · ${m.status.risk}` : e.upcoming && e.status !== 'done' ? ` · ${m.status.upcoming}` : ''}

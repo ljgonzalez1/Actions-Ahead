@@ -30,15 +30,13 @@ function photo(name: string, kind: 'l' | 'p'): string {
 }
 
 function PasswordReset({ token, close }: { token: string | null; close: () => void }) {
-  const { m, locale } = useI18n();
-  const es = locale.startsWith('es');
+  const { m } = useI18n();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const title = es ? 'Restablecer contraseña' : 'Reset password';
-  return <Modal title={title} icon="key" onClose={close} locked={busy}>
-    {done ? <p role="status">{token ? (es ? 'Contraseña actualizada.' : 'Password updated.') : (es ? 'Si la cuenta existe, recibirás un correo.' : 'If the account exists, you will receive an email.')}</p> :
+  return <Modal title={m.login.reset.title} icon="key" onClose={close} locked={busy}>
+    {done ? <p role="status">{token ? m.login.reset.updated : m.login.reset.requested}</p> :
       <form className="stack" onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
@@ -50,7 +48,7 @@ function PasswordReset({ token, close }: { token: string | null; close: () => vo
         } catch (error) { setProblem(errorText(error)); }
         finally { setBusy(false); }
       }}>
-        <label>{token ? m.login.password : (es ? 'Correo electrónico' : 'Email')}
+        <label>{token ? m.login.password : m.login.reset.email}
           <input type={token ? 'password' : 'email'} autoComplete={token ? 'new-password' : 'email'} value={value} required maxLength={token ? LOGIN_PASSWORD_MAX : 254} onChange={(event) => setValue(event.target.value)} />
         </label>
         {problem && <p role="alert">{problem}</p>}
@@ -68,7 +66,7 @@ export function LoginScreen() {
     if (token) history.replaceState(null, '', location.pathname + location.search);
     setToken(null);
   };
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const slides = m.login.slides;
   const total = Math.min(slides.length, LOGIN_CAROUSEL.photos.length);
   const [index, setIndex] = useState(0);
@@ -263,7 +261,7 @@ export function LoginScreen() {
                 {error}
               </p>
             )}
-            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{locale.startsWith('es') ? 'Restablecer contraseña' : 'Reset password'}</button>}
+            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{m.login.reset.title}</button>}
             <div className="login-actions">
               <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
                 {m.common.back}

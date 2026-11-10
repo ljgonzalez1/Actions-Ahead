@@ -451,6 +451,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'प्रवेश करें',
       signingIn: 'साइन इन हो रहा है…',
       remember: 'इस डिवाइस पर आपका सत्र खुला रहता है।',
+      reset: { title: 'पासवर्ड रीसेट करें', updated: 'पासवर्ड अपडेट हो गया है।', requested: 'अगर खाता मौजूद है, तो आपको एक ईमेल मिलेगा।', email: 'ईमेल पता' },
       slides: [
         { title: 'हर लाइन, एक लक्ष्य', text: 'जो करना है उसे काम की लाइनों में बाँटें, जो साथ-साथ आगे बढ़ती हैं।' },
         { title: 'निर्णय और दूसरे रास्ते', text: 'किसी जवाब पर निर्भर रास्तों की योजना बनाएं और वही रखें जिसे आप चुनते हैं।' },
@@ -577,6 +578,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'जल्द',
       risk: 'जोखिम में',
       impossible: 'योजना के अनुसार असंभव',
+      events: { failed: 'असफल', cancelled: 'रद्द किए गए', outside: 'मार्ग से बाहर', conflict: 'समय का टकराव', doing: 'प्रगति में', done: 'पूरे हुए', todo: 'करने बाकी', waiting: 'प्रतीक्षा में' },
     },
     lineStatus: {
       active: 'चालू',
@@ -1542,6 +1544,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'प्राथमिकता',
       hint: 'ज़्यादा प्राथमिकता वाली लाइनें बोर्ड और सूचियों में पहले आती हैं; वैकल्पिक लाइनें इंतज़ार कर सकती हैं।',
+      choices: { very_high: 'बहुत उच्च', low: 'कम', inherit: 'विरासत में लें' },
       names: {
         high: 'ऊँची',
         normal: 'सामान्य',
@@ -1786,6 +1789,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'सर्वर से कनेक्शन टूट गया',
       recovered: 'सर्वर से कनेक्शन वापस आ गया',
+      pendingChanges: 'लंबित बदलाव',
+      reviewChanges: 'समीक्षा के लिए बदलाव',
       madeAfterAll: (p: { n: number }) => `समय पर पुष्टि न हो सके ${f.number(p.n)} बदलाव आखिरकार हो गए: योजना को अपडेट कर दिया गया है।`,
     },
     routes: {

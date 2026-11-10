@@ -12,8 +12,8 @@ const COLUMNS: readonly Column[] = ['todo', 'doing', 'done'];
 const PAGE_SIZE = 100;
 
 export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
-  const { m, locale } = useI18n();
-  const labels = eventLabels(locale);
+  const { m } = useI18n();
+  const labels = eventLabels(m);
   const outside = useOutsideTab();
   const readOnly = useStore((s) => !!s.share);
   const [filter, setFilter] = useState<EventStatus | 'all'>('all');

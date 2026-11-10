@@ -457,6 +457,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entrar',
       signingIn: 'A iniciar sessão…',
       remember: 'A sua sessão fica aberta neste dispositivo.',
+      reset: { title: 'Repor a palavra-passe', updated: 'Palavra-passe atualizada.', requested: 'Se a conta existir, receberá um e-mail.', email: 'E-mail' },
       slides: [
         { title: 'Cada linha, um objetivo', text: 'Divida o que precisa de fazer em linhas de tarefas que avançam juntas.' },
         { title: 'Decisões e desvios', text: 'Planeie os caminhos que dependem de uma resposta e fique só com o que seguir.' },
@@ -583,6 +584,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Em breve',
       risk: 'Em risco',
       impossible: 'Impossível como planeado',
+      events: { failed: 'Falhados', cancelled: 'Cancelados', outside: 'Fora do percurso', conflict: 'Conflito de horários', doing: 'Em curso', done: 'Concluídos', todo: 'Por fazer', waiting: 'Em espera' },
     },
     lineStatus: {
       active: 'Em andamento',
@@ -1548,6 +1550,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Prioridade',
       hint: 'As linhas de prioridade alta aparecem primeiro no quadro e nas listas; as opcionais podem esperar.',
+      choices: { very_high: 'Muito alta', low: 'Baixa', inherit: 'Herdar' },
       names: {
         high: 'Alta',
         normal: 'Normal',
@@ -1792,6 +1795,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Perdeu a ligação ao servidor',
       recovered: 'Recuperou a ligação ao servidor',
+      pendingChanges: 'Alterações pendentes',
+      reviewChanges: 'Alterações a rever',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Uma alteração que não pôde ser confirmada a tempo foi feita afinal: o plano foi atualizado.', other: `${f.number(p.n)} alterações que não puderam ser confirmadas a tempo foram feitas afinal: o plano foi atualizado.` }),
     },
     routes: {

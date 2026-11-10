@@ -456,6 +456,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'Entrer',
       signingIn: 'Connexion…',
       remember: 'Votre session reste ouverte sur cet appareil.',
+      reset: { title: 'Réinitialiser le mot de passe', updated: 'Mot de passe mis à jour.', requested: 'Si le compte existe, vous recevrez un courriel.', email: 'Adresse courriel' },
       slides: [
         { title: 'Chaque ligne, un objectif', text: 'Répartissez ce que vous avez à faire en lignes de tâches qui avancent ensemble.' },
         { title: 'Décisions et détours', text: 'Prévoyez les chemins qui dépendent d’une réponse et ne gardez que celui que vous prenez.' },
@@ -582,6 +583,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Bientôt',
       risk: 'À risque',
       impossible: 'Impossible comme prévu',
+      events: { failed: 'Échoués', cancelled: 'Annulés', outside: 'Hors parcours', conflict: 'Conflit d’horaire', doing: 'En cours', done: 'Terminés', todo: 'À faire', waiting: 'En attente' },
     },
     lineStatus: {
       active: 'En cours',
@@ -1547,6 +1549,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Priorité',
       hint: 'Les lignes de priorité haute passent en premier dans le tableau et les listes; les facultatives peuvent attendre.',
+      choices: { very_high: 'Très élevée', low: 'Basse', inherit: 'Hériter' },
       names: {
         high: 'Haute',
         normal: 'Normale',
@@ -1791,6 +1794,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Connexion au serveur perdue',
       recovered: 'Connexion au serveur rétablie',
+      pendingChanges: 'Modifications en attente',
+      reviewChanges: 'Modifications à vérifier',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'Une modification qui n’avait pas pu être confirmée à temps a finalement été faite\u00a0: le plan a été mis à jour.', other: `${f.number(p.n)} modifications qui n’avaient pas pu être confirmées à temps ont finalement été faites\u00a0: le plan a été mis à jour.` }),
     },
     routes: {

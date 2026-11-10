@@ -450,6 +450,7 @@ export default function messages(f: Fmt): Messages {
       submit: 'Enter',
       signingIn: 'Signing in…',
       remember: 'Your session stays open on this device.',
+      reset: { title: 'Reset password', updated: 'Password updated.', requested: 'If the account exists, you will receive an email.', email: 'Email' },
       slides: [
         { title: 'Every line, one goal', text: 'Split what you have to do into lines of tasks that move forward together.' },
         { title: 'Decisions and detours', text: 'Plan the routes that depend on an answer, and keep only the one you take.' },
@@ -576,6 +577,7 @@ export default function messages(f: Fmt): Messages {
       upcoming: 'Coming up',
       risk: 'At risk',
       impossible: 'Impossible as planned',
+      events: { failed: 'Failed', cancelled: 'Cancelled', outside: 'Off route', conflict: 'Time conflict', doing: 'Doing', done: 'Done', todo: 'To do', waiting: 'Waiting' },
     },
     lineStatus: {
       active: 'In progress',
@@ -1541,6 +1543,7 @@ export default function messages(f: Fmt): Messages {
     priority: {
       label: 'Priority',
       hint: 'High-priority lines go first on the board and in lists; optional ones can wait.',
+      choices: { very_high: 'Very high', low: 'Low', inherit: 'Inherit' },
       names: {
         high: 'High',
         normal: 'Normal',
@@ -1785,6 +1788,8 @@ export default function messages(f: Fmt): Messages {
     connection: {
       lost: 'Lost connection with the server',
       recovered: 'Connection with the server recovered',
+      pendingChanges: 'Pending changes',
+      reviewChanges: 'Changes to review',
       madeAfterAll: (p: { n: number }) => f.plural(p.n, { one: 'A change that could not be confirmed in time was made after all: the plan was brought up to date.', other: `${f.number(p.n)} changes that could not be confirmed in time were made after all: the plan was brought up to date.` }),
     },
     routes: {

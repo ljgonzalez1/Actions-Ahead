@@ -227,7 +227,7 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
  * screens it is docked in the side bar (left); on phones it is a sheet from the bottom.
  */
 export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev: Evaluation; docked?: boolean }) {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const selected = useStore((st) => st.selected);
   const open = useStore((st) => st.sheetOpen);
   const view = useStore((st) => st.device.view);
@@ -262,7 +262,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
         <p className={`sheet-status ${ne.status === 'failed' ? 'text-error' : ''}`}>
           <Icon name={statusIcon(node.kind, ne)} />
           <span>
-            <strong>{eventLabels(locale)[classifyEvent(ne)]}</strong> · {statusLine(plan, node, ne, ev)}
+            <strong>{eventLabels(m)[classifyEvent(ne)]}</strong> · {statusLine(plan, node, ne, ev)}
           </span>
         </p>
         {/* Done from the list of activities: back to it, where it was (APP_VOLVER) */}
