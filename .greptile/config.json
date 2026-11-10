@@ -1,0 +1,11 @@
+{
+  "strictness": 2,
+  "commentTypes": [
+    "logic",
+    "syntax"
+  ],
+  "effort": "apex",
+  "autoReview": [
+    "open"
+  ]
+}
