@@ -351,31 +351,30 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
     let choice: string | null = null;
     let done = false;
-    switch (n.kind) {
-      case 'start':
-        done = true;
-        break;
-      case 'note':
-        break;
-      case 'decision': {
-        const valid = !!r.choice && (plan.decisions[id] ?? []).some((o) => o.label === r.choice);
-        choice = ready && valid ? r.choice : null;
-        done = choice !== null;
-        break;
-      }
-      default:
-        if (n.auto) done = ready;
-        else if (r.checked) done = ready;
-        else {
-          // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time
-          const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
-          done = at !== null;
-          if (at) dates.setDone(id, at);
+    // A cancelled step must not publish an automatic completion date, even after its time arrives.
+    if (r.phase !== 'cancelled') {
+      switch (n.kind) {
+        case 'start':
+          done = true;
+          break;
+        case 'note':
+          break;
+        case 'decision': {
+          const valid = !!r.choice && (plan.decisions[id] ?? []).some((o) => o.label === r.choice);
+          choice = ready && valid ? r.choice : null;
+          done = choice !== null;
+          break;
         }
-    }
-    if (r.phase === 'cancelled') {
-      done = false;
-      choice = null;
+        default:
+          if (n.auto) done = ready;
+          else if (r.checked) done = ready;
+          else {
+            // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time
+            const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
+            done = at !== null;
+            if (at) dates.setDone(id, at);
+          }
+      }
     }
     effChoice.set(id, choice);
 
