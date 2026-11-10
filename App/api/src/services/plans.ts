@@ -17,6 +17,7 @@ import { applyOps, blockingIssues, checklistLeaves, evaluatePlan, newUid, planIn
 import { checkEditOps, planEdit, type EditOp } from '@plan/core/edit';
 import { loadPlanDocument, loadPlanParts, renderYaml, sanitizeId, splitDocument, stepUidsOf, type LoadResult, type PartFile, type PlanDocument, type TabDoc } from '@plan/core/file';
 import { readPrivateBackup, renderPrivateBackup, restorePrivateBackup } from './privatePlan.ts';
+import { selectionComponents } from './selectionWork.ts';
 import { createHmac } from 'node:crypto';
 import type { Transaction } from 'kysely';
 import type { ServerConfig } from '../config/env.ts';
@@ -360,11 +361,27 @@ export class Plans implements OwnerLookup {
       const now = new Date();
       const iso = now.toISOString();
       const records: Record<string, Record2> = {};
+      const componentOf = selectionComponents(plan);
+      const changedComponents = new Set<string>();
+      // A single evaluation is reusable for independent components. If an earlier
+      // completion could affect a later selection, recalculate against the current
+      // transactional state rather than trusting its old availability.
+      let evaluation = evaluatePlan(plan, byKey, now);
+      let evaluatedNodes = plan.topo.length;
+      deadline.check();
       for (const key of plan.topo) {
         const req = wanted.get(key);
         if (!req) continue;
-        // Each action must see the progress of the preceding actions in this transaction.
-        const evaluation = evaluatePlan(plan, byKey, now);
+        deadline.check();
+        const component = componentOf(key);
+        if (changedComponents.has(component)) {
+          // Full graph evaluation can be expensive even with a tiny response.
+          // Bound synchronous JS work while the account's write lock is held.
+          if (evaluatedNodes + plan.topo.length > 8_000_000) throw unprocessable('selection-too-complex', 'The selection requires too much dependent work: submit smaller groups');
+          evaluation = evaluatePlan(plan, byKey, now);
+          evaluatedNodes += plan.topo.length;
+          deadline.check();
+        }
         const uid = req.intent.nodeId;
         if ((states[uid]?.version ?? 0) !== req.version || evaluation.nodes[key]?.status !== 'available') throw conflict('state-conflict', 'The selection changed or is no longer available');
         const action = planIntent(plan, evaluation, { type: 'check', nodeId: key });
@@ -372,10 +389,13 @@ export class Plans implements OwnerLookup {
         const next = applyOps({ [key]: byKey[key] }, action.ops, iso)[key];
         if (!next) throw badRequest('invalid-body', 'Invalid selection');
         byKey[key] = next;
+        changedComponents.add(component);
         const version = req.version + 1;
         records[uid] = { ...next, version };
         await this.upsertState(trx, userId, uid, next, version, false);
+        deadline.check();
       }
+      deadline.check();
       const head = await appendChange(trx, userId, { kind: 'state', records }, Object.keys(records));
       deadline.check();
       return { ...head, records };

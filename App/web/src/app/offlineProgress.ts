@@ -185,7 +185,11 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
       queue = await accessOfflineQueue(uid, (current) => {
         if (!current || current.entries[0]?.id !== item.id) return current;
         const entries = current.entries.slice(1);
-        return entries.length ? { ...current, base: { seq: fresh.seq, hash: fresh.seqHash }, entries } : null;
+        // `applied` proves only the first write committed. The fresh head can
+        // include unrelated plan edits, which do not bump unchanged node-state
+        // versions. Never give unsent entries that newer head as their baseline:
+        // the original conflict boundary must be reviewed explicitly.
+        return entries.length ? { ...current, entries, review: true } : null;
       });
       snapshot = fresh;
       continue;

@@ -1,50 +1,76 @@
-# Action Plan v8 — source-based gap assessment
+# Action Plan v8 — source inspection and remaining acceptance work
 
-This report refers to the code in this archive and to the supplied `instrucciones(3).md` and `prompt(1).md`. `NOT_VERIFIED` in the linked requirement register is not equivalent to failure: it means no requirement-specific acceptance evidence was collected. This is a *partial source audit*, not a certification.
+**Baseline:** user-supplied `Action-Plan_v8_rc3.zip`. This archive incorporates source changes for four high-priority review findings. This document describes source evidence only; it is not a production release certification.
 
-## Verified from source structure
+**Precedence:** `instrucciones(4).md` and `prompt(2).md` specify the desired v8 behavior. The later implementation instructions take precedence over historical v7 notes where they conflict. A new PostgreSQL/S3 installation is the intended deployment; legacy migrations are not required.
 
-- `shared/config/src/plan.ts`: `FORMAT_VERSION = 8`, `YAML_PARTS.declarationsPerFile = 16_384`, and default expanded node count `1_048_576`.
-- `shared/config/src/server.ts`: YAML upload size is `64 * 1024 * 1024` bytes.
-- `gateway/nginx.conf`: `worker_connections 768`. The reverse-proxy example allows 134217728 bytes. Effective runtime values still require verification.
-- API/web Dockerfiles: tests are a dependency of production builds. This review adds per-image TypeScript checking before tests.
-- `shared/config/src/locales.ts`: the runtime language registry and main selector now support exactly three languages (`es_CL`, `en_GB`, `pt_BR`), with fallback `en_GB`. Locale source files for earlier regions remain in the repository but are not referenced by the v8 runtime loader. Runtime verification is pending.
-- `api/src/db/connection.ts` uses the PostgreSQL driver. The production Compose database is PostgreSQL. API tests use PGlite; this is not equivalent to integration tests on a real PostgreSQL server.
-- `template.env` existed. The archive now additionally contains `example.env` and the README uses it for deployment examples.
+## Scope and source changes in this revision
 
-## Input artifact compatibility
+### Four blocking P1 findings
 
-The attached `plan(1).yaml` declares `format: 5`, and the attached `assistant-create(2).docx` describes version 5 of the YAML contract. They are **historical examples**, not valid v8 acceptance fixtures. The controlling implementation specification explicitly requires `format: 8`. Do not attempt to import them unchanged into the v8 parser or silently rewrite the old examples as proof of support. Recreate representative scenarios under the v8 contract and test them separately.
+1. **Old password-reset links remain valid after a credential change.** `api/src/services/accounts.ts` now locks the user row and deletes all outstanding reset rows in the *same transaction* when the user or administrator changes the password or recovery email. Reset-link issuance also takes the user lock so an in-flight issuance cannot race past an invalidation. Successful redemption consumes all outstanding links. `api/test/reset-invalidation.test.ts` covers self-service password/email changes, administrator password/email changes, and multiple links.
+2. **Offline recovery skips a later conflict.** In `web/src/app/offlineProgress.ts`, recovering a committed `applied` receipt by inspecting a fresh plan can no longer rebase other offline queue entries onto that newer head. When entries remain, the confirmed first entry is removed and the remainder is kept behind the original base and marked for review. This prevents automatic application across an unproven intervening change. `web/test/offline-progress.test.ts` contains a two-entry recovery regression with an intervening plan edit. This is deliberately conservative: it requires manual review even when an unrelated change would have been safe.
+3. **Signed private backup broken by nonbreaking spaces.** `api/src/services/privatePlan.ts` now base64url-encodes the serialized private payload *before* computing the HMAC, signs and verifies that encoded string and then decodes JSON. The YAML input normalizer cannot modify bytes inside the encoded payload. `api/test/private-backup-normalization.test.ts` covers U+00A0 and U+202F preservation on export/import/restore. This v8 instance does not need to accept the previous raw-JSON private-backup signature format.
+4. **Bulk selection repeats a full-plan evaluation for each selected node.** `api/src/services/plans.ts` now reuses an evaluation for independent components; `api/src/services/selectionWork.ts` conservatively links ordinary, conditional blocking and date-relative dependencies. The endpoint checks the deadline between writes and evaluates at most 8,000,000 total full-plan node visits in one request, rolling back if this budget is exceeded. `api/test/selection.test.ts` covers transactional rollback after an expired deadline and successful subsequent writes. `api/test/selection-work.test.ts` covers implicit dependencies and a 5,001-step independent fixture; `api/test/selection-large.test.ts` additionally exercises the live PGlite API with 5,001 steps, 100 independent selections, a time bound and lock release after expiration. **Limitation:** this avoids unbounded reevaluation, but connected selections can be refused with `selection-too-complex`; it does not yet guarantee completing 3,000 chained actions on a 1,048,576-node plan in one request. A measured incremental dependency evaluator is needed for that scale target.
 
-## Confirmed compliance gaps / blockers
+### Quality gates
 
-1. **AP2_BACKUP_SYNC, AP2_BACKUP_ALERTAS, AP2_BACKUP_RESTAURAR, AP2_BACKUP_TOGGLE, AP2_BACKUP_CORREO:** `backup/snapshot.sh` performs periodic full pg_dump + pg_restore snapshots every `BACKUP_INTERVAL_S` (300 seconds by default), not a commit-ordered change stream with 5-second inactivity debounce, durable commit checkpoint, administrative restore workflow or 6-hour stuck-backup notifications. Replacing this script with a timer of five seconds would *not* meet the guarantee and might damage the last good backup. Requires a separate, transactional replication design and integration tests.
-2. **AP2_REPLICAS and AP2_ENTRADA_REDUNDANTE:** Compose deploys on one host. No complete multi-host Swarm/Kubernetes stack with demonstrated independent ingress/failover was found. Host-failure tolerance requires infrastructure outside this archive and a live test.
-3. **AP2_TEST_E2E and AP2_TEST_CI:** Neither Dockerfile runs Playwright browser E2E, multi-host failover, storage integration on real PostgreSQL/S3, or the required scale suite. The existing fast suites are not a substitute. Typecheck is now a Docker build gate.
-4. **AP2_IDIOMAS_TRES:** the source registry, loader and selector have been narrowed to three supported locales. User interface and translation regression tests on the complete dependency installation are still pending.
-5. **AP2_PWA_ICONO_IPHONE, AP2_PWA_QA, AP2_PUSH_COMPROBAR:** physical-device installed-PWA icon adaptation, native installer and push delivery cannot be certified from source or Vitest alone.
-6. **AP2_LIMITE_NODOS, AP2_LIMITE_YAML and AP2_LIMITE_NGINX:** constants appear aligned, but acceptance at exact 16,384/16,385, 1,048,576/1,048,577, 64 MiB/+1 B and 128 MiB/+1 B with effective proxy limits was not executed.
-7. **AP2_ESCALA_QA:** no recorded controlled before/after measurements for 5,001+ visible nodes or one-million-node plan with peak memory/latency metrics.
-8. **AP2_ITER_CREAR through AP2_FIN:** LXC creation, Cloudflare, production TLS, host failover and actual launch are intentionally future operational work. Nothing here certifies those steps.
+- Both runtime Dockerfiles already condition production image builds on test and typecheck stages. `api/test` and `web/test` now contain additional cases for the findings above.
+- `format: 8`, 64-character UID validation, 16,384 declarations per YAML file, 1,048,576 expanded steps, 64 MiB combined YAML, the 128 MiB gateway body setting, and Nginx `worker_connections 768` appear in the source. This is **not** evidence that all exact limits have been met through the gateway.
+- The supplied v8 bundle contains `example.env` and three runtime UI locales (Spanish, English, Portuguese), consistent with the later implementation instructions. Original v7's other locale notes are historical and do not override the later three-language requirement.
 
-## Testing and confidence
+## Features not implemented to the required v8 contract
 
-- `npm ci` was unavailable for a complete run in this environment: the earlier offline attempt lacked `yaml-2.9.1` in the npm cache, and the subsequent package installation timed out. No npm typecheck, Vitest, full Docker build, npm audit, real SMTP delivery or device testing was executed for this modified archive.
-- Previous user-shared logs contain passing Vitest tests and an earlier typecheck failure; none of those logs verifies the modified source in this archive.
-- `example.env` contains sample values only. Credentials must be replaced, protected (`chmod 600 .env`) and never committed. Never use `docker compose down -v` on real data.
-- The requirement register starts at `NOT_VERIFIED` for every extracted AP2 requirement; do not mark them done without reproducible evidence of the exact behavior.
+**These are substantive missing features, not merely unexecuted tests:**
 
-## Suggested acceptance order
+| Requirement IDs | What remains absent |
+| --- | --- |
+| `AP2_BACKUP_SYNC`, `AP2_BACKUP_RESTAURAR`, `AP2_BACKUP_RECLONAR`, `AP2_BACKUP_ALERTAS`, `AP2_BACKUP_CORREO`, `AP2_BACKUP_TOGGLE` | The optional backup uses a full `pg_dump`/`pg_restore` snapshot every 300 seconds; no ordered change stream with five-second commit debounce, durable incremental checkpoint, administrative restoration/recloning/toggle and six-hour stuck-backup notifications |
+| `AP2_REPLICAS`, `AP2_ENTRADA_REDUNDANTE` | The provided single-host Compose deployment is not a multi-host orchestrated service with redundant externally tested ingress and host-failure tolerance |
+| `AP2_DEC_DESCARTAR_MODELO`, `AP2_DEC_DESCARTAR_UI`, `AP2_DEC_RUTAS_MODELO`, `AP2_DEC_RUTAS_UI` | Decisions persist one choice (`string|null`), not multiple confirmed paths plus independently discarded, restorable alternatives with full UI |
+| `AP2_BLOQUEO_MODELO`, `AP2_BLOQUEO_EVAL`, `AP2_BLOQUEO_UI`, `AP2_BLOQUEO_QA` | `blocked_if` exists, but a durable event-to-line blocker and transactional XOR occupancy across API replicas with corresponding UI are not implemented |
+| `AP2_MATH_CUENTAS`, `AP2_MATH_CADUCIDAD`, `AP2_PARCIAL_MODELO`, `AP2_DINERO_MODELO`, `AP2_DINERO_CONTROLES` | Full n-of-m goals, period closure, typed partial thresholds, exact money available/reserved/paid, and matching sliders/editor are absent |
+| `AP2_SUBOBJ_MODELO`, `AP2_SUBOBJ_EDITOR`, `AP2_SUBOBJ_VISTA`, `AP2_SUBOBJ_QA` | Arbitrary-depth UID-stable nested boxes, validated containment, navigation and editing in both modes are absent |
+| `AP2_EDITOR_BASE`, `AP2_EDITOR_SIMPLE`, `AP2_EDITOR_AVANZADO`, `AP2_EDITOR_AJUSTE`, `AP2_EDITOR_QA` | Existing wizard and node editor are not two equivalent configurable presentations of one complete draft/model for all new schema fields |
+| `AP2_CORREO_PANEL`, `AP2_CORREO_VERIFICAR`, `AP2_CORREO_MENSAJES` | SMTP is configured by environment, not through an admin-controlled, revision-verified SMTP panel with test code and personalized messaging |
+| `AP2_AVATAR_SUBIR`, `AP2_AVATAR_ALTA`, `AP2_AVATAR_AJUSTES`, `AP2_AVATAR_REEMPLAZAR` | Complete avatar upload, storage, profile association, safe replace/removal and registration UI are missing |
 
-1. Run `npm ci`, `npm run typecheck`, `npm test`, `npm run coverage`, `npm audit` and the per-image `docker build --no-cache` gates on a connected runner.
-2. Implement commit-ordered replication, administrative recovery and failover on a disposable infrastructure testbed; write concurrency/fault-injection tests before relying on a secondary database.
-3. Implement missing acceptance tests for importer limits, offline six-hour boundary and server-clock anchor, browser E2E and future calendar interactions.
-4. Run the device matrix on real browsers/PWAs; archive logs, screenshots and versions.
-5. Populate each AP2 row with evidence, including zero-status items. Do not approve production from unit tests alone.
+The requirement matrix `docs/V8_REQUIREMENTS.csv` contains **196 rows** with these substantiated gaps marked `NOT_IMPLEMENTED`. Rows without requirement-specific evidence remain `NOT_VERIFIED`, rather than being optimistically marked complete. `NOT_EXECUTED` denotes acceptance work requiring deployed infrastructure or devices. `PARTIAL` denotes source functionality that does not yet prove every specified guarantee.
 
-## Changes made in this further source revision
+## Important unverified acceptance areas
 
-- Three supported UI locales (es_CL, en_GB, pt_BR) are exposed as required by the later specification. The legacy regional messages remain as unreferenced source assets, not shipped by the lazy loader.
-- The weekly calendar now offers selectable hourly slots, including right-click creation and keyboard-activatable time controls.
-- `scripts/check-env-example.mjs` checks that the sample environment covers actual Compose and API variables; `npm run check:docs` runs it.
-- The independent source-level API guide is in `docs/API_CLIENT_GUIDE.md`. These are implementation changes, not evidence of production acceptance.
+- Offline cold-start in an actually installed iOS/Android PWA, cross-tab coordination, recovery exactly at six hours, and editing fields offline beyond supported progress commands.
+- Bulk import/export at exactly the 16,384/16,385 per-file and 1,048,576/1,048,577 combined-node boundaries, and 64 MiB/128 MiB HTTP transport boundaries.
+- 5,001+ *visible* diagram nodes, independent memory/latency baseline and incremental rendering, browser E2E interactions, date/currency sliders, advanced editor parity.
+- S3 transactional consistency, avatar lifecycle, real SMTP provider verification and recipient notifications, physical-device PWA icons and closed-app push.
+- Two API replicas running against real PostgreSQL/S3, failure before/after commit, crash recovery, test/build gates under a fresh Docker build, external API clients.
+- The specified Proxmox LXC `15171`, DNS/TLS/proxy changes, production deployment and final task `AP2_FIN`: these actions are **not performed**.
+
+## Verification actually run in this environment
+
+- TypeScript/TSX *syntax-only* transpilation of the changed files using the installed TypeScript compiler: passed. This does **not** check symbols or types.
+- `node scripts/check-doc-links.mjs`: passed.
+- `node scripts/check-env-example.mjs`: passed.
+- `npm ci --offline` could not install `yaml@2.9.1` from the available npm cache. An online install timed out; as a result, **full `npm run typecheck`, Vitest, coverage, `npm audit`, Docker and system/device tests have not been executed** on this revised archive.
+- The project ZIP is checked for archive integrity and expected source files, and excludes transient `node_modules`, `dist`, and `coverage` directories. The included example `.env` has mode `0600`; replace its placeholder credentials before use.
+
+No missing subsystem is declared implemented or passed because of a simulated or static result. The state of `AP2_FIN` must remain pending.
+
+## Reproduction commands
+
+```sh
+cd App
+npm ci
+npm run check:docs
+npm run typecheck
+npm test -w api -- reset-invalidation.test.ts private-backup-normalization.test.ts selection-work.test.ts selection.test.ts selection-large.test.ts
+npm test -w web -- offline-progress.test.ts
+npm run test
+npm run coverage
+npm audit
+
+docker build --no-cache -f api/Dockerfile -t action-plan-api:v8-qa .
+docker build --no-cache -f web/Dockerfile -t action-plan-web:v8-qa .
+```
+
+A successful suite is only the beginning of the remaining AP2 acceptance work.

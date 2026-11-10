@@ -1,4 +1,5 @@
 import { evaluatePlan, type PlanResponse, type UploadPreviewResponse } from '@plan/core';
+import { Deadline } from '../src/services/ack.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
@@ -58,6 +59,19 @@ describe('bulk completion with changing availability', () => {
     expect(after.nodes).toEqual(before.nodes);
     expect(after.seq).toBe(before.seq);
     expect(after.seqHash).toBe(before.seqHash);
+  });
+
+  it('rolls back an expired bulk operation and releases the account lock for a subsequent write', async () => {
+    const account = await t.deps.accounts.byUsername(ANA.username);
+    if (!account) throw new Error('Expected test account');
+    const requests = [{ intent: { type: 'check' as const, nodeId: U.a }, version: 0 }];
+    await expect(t.deps.plans.completeSelection(account.id, requests, new Deadline(Date.now() - 1))).rejects.toThrow();
+    const afterRejection = await ana.ok<PlanResponse>(ana.get('/api/plan'));
+    expect(afterRejection.nodes[U.a]?.checked ?? false).toBe(false);
+    const valid = await ana.post('/api/state/complete-selection', steps('a'));
+    expect(valid.statusCode).toBe(200);
+    const afterSuccess = await ana.ok<PlanResponse>(ana.get('/api/plan'));
+    expect(afterSuccess.nodes[U.a]).toMatchObject({ checked: true, version: 1 });
   });
 
   it('re-evaluates after each completion so A, B, C can complete in order', async () => {

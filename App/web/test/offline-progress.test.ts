@@ -213,7 +213,7 @@ describe('offline replay after a committed operation without an answer', () => {
     expect(fake.replays).toBe(0);
   });
 
-  it('recovers a committed change with a missing answer from fresh state and advances the rest', async () => {
+  it('recovers a committed change without trusting a later head for remaining entries', async () => {
     fake.queue = queue();
     firstEntry().appliedSince = anchor + 1_000;
     fake.queue.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
@@ -223,9 +223,12 @@ describe('offline replay after a committed operation without an answer', () => {
     await replay(anchor + 61_000);
     expect(fake.planCalls).toBe(1);
     expect(fake.snapshots).toBe(1);
-    expect(fake.queue).toBeNull();
-    expect(fake.state.head).toEqual({ seq: 3, hash: 'head-3' });
-    expect(fake.state.offlineReview).toBe(false);
+    expect(fake.queue?.entries.map((entry) => entry.id)).toEqual(['later']);
+    expect(fake.queue?.base).toEqual({ seq: 1, hash: 'original' });
+    expect(fake.queue?.review).toBe(true);
+    expect(fake.state.head).toEqual({ seq: 2, hash: 'head-2' });
+    expect(fake.state.offlineReview).toBe(true);
+    expect(fake.operations).toBe(1); // The second operation is not sent or acknowledged.
     expect(fake.replays).toBe(0);
   });
 
@@ -269,6 +272,26 @@ describe('offline replay after a committed operation without an answer', () => {
     expect(fake.snapshots).toBe(0);
     expect(fake.queue?.entries).toHaveLength(1);
     expect(fake.queue?.review).toBe(true);
+    expect(fake.replays).toBe(0);
+  });
+
+  it('does not replay the second check after another device edits that task', async () => {
+    fake.queue = queue();
+    firstEntry().appliedSince = anchor + 1_000;
+    firstEntry().projection = { 'step-1': completed(2).records['step-1']! };
+    fake.queue.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    // seq=3 incorporates the first write and an outside plan edit. Kept
+    // progress versions remain unchanged by plan edits, so they cannot prove
+    // that the second queued check is compatible with this newer plan.
+    fake.planSnapshot = { ...serverSnapshot(anchor + 61_000, 3), nodes: completed(2).records };
+    fake.receiptForLater = { id: 'later', status: 'done', httpStatus: 200, result: completed(4, 'step-2') };
+    await replay(anchor + 61_000);
+    expect(fake.queue?.entries.map((entry) => entry.id)).toEqual(['later']);
+    expect(fake.queue?.base).toEqual({ seq: 1, hash: 'original' });
+    expect(fake.queue?.review).toBe(true);
+    expect(fake.operations).toBe(1);
+    expect(fake.state.offlineReview).toBe(true);
     expect(fake.replays).toBe(0);
   });
 
