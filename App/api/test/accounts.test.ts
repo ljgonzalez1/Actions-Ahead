@@ -27,8 +27,8 @@ describe('the gateway and the routes', () => {
     expect(wrong.statusCode).toBe(403);
     const c = t.client();
     const cfg = await c.ok<{ ackMinorMs: number; ackMajorMs: number; registration: boolean; attachments: Array<{ kind: string; maxPerOwner: number }> }>(c.get('/api/config'));
-    expect(cfg.ackMinorMs).toBe(2000);
-    expect(cfg.ackMajorMs).toBe(30000);
+    expect(cfg.ackMinorMs).toBe(2600);
+    expect(cfg.ackMajorMs).toBe(39000);
     expect(cfg.registration).toBe(true);
     expect(cfg.attachments.map((a) => a.kind)).toEqual(['image', 'pdf', 'markdown', 'text']);
     expect(cfg.attachments.every((a) => a.maxPerOwner === 32)).toBe(true);

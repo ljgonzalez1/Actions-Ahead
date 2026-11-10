@@ -1,128 +1,111 @@
-import { FORMAT_VERSION, PLAN_LIMITS, YAML_PARTS } from '@plan/config';
-import { checkConsistency } from '../engine/consistency.ts';
-import { checkDeclaredProgress } from '../engine/progress.ts';
-import { compileDefinition } from '../engine/compile.ts';
-import { blockingIssues, hasFatal, SEVERITY_ORDER, sortIssues, type Issue } from '../issues.ts';
-import type { CompiledPlan, NodeRecord, PlanDefinition, SourcePath } from '../model.ts';
-import { hashText } from '../uid.ts';
-import { buildDefinition, type DocFix } from './build.ts';
-import { makeCtx, type Ctx } from './ctx.ts';
-import { applyFixes, canonicalChecklists } from './docTools.ts';
-import type { PlanDocument } from './document.ts';
-import { isPlainObject, normalizeRoot, type Origin } from './normalize.ts';
-import { reconcileIds } from './reconcile.ts';
-import { repairDefinition } from './repair.ts';
-import { cleanText, isBlankYaml } from './text.ts';
-import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
-import { mergeLines } from './merge.ts';
-import { combineParts, type PartFile } from './parts.ts';
+import { OPS } from '@plan/config';
+import type { OpInfo, OpStatus } from '@plan/core';
+import { sql, type Selectable } from 'kysely';
+import type { Db } from '../db/connection.ts';
+import type { Database } from '../db/schema.ts';
+import { nowIso, parseJson } from '../db/util.ts';
+import { AppError } from './errors.ts';
+
+export { confirmOp, opAbandoned, opScope, type OpScope } from '../db/opScope.ts';
 
 /**
- * Reads a plan (YAML text or canonical document) → canonical document + definition + compiled
- * plan + problems. The result never depends on the order of lines or steps.
+ * Changes that can be asked about (APP_TIMEOUT_BACKEND, APP_TIMEOUT_ROLLBACK).
  *
- * `ok` is true when there are no errors: uploads and edits are rejected otherwise, with every
- * problem (and its line and column, for YAML text).
+ * The app sends every change with an identifier of its own («X-Op-Id»). The API registers it
+ * («running») before running it, and the transaction that writes the change marks it «applied»
+ * in the same commit (confirmOp, called by withAccount): the change and its mark are committed
+ * together or not at all, so the mark always tells the truth. Once the route answered, the answer
+ * is kept («done», or «failed» with its error), and a retry with the same identifier gets that
+ * answer instead of applying the change again.
+ *
+ * When the app gives a change up (its window ended without an answer), the API marks it
+ * «abandoned» unless it was applied already: the row lock makes both exclusive, so a change in
+ * the middle of its commit is either committed first (and the app is told: the confirmation is
+ * recovered, nothing is undone) or finds the mark and rolls back (the only rollback needed). An
+ * identifier the API never saw is kept as abandoned too: if the request arrives later, it is
+ * refused.
  */
 
-export interface LoadOptions {
-  fileName?: string;
-  now?: Date;
-  /** The plan being replaced: lost or altered uids are recovered from it by key */
-  previous?: PlanDefinition | null;
-  /** Current progress by step uid: the declared progress of a file is checked against it */
-  states?: Readonly<Record<string, NodeRecord>>;
-  /** Steps a plan may have, «repeat» instances included (the server's PLAN_STEPS_MAX; default PLAN_LIMITS.steps) */
-  maxSteps?: number;
+export const opUnknown = () => new AppError(404, 'op-unknown', 'There is no change with this identifier');
+
+const ROUTE_MAX = 120;
+/** Waiting for the commit of a change that is being given up (PostgreSQL; MySQL uses its own wait) */
+const ABANDON_LOCK_MS = 5000;
+
+type Row = Pick<Selectable<Database['operations']>, 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
+
+function info(r: Row): OpInfo {
+  return { id: r.op_id, status: r.status as OpStatus, httpStatus: r.http_status, result: r.result ? parseJson<unknown>(r.result, null) : null };
 }
 
-export interface LoadResult {
-  ok: boolean;
-  /** Canonical document with the fixes applied (uids, keys, start), or null when unreadable */
-  document: PlanDocument | null;
-  definition: PlanDefinition | null;
-  plan: CompiledPlan | null;
-  issues: Issue[];
-  /** The text had no content (empty, only spaces or only comments) */
-  empty: boolean;
-  /** Hash of the input (text or JSON) */
-  hash: string;
-  /** Upload mode written in the file */
-  mode: 'full' | 'lines';
-  removeLines: string[];
-  privateBackup?: unknown;
-  /** Fixes applied to the document (to tell the user what changed) */
-  fixes: DocFix[];
-}
+export class Ops {
+  constructor(private readonly db: Db) {}
 
-export interface ReadResult {
-  /** Normalized document (not validated yet), or null */
-  doc: Record<string, unknown> | null;
-  issues: Issue[];
-  empty: boolean;
-  hash: string;
-  origin: Origin | null;
-  parsed: ParsedYaml | null;
-  ctx: Ctx;
-}
+  private async row(userId: number, opId: string): Promise<Row | undefined> {
+    return this.db.kysely.selectFrom('operations').select(['op_id', 'status', 'http_status', 'result', 'route', 'request_hash']).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
+  }
 
-/** YAML text → normalized document (keys and value shapes), without whole-plan validation */
-export function readPlanText(input: string): ReadResult {
-  const ctx = makeCtx();
-  const hash = hashText(input);
-  const cleaned = cleanText(input);
-  const text = cleaned.text;
-  const empty = isBlankYaml(text);
-  for (const n of cleaned.notes) ctx.issue('info', 'text-cleaned', { what: n.kind, count: n.count }, undefined, { line: n.line, col: 1 });
-  if (empty) {
-    ctx.issue('fatal', 'file-empty', {});
-    return { doc: null, issues: ctx.issues, empty, hash, origin: null, parsed: null, ctx };
+  /** Inserts a row unless one exists (two requests with the same identifier: only one runs) */
+  private async insert(userId: number, opId: string, route: string, status: OpStatus, requestHash: string | null = null): Promise<boolean> {
+    const now = nowIso();
+    const values = { user_id: userId, op_id: opId, route: route.slice(0, ROUTE_MAX), request_hash: requestHash, status, http_status: null, result: null, created_at: now, updated_at: now };
+    const q = this.db.kysely.insertInto('operations').values(values);
+    const r = await q.onConflict((oc) => oc.columns(['user_id', 'op_id']).doNothing()).executeTakeFirst();
+    return Number(r.numInsertedOrUpdatedRows ?? 0n) > 0;
   }
-  const parsed = parseYaml(text);
-  for (const p of parsed.problems) ctx.issue('fatal', 'yaml-syntax', { kind: p.kind, detail: p.detail }, undefined, { line: p.line, col: p.col });
-  if (parsed.documents > 1) ctx.issue('warning', 'documents-merged', { count: parsed.documents }, undefined, { line: 1, col: 1 });
-  let js: unknown = null;
-  if (!hasFatal(ctx.issues) && parsed.doc) {
-    try {
-      js = parsed.doc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const alias = /alias[^:]*:?\s*\*?(\S+)?/i.exec(msg);
-      ctx.issue('fatal', 'yaml-alias', { name: alias?.[1] ?? '' });
-    }
-  }
-  if (hasFatal(ctx.issues)) return { doc: null, issues: ctx.issues, empty, hash, origin: null, parsed, ctx };
-  if (!isPlainObject(js)) {
-    ctx.issue('fatal', 'file-not-mapping', {});
-    return { doc: null, issues: ctx.issues, empty, hash, origin: null, parsed, ctx };
-  }
-  const { doc, origin } = normalizeRoot(js, ctx);
-  return { doc, issues: ctx.issues, empty, hash, origin, parsed, ctx };
-}
 
-function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Omit<LoadResult, 'issues' | 'empty' | 'hash'> {
-  const now = opts.now ?? new Date();
-  const mode = doc['mode'] === 'lines' ? 'lines' : 'full';
-  const removeLines = Array.isArray(doc['remove_lines']) ? doc['remove_lines'].map(String) : [];
-  const built = buildDefinition(doc, ctx, now, opts.maxSteps ?? PLAN_LIMITS.steps);
-  const definition = built.definition;
-  const fixes = reconcileIds(definition, built.fixes, opts.previous ?? null, ctx);
-  repairDefinition(definition, ctx);
-  if (definition.lanes.length > PLAN_LIMITS.lines) ctx.issue('error', 'limit-exceeded', { what: 'lines', count: definition.lanes.length, max: PLAN_LIMITS.lines });
-  let plan: CompiledPlan | null = null;
-  // Over the limit of steps, the plan is not compiled (its steps were not all built)
-  if (ctx.issues.some((i) => i.code === 'limit-exceeded' && i.params['what'] === 'steps')) {
-    const document = structuredClone(doc) as unknown as PlanDocument;
-    return { ok: false, document, definition, plan: null, mode, removeLines, fixes };
+  /**
+   * Registers a change before it runs. null: it is new (run it); otherwise what is known of it
+   * (a retry, or the same request twice). Another route with the same identifier is refused.
+   */
+  async begin(userId: number, opId: string, route: string, requestHash: string): Promise<OpInfo | null> {
+    if (await this.insert(userId, opId, route, 'running', requestHash)) return null;
+    const row = await this.row(userId, opId);
+    if (!row) return null;
+    if (row.status !== 'abandoned' && (row.route !== route.slice(0, ROUTE_MAX) || row.request_hash !== requestHash)) throw new AppError(409, 'invalid-body', 'This identifier belongs to another change', { params: { field: 'x-op-id' } });
+    return info(row);
   }
-  const compiled = compileDefinition(definition);
-  ctx.issues.push(...compiled.issues);
-  if (compiled.plan && !hasFatal(ctx.issues)) {
-    plan = compiled.plan;
-    ctx.issues.push(...checkConsistency(plan, now));
-    ctx.issues.push(...checkDeclaredProgress(plan, opts.states ?? {}, now));
+
+  /**
+   * Keeps the answer of a change. A failure is kept only for a change that did not commit (one that
+   * committed and broke afterwards stays applied: the app reloads the plan); an answer larger than
+   * OPS.resultMaxBytes is not kept (the app reloads the plan too).
+   */
+  async finish(userId: number, opId: string, httpStatus: number, body: unknown, failed: boolean): Promise<void> {
+    let text: string | null = JSON.stringify(body ?? null);
+    if (Buffer.byteLength(text) > OPS.resultMaxBytes) text = null;
+    const set = { status: failed ? 'failed' : 'done', http_status: httpStatus, result: text, updated_at: nowIso() };
+    const q = this.db.kysely.updateTable('operations').set(set).where('user_id', '=', userId).where('op_id', '=', opId);
+    if (failed) await q.where('status', '=', 'running').execute();
+    else await q.where('status', 'in', ['running', 'applied']).execute();
   }
-  const document = structuredClone(doc) as unknown as PlanDocument;
-  delete (document as unknown as Record<string, unknown>)['private_backup'];
-  delete document.mode;
-  delete document.remove_lines;
+
+  async get(userId: number, opId: string): Promise<OpInfo | null> {
+    const row = await this.row(userId, opId);
+    return row ? info(row) : null;
+  }
+
+  /**
+   * The app gives a change up. It is never applied after this, unless it was already: then what is
+   * known of it is returned (its confirmation is recovered, nothing is undone).
+   */
+  async abandon(userId: number, opId: string): Promise<OpInfo> {
+    // Never seen: kept as abandoned, so a request that arrives late is refused
+    if (await this.insert(userId, opId, 'abandoned', 'abandoned')) return { id: opId, status: 'abandoned', httpStatus: null, result: null };
+    const set = { status: 'abandoned', http_status: 409, updated_at: nowIso() };
+    await this.db.kysely.transaction().execute(async (trx) => {
+      if (this.db.dialect === 'postgres') await sql`select set_config('lock_timeout', ${String(ABANDON_LOCK_MS)}, true)`.execute(trx);
+      // Waits for a change in the middle of its commit (the row lock taken by confirmOp)
+      await trx.updateTable('operations').set(set).where('user_id', '=', userId).where('op_id', '=', opId).where('status', '=', 'running').execute();
+    });
+    const row = await this.row(userId, opId);
+    return row ? info(row) : { id: opId, status: 'abandoned', httpStatus: null, result: null };
+  }
+
+  /** Results are only asked about for a few seconds: a day is plenty */
+  async prune(): Promise<number> {
+    const cutoff = new Date(Date.now() - OPS.keepMs).toISOString();
+    const r = await this.db.kysely.deleteFrom('operations').where('created_at', '<', cutoff).executeTakeFirst();
+    return Number(r.numDeletedRows ?? 0n);
+  }
+}

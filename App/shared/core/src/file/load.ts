@@ -258,7 +258,7 @@ export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument 
   const names = parts.map((p) => p.name);
   if (parts.length === 1) {
     const result = loadPlanUpload((parts[0] as PartFile).text, current, opts);
-    return { ...result, issues: result.issues.map((issue) => ({ ...issue, file: issue.file ?? names[0] })), files: names };
+    return { ...result, files: names };
   }
   const reads = parts.map((p) => readPlanText(p.text));
   reads.forEach((read) => {
