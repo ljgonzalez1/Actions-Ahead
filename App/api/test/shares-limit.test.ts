@@ -45,7 +45,7 @@ describe('active shared-link quota', () => {
     // Fill all usable slots in one query to verify the expiry boundary independently.
     const count = SHARES.maxPerUser;
     const expiry = new Date(Date.now() + 60 * 60_000).toISOString();
-    const records = Array.from({ length: count }, (_, i) => ({
+    const records = Array.from({ length: count }, () => ({
       user_id: owner.id,
       token: newShareToken(),
       label: 'quota-expiry-test',
