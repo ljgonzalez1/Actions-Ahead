@@ -41,8 +41,8 @@ describe('the gateway and the routes', () => {
   it('allows any origin (CORS) and keeps sessions out of caches', async () => {
     const c = t.client();
     const r = await c.get('/api/config', { origin: 'capacitor://localhost' });
-    expect(r.headers['access-control-allow-origin']).toBe('capacitor://localhost');
-    expect(r.headers['access-control-allow-credentials']).toBe('true');
+    expect(r.headers['access-control-allow-origin']).toBe('*');
+    expect(r.headers['access-control-allow-credentials']).toBeUndefined();
     expect(r.headers['cache-control']).toBe('no-store');
     const pre = await c.send('OPTIONS', '/api/plan', undefined, { origin: 'https://app.example', 'access-control-request-method': 'POST' });
     expect(pre.statusCode).toBe(204);

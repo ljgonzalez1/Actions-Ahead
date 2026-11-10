@@ -15,7 +15,14 @@ API, without the gateway's authentication layer, is unsupported by this deployme
 configure `CORS_ORIGINS` and the gateway's TLS/cookie policy consistently. CORS does not affect
 non-browser HTTP clients. For browsers the session is an `HttpOnly; SameSite=Lax` cookie and
 cross-site authentication depends on the browser's cookie policy; CORS alone does not make a
-cross-site session work. Native integrations should prefer a scoped personal access token.
+cross-site session work. With the default `CORS_ORIGINS=*`, the server responds with the literal
+`Access-Control-Allow-Origin: *` **without** `Access-Control-Allow-Credentials`: this permits
+public, non-credentialed cross-origin reads, not cross-origin cookie sessions. Configure an
+explicit list of trusted origins when scripts legitimately need credentials. Cookie-authenticated
+write requests carrying an `Origin` header from an untrusted origin are rejected even when
+CORS is set to `*`; this is a separate CSRF guard. Native integrations should prefer a scoped
+personal access token. Keep the TLS gateway and proxy `Host`/scheme settings correct so same-origin
+cookie writes are not mistakenly rejected.
 
 ## Authentication
 

@@ -1,5 +1,0 @@
-# This file illustrates the check command used by keepalived. It is not a
-# service that needs to run continuously. Deploy check-edge.sh as root-owned 0755.
-# Set these variables through a root-owned environment file read by the wrapper.
-AP_HEALTH_HOST=REPLACE_FRONTEND_FQDN
-AP_HEALTH_PORT=443

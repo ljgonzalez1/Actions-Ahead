@@ -1,93 +1,94 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../src/config/env.ts';
 import { cookieOriginAllowed } from '../src/http/app.ts';
 import { BackupFiles } from '../src/services/backups.ts';
-import { startApp, ANA } from './helpers.ts';
+import { startApp, ANA, quiet } from './helpers.ts';
 
+// Retain the historical filename so extracting a Compose-only release on top of the previous
+// release replaces the obsolete Swarm tests rather than silently keeping seven broken tests.
 const BASE = { ADMIN_USERNAME: 'operator', ADMIN_PASSWORD: 'an-administrator-password', IP_COUNTRY_FILE: '' };
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
 
-function temporarySecret(value: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'action-plan-secret-'));
-  folders.push(dir);
-  const file = join(dir, 'secret');
-  writeFileSync(file, value, { mode: 0o600 });
-  return file;
-}
-
-describe('Swarm secret files and origin safety', () => {
-  it('reads private values from file without truncating punctuation, and forbids ambiguous configuration', () => {
-    const file = temporarySecret('another-password!#-123\n');
-    expect(loadConfig({ ...BASE, ADMIN_PASSWORD: undefined, ADMIN_PASSWORD_FILE: file }).admin.password).toBe('another-password!#-123');
-    expect(() => loadConfig({ ...BASE, ADMIN_PASSWORD: 'set', ADMIN_PASSWORD_FILE: file })).toThrow(/cannot both/);
-    expect(() => loadConfig({ ...BASE, ADMIN_PASSWORD: undefined, ADMIN_PASSWORD_FILE: '/unavailable/secret' })).toThrow(/cannot be read/);
-    expect(() => loadConfig({ ...BASE, ADMIN_PASSWORD: undefined, ADMIN_PASSWORD_FILE: temporarySecret('two\nlines\n') })).toThrow(/one nonempty line/);
+describe('Docker Compose configuration and browser-origin security', () => {
+  it('takes administrator credentials from environment without truncating punctuation', () => {
+    const cfg = loadConfig({ ...BASE, ADMIN_PASSWORD: 'another-password!#-123' });
+    expect(cfg.admin.password).toBe('another-password!#-123');
+    expect(() => loadConfig({ ...BASE, ADMIN_PASSWORD: '' })).toThrow(/go together/);
+    expect(() => loadConfig({ ...BASE, DB_CLIENT: 'mysql' })).toThrow(/DB_CLIENT/);
   });
-  it('keeps S3 and database credentials out of container environment configuration', () => {
+
+  it('accepts complete PostgreSQL and S3 credentials and rejects incomplete S3 settings', () => {
     const cfg = loadConfig({
       ...BASE,
-      DB_PASSWORD_FILE: temporarySecret('db-password-#423'),
+      DB_PASSWORD: 'db-password-#423',
       S3_ENDPOINT: 'https://storage.example.net', S3_BUCKET: 'plan-bucket',
-      S3_ACCESS_KEY_FILE: temporarySecret('access-Key43'),
-      S3_SECRET_KEY_FILE: temporarySecret('secret-Key98'),
-      LOCAL_BACKUP_FILES: 'false',
-      SHUTDOWN_GRACE_MS: '110000',
+      S3_ACCESS_KEY: 'access-Key43', S3_SECRET_KEY: 'secret-Key98',
     });
     expect(cfg.db.password).toBe('db-password-#423');
     expect(cfg.s3?.secretKey).toBe('secret-Key98');
-    expect(cfg.localBackupFiles).toBe(false);
-    expect(cfg.shutdownGraceMs).toBe(110000);
+    expect(() => loadConfig({ ...BASE, S3_ENDPOINT: 'https://storage.example.net' })).toThrow(/S3_BUCKET/);
   });
-  it('accepts credentialed split origin only with an explicit HTTPS allowlist', () => {
-    expect(() => loadConfig({ ...BASE, CROSS_ORIGIN_COOKIES: 'true', CORS_ORIGINS: '*' })).toThrow(/explicit HTTPS/);
-    expect(() => loadConfig({ ...BASE, CROSS_ORIGIN_COOKIES: 'true', CORS_ORIGINS: 'http://plan.example.net' })).toThrow(/explicit HTTPS/);
-    const cfg = loadConfig({ ...BASE, CROSS_ORIGIN_COOKIES: 'true', CORS_ORIGINS: 'https://plan.example.net' });
-    expect(cfg.crossOriginCookies).toBe(true);
-    expect(cookieOriginAllowed('https://plan.example.net', 'api.example.net', cfg.corsOrigins, true)).toBe(true);
-    expect(cookieOriginAllowed('https://attacker.example.net', 'api.example.net', cfg.corsOrigins, true)).toBe(false);
-    expect(cookieOriginAllowed(undefined, 'api.example.net', cfg.corsOrigins, true)).toBe(false);
-    expect(cookieOriginAllowed('https://api.example.net', 'api.example.net', cfg.corsOrigins, true)).toBe(true);
+
+  it('allows cookie writes only from the request origin or an explicit trusted origin', () => {
+    const allowed = ['https://plan.example.net'];
+    expect(cookieOriginAllowed('https://plan.example.net', 'https', 'api.example.net', allowed)).toBe(true);
+    expect(cookieOriginAllowed('https://attacker.example.net', 'https', 'api.example.net', allowed)).toBe(false);
+    expect(cookieOriginAllowed('https://api.example.net', 'https', 'api.example.net', allowed)).toBe(true);
+    expect(cookieOriginAllowed('https://attacker.example.net', 'https', 'api.example.net', '*')).toBe(false);
+    expect(cookieOriginAllowed('null', 'https', 'api.example.net', allowed)).toBe(false);
+    expect(cookieOriginAllowed(undefined, 'https', 'api.example.net', allowed)).toBe(true);
   });
-  it('does not allow a wildcard CORS response to carry credentials', async () => {
-    const t = await startApp();
+
+  it('uses a literal wildcard CORS response without credential sharing', async () => {
+    const app = await startApp({ CORS_ORIGINS: '*' });
     try {
-      const response = await t.client().get('/api/config', { origin: 'https://other.example.net' });
+      const response = await app.client().get('/api/config', { origin: 'https://other.example.net' });
       expect(response.statusCode).toBe(200);
       expect(response.headers['access-control-allow-origin']).toBe('*');
       expect(response.headers['access-control-allow-credentials']).toBeUndefined();
-    } finally { await t.close(); }
+    } finally { await app.close(); }
   });
-  it('denies cookie CSRF from foreign origins while permitting approved origins and native bearer clients', async () => {
-    const t = await startApp({ CROSS_ORIGIN_COOKIES: 'true', CORS_ORIGINS: 'https://plan.example.net', ALLOWED_HOSTS: 'localhost,api.example.net' });
+
+  it('rejects foreign cookie requests, but accepts trusted origins and native bearer clients', async () => {
+    const app = await startApp({ CORS_ORIGINS: 'https://plan.example.net' });
     try {
-      const client = await t.login(ANA);
-      const denied = await client.post('/api/auth/logout', {}, { origin: 'https://evil.example.net' });
+      const user = await app.login(ANA);
+      const denied = await user.post('/api/auth/logout', {}, { origin: 'https://evil.example.net' });
       expect(denied.statusCode).toBe(403);
-      expect(denied.json().error.code).toBe('origin-not-allowed');
-      const accepted = await client.post('/api/auth/logout', {}, { origin: 'https://plan.example.net' });
+      expect(denied.json().error.code).toBe('forbidden');
+      const sessionJwt = user.cookie;
+      const accepted = await user.post('/api/auth/logout', {}, { origin: 'https://plan.example.net' });
       expect(accepted.statusCode).toBe(204);
-    } finally { await t.close(); }
+      const native = app.client();
+      native.bearer = sessionJwt;
+      const update = await native.put('/api/me/locale', { locale: 'en_GB' }, { origin: 'https://evil.example.net' });
+      expect(update.statusCode).toBe(200);
+    } finally { await app.close(); }
   });
-  it('has distinct liveness and PostgreSQL-backed readiness', async () => {
-    const t = await startApp();
+
+  it('uses the supported ping and database-backed health endpoints', async () => {
+    const app = await startApp();
     try {
-      expect((await t.client().get('/api/live')).statusCode).toBe(204);
-      expect((await t.client().get('/api/ready')).statusCode).toBe(204);
-    } finally { await t.close(); }
+      expect((await app.client().get('/api/ping')).statusCode).toBe(204);
+      const result = await app.client().get('/api/health');
+      expect(result.statusCode).toBe(200);
+      expect(result.json().db).toBe('up');
+    } finally { await app.close(); }
   });
-  it('does not write misleading local per-replica backups in stateless mode', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'plan-no-local-backup-'));
-    folders.push(dir);
-    const backup = new BackupFiles(dir, { info: () => undefined, warn: () => undefined, error: () => undefined }, false);
+
+  it('persists the local YAML backup in the single-host Compose configuration', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'action-plan-compose-backup-'));
+    folders.push(folder);
+    const backup = new BackupFiles(folder, quiet);
     let calls = 0;
     backup.source = async () => { calls++; return { username: 'ana', yaml: 'format: 8\n' }; };
     backup.schedule(10);
-    await backup.write(10);
     await backup.flushAll();
-    expect(calls).toBe(0);
+    expect(calls).toBe(1);
+    expect(readFileSync(join(folder, 'tasks.ana.yaml'), 'utf8')).toBe('format: 8\n');
   });
 });
