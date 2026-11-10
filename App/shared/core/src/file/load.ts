@@ -337,7 +337,7 @@ export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument 
     if (head === 'remove_lines' || head === 'format' || head === 'mode') return p;
     return null;
   });
-  return done({ ...base, mode: 'lines' }, false, { merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' });
+  return done({ ...base, mode: 'lines', removeLines: Array.isArray(upload['remove_lines']) ? upload['remove_lines'].map(String) : [] }, false, { merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' });
 }
 
 /** Canonical document (database or edit) → validated plan */
