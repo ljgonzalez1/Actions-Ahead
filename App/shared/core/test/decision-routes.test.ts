@@ -84,8 +84,15 @@ describe('multiple-route decisions and reversible exclusions', () => {
     expect(ev.nodes['NORTE']?.status).toBe('excluded');
     expect(ev.options['DEC']?.find((o) => o.label === 'Norte')?.discarded).toBe(true);
     state = act(plan, state, { type: 'discard', nodeId: 'DEC', option: 'Sur' });
+    // Even when the only routes leading to the line's goal are discarded,
+    // the controlling decision remains available to restore them.
+    expect(evaluatePlan(plan, state, NOW).nodes['DEC']?.status).toBe('available');
     state = act(plan, state, { type: 'discard', nodeId: 'DEC', option: 'Este' });
-    expect(evaluatePlan(plan, state, NOW).nodes['DEC']?.done).toBe(false);
+    const fullyDiscarded = evaluatePlan(plan, state, NOW);
+    expect(fullyDiscarded.nodes['DEC']?.done).toBe(false);
+    expect(fullyDiscarded.nodes['DEC']?.status).toBe('available');
+    expect(fullyDiscarded.options['DEC']?.every((option) => option.discarded)).toBe(true);
+    expect(fullyDiscarded.nodes['FINAL']?.status).toBe('excluded');
     state = act(plan, state, { type: 'restore', nodeId: 'DEC', option: 'Norte' });
     ev = evaluatePlan(plan, state, NOW);
     expect(ev.nodes['NORTE']?.status).toBe('locked');
@@ -122,10 +129,40 @@ describe('multiple-route decisions and reversible exclusions', () => {
   });
 
   it('rejects two different labels with the same option identity', () => {
-    const invalid = yaml().replace(`uid: ${SOUTH}, name: Sur`, `uid: ${NORTH}, name: Sur`);
+    const valid = yaml();
+    // Option names in this YAML fixture are quoted. If the replacement fails,
+    // the test would otherwise validate the unchanged, valid document.
+    const invalid = valid.replace(`uid: ${SOUTH}, name: 'Sur'`, `uid: ${NORTH}, name: 'Sur'`);
+    expect(invalid).not.toBe(valid);
     const parsed = loadPlanText(invalid, { now: NOW });
     expect(parsed.ok).toBe(false);
     expect(parsed.issues.map((issue) => issue.code)).toContain('uid-duplicate');
+    expect(parsed.document?.lines[0]?.steps[0]?.options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ uid: NORTH, name: 'Sur' })]),
+    );
+  });
+
+  it('rejects an option UID that collides with a step UID', () => {
+    const valid = yaml();
+    const invalid = valid.replace(`uid: ${SOUTH}, name: 'Sur'`, `uid: ${U('a')}, name: 'Sur'`);
+    expect(invalid).not.toBe(valid);
+    const parsed = loadPlanText(invalid, { now: NOW });
+    expect(parsed.ok).toBe(false);
+    expect(parsed.issues.map((issue) => issue.code)).toContain('uid-duplicate');
+  });
+
+  it('keeps a single-route decision open after every alternative has been discarded', () => {
+    const { plan } = loaded(yaml('single'));
+    let state: StateMap = {};
+    for (const option of ['Norte', 'Sur', 'Este']) {
+      state = act(plan, state, { type: 'discard', nodeId: 'DEC', option });
+      expect(evaluatePlan(plan, state, NOW).nodes['DEC']?.status).toBe('available');
+    }
+    expect(evaluatePlan(plan, state, NOW).nodes['DEC']?.done).toBe(false);
+    state = act(plan, state, { type: 'restore', nodeId: 'DEC', option: 'Sur' });
+    state = act(plan, state, { type: 'choose', nodeId: 'DEC', option: 'Sur' });
+    expect(selected(plan, state)).toEqual(['Sur']);
+    expect(evaluatePlan(plan, state, NOW).nodes['FINAL']?.status).toBe('available');
   });
 
   it('keeps selected option identity and progress when labels are renamed', () => {

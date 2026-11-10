@@ -464,6 +464,10 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   const pruned = new Set(
     plan.topo.filter((id) => {
       const s = nodes[id]?.status;
+      // A decision with discarded routes is still editable: its options can be restored,
+      // even if every downstream path has become excluded. Do not let downstream
+      // pruning turn that reversible choice into an inaccessible dead end.
+      if (plan.nodes[id]?.kind === 'decision') return false;
       return (s === 'available' || s === 'locked') && succs(id).length > 0;
     }),
   );

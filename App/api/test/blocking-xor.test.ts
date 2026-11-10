@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 const U = { plan: uid('xor-plan'), line: uid('xor-line'), a: uid('xor-a'), b: uid('xor-b'), c: uid('xor-c') };
-const source = (states = '') => `format: 8
+const source = (active = false) => `format: 8
 plan:
   uid: ${U.plan}
   title: Recurso exclusivo
@@ -22,11 +22,11 @@ lines:
           targets:
             - step: ${U.c}
           reason: Uso del corredor
-${states ? '        state: { phase: doing }\n' : ''}      - uid: ${U.b}
+${active ? '        state: { phase: doing }\n' : ''}      - uid: ${U.b}
         id: B
         title: Segundo ocupante
         xor: { group: corredor }
-${states ? '        state: { phase: doing }\n' : ''}      - uid: ${U.c}
+${active ? '        state: { phase: doing }\n' : ''}      - uid: ${U.c}
         id: C
         title: Destino
 `;
