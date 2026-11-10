@@ -4,7 +4,7 @@ import { TABLES } from './schema.ts';
 
 /**
  * Export and import of every table in an engine-independent format (JSON), to move the instance
- * to another database (e.g. from a local PostgreSQL to AWS RDS with MySQL): export from the old
+ * to another PostgreSQL installation: export from the old
  * one, import into the new one (already migrated).
  *
  * The bytes of the files are NOT in the dump: they live in the file storage (S3: the ./s3 folder
@@ -13,7 +13,7 @@ import { TABLES } from './schema.ts';
  */
 
 export const DUMP_FORMAT = 'action-plan-db';
-export const DUMP_VERSION = 6;
+export const DUMP_VERSION = 8;
 const FILES_NOTE = 'The bytes of the attached files are not in this dump: they are in the file storage (S3; the ./s3 folder with the bundled «s3» service). Copy it too, or keep using the same bucket.';
 /** Rows per insert statement */
 const BATCH = 200;

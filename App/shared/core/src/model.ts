@@ -1,7 +1,7 @@
 import { START_KEY, START_LANE as START_LANE_ID, type LinePriority } from '@plan/config';
 
 /**
- * Plan model (format 5).
+ * Plan model (format 8).
  *
  *   PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
  *      ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
@@ -124,7 +124,10 @@ export interface OptionDef {
 }
 
 /** State declared in the document (applied to the database when the declaration changes) */
+export type WorkPhase = "doing" | "cancelled";
+
 export interface DeclaredState {
+  phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
   value?: string | null;
@@ -150,6 +153,7 @@ export interface ChecklistItem {
 export type SourcePath = Array<string | number>;
 
 export interface TaskDef {
+  priority?: LinePriority;
   /** Stable identity (64 [A-Za-z0-9] characters) */
   uid: string;
   /** Key for references (requires, dates…) */
@@ -350,6 +354,7 @@ export interface CompiledPlan {
 /* ───────────────────────── Stored state ───────────────────────── */
 
 export interface NodeRecord {
+  phase?: WorkPhase | null;
   checked: boolean;
   choice: string | null;
   value: string | null;
@@ -373,6 +378,7 @@ export interface LineState {
 export type LineStateMap = Readonly<Record<string, LineState | undefined>>;
 
 export interface NodePatch {
+  phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
   value?: string | null;

@@ -446,38 +446,47 @@ export class Accounts {
     await this.audit.log(u, 'token-revoked', String(id), ip);
   }
 
-  /* ───────── password reset (prepared: off until a mail transport exists) ───────── */
+  /* ───────── password reset ───────── */
 
-  /** Creates a reset token for an account (by e-mail). The token would travel by e-mail */
-  async requestReset(email: string): Promise<string | null> {
-    if (!this.cfg.passwordReset) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+  get canResetPassword(): boolean {
+    return this.cfg.passwordReset && this.mail?.resetEnabled === true;
+  }
+
+  async requestReset(email: string): Promise<void> {
+    if (!this.canResetPassword) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
     const key = emailKey(email);
-    if (this.resets.blocked(key)) return null;
-    this.resets.hit(key);
-    const u = await this.db.kysely.selectFrom('users').select('id').where('email_key', '=', key).where('status', '=', 'active').executeTakeFirst();
-    if (!u) return null;
+    if (!this.resets.hit(key)) return;
+    const row = await this.db.kysely.selectFrom('users').select(['id', 'username', 'first_names', 'email', 'locale']).where('email_key', '=', key).where('role', '=', 'user').where('status', '=', 'active').executeTakeFirst();
+    if (!row) return;
     const token = randomToken(PASSWORD_RESET.bytes);
     const now = Date.now();
-    await this.db.kysely
-      .insertInto('password_resets')
-      .values({ user_id: Number(u.id), token_hash: sha256(token), created_at: new Date(now).toISOString(), expires_at: new Date(now + PASSWORD_RESET.ttlMinutes * 60_000).toISOString(), used_at: null })
+    await this.db.kysely.insertInto('password_resets')
+      .values({ user_id: Number(row.id), token_hash: sha256(token), created_at: new Date(now).toISOString(), expires_at: new Date(now + PASSWORD_RESET.ttlMinutes * 60_000).toISOString(), used_at: null })
       .execute();
-    this.log.info(`Password reset requested for account #${u.id} (no mail transport configured)`);
-    return token;
+    this.mail?.sendReset({ username: row.username, firstNames: row.first_names, email: row.email, locale: isLocale(row.locale) ? row.locale : null }, token, PASSWORD_RESET.ttlMinutes);
   }
 
   async confirmReset(token: string, next: string): Promise<void> {
-    if (!this.cfg.passwordReset) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
-    if (passwordProblems(next).length) throw unprocessable('password-policy', 'The password does not follow the rules', { params: { rules: passwordProblems(next).join(',') } });
-    const row = await this.db.kysely.selectFrom('password_resets').selectAll().where('token_hash', '=', sha256(token)).executeTakeFirst();
-    if (!row || row.used_at || row.expires_at < nowIso()) throw badRequest('upload-token', 'The link is not valid any more');
-    const u = await this.byId(Number(row.user_id), true);
-    if (!u) throw notFound('user-not-found', 'The account does not exist');
+    if (!this.canResetPassword) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+    const invalid = () => badRequest('upload-token', 'The link is not valid any more');
+    if (token.length < 24 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) throw invalid();
+    const problems = passwordProblems(next);
+    if (problems.length) throw unprocessable('password-policy', 'The password does not follow the rules', { params: { rules: problems.join(',') } });
+    const digest = sha256(token);
+    const hint = await this.db.kysely.selectFrom('password_resets').select('user_id').where('token_hash', '=', digest).executeTakeFirst();
+    if (!hint) throw invalid();
+    const password = await hashPassword(next);
+    const userId = Number(hint.user_id);
     await this.db.kysely.transaction().execute(async (trx) => {
-      await trx.updateTable('password_resets').set({ used_at: nowIso() }).where('id', '=', Number(row.id)).execute();
-      await trx.updateTable('users').set({ password_hash: await hashPassword(next), token_version: u.token_version + 1, updated_at: nowIso() }).where('id', '=', u.id).execute();
+      const user = await trx.selectFrom('users').select(['id', 'token_version']).where('id', '=', userId).where('role', '=', 'user').where('status', '=', 'active').forUpdate().executeTakeFirst();
+      const now = nowIso();
+      const reset = await trx.selectFrom('password_resets').select('id').where('user_id', '=', userId).where('token_hash', '=', digest).where('used_at', 'is', null).where('expires_at', '>', now).executeTakeFirst();
+      if (!user || !reset) throw invalid();
+      await trx.updateTable('password_resets').set({ used_at: now }).where('user_id', '=', userId).where('used_at', 'is', null).execute();
+      await trx.updateTable('users').set({ password_hash: password, token_version: Number(user.token_version) + 1, updated_at: now }).where('id', '=', userId).execute();
+      await trx.updateTable('api_tokens').set({ revoked_at: now }).where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
     });
-    this.forget(u.id);
+    this.forget(userId);
   }
 
   /* ───────── administration ───────── */

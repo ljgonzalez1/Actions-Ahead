@@ -2,7 +2,7 @@ import { AUDIT_LOG, MAINTENANCE_EVERY_MS, STORAGE, SYNC } from '@plan/config';
 import type { Log } from './bootstrap.ts';
 import type { ServerConfig } from './config/env.ts';
 import type { Db } from './db/connection.ts';
-import { getSetting } from './db/util.ts';
+import { randomToken, setSettingOnce } from './db/util.ts';
 import type { AppDeps } from './http/context.ts';
 import { Accounts, SETTING_JWT } from './services/accounts.ts';
 import { Attachments } from './services/attachments/service.ts';
@@ -63,7 +63,8 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
   else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
   const backups = new BackupFiles(cfg.dataDir, log);
-  const plans = new Plans(cfg, db, audit, backups);
+  const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
+  const plans = new Plans(cfg, db, audit, backups, secret);
   const store = opts.store ?? createStore(cfg, log);
   const worker = new ThumbWorker(log, opts.fontDir);
   const attachments = new Attachments(cfg, db, log, store, worker, audit, plans);
@@ -73,7 +74,6 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     if (!u || u.role !== 'user') return null;
     return { username: u.username, yaml: await plans.yaml(userId, [`Backup of «${u.username}» written by Action Plan (the database is the source of truth)`]) };
   };
-  const secret = cfg.jwtSecret ?? (await getSetting(db.kysely, SETTING_JWT)) ?? cfg.version;
   const locales = new LocaleService(cfg.ipCountryFile, log);
   return {
     cfg,

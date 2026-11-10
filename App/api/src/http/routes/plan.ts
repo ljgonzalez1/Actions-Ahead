@@ -1,4 +1,4 @@
-import { HTTP_CACHE, PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
+import { PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
 import { validateIntent, validateUidList, type UploadIntent } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { deadlineFor } from '../../services/ack.ts';
@@ -6,7 +6,7 @@ import { changesSince } from '../../services/changes.ts';
 import { invalidBody } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { disposition, objectBody, readUploadFiles, RateLimiter } from '../input.ts';
-import { RATE_LIMITS } from '@plan/config';
+import { PROGRESS_LIMITS, RATE_LIMITS, UI_TIMING } from '@plan/config';
 
 const UID = /^[A-Za-z0-9]{64}$/;
 /** Changes that can be asked about (X-Op-Id) */
@@ -23,15 +23,17 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     return v;
   };
 
-  app.get('/api/plan', async (req) => deps.plans.snapshot(userOf(req).id));
+  app.get<{ Querystring: { device?: string } }>('/api/plan', async (req) => deps.plans.snapshot(userOf(req).id, req.query.device));
 
   /** What changed since the head a client knows (other tabs, devices and apps) */
-  app.get<{ Querystring: { seq?: string; hash?: string } }>('/api/sync', async (req) => {
+  app.get<{ Querystring: { seq?: string; hash?: string; device?: string } }>('/api/sync', async (req) => {
     const me = userOf(req);
     syncs.take(`${me.id}|${req.ip}`);
     const seq = Number.parseInt(req.query.seq ?? '0', 10);
     const hash = typeof req.query.hash === 'string' ? req.query.hash.slice(0, 64) : '';
-    return changesSince(deps.db, me.id, Number.isFinite(seq) ? seq : -1, hash);
+    const result = await changesSince(deps.db, me.id, Number.isFinite(seq) ? seq : -1, hash);
+    const row = await deps.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', me.id).executeTakeFirst();
+    return { ...result, offlineAnchor: row ? deps.plans.offlineAnchor(me.id, row.uid, req.query.device) : undefined };
   });
 
   app.post('/api/plan/edit', OP, async (req) => {
@@ -45,7 +47,21 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     edits.take(String(me.id));
     const v = validateIntent(req.body);
     if (!v.ok) throw invalidBody(v.field);
-    return deps.plans.intent(me, v.value, deadlineFor(req, deps.cfg, 'minor'), req.ip);
+    return deps.plans.intent(me, v.value, deadlineFor(req, deps.cfg, 'minor'), req.ip, objectBody(req.body)['offline']);
+  });
+
+  app.post('/api/state/complete-selection', OP, async (req) => {
+    const me = userOf(req);
+    edits.take(String(me.id));
+    const body = objectBody(req.body)['steps'];
+    if (!Array.isArray(body) || !body.length || body.length > PROGRESS_LIMITS.opsPerRequest) throw invalidBody('steps');
+    const steps = body.map((item: unknown) => {
+      const entry = objectBody(item);
+      const result = validateIntent({ intent: { type: 'check', nodeId: entry['uid'] }, version: entry['version'] });
+      if (!result.ok) throw invalidBody(result.field);
+      return result.value;
+    });
+    return deps.plans.completeSelection(me.id, steps, deadlineFor(req, deps.cfg, 'major'));
   });
 
   app.put<{ Params: { uid: string } }>('/api/lines/:uid/state', OP, async (req) => {
@@ -78,15 +94,15 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   /* The plan as a file */
   app.get('/api/plan/yaml', async (req, reply) => {
     const me = userOf(req);
-    const yaml = await deps.plans.yaml(me.id);
+    const yaml = await deps.plans.yaml(me.id, [], true);
     reply.header('Content-Type', 'application/yaml; charset=utf-8');
     // Usernames chosen by the administrator may have characters file names cannot
     reply.header('Content-Disposition', disposition('attachment', `tasks.${me.username.replace(/[\\/:*?"<>|]+/g, '_')}.yaml`));
-    reply.header('Cache-Control', `private, max-age=${HTTP_CACHE.downloadMaxAgeS}`);
+    reply.header('Cache-Control', 'private, no-store');
     return reply.send(yaml);
   });
 
-  // A plan of up to MAX_UPLOAD_KB arrives inside JSON (every part of a split plan), with room for the escaping
+  // A plan of up to MAX_UPLOAD_BYTES arrives inside JSON (every part of a split plan), with room for the escaping
   const uploadLimit = { bodyLimit: deps.cfg.maxUploadBytes * SERVER.yamlRequestFactor + SERVER.jsonBodyLimitBytes };
 
   /** «replace» or «modify» (APP_RUTAS_REEMPLAZAR_MODIFICAR); without it (tools, older apps) the API infers it */
@@ -103,7 +119,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     return v as string[];
   };
 
-  // One YAML file or the parts of one plan (APP_YAML_MULTIPLES): together at most MAX_UPLOAD_KB
+  // One YAML file or the parts of one plan (APP_YAML_MULTIPLES): together at most MAX_UPLOAD_BYTES
   app.post('/api/plan/upload/preview', { ...uploadLimit, ...OP }, async (req) => {
     const me = userOf(req);
     uploads.take(String(me.id));
@@ -123,10 +139,11 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/docs/assistant', async (req, reply) => {
     const me = userOf(req);
     docs.take(String(me.id));
-    const r = await deps.docs.assistant(me, objectBody(req.body));
+    const signal = AbortSignal.timeout(UI_TIMING.assistantDocTimeoutMs);
+    const r = await deps.docs.assistant(me, objectBody(req.body), signal);
     reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     reply.header('Content-Disposition', disposition('attachment', r.fileName));
-    await deps.audit.log(me, 'assistant-doc', String(objectBody(req.body)['mode']), req.ip);
+    void deps.audit.log(me, 'assistant-doc', String(objectBody(req.body)['mode']), req.ip).catch(() => undefined);
     return reply.send(r.data);
   });
 }

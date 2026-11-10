@@ -1,4 +1,4 @@
-import { FAIL_GRACE_HOURS, HOUR_MS, UPCOMING_HOURS } from '@plan/config';
+import { FAIL_GRACE_HOURS, HOUR_MS, PRIORITY_WINDOW_HOURS, UPCOMING_HOURS } from '@plan/config';
 import { addDuration, createDateResolver, daysUntil, endOfDay, hasArrived, isPast, startOfDay, type DateResolver, type ResolvedDate } from '../dates.ts';
 import { EMPTY_RECORD, START_LANE, type ChecklistItem, type CompiledPlan, type LineStateMap, type NodeRecord, type ReqExpr, type StateMap } from '../model.ts';
 import { checklistLeaves } from '../checklist.ts';
@@ -245,7 +245,9 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   };
 
   const timingOf = (id: string, r: NodeRecord, actionable: boolean): NodeTimingEval => {
-    const t = plan.nodes[id]?.timing;
+    const node = plan.nodes[id];
+    const t = node?.timing;
+    const hours = PRIORITY_WINDOW_HOURS[node?.priority ?? laneByKey.get(node?.lane ?? '')?.priority ?? 'normal'];
     const scheduled = dates.resolve(t?.date);
     const scheduledEnd = dates.resolve(t?.dateEnd);
     const end = scheduledEnd ?? (scheduled && t?.duration ? addDuration(scheduled, t.duration, dates.calendar) : scheduled);
@@ -267,7 +269,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const soonRef = [scheduled, due, hard].filter((d): d is ResolvedDate => !!d);
     const upcoming = soonRef.some((d) => {
       const start = (d.dateOnly ? new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) : d.date).getTime();
-      return endMs(d) >= now.getTime() && start <= now.getTime() + UPCOMING_HOURS * HOUR_MS;
+      return endMs(d) >= now.getTime() && start <= now.getTime() + hours * HOUR_MS;
     });
     return {
       scheduled,
@@ -371,6 +373,10 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
           if (at) dates.setDone(id, at);
         }
     }
+    if (r.phase === 'cancelled') {
+      done = false;
+      choice = null;
+    }
     effChoice.set(id, choice);
 
     let status: NodeStatus;
@@ -379,7 +385,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     let failRoots: string[] = [];
     if (n.kind === 'note') status = 'info';
     else if (done) status = 'done';
-    else if (line?.cancelled) {
+    else if (line?.cancelled || r.phase === 'cancelled') {
       status = 'cancelled';
       excludedBy = 'cancel';
     } else if (req.dead && req.deadBy.includes('fail')) {
@@ -394,7 +400,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       failedBy = timing.hard && endMs(timing.hard) === timing.failAt.getTime() ? 'deadline' : 'late';
       failRoots = [id];
     } else if (blockReason) status = 'blocked';
-    else if (ready) status = 'available';
+    else if (ready && !timing.notYet) status = 'available';
     else status = 'locked';
 
     if (status === 'cancelled') effChoice.set(id, null);

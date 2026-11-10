@@ -3,7 +3,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
 import { useStore } from '../../app/store.ts';
 import type { Section, View } from '../../app/types.ts';
-import { closeSection, rememberScroll, scrollOf, setView, toggleSection } from '../../app/ui.ts';
+import { closeSection, openDialog, rememberScroll, scrollOf, setView, toggleSection } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { ArchiveSection } from '../panel/ArchiveSection.tsx';
@@ -131,6 +131,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
           {sections.map((s) => railButton(s, SECTION_ICONS[s], sectionLabel(m, s), panel === s, () => toggleSection(s), s === 'archive' ? archived : s === 'next' ? available : undefined))}
         </ul>
         <ul className="rail-group rail-bottom">
+          {railButton('assistant', 'smartToy', m.docs.title, false, () => openDialog({ kind: 'routes', via: 'ai' }))}
           {railButton('settings', 'settings', m.nav.settings, panel === 'settings', () => toggleSection('settings'))}
           <li>
             <button type="button" className="rail-btn" aria-haspopup="menu" onClick={(e) => setAccount(e.currentTarget)} title={m.session.account}>

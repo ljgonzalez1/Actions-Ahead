@@ -5,7 +5,7 @@ import type { ChecklistItemDoc, LineDoc, PlanDocument, StateDoc, StepDoc, TabDoc
 import { LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
- * Canonical document (+ tabs and current progress) → YAML text (format 5), with the keys in a
+ * Canonical document (+ tabs and current progress) → YAML text (format 8), with the keys in a
  * stable, readable order. Used for downloads, the per-user backups (tasks.<user>.yaml) and the
  * documents for assistants. Attached files are never part of it.
  */
@@ -42,24 +42,15 @@ const PLAN_KEYS = Object.keys(PLAN_SPEC.fields);
 const TIMELINE_KEYS = Object.keys(TIMELINE_SPEC.fields);
 const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k !== 'remove_lines');
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** An instant (ISO, UTC) as the local «YYYY-MM-DD HH:MM» a plan file uses */
-function localStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace('T', ' ');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /** «done», «pending» or the detailed state (when it was done, the option chosen, the value entered) */
 function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   if (AUTOMATIC.has(step.type ?? 'task')) return undefined;
   const s: StateDoc = {};
+  if (rec?.phase) s.phase = rec.phase;
   if (step.type === 'decision') {
-    if (!rec?.choice) return 'pending';
-    s.choice = rec.choice;
+    if (rec?.choice) s.choice = rec.choice;
   } else if (rec?.checked) s.done = true;
-  if (rec?.checked && rec.doneAt) s.at = localStamp(rec.doneAt);
+  if ((rec?.checked || rec?.choice) && rec.doneAt) s.at = rec.doneAt;
   if (rec?.value) s.value = rec.value;
   if (!Object.keys(s).length) return 'pending';
   if (Object.keys(s).length === 1 && s.done) return 'done';

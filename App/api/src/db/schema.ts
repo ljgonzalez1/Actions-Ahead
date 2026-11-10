@@ -51,7 +51,8 @@ export const V7_TABLES: readonly TableDef[] = [
     columns: [
       c('user_id', 'bigint'),
       c('op_id', 'key'),
-      c('route', 'key'),
+      c('route', 'name'),
+      opt('request_hash', 'id'),
       /** running · done · failed · abandoned */
       c('status', 'short'),
       opt('http_status', 'int'),
@@ -65,7 +66,7 @@ export const V7_TABLES: readonly TableDef[] = [
   {
     /** Notes of a user (plain text), independent of the plan (APP_NOTAS) */
     name: 'notes',
-    columns: [c('uid', 'id'), c('user_id', 'bigint'), c('body', 'longtext'), c('position', 'int', { default: 0 }), c('created_at', 'ts'), c('updated_at', 'ts')],
+    columns: [c('uid', 'id'), c('user_id', 'bigint'), c('body', 'longtext'), c('position', 'int', { default: 0 }), c('created_at', 'ts'), c('updated_at', 'ts'), opt('archived_at', 'ts')],
     primaryKey: ['uid'],
     indexes: [{ name: 'notes_user_idx', columns: ['user_id', 'position'] }],
   },
@@ -190,6 +191,7 @@ export const TABLES: readonly TableDef[] = [
       c('user_id', 'bigint'),
       c('node_uid', 'id'),
       c('checked', 'bool', { default: false }),
+      opt('phase', 'short'),
       opt('choice', 'name'),
       opt('value', 'short'),
       c('iteration', 'int', { default: 0 }),
@@ -375,6 +377,7 @@ export interface Database {
     user_id: number;
     node_uid: string;
     checked: Bool;
+    phase: ColumnType<string | null, string | null | undefined, string | null>;
     choice: string | null;
     value: string | null;
     iteration: number;
@@ -427,7 +430,7 @@ export interface Database {
   audit_log: { id: Generated<number>; at: Ts; user_id: number | null; username: string | null; action: string; detail: string; ip: string | null };
   ip_stats: { ip: string; requests: Big; first_seen: Ts; last_seen: Ts };
   ip_users: { ip: string; user_id: number; last_seen: Ts };
-  operations: { user_id: number; op_id: string; route: string; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
-  notes: { uid: string; user_id: number; body: string; position: number; created_at: Ts; updated_at: Ts };
+  operations: { user_id: number; op_id: string; route: string; request_hash: ColumnType<string | null, string | null | undefined, string | null>; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
+  notes: { uid: string; user_id: number; body: string; position: number; created_at: Ts; updated_at: Ts; archived_at: ColumnType<string | null, string | null | undefined, string | null> };
   shares: { id: Generated<number>; user_id: number; token: string; label: string | null; tabs: string; created_at: Ts; expires_at: Ts | null; revoked_at: Ts | null; last_seen_at: Ts | null };
 }

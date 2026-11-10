@@ -115,8 +115,10 @@ export class Attachments {
     const uid = newUid();
     const packed = await pack(stored, p.data);
     const owned = await this.userUid(this.db.kysely, user.id);
-    const objectKey = fileKey(owned, uid);
-    const thumb = p.thumb ? thumbKey(owned, uid) : null;
+    const stamp = Date.now();
+    const digest = sha256(p.data);
+    const objectKey = fileKey(owned, uid, digest, stamp);
+    const thumb = p.thumb ? thumbKey(owned, uid, sha256(p.thumb.data), stamp) : null;
     const written: string[] = [];
     try {
       await this.store.put(objectKey, packed.data, 'application/zip');
@@ -152,7 +154,7 @@ export class Attachments {
           size: p.data.length,
           stored_size: packed.data.length,
           compression: packed.compression,
-          sha256: sha256(p.data),
+          sha256: digest,
           width: p.width,
           height: p.height,
           pages: p.pages,

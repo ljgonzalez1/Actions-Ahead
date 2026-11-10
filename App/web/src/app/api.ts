@@ -24,6 +24,8 @@ import type {
   NoteResponse,
   NotesResponse,
   NoteSaveRequest,
+  OfflineWrite,
+  OpResponse,
   StorageUsage,
   SyncResponse,
   TabsResponse,
@@ -35,9 +37,11 @@ import type {
   UploadPreviewRequest,
   UploadPreviewResponse,
   UserPrefs,
+  VersionedRecord,
 } from '@plan/core';
 import { fileNameFrom } from '../lib/files.ts';
 import { ackTime, ApiError, errorFrom, GATEWAY_ERRORS, noteContact, offlineError, timeoutError, type AckSize } from './http.ts';
+import { deviceId } from './offline.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 export { ApiError, setAckTimes, setUnauthorizedHandler, type AckSize } from './http.ts';
@@ -59,6 +63,7 @@ export { ApiError, setAckTimes, setUnauthorizedHandler, type AckSize } from './h
 interface SendOptions {
   /** A change: it waits for the acknowledgement this long at most */
   ack?: AckSize;
+  timeoutMs?: number;
   raw?: Blob;
   contentType?: string;
   headers?: Record<string, string>;
@@ -74,7 +79,7 @@ async function send(method: string, path: string, body?: unknown, opts: SendOpti
   if (opts.ack) {
     headers['X-Ack-Timeout'] = String(ackTime(opts.ack));
     timer = window.setTimeout(() => ctrl.abort(), ackTime(opts.ack));
-  } else timer = window.setTimeout(() => ctrl.abort(), UI_TIMING.requestTimeoutMs);
+  } else timer = window.setTimeout(() => ctrl.abort(), opts.timeoutMs ?? UI_TIMING.requestTimeoutMs);
   let res: Response;
   try {
     res = await fetch(path, { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
@@ -148,26 +153,24 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
 }
 
 /** A change that can be asked about (X-Op-Id): the routes of the API marked as such */
-async function change<T>(method: string, path: string, body: unknown, size: AckSize): Promise<T> {
+async function change<T>(method: string, path: string, body: unknown, size: AckSize, id = newOpId(), keepPending = false): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw offlineError();
-  const id = newOpId();
   const headers: Record<string, string> = { 'X-Requested-With': 'plan', 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const payload = body !== undefined ? JSON.stringify(body) : undefined;
-  return runOp<T>(id, size, () => fetchAttempt(method, path, headers, payload), true);
+  return runOp<T>(id, size, () => fetchAttempt(method, path, headers, payload), true, keepPending);
 }
 
 /** A large change (a whole plan) sent with progress */
-async function bigChange<T>(path: string, body: unknown, size: AckSize, onProgress?: (fraction: number) => void): Promise<T> {
+async function bigChange<T>(path: string, body: unknown, size: AckSize, onProgress?: (fraction: number) => void, id = newOpId()): Promise<T> {
   if (navigator.onLine === false) throw offlineError();
-  const id = newOpId();
   const headers = { 'X-Requested-With': 'plan', 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id, 'Content-Type': 'application/json' };
   const payload = JSON.stringify(body);
   return runOp<T>(id, size, () => xhrAttempt(path, headers, payload, onProgress), false);
 }
 
-async function download(path: string, fallback: string, init?: { method?: string; body?: unknown }): Promise<{ blob: Blob; fileName: string }> {
-  const res = await send(init?.method ?? 'GET', path, init?.body);
+async function download(path: string, fallback: string, init?: { method?: string; body?: unknown; timeoutMs?: number }): Promise<{ blob: Blob; fileName: string }> {
+  const res = await send(init?.method ?? 'GET', path, init?.body, { timeoutMs: init?.timeoutMs });
   return { blob: await res.blob(), fileName: fileNameFrom(res.headers.get('Content-Disposition'), fallback) };
 }
 
@@ -194,10 +197,12 @@ export const api = {
   config: () => json<PublicConfig>('GET', '/api/config'),
 
   /* Session */
+  requestReset: (email: string) => json<void>('POST', '/api/auth/password-reset', { email }),
+  confirmReset: (token: string, password: string) => json<void>('POST', '/api/auth/password-reset/confirm', { token, password }),
   login: (username: string, password: string) => json<SessionResponse>('POST', '/api/auth/login', { username, password }),
   logout: () => send('POST', '/api/auth/logout', {}),
   register: (body: Record<string, string>) => json<{ status: 'pending' }>('POST', '/api/auth/register', body),
-  me: () => json<SessionResponse>('GET', '/api/auth/me'),
+  me: (boot = false) => json<SessionResponse>('GET', '/api/auth/me', undefined, boot ? { timeoutMs: UI_TIMING.sessionProbeTimeoutMs } : undefined),
   setLocale: (locale: LocaleCode) => json<SessionResponse>('PUT', '/api/me/locale', { locale }, { ack: 'minor' }),
   setPrefs: (prefs: UserPrefs) => change<SessionResponse & Partial<Head>>('PUT', '/api/me/prefs', prefs, 'minor'),
   setProfile: (profile: Record<string, string>) => json<SessionResponse>('PUT', '/api/me/profile', profile, { ack: 'minor' }),
@@ -208,10 +213,13 @@ export const api = {
   activity: () => json<ActivityResponse>('GET', '/api/me/activity'),
 
   /* The plan */
-  plan: () => json<PlanResponse>('GET', '/api/plan'),
-  sync: (seq: number, hash: string) => json<SyncResponse>('GET', `/api/sync?seq=${seq}&hash=${enc(hash)}`),
+  plan: () => json<PlanResponse>('GET', `/api/plan?device=${enc(deviceId())}`),
+  sync: (seq: number, hash: string) => json<SyncResponse>('GET', `/api/sync?seq=${seq}&hash=${enc(hash)}&device=${enc(deviceId())}`),
   edit: (req: EditRequest, size: AckSize = 'minor') => change<EditResponse>('POST', '/api/plan/edit', req, size),
   intent: (req: IntentRequest) => change<IntentResponse>('POST', '/api/state/intent', req, 'minor'),
+  completeSelection: (steps: { uid: string; version: number }[]) => change<Head & { records: Record<string, VersionedRecord> }>('POST', '/api/state/complete-selection', { steps }, 'major'),
+  operation: (id: string) => json<OpResponse>('GET', `/api/ops/${enc(id)}`).then((r) => r.op),
+  replayIntent: (req: IntentRequest, offline: OfflineWrite, id: string) => change<IntentResponse>('POST', '/api/state/intent', { ...req, offline }, 'minor', id, true),
   lineState: (uid: string, collapsed: boolean) => change<Head>('PUT', `/api/lines/${enc(uid)}/state`, { collapsed }, 'minor'),
   lineTabs: (uid: string, tabs: string[]) => change<TabsResponse>('PUT', `/api/lines/${enc(uid)}/tabs`, { tabs }, 'minor'),
   createTab: (name: string, icon: string | null, color: string | null) => change<TabsResponse>('POST', '/api/tabs', { name, icon, color }, 'minor'),
@@ -220,7 +228,7 @@ export const api = {
   orderTabs: (order: string[]) => change<TabsResponse>('PUT', '/api/tabs/order', { order }, 'minor'),
   tabLines: (uid: string, lines: string[]) => change<TabsResponse>('PUT', `/api/tabs/${enc(uid)}/lines`, { lines }, 'minor'),
   uploadPreview: (body: UploadPreviewRequest, onProgress?: (f: number) => void) => bigChange<UploadPreviewResponse>('/api/plan/upload/preview', body, 'major', onProgress),
-  uploadApply: (body: UploadApplyRequest, onProgress?: (f: number) => void) => bigChange<PlanChangeResponse>('/api/plan/upload/apply', body, 'major', onProgress),
+  uploadApply: (body: UploadApplyRequest, onProgress?: (f: number) => void, id?: string) => bigChange<PlanChangeResponse>('/api/plan/upload/apply', body, 'major', onProgress, id),
   restore: () => change<PlanChangeResponse>('POST', '/api/plan/restore', {}, 'major'),
   // Shared links (the owner) and what they show (anyone with the token)
   shares: () => json<SharesResponse>('GET', '/api/shares'),
@@ -233,9 +241,10 @@ export const api = {
   createNote: (body: string) => change<NoteResponse>('POST', '/api/notes', { body }, 'minor'),
   /** The floppy-disk button: the text, and the version it was read from */
   saveNote: (uid: string, body: string, base: string | null) => change<NoteResponse>('POST', `/api/notes/${enc(uid)}`, { body, base } satisfies NoteSaveRequest, 'minor'),
+  archiveNote: (uid: string, archived: boolean) => change<NoteResponse>('PUT', `/api/notes/${enc(uid)}/archive`, { archived }, 'minor'),
   deleteNote: (uid: string) => change<void>('DELETE', `/api/notes/${enc(uid)}`, undefined, 'minor'),
   downloadYaml: () => download('/api/plan/yaml', 'tasks.yaml'),
-  assistantDoc: (mode: 'create' | 'update', request: string, structure = '') => download('/api/docs/assistant', `assistant-${mode}.docx`, { method: 'POST', body: { mode, request, structure, stamp: localStamp() } }),
+  assistantDoc: (mode: 'create' | 'update', request: string, structure = '') => download('/api/docs/assistant', `assistant-${mode}.docx`, { method: 'POST', body: { mode, request, structure, stamp: localStamp() }, timeoutMs: UI_TIMING.assistantDocTimeoutMs }),
 
   /* Files of the steps */
   /** A file for a step or a line (same kinds and limits) */

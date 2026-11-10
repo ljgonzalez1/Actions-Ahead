@@ -1,3 +1,4 @@
+import { queueProgress } from './offlineProgress.ts';
 import { isTerminalLine, lateCheck, newlyAvailable, newlyCompletedLines, planIntent, type Evaluation, type Intent } from '@plan/core';
 import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
@@ -61,6 +62,10 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   }
   if (local.rejected || !local.ops.length) {
     showSnack(m.intents[local.msg.code](local.msg.params));
+    return;
+  }
+  if (s.conn !== 'live' || navigator.onLine === false) {
+    if (!(await queueProgress(withLate, local.ops))) showSnack(m.common.unknownError, undefined, 'error');
     return;
   }
   const version = s.nodes[node.uid]?.version ?? 0;

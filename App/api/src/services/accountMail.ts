@@ -98,6 +98,25 @@ export class AccountMail {
     this.mailer.send({ to: p.email, ...compose(m, loc, site, subject, p.firstNames, [m.mail.created.body({ username: p.username })], this.cfg.publicUrl) }, 'created');
   }
 
+  get resetEnabled(): boolean {
+    return this.enabled && !!this.cfg.publicUrl?.startsWith('https://');
+  }
+
+  sendReset(person: MailPerson, token: string, minutes: number): void {
+    if (!this.resetEnabled || !person.email || !this.cfg.publicUrl) return;
+    const { m, locale, site } = this.parts(person.locale);
+    const url = new URL(this.cfg.publicUrl);
+    url.hash = `reset=${encodeURIComponent(token)}`;
+    const labels = {
+      es: ['Restablecer contraseña', `Usa el enlace para elegir una nueva contraseña. Caduca en ${minutes} minutos.`],
+      fr: ['Réinitialiser le mot de passe', `Utilisez le lien pour choisir un nouveau mot de passe. Il expire dans ${minutes} minutes.`],
+      pt: ['Redefinir senha', `Use o link para escolher uma nova senha. Ele expira em ${minutes} minutos.`],
+    } as const;
+    const language = locale.split('_')[0] ?? '';
+    const [subject, body] = labels[language as keyof typeof labels] ?? ['Reset your password', `Use this link to choose a new password. It expires in ${minutes} minutes.`];
+    this.mailer.send({ to: person.email, ...compose(m, locale, site, subject, person.firstNames ?? null, [body], url.toString()) }, 'password-reset');
+  }
+
   /** A real test message (the «mail-test» command): waits for the mail server's answer */
   async test(to: string, locale: LocaleCode | null): Promise<MailResult> {
     const { m, locale: loc, site } = this.parts(locale);

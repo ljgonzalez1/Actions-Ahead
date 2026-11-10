@@ -22,7 +22,6 @@ const FUTURE_MARGIN_MS = 12 * 60 * 60 * 1000;
 
 const EMPTY: NodeRecord = { checked: false, choice: null, value: null, iteration: 0, doneAt: null, failedAck: null, updatedAt: null };
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** The instant of a completion date: an ISO instant (as stored) or a plan date (YYYY-MM-DD[ HH:MM], local) */
 function instant(iso: string | null | undefined): number | null {
@@ -47,8 +46,9 @@ function planText(iso: string | null | undefined): string {
   const t = instant(iso);
   if (t === null) return iso ?? '';
   const d = new Date(t);
-  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return isNoon(t) ? day : `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (!isNoon(t)) return d.toISOString();
+  const part = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${part(d.getMonth() + 1)}-${part(d.getDate())}`;
 }
 
 /** The steps an expression requires directly (every item of «and», the atoms themselves) */
@@ -88,7 +88,7 @@ export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<
     const checked = d.checked ?? prev.checked;
     const choice = d.choice !== undefined ? d.choice : prev.choice;
     const done = checked || (n.kind === 'decision' && !!choice);
-    state[id] = { ...prev, checked, choice, value: d.value !== undefined ? d.value : prev.value, doneAt: done ? (d.doneAt ?? prev.doneAt) : null };
+    state[id] = { ...prev, checked, choice, phase: done ? null : d.phase !== undefined ? d.phase : prev.phase, value: d.value !== undefined ? d.value : prev.value, doneAt: done ? (d.doneAt ?? prev.doneAt) : null };
   }
   const ev = evaluatePlan(plan, state as StateMap, now);
   const push = (code: IssueCode, params: IssueParams, id: string, path: SourcePath | null) =>
@@ -128,7 +128,8 @@ export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<
         const refAt = instant(ref?.doneAt);
         if (refAt === null) continue;
         // A later day; on the same day only when both have a time
-        const later = dayOf(refAt) > dayOf(at) || (dayOf(refAt) === dayOf(at) && !isNoon(at) && !isNoon(refAt) && refAt > at);
+        const exact = /T\d{2}:\d{2}:\d{2}/.test(d.doneAt ?? '') && /T\d{2}:\d{2}:\d{2}/.test(ref?.doneAt ?? '');
+        const later = exact ? refAt > at : dayOf(refAt) > dayOf(at) || (dayOf(refAt) === dayOf(at) && !isNoon(at) && !isNoon(refAt) && refAt > at);
         if (later) {
           push('progress-order', { step: id, date: planText(d.doneAt), ref: a.id, refDate: planText(ref?.doneAt) }, id, n.src);
           break;

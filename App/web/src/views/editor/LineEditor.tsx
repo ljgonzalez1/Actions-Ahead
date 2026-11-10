@@ -1,3 +1,4 @@
+import { priorityLabel } from '../../i18n/v8.ts';
 import { DEFAULT_LINE_PRIORITY, HUE_CHOICES, LINE_KEY_MAX, LINE_PRIORITIES, PLAN_LIMITS, type LinePriority } from '@plan/config';
 import type { EditOp, LinePatch } from '@plan/core/edit';
 import type { LineFields } from '@plan/core/file';
@@ -51,7 +52,7 @@ type Tab = 'basics' | 'files';
 
 /** Name, key, description, goal, colour, priority, tabs, place and state of a line, and its files */
 export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const e = m.editor;
   const plan = usePlan();
   const line = useStore((s) => s.data?.document.lines.find((l) => l.uid === uid));
@@ -140,7 +141,7 @@ export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab 
           options={[{ value: '', label: e.lineGoalAuto }, ...steps.map((k) => ({ value: k, label: plan.nodes[k]?.title ?? k }))]}
           error={errorOf('goal')}
         />
-        <SelectField label={m.priority.label} hint={m.priority.hint} value={form.priority} onChange={(v) => set({ priority: v })} options={LINE_PRIORITIES.map((p) => ({ value: p, label: m.priority.names[p] }))} />
+        <SelectField label={m.priority.label} hint={m.priority.hint} value={form.priority} onChange={(v) => set({ priority: v })} options={LINE_PRIORITIES.map((p) => ({ value: p, label: priorityLabel(m, locale, p) }))} />
         <fieldset className="span-2 field">
           <legend className="field-label">{e.lineColor}</legend>
           <div className="swatches" role="radiogroup" aria-label={e.lineColor}>

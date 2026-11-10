@@ -6,7 +6,7 @@ import { buildAssistantDocx, uiLocale, uploadPath } from '../src/docs/assistant.
 import { DOC_LANGUAGES, docText } from '../src/docs/text/index.ts';
 import type { Limits } from '../src/docs/text/types.ts';
 
-const LIMITS: Limits & { icons: string; priorities: string } = { uid: 64, lineMin: 2, lineMax: 5, stepMax: 40, tabs: 12, tabKeyMax: 12, steps: 500, lines: 40, format: 5, icons: 'home, money', priorities: 'high, normal, secondary, optional' };
+const LIMITS: Limits & { icons: string; priorities: string } = { uid: 64, lineMin: 2, lineMax: 5, stepMax: 40, tabs: 12, tabKeyMax: 12, steps: 500, lines: 40, format: 8, icons: 'home, money', priorities: 'high, normal, secondary, optional' };
 const ARGS = { date: '2027-01-02', app: 'Action Plan', plan: 'Plan X', path: 'Settings → Plan → Upload a plan (YAML)', ...LIMITS };
 type Fn = (a: typeof ARGS) => unknown;
 
@@ -57,7 +57,7 @@ describe('document for assistants in every language', () => {
   });
 
   it('keys and fixed values stay in English in every language', () => {
-    const fixed = ['«requires: none»', '«type: wait»', '«state: done»', '«state: pending»', '«restarts»', '«mode: lines»', '«remove_lines:', 'auto_complete', 'blocked_if', 'shared_with', '«format: 5»', 'today + 1 w', 'A and B'];
+    const fixed = ['«requires: none»', '«type: wait»', '«state: done»', '«state: pending»', '«restarts»', '«mode: lines»', '«remove_lines:', 'auto_complete', 'blocked_if', 'shared_with', '«format: 8»', 'today + 1 w', 'A and B'];
     for (const b of BASES) {
       const all = texts(docText(b)).join('\n');
       for (const f of fixed) expect(all, `${b}: ${f}`).toContain(f);
@@ -79,15 +79,15 @@ describe('document for assistants in every language', () => {
     expect(uiLocale('fr')).toBe('fr_CA');
     expect(uiLocale('xx')).toBe(FALLBACK_LOCALE);
     for (const l of LOCALES) {
-      const s = localeSync(l.code).m.settings;
-      expect(uploadPath(l.code)).toBe(`«${s.title} → ${s.folders.plan} → ${localeSync(l.code).m.routes.modify}»`);
-      expect(uploadPath(l.code, 'create')).toBe(`«${s.title} → ${s.folders.plan} → ${localeSync(l.code).m.routes.replace}»`);
+      const s = localeSync(l.code).m.docs;
+      expect(uploadPath(l.code)).toBe(`«${s.title} → ${localeSync(l.code).m.routes.modify}»`);
+      expect(uploadPath(l.code, 'create')).toBe(`«${s.title} → ${localeSync(l.code).m.routes.replace}»`);
     }
     expect(uploadPath('es_ES')).not.toBe(uploadPath('es_CL'));
   });
 
   const xmlOf = async (o: Partial<Parameters<typeof buildAssistantDocx>[0]> & { locale: string }) => {
-    const data = await buildAssistantDocx({ mode: 'create', request: 'Una prueba', yaml: 'format: 5\n', today: '2027-01-02', planTitle: 'Plan', appName: 'Action Plan', uids: ['a'.repeat(64)], ...o });
+    const data = await buildAssistantDocx({ mode: 'create', request: 'Una prueba', yaml: 'format: 8\n', today: '2027-01-02', planTitle: 'Plan', appName: 'Action Plan', ...o });
     const files = unzipSync(new Uint8Array(data));
     return { xml: strFromU8(files['word/document.xml'] ?? new Uint8Array()), styles: strFromU8(files['word/styles.xml'] ?? new Uint8Array()) };
   };
@@ -98,7 +98,7 @@ describe('document for assistants in every language', () => {
     for (const l of LOCALES) {
       const { xml, styles } = await xmlOf({ locale: l.code });
       const u = docText(l.code);
-      expect(xml, l.code).toContain(esc(en.part0.heading));
+      expect(xml, l.code).toContain(esc(u.part0.heading));
       expect(xml, l.code).toContain(esc(en.partB.heading));
       expect(xml, l.code).toContain(esc(en.partF.heading));
       // Part C, and the texts of the examples, in the person's language

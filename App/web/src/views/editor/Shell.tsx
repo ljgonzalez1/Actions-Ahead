@@ -105,7 +105,7 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
           <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
             {m.common.cancel}
           </button>
-          <button type="button" className="btn btn-filled" onClick={onSave} disabled={busy || checking || blocking > 0 || !dirty} title={blocking ? m.editor.fixFirst : undefined}>
+          <button type="button" data-hotkey-save className="btn btn-filled" onClick={onSave} disabled={busy || checking || blocking > 0 || !dirty} title={blocking ? m.editor.fixFirst : undefined}>
             {busy ? <Busy /> : <Icon name="check" />}
             {saveLabel ?? m.common.save}
           </button>

@@ -11,7 +11,7 @@ let t: TestApp;
 let ana: Client;
 beforeAll(async () => {
   // A small limit, to check that the parts count together
-  t = await startApp({ MAX_UPLOAD_KB: '16' });
+  t = await startApp({ MAX_UPLOAD_BYTES: '16000' });
   ana = await t.login(ANA);
 });
 afterAll(async () => t.close());
@@ -19,7 +19,7 @@ afterAll(async () => t.close());
 // Real uids are random: two plans never differ in a few characters (those would be taken as a typo)
 const PLAN_A = 'Ak3v9QpL2xZr7TmW4nBc8YdE1sFh6GjU0oIiKlMnOpQrStUvWxYz0123456789ab';
 const PLAN_B = 'zZ9yY8xX7wW6vV5uU4tT3sS2rR1qQ0pPoOnNmMlLkKjJiIhHgGfFeEdDcCbBaA98';
-const head = (plan: string, title: string) => `format: 5\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
+const head = (plan: string, title: string) => `format: 8\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
 
 const part1 = (plan = PLAN_A) => `${head(plan, 'Mudanza')}lines:
   - id: CAJ
@@ -91,7 +91,7 @@ describe('plans in several files', () => {
     expect(issue.llm).toContain('plan.part2.yaml, line 15');
   });
 
-  it('the parts count together against the largest plan (MAX_UPLOAD_KB)', async () => {
+  it('the parts count together against the largest plan (MAX_UPLOAD_BYTES)', async () => {
     const pad = (text: string) => `${text}# ${'x'.repeat(9000)}\n`;
     // Each part fits (16 kB), both together do not
     const r = await preview({ files: files(['plan.part1.yaml', pad(part1())], ['plan.part2.yaml', pad(part2())]), intent: 'modify' });
@@ -127,7 +127,7 @@ describe('replacing and modifying', () => {
     const r = await preview({ files: files(['plan.yaml', part1() + part2().split('lines:\n')[1]]), intent: 'modify' });
     expect(codeOf(r)).toBe('upload-intent');
     expect((r.json() as { error: { params: Record<string, string> } }).error.params).toEqual({ expected: 'replace' });
-    const lines = `format: 5\nmode: lines\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
+    const lines = `format: 8\nmode: lines\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
     const r2 = await preview({ files: files(['cambios.yaml', lines]), intent: 'replace' });
     expect(codeOf(r2)).toBe('upload-intent');
     // The same file modifies the plan

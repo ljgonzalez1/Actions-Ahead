@@ -12,7 +12,7 @@ const MONDAY = 1;
 const SUNDAY = 0;
 
 const base = (extra = '') =>
-  `format: 5\nplan:\n  uid: "${U('p')}"\n  title: Plan\n  start: "2026-11-04"\nlines:\n  - uid: "${U('l')}"\n    id: A\n    name: Line A\n    goal: A2\n    steps:\n      - { uid: "${U('a')}", id: A1, title: One }\n      - { uid: "${U('b')}", id: A2, title: Two, requires: A1 }\n${extra}`;
+  `format: 8\nplan:\n  uid: "${U('p')}"\n  title: Plan\n  start: "2026-11-04"\nlines:\n  - uid: "${U('l')}"\n    id: A\n    name: Line A\n    goal: A2\n    steps:\n      - { uid: "${U('a')}", id: A1, title: One }\n      - { uid: "${U('b')}", id: A2, title: Two, requires: A1 }\n${extra}`;
 
 describe('uid reconciliation (an upload over the current plan)', () => {
   const prev = loadPlanText(base()).definition!;

@@ -1,3 +1,4 @@
+import { priorityLabel } from '../../i18n/v8.ts';
 import { DOCUMENT_ACCEPT, LINE_PRIORITIES, PLAN_LIMITS } from '@plan/config';
 import { newUid, type CompiledPlan, type Issue } from '@plan/core';
 import { suggestLineKey, suggestStepKey, type EditOp } from '@plan/core/edit';
@@ -88,8 +89,8 @@ function StepPicker({ plan, picked, onChange, exclude, label, hint }: { plan: Co
   );
 }
 
-export default function AddWizard({ mode, line }: { mode: 'step' | 'line'; line: string | null }) {
-  const { m, fmt } = useI18n();
+export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 'step' | 'line'; line: string | null; date?: string; time?: string }) {
+  const { m, fmt, locale } = useI18n();
   const plan = usePlan();
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs);
@@ -109,8 +110,8 @@ export default function AddWizard({ mode, line }: { mode: 'step' | 'line'; line:
     requires: [],
     dependents: [],
     blocked: '',
-    date: '',
-    time: '',
+    date,
+    time,
     durationN: '',
     durationU: 'd',
     due: '',
@@ -359,7 +360,7 @@ export default function AddWizard({ mode, line }: { mode: 'step' | 'line'; line:
                 />
                 <fieldset>
                   <legend className="field-label">{m.priority.label}</legend>
-                  <div className="choice-grid">{LINE_PRIORITIES.map((p) => chip(p, form.priority === p, m.priority.names[p], () => set('priority', p), 'flag'))}</div>
+                  <div className="choice-grid">{LINE_PRIORITIES.map((p) => chip(p, form.priority === p, priorityLabel(m, locale, p), () => set('priority', p), 'flag'))}</div>
                   <p className="field-hint">{m.priority.hint}</p>
                 </fieldset>
               </>

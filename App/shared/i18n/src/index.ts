@@ -23,6 +23,7 @@ export const LOADERS: Readonly<Record<LocaleCode, () => Promise<{ default: Messa
   es_AR: () => import('../messages/es_AR.ts'),
   es_CL: () => import('../messages/es_CL.ts'),
   en_CA: () => import('../messages/en_CA.ts'),
+  en_US: () => import('../messages/en_US.ts'),
   en_GB: () => import('../messages/en_GB.ts'),
   fr_CA: () => import('../messages/fr_CA.ts'),
   en_IN: () => import('../messages/en_IN.ts'),

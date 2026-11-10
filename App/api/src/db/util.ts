@@ -4,7 +4,7 @@ import type { Db, Dialect } from './connection.ts';
 import { confirmOp } from './opScope.ts';
 import type { Database } from './schema.ts';
 
-/** Small helpers shared by the services (portable between PostgreSQL and MySQL/MariaDB) */
+/** Small helpers shared by the services (PostgreSQL) */
 
 export type Q = Kysely<Database> | Transaction<Database>;
 
@@ -38,19 +38,17 @@ export async function getSetting(q: Q, key: string): Promise<string | null> {
   return r?.value ?? null;
 }
 
-export async function setSetting(q: Q, dialect: Dialect, key: string, value: string): Promise<void> {
+export async function setSetting(q: Q, _dialect: Dialect, key: string, value: string): Promise<void> {
   const row = { key, value, updated_at: nowIso() };
   const ins = q.insertInto('app_settings').values(row);
-  if (dialect === 'postgres') await ins.onConflict((oc) => oc.column('key').doUpdateSet({ value, updated_at: row.updated_at })).execute();
-  else await ins.onDuplicateKeyUpdate({ value, updated_at: row.updated_at }).execute();
+  await ins.onConflict((oc) => oc.column('key').doUpdateSet({ value, updated_at: row.updated_at })).execute();
 }
 
 /** Inserts a setting only when it does not exist yet (several instances may try at once) */
-export async function setSettingOnce(q: Q, dialect: Dialect, key: string, value: string): Promise<string> {
+export async function setSettingOnce(q: Q, _dialect: Dialect, key: string, value: string): Promise<string> {
   const row = { key, value, updated_at: nowIso() };
   const ins = q.insertInto('app_settings').values(row);
-  if (dialect === 'postgres') await ins.onConflict((oc) => oc.column('key').doNothing()).execute();
-  else await ins.onDuplicateKeyUpdate({ key }).execute();
+  await ins.onConflict((oc) => oc.column('key').doNothing()).execute();
   return (await getSetting(q, key)) ?? value;
 }
 
@@ -63,7 +61,7 @@ export async function setSettingOnce(q: Q, dialect: Dialect, key: string, value:
  */
 export async function withAccount<T>(db: Db, userId: number, remainingMs: number | null, fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
   return db.kysely.transaction().execute(async (trx) => {
-    if (db.dialect === 'postgres' && remainingMs !== null) await sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remainingMs)))}, true)`.execute(trx);
+    if (remainingMs !== null) await sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remainingMs)))}, true)`.execute(trx);
     await trx.selectFrom('plans').select('user_id').where('user_id', '=', userId).forUpdate().executeTakeFirst();
     await confirmOp(trx, userId);
     return fn(trx);

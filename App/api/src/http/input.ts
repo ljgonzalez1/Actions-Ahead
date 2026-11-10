@@ -1,5 +1,5 @@
 import { RATE_LIMITS, YAML_PARTS } from '@plan/config';
-import { orderParts, type PartFile } from '@plan/core/file';
+import { normalizeYamlName, orderParts, type PartFile } from '@plan/core/file';
 import { AppError, badRequest, invalidBody, tooLarge, tooMany } from '../services/errors.ts';
 
 /**
@@ -70,7 +70,8 @@ function readFileText(b: Record<string, unknown>, maxBytes: number, field: strin
   let buf: Buffer;
   if (typeof b['base64'] === 'string') {
     const s = b['base64'];
-    if (s.length > Math.ceil(maxBytes * BASE64_RATIO) + BASE64_SLACK || !/^[A-Za-z0-9+/=\s]*$/.test(s)) throw invalidBody(`${field}base64`);
+    if (s.length > Math.ceil(maxBytes * BASE64_RATIO) + BASE64_SLACK) throw tooLarge('upload-too-large', maxBytes);
+    if (!/^[A-Za-z0-9+/=\s]*$/.test(s)) throw invalidBody(`${field}base64`);
     buf = Buffer.from(s, 'base64');
   } else if (typeof b['text'] === 'string') buf = Buffer.from(b['text'], 'utf8');
   else throw invalidBody(`${field}text`);
@@ -90,7 +91,7 @@ function readFileText(b: Record<string, unknown>, maxBytes: number, field: strin
  */
 export function readUpload(body: unknown, maxBytes: number): UploadBody {
   const b = objectBody(body);
-  const fileName = safeFileName(b['fileName']);
+  const fileName = normalizeYamlName(safeFileName(b['fileName']));
   if (!isYamlFileName(fileName)) throw invalidBody('fileName');
   return { fileName, text: readFileText(b, maxBytes, '').text };
 }
@@ -118,7 +119,7 @@ export function readUploadFiles(body: unknown, maxBytes: number): UploadFiles {
       list.push(f as Record<string, unknown>);
     }
   } else list.push({ ...b, name: b['fileName'] });
-  const named = list.map((f, i) => ({ f, i, name: safeFileName(f['name'], list.length === 1 ? 'tasks.yaml' : '') }));
+  const named = list.map((f, i) => ({ f, i, name: normalizeYamlName(safeFileName(f['name'], list.length === 1 ? 'tasks.yaml' : '')) }));
   for (const n of named) if (!n.name) throw invalidBody(`files[${n.i}].name`);
   const order = orderParts(named);
   if (!order.ok) {
@@ -127,7 +128,7 @@ export function readUploadFiles(body: unknown, maxBytes: number): UploadFiles {
   }
   let bytes = 0;
   const files = order.files.map((n) => {
-    const r = readFileText(n.f, maxBytes, list.length > 1 ? `files[${n.i}].` : '');
+    const r = readFileText(n.f, maxBytes - bytes, list.length > 1 ? `files[${n.i}].` : '');
     bytes += r.bytes;
     if (bytes > maxBytes) throw tooLarge('upload-too-large', maxBytes);
     return { name: n.name, text: r.text };

@@ -1,4 +1,4 @@
-import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap } from '../model.ts';
+import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap, WorkPhase } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
 import type { Evaluation } from './evaluate.ts';
@@ -18,6 +18,8 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
     failedAck: patch.failedAck === undefined ? base.failedAck : patch.failedAck ? (base.failedAck ?? nowIso) : null,
     updatedAt: nowIso,
   };
+  const phase = patch.phase !== undefined ? patch.phase : base.phase;
+  if (phase && !next.checked && next.choice === null) next.phase = phase;
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
   const wasDone = base.checked || base.choice !== null;
@@ -46,13 +48,14 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
     inv.push({
       nodeId: op.nodeId,
       action: 'undo',
-      patch: { checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
+      patch: { phase: prev.phase ?? null, checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
     });
   }
   return inv;
 }
 
 export type Intent =
+  | { type: 'phase'; nodeId: string; phase: WorkPhase | null }
   | { type: 'toggle'; nodeId: string; confirmLate?: boolean }
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
   | { type: 'uncheck'; nodeId: string }
@@ -142,6 +145,12 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
   const title = node.title;
 
+  if (intent.type === 'phase') {
+    if (!node.checkable && node.kind !== 'decision') return { ops: [], msg: say('auto-step', { title }), rejected: true };
+    if (ne.done || (intent.phase === 'doing' && ne.status !== 'available')) return { ops: [], msg: rejection(ne), rejected: true };
+    return { ops: [{ nodeId: node.id, patch: { phase: intent.phase } }], msg: say('value-saved', { title }) };
+  }
+
   if (intent.type === 'value') {
     return { ops: [{ nodeId: node.id, action: 'value', patch: { value: intent.value } }], msg: say('value-saved', { title }) };
   }
@@ -214,7 +223,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     const ops: Op[] = [];
     if (value) ops.push({ nodeId: node.id, action: 'value', patch: { value } });
     for (const m of loop.members) {
-      const patch: NodePatch = { checked: false, choice: null, checklist: [] };
+      const patch: NodePatch = { checked: false, choice: null, phase: null, checklist: [] };
       if (m === loop.head) patch.iteration = iteration;
       ops.push({ nodeId: m, action: 'loop', patch });
     }

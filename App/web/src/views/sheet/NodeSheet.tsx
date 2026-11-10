@@ -1,5 +1,6 @@
+import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
-import { checklistLeaves, explainReq, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
+import { classifyEvent, checklistLeaves, explainReq, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
 import { useState, type ReactNode } from 'react';
 import { acknowledgeFailure, choose, setValue, tickItem, toggle } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
@@ -226,7 +227,7 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
  * screens it is docked in the side bar (left); on phones it is a sheet from the bottom.
  */
 export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev: Evaluation; docked?: boolean }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const selected = useStore((st) => st.selected);
   const open = useStore((st) => st.sheetOpen);
   const view = useStore((st) => st.device.view);
@@ -261,7 +262,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
         <p className={`sheet-status ${ne.status === 'failed' ? 'text-error' : ''}`}>
           <Icon name={statusIcon(node.kind, ne)} />
           <span>
-            <strong>{m.status[ne.status]}</strong> · {statusLine(plan, node, ne, ev)}
+            <strong>{eventLabels(locale)[classifyEvent(ne)]}</strong> · {statusLine(plan, node, ne, ev)}
           </span>
         </p>
         {/* Done from the list of activities: back to it, where it was (APP_VOLVER) */}

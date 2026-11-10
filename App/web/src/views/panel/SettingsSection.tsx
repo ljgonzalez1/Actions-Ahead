@@ -1,3 +1,4 @@
+import { HotkeySettings } from '../shell/Hotkeys.tsx';
 import { API_TOKENS, HOUR_CYCLES, localeLabel, SETTINGS_FOLDERS, type HourCyclePref, type SettingsFolder } from '@plan/config';
 import type { AuditEntry, TokenCreated, TokenInfo } from '@plan/core';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -233,11 +234,9 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
+        <HotkeySettings />
         <Row icon="download" label={m.settings.downloadYaml} hint={m.settings.downloadYamlHint} onClick={() => void downloadYaml()} />
-        <Row icon="editNote" label={m.routes.modify} hint={m.routes.modifyHint} onClick={() => openDialog({ kind: 'routes', via: null })} />
-        <Row icon="swapHoriz" label={m.routes.replace} hint={m.routes.replaceHint} onClick={() => openDialog({ kind: 'routes', via: null })} />
         <Row icon="uploadFile" label={m.settings.uploadYaml} hint={m.settings.uploadYamlHint} onClick={() => openDialog({ kind: 'routes', via: 'yaml' })} />
-        <Row icon="smartToy" label={m.docs.title} hint={m.docs.hint} onClick={() => openDialog({ kind: 'routes', via: 'ai' })} />
         <Row icon="share" label={m.shareDialog.menu} hint={m.shareDialog.hint} onClick={() => openDialog({ kind: 'share', tab: getState().prefs.tab })} />
         <Row icon="image" label={m.exportPng.button} hint={m.exportPng.hint} onClick={() => void exportDiagramPng()} />
         <Row

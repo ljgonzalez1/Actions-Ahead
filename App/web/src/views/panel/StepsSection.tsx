@@ -350,7 +350,9 @@ function Attention({ icon, tone, label, node }: { icon: IconName; tone: string; 
 function StepRow({ plan, ev, node, ne, showLine = false }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode; ne: NodeEval; showLine?: boolean }) {
   const { m } = useI18n();
   const busy = useStore((s) => !!s.busy[node.uid]);
-  const disabled = !(ne.status === 'available' || ne.done || (ne.status === 'failed' && ne.ready && (ne.failedBy === 'late' || ne.failedBy === 'deadline')));
+  const release = ne.timing.notBefore?.date.getTime();
+  const blockedForDays = release !== undefined && release - ev.now.getTime() > 3 * 86_400_000;
+  const disabled = blockedForDays || !(ne.status === 'available' || ne.done || (ne.status === 'failed' && ne.ready && (ne.failedBy === 'late' || ne.failedBy === 'deadline')));
   return (
     <li className={`step-row ${ne.timing.upcoming && !ne.done ? 'is-upcoming' : ''}`}>
       {node.checkable ? (

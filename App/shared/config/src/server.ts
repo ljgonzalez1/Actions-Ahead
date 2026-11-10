@@ -15,13 +15,8 @@ export const SERVER = {
   maxParamLength: 128,
   /** JSON bodies (edit operations, progress, preferences…); uploads of plans have their own limit */
   jsonBodyLimitBytes: 4096 * KIB,
-  /**
-   * Default upper bound of an uploaded plan, in kilobytes of 1000 bytes (MAX_UPLOAD_KB overrides it):
-   * 64 000 kB = 64 000 000 bytes = 64 MB (≈ 61.04 MiB). A plan split in several files counts the sum of
-   * the UTF-8 bytes of every part. The request that carries them (JSON) may take up to twice as much,
-   * for the escaping of quotes and line breaks: GATEWAY_BODY_MAX (128 000 000 bytes) leaves that room.
-   */
-  yamlUploadMaxKb: 64_000,
+  /** Maximum total of the original YAML file bytes across all parts (MAX_UPLOAD_BYTES). */
+  yamlUploadMaxBytes: 64 * 1024 * KIB,
   /** The request of an upload (JSON with every part) may be this many times the YAML limit */
   yamlRequestFactor: 2,
   /** A preview token (upload → confirm) is valid this long */
@@ -35,7 +30,7 @@ export const SERVER = {
   /** Random bytes of a generated gateway key */
   gatewayKeyBytes: 32,
   /** Graceful stop: requests in flight get this long to finish */
-  shutdownGraceMs: 10 * SECOND_MS,
+  shutdownGraceMs: 13 * SECOND_MS,
   /** Activity entries returned per request */
   activityPageMax: 200,
   activityPageDefault: 50,
@@ -73,8 +68,8 @@ export const RATE_LIMITS = {
 } as const;
 
 export const DATABASE = {
-  defaultPorts: { postgres: 5432, mysql: 3306, mariadb: 3306 },
-  defaultHosts: { postgres: 'db', mysql: 'mysql', mariadb: 'mariadb' },
+  defaultPorts: { postgres: 5432 },
+  defaultHosts: { postgres: 'db' },
   poolMaxDefault: 10,
   poolMaxLimit: 100,
   /** Startup: wait for the database this many times, this long apart */
@@ -90,7 +85,7 @@ export const STORAGE = {
   readyAttempts: 30,
   readyRetryMs: 2 * SECOND_MS,
   /** The health check gives the storage this long to answer */
-  healthTimeoutMs: 3 * SECOND_MS,
+  healthTimeoutMs: 3.9 * SECOND_MS,
 } as const;
 
 export const FILES = {
@@ -140,16 +135,13 @@ export const NOTIFY_TITLE_MAX = 120;
 
 /**
  * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). The link is
- * https://{subdomain}.{host of the app}/{path of the app}/{token}, or SHARE_BASE_URL/{token} when set
- * (the deployment must route that host to the gateway and list it in ALLOWED_HOSTS).
+ * served from /shr/{token} on the app origin.
  */
 export const SHARES = {
   /** Exactly 16 lowercase letters and digits, drawn with crypto (36^16 ≈ 7.9·10^24) */
   tokenLength: 16,
   tokenAlphabet: 'abcdefghijklmnopqrstuvwxyz0123456789',
   tokenPattern: /^[a-z0-9]{16}$/,
-  /** Subdomain of the link when SHARE_BASE_URL is not set (SHARE_SUBDOMAIN) */
-  defaultSubdomain: 'sub',
   /** Links an account keeps (revoked ones included) */
   maxPerUser: 100,
   labelMax: 80,

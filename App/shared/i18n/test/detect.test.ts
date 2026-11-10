@@ -60,7 +60,7 @@ describe('loading a language', () => {
     expect(pt.m.tabs.main).toBeTruthy();
     const unknown = await loadLocale('xx_XX' as never);
     expect(unknown.locale).toBe(FALLBACK_LOCALE);
-    expect(LOCALE_LIST.length).toBe(13);
+    expect(LOCALE_LIST.length).toBe(14);
   });
 
   it('builds the same messages again in 12 or 24 hours without loading them again', async () => {

@@ -1,15 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://action-plan.local/tasks.schema.json",
-  "title": "Action Plan · tasks.yaml (format 5)",
-  "description": "Plan file (format 5)",
+  "title": "Action Plan · tasks.yaml (format 8)",
+  "description": "Plan file (format 8)",
   "type": "object",
   "properties": {
+    "private_backup": {
+      "description": "Signed private export metadata. Only the originating account can restore it."
+    },
     "format": {
-      "description": "Version of the file format (5)",
+      "description": "Version of the file format (8)",
       "type": "integer",
-      "minimum": 5,
-      "maximum": 5
+      "minimum": 8,
+      "maximum": 8
     },
     "mode": {
       "description": "Upload mode: full (default: the file replaces the whole plan) or lines (only the lines in the file are replaced or added)",
@@ -347,8 +350,10 @@
             "description": "Priority of the line (default: normal)",
             "type": "string",
             "enum": [
+              "very_high",
               "high",
               "normal",
+              "low",
               "secondary",
               "optional"
             ]
@@ -408,6 +413,18 @@
               "description": "A step of a line",
               "type": "object",
               "properties": {
+                "priority": {
+                  "description": "Priority of the step; inherits the line when absent",
+                  "type": "string",
+                  "enum": [
+                    "very_high",
+                    "high",
+                    "normal",
+                    "low",
+                    "secondary",
+                    "optional"
+                  ]
+                },
                 "uid": {
                   "description": "Internal identifier: exactly 64 random characters [A-Za-z0-9]. Never change it: it is the identity of the element in the database. For a new element, generate a new one (or omit it: the app generates it).",
                   "type": "string",
@@ -1496,6 +1513,14 @@
                       "description": "Detailed state",
                       "type": "object",
                       "properties": {
+                        "phase": {
+                          "description": "Explicit progress phase of an unfinished step",
+                          "type": "string",
+                          "enum": [
+                            "doing",
+                            "cancelled"
+                          ]
+                        },
                         "done": {
                           "description": "Checked",
                           "anyOf": [

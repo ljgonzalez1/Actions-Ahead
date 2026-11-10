@@ -32,7 +32,7 @@ const ROUTE_MAX = 120;
 /** Waiting for the commit of a change that is being given up (PostgreSQL; MySQL uses its own wait) */
 const ABANDON_LOCK_MS = 5000;
 
-type Row = Pick<Database['operations'], 'op_id' | 'status' | 'http_status' | 'result' | 'route'>;
+type Row = Pick<Database['operations'], 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
 
 function info(r: Row): OpInfo {
   return { id: r.op_id, status: r.status as OpStatus, httpStatus: r.http_status, result: r.result ? parseJson<unknown>(r.result, null) : null };
@@ -42,15 +42,15 @@ export class Ops {
   constructor(private readonly db: Db) {}
 
   private async row(userId: number, opId: string): Promise<Row | undefined> {
-    return this.db.kysely.selectFrom('operations').select(['op_id', 'status', 'http_status', 'result', 'route']).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
+    return this.db.kysely.selectFrom('operations').select(['op_id', 'status', 'http_status', 'result', 'route', 'request_hash']).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
   }
 
   /** Inserts a row unless one exists (two requests with the same identifier: only one runs) */
-  private async insert(userId: number, opId: string, route: string, status: OpStatus): Promise<boolean> {
+  private async insert(userId: number, opId: string, route: string, status: OpStatus, requestHash: string | null = null): Promise<boolean> {
     const now = nowIso();
-    const values = { user_id: userId, op_id: opId, route: route.slice(0, ROUTE_MAX), status, http_status: null, result: null, created_at: now, updated_at: now };
+    const values = { user_id: userId, op_id: opId, route: route.slice(0, ROUTE_MAX), request_hash: requestHash, status, http_status: null, result: null, created_at: now, updated_at: now };
     const q = this.db.kysely.insertInto('operations').values(values);
-    const r = this.db.dialect === 'postgres' ? await q.onConflict((oc) => oc.columns(['user_id', 'op_id']).doNothing()).executeTakeFirst() : await q.ignore().executeTakeFirst();
+    const r = await q.onConflict((oc) => oc.columns(['user_id', 'op_id']).doNothing()).executeTakeFirst();
     return Number(r.numInsertedOrUpdatedRows ?? 0n) > 0;
   }
 
@@ -58,11 +58,11 @@ export class Ops {
    * Registers a change before it runs. null: it is new (run it); otherwise what is known of it
    * (a retry, or the same request twice). Another route with the same identifier is refused.
    */
-  async begin(userId: number, opId: string, route: string): Promise<OpInfo | null> {
-    if (await this.insert(userId, opId, route, 'running')) return null;
+  async begin(userId: number, opId: string, route: string, requestHash: string): Promise<OpInfo | null> {
+    if (await this.insert(userId, opId, route, 'running', requestHash)) return null;
     const row = await this.row(userId, opId);
     if (!row) return null;
-    if (row.status !== 'abandoned' && row.route !== route.slice(0, ROUTE_MAX)) throw new AppError(409, 'invalid-body', 'This identifier belongs to another change', { params: { field: 'x-op-id' } });
+    if (row.status !== 'abandoned' && (row.route !== route.slice(0, ROUTE_MAX) || row.request_hash !== requestHash)) throw new AppError(409, 'invalid-body', 'This identifier belongs to another change', { params: { field: 'x-op-id' } });
     return info(row);
   }
 

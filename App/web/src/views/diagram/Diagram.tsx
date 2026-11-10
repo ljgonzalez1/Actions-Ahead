@@ -1,15 +1,18 @@
+import { priorityLabel } from '../../i18n/v8.ts';
+import { Menu } from '../ui/Menu.tsx';
+import { advanceHead } from '../../app/sync.ts';
 import { ATTACHMENT_KIND_ORDER, DIAGRAM_KEYS, DIAGRAM_PERF, DIAGRAM_TEXT as TX, DIAGRAM_UI, HOVER_TIP, LANE_BOX, LANE_HEAD as LH, MARKS, STEP_RULER, THUMBNAIL, UI_TIMING, ZOOM } from '@plan/config';
 import { layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { openTab } from '../../app/account.ts';
 import { api } from '../../app/api.ts';
 import { toggleCollapse } from '../../app/edits.ts';
-import { useOutsideTab } from '../../app/plan.ts';
+import { mergeRecords, useOutsideTab } from '../../app/plan.ts';
 import { TEXT_SIZE_EVENT, textRemPx } from '../../app/prefs.ts';
 import { exportDiagramPng, setDiagramSource } from '../../app/exporter.ts';
-import { toggle } from '../../app/progress.ts';
-import { getState, useStore } from '../../app/store.ts';
-import { clearSelection, openNode, toggleSection } from '../../app/ui.ts';
+import { runIntent, toggle } from '../../app/progress.ts';
+import { getState, update, useStore } from '../../app/store.ts';
+import { clearSelection, errorText, openDialog, openEditor, openNode, showSnack, toggleSection } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { ariaFor } from '../../lib/describe.ts';
@@ -113,7 +116,7 @@ const Lanes = memo(function Lanes({ layout, lanes, reg }: { layout: DiagramLayou
 });
 
 /** `flows`: the SVG draws the moving marks of the routes (false: the canvas of effects does, see fx.ts) */
-const Tracks = memo(function Tracks({ layout, ev, visible, reg, flows }: { layout: DiagramLayout; ev: Evaluation; visible: Visible; reg: Registry; flows: boolean }) {
+const Tracks = memo(function Tracks({ layout, ev, visible, reg }: { layout: DiagramLayout; ev: Evaluation; visible: Visible; reg: Registry }) {
   const statuses = ev.edges;
   const sorted = useMemo(
     () =>
@@ -123,14 +126,12 @@ const Tracks = memo(function Tracks({ layout, ev, visible, reg, flows }: { layou
         .map((x) => x.e),
     [layout, statuses],
   );
-  const R = layout.rem;
   return (
     <g aria-hidden="true">
       {sorted.map((e) => {
         if (visible && !visible.has(`e${e.index}`)) return null;
         const s = statuses[e.index] ?? 'pending';
         const mark = ev.edgeMarks[e.index];
-        const flow = flows && (s === 'active' || s === 'taken') && e.kind !== 'link' && !e.back;
         return (
           <g
             key={`${e.index}-${e.back ? 'b' : 'f'}`}
@@ -144,7 +145,6 @@ const Tracks = memo(function Tracks({ layout, ev, visible, reg, flows }: { layou
             <path className="track-casing" d={e.d} />
             {mark && <path className="track-mark" d={e.d} />}
             <path className="track-line" d={e.d} />
-            {flow && <path className="track-flow" d={e.d} style={cssVars({ fs: (e.flowStart % R).toFixed(1) })} />}
           </g>
         );
       })}
@@ -463,7 +463,7 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.s
 /* ───────────── Diagram ───────────── */
 
 export function Diagram({ plan, ev, insets, compact }: Props) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   // The screen of the diagram (gestures, keys, size), and its layers: tracks below, the canvas of
   // effects, stations and labels above (each SVG in a stage the compositor moves, see usePanZoom)
   const rootRef = useRef<HTMLDivElement>(null);
@@ -478,6 +478,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const reg = useRef<Registry>(newRegistry()).current;
   const lines = useStore((s) => s.lines);
   const selected = useStore((s) => s.selected);
+  const multiSelection = useStore((s) => s.multiSelection);
   const focus = useStore((s) => s.focus);
   const fitSeq = useStore((s) => s.fitSeq);
   const busy = useStore((s) => s.busy);
@@ -498,6 +499,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const [focusedId, setFocusedId] = useState<string | null>(ev.suggested);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [menu, setMenu] = useState<{ uid: string; x: number; y: number } | null>(null);
+  const [context, setContext] = useState<{ x: number; y: number; id: string | null; laneUid: string | null } | null>(null);
   const [tip, setTip] = useState<TipContent | null>(null);
   // Whether a tip is shown, for the handlers (hiding none must not render the whole diagram again)
   const tipShown = useRef(false);
@@ -561,12 +563,24 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const el = target?.closest('[data-node]');
     const id = el?.getAttribute('data-node');
     setMenu(null);
+    if (id && !compact && !getState().share && e.ctrlKey) {
+      update((s) => ({
+        sheetOpen: false,
+        multiSelection: s.multiSelection.includes(id) ? s.multiSelection.filter((key) => key !== id) : [...s.multiSelection, id],
+      }));
+      return;
+    }
+    if (id && !getState().share && target?.closest('[data-check-node]')) {
+      void runIntent({ type: 'check', nodeId: id });
+      return;
+    }
     if (id) {
+      update({ multiSelection: [] });
       setFocusedId(id);
       openNode(id, { sheet: true });
-    } else if (getState().sheetOpen || getState().selected) clearSelection();
+    } else clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [compact]);
 
   const layers = useMemo(
     () => ({
@@ -640,7 +654,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const onFxUnavailable = useCallback(() => setFxMode('svg'), []);
   // The picture of the diagram has them in its SVG (a canvas is not part of it)
   const svgFx = fxMode === 'svg' || !!exporting;
-  const scene = useMemo(() => (fxMode === 'canvas' ? buildScene(layout, plan, ev) : EMPTY_SCENE), [fxMode, layout, plan, ev]);
+  const scene = useMemo(() => (fxMode === 'canvas' ? buildScene(layout, plan, ev, false) : EMPTY_SCENE), [fxMode, layout, plan, ev]);
   useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas', onFxUnavailable);
 
   const visible: Visible = exporting ? null : culled;
@@ -833,7 +847,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const laneEl = t.closest('[data-lane-tip]');
     if (laneEl) {
       const lane = plan.lanes.find((l) => l.id === laneEl.getAttribute('data-lane-tip'));
-      return lane ? { key: `l${lane.id}`, x, y, title: lane.name, text: lane.description ? markdownPlain(lane.description) : null, meta: m.priority.names[lane.priority] } : null;
+      return lane ? { key: `l${lane.id}`, x, y, title: lane.name, text: lane.description ? markdownPlain(lane.description) : null, meta: priorityLabel(m, locale, lane.priority) } : null;
     }
     const nodeEl = t.closest('[data-node]');
     if (!nodeEl) return null;
@@ -872,6 +886,12 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   }, [ev.suggested, ev.available]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape' && !compact && multiSelection.length) {
+      e.preventDefault();
+      clearSelection();
+      return;
+    }
     const lane = (e.target as Element).closest?.('[data-lane-toggle],[data-lane-menu]');
     if (lane && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -954,6 +974,15 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         aria-roledescription={m.diagram.label}
         aria-label={`${m.diagram.label}. ${m.diagram.keysHelp}`}
         onKeyDown={onKeyDown}
+        onContextMenu={(event) => {
+          if (getState().share || !(event.target instanceof Element)) return;
+          event.preventDefault();
+          const element = event.target.closest('[data-node]');
+          const lane = event.target.closest('[data-lane-menu],[data-lane-toggle]');
+          const laneUid = lane?.getAttribute('data-lane-menu') ?? lane?.getAttribute('data-lane-toggle') ?? null;
+          if (laneUid) setMenu({ uid: laneUid, x: event.clientX, y: event.clientY });
+          else setContext({ x: event.clientX, y: event.clientY, id: element?.getAttribute('data-node') ?? null, laneUid: null });
+        }}
         onPointerMove={onPointerMove}
         onPointerLeave={hideTip}
         onPointerDown={hideTip}
@@ -972,7 +1001,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
             </defs>
             <g ref={underCam} className="diagram-content">
               <Lanes layout={layout} lanes={ev.lanes} reg={reg} />
-              <Tracks layout={layout} ev={ev} visible={visible} reg={reg} flows={svgFx} />
+              <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />
             </g>
           </svg>
         </div>
@@ -1002,7 +1031,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
                       ne={ne}
                       layout={layout}
                       focused={focusedId === id}
-                      selected={selected === id}
+                      selected={selected === id || multiSelection.includes(id)}
+                      directCheck={!hiddenLine && !getState().share && node.checkable && ne.status === 'available' && !busy[node.uid]}
                       suggested={ev.suggested === id}
                       goal={goals.has(id)}
                       busy={!!busy[node.uid]}
@@ -1026,7 +1056,37 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
           </svg>
         )}
       </div>
+      {!compact && multiSelection.length > 0 && <button type="button" className="btn btn-filled selection-complete" onClick={async () => {
+        try {
+          const state = getState();
+          const steps = multiSelection.map((id) => plan.nodes[id]).filter((node) => node?.checkable).map((node) => ({ uid: node.uid, version: state.nodes[node.uid]?.version ?? 0 }));
+          if (!steps.length || steps.length !== multiSelection.length) return;
+          const result = await api.completeSelection(steps);
+          mergeRecords(result.records);
+          advanceHead(result);
+          clearSelection();
+        } catch (error) {
+          showSnack(errorText(error), undefined, 'error');
+        }
+      }}>{m.sheet.check} ({multiSelection.length})</button>}
       <MapControls api={api2} onSuggested={goSuggested} compact={compact} bottom={ins.bottom} />
+      {context && <Menu anchor={context} label={m.nav.menu} items={(() => {
+        const node = context.id ? plan.nodes[context.id] : undefined;
+        if (!node || node.kind === 'start') return [
+          { icon: 'add', label: m.wizard.newStep, onSelect: () => openDialog({ kind: 'wizard', mode: 'step', line: null }) },
+          { icon: 'layers', label: m.wizard.newLine, onSelect: () => openDialog({ kind: 'wizard', mode: 'line', line: null }) },
+        ];
+        const state = ev.nodes[node.id];
+        return [
+          { icon: 'info', label: m.common.open, onSelect: () => openNode(node.id, { sheet: true }) },
+          { icon: 'editNote', label: m.common.edit, onSelect: () => openEditor({ kind: 'step', uid: node.uid }) },
+          { icon: 'check', label: m.sheet.check, disabled: !node.checkable || state?.status !== 'available', onSelect: () => void runIntent({ type: 'check', nodeId: node.id }) },
+          { icon: 'close', label: state?.record.phase === 'cancelled' ? m.panels.restore : m.common.cancel, disabled: !node.checkable || state?.done, onSelect: () => {
+            const phase = state?.record.phase === 'cancelled' ? null : 'cancelled';
+            if (phase === null || window.confirm(m.common.cancel + '?')) void runIntent({ type: 'phase', nodeId: node.id, phase });
+          } },
+        ];
+      })()} onClose={() => setContext(null)} />}
       {menu && <LaneMenu uid={menu.uid} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
       {tip && <HoverTip tip={tip} />}
     </div>

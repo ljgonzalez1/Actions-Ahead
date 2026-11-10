@@ -1,4 +1,4 @@
-import { PLAN_LIMITS } from '@plan/config';
+import { FORMAT_VERSION, PLAN_LIMITS, YAML_PARTS } from '@plan/config';
 import { checkConsistency } from '../engine/consistency.ts';
 import { checkDeclaredProgress } from '../engine/progress.ts';
 import { compileDefinition } from '../engine/compile.ts';
@@ -50,6 +50,7 @@ export interface LoadResult {
   /** Upload mode written in the file */
   mode: 'full' | 'lines';
   removeLines: string[];
+  privateBackup?: unknown;
   /** Fixes applied to the document (to tell the user what changed) */
   fixes: DocFix[];
 }
@@ -122,13 +123,14 @@ function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Om
     ctx.issues.push(...checkDeclaredProgress(plan, opts.states ?? {}, now));
   }
   const document = structuredClone(doc) as unknown as PlanDocument;
+  delete (document as unknown as Record<string, unknown>)['private_backup'];
   delete document.mode;
   delete document.remove_lines;
   applyFixes(document, fixes);
   canonicalChecklists(document, definition);
   if (!Array.isArray(document.lines)) document.lines = [];
   for (const l of document.lines) if (!Array.isArray(l.steps)) l.steps = [];
-  return { ok: false, document, definition, plan, mode, removeLines, fixes };
+  return { ok: false, document, definition, plan, mode, removeLines, fixes, ...(doc['private_backup'] !== undefined ? { privateBackup: doc['private_backup'] } : {}) };
 }
 
 /** Problems that usually mean the file was written in another language (or with synonyms) */
@@ -201,12 +203,14 @@ const declared = (doc: Record<string, unknown> | null): 'full' | 'lines' => (doc
  */
 export function loadPlanUpload(input: string, current: PlanDocument | null, opts: LoadOptions = {}): UploadResult {
   const r = readPlanText(input);
+  checkFileDeclarations(r);
   if (!r.doc) return { ...finish(r.ctx, { ...FAILED }, r.empty, r.hash), merge: null, declaredMode: 'full' };
   if (r.doc['mode'] !== 'lines' || !current) {
     const base = validate(r.doc, r.ctx, opts);
     locateIssues(r, r.ctx.issues, (p) => p);
     return { ...finish(r.ctx, base, r.empty, r.hash), mode: 'full', merge: null, declaredMode: declared(r.doc) };
   }
+  if (r.doc['private_backup'] !== undefined) r.ctx.issue('error', 'part-conflict', { what: 'private_backup', file: '', other: '' }, ['private_backup']);
   const readIssues = r.ctx.issues.length;
   locateIssues(r, r.ctx.issues, (p) => p);
   const merged = mergeLines(current, r.doc, r.ctx);
@@ -223,7 +227,7 @@ export function loadPlanUpload(input: string, current: PlanDocument | null, opts
     if (head === 'remove_lines' || head === 'format' || head === 'mode') return p;
     return null;
   });
-  return { ...finish(r.ctx, base, r.empty, r.hash), mode: 'lines', merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' };
+  return { ...finish(r.ctx, base, r.empty, r.hash), mode: 'lines', removeLines: Array.isArray(r.doc['remove_lines']) ? r.doc['remove_lines'].map(String) : [], merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' };
 }
 
 /**
@@ -233,10 +237,37 @@ export function loadPlanUpload(input: string, current: PlanDocument | null, opts
  * result is validated as one plan, with the references between parts. Every problem names its
  * file, with the line and column inside it. One file works exactly as loadPlanUpload.
  */
+function checkFileDeclarations(r: ReadResult): void {
+  if (!r.doc) return;
+  if (r.doc['format'] !== FORMAT_VERSION) {
+    const issue = r.ctx.issue('error', 'format-unsupported', { found: String(r.doc['format'] ?? ''), version: FORMAT_VERSION }, ['format']);
+    locateIssues(r, [issue], (path) => path);
+    r.doc = null;
+    return;
+  }
+  if (!Array.isArray(r.doc.lines)) return;
+  const count = r.doc.lines.reduce((total: number, line: unknown) => total + (isPlainObject(line) && Array.isArray(line.steps) ? line.steps.length : 0), 0);
+  if (count > YAML_PARTS.declarationsPerFile) {
+    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: YAML_PARTS.declarationsPerFile }, ['lines']);
+    locateIssues(r, [issue], (path) => path);
+    r.doc = null;
+  }
+}
+
 export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument | null, opts: LoadOptions = {}): UploadResult & { files: string[] } {
   const names = parts.map((p) => p.name);
-  if (parts.length === 1) return { ...loadPlanUpload((parts[0] as PartFile).text, current, opts), files: names };
+  if (parts.length === 1) {
+    const result = loadPlanUpload((parts[0] as PartFile).text, current, opts);
+    return { ...result, issues: result.issues.map((issue) => ({ ...issue, file: issue.file ?? names[0] })), files: names };
+  }
   const reads = parts.map((p) => readPlanText(p.text));
+  reads.forEach((read) => {
+    checkFileDeclarations(read);
+    if (read.doc?.['private_backup'] !== undefined) {
+      read.ctx.issue('error', 'part-conflict', { what: 'private_backup', file: '', other: '' }, ['private_backup']);
+      read.doc = null;
+    }
+  });
   const hash = hashText(parts.map((p) => `${p.name}\n${p.text}`).join('\u0000'));
   const ctx = makeCtx();
   const order = (i: Issue): number => (i.file === undefined ? -1 : names.indexOf(i.file));

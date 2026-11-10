@@ -50,7 +50,7 @@ describe('names of the files of a plan', () => {
 });
 
 const UID = 'plnpartsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'.slice(0, 64);
-const head = (extra = '') => `format: 5\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
+const head = (extra = '') => `format: 8\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
 
 const PART1 = `${head()}tabs:
   - { id: CASA, name: Casa }

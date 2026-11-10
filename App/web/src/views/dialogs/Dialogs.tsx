@@ -64,7 +64,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'archive':
       return <ArchiveDialog d={dialog} />;
     case 'upload':
-      return <UploadDialog d={dialog} />;
+      return <UploadDialog key={dialog.preview.token} d={dialog} />;
     case 'yamlFiles':
       return <YamlFilesDialog d={dialog} />;
     case 'routes':
@@ -110,7 +110,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'wizard':
       return (
         <Suspense fallback={<Loading />}>
-          <AddWizard mode={dialog.mode} line={dialog.line} />
+          <AddWizard mode={dialog.mode} line={dialog.line} date={dialog.date} time={dialog.time} />
         </Suspense>
       );
     case 'sizes':

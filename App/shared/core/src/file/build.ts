@@ -730,6 +730,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
   for (const s of shared) if (!laneIds.has(s)) ctx.issue('error', 'shared-unknown', { step: id, line: s }, p('shared_with'), { nodeId: id });
 
   const task: TaskDef = {
+    ...(typeof o['priority'] === 'string' && (LINE_PRIORITIES as readonly string[]).includes(o['priority']) ? { priority: o['priority'] as LinePriority } : {}),
     uid,
     id,
     lane,
@@ -771,6 +772,7 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
   const word = typeof s === 'string' ? normKey(s) : '';
   const doneAt = (v: unknown): string | undefined => {
     if (v === undefined || v === null || v === '') return undefined;
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v))) return new Date(v).toISOString();
     const a = parseFixed(v, [...path, 'at'], 'state.at', h, id);
     const d = a ? parseLocal(a.dateOnly ? `${a.iso}T12:00` : a.iso) : null;
     return d ? d.date.toISOString() : undefined;
@@ -795,7 +797,7 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
     }
     return { checked: done };
   }
-  if (PENDING_WORDS.test(word)) return kind === 'decision' ? { choice: null } : { checked: false };
+  if (PENDING_WORDS.test(word)) return kind === 'decision' ? { choice: null, phase: null } : { checked: false, phase: null };
   if (typeof s === 'string' && kind === 'decision') return { choice: stripQuotes(s) };
   if (typeof s === 'string') {
     ctx.issue('error', 'state-invalid', { step: id, value: s }, path, { nodeId: id });
@@ -803,6 +805,15 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
   }
   if (isPlainObject(s)) {
     const declared: DeclaredState = {};
+    if (s['phase'] === 'doing' || s['phase'] === 'cancelled') {
+      if (s['done'] === true || typeof s['choice'] === 'string' || s['at'] || ['note', 'milestone', 'junction'].includes(kind)) {
+        ctx.issue('error', 'state-invalid', { step: id, value: s['phase'] }, [...path, 'phase'], { nodeId: id });
+      } else {
+        declared.phase = s['phase'];
+        declared.checked = false;
+        if (kind === 'decision') declared.choice = null;
+      }
+    }
     const hb = typeof s['done'] === 'boolean' ? s['done'] : toBool(s['done']);
     if (s['done'] !== undefined && typeof s['done'] !== 'boolean') ctx.issue('error', 'value-not-canonical', { field: 'state.done', value: String(s['done']), expected: String(hb ?? false) }, [...path, 'done'], { nodeId: id });
     if (hb !== null) declared.checked = hb;

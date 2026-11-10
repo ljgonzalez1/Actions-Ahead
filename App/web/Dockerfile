@@ -15,7 +15,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 ARG NODE_IMAGE=node:26.13.0-alpine3.24
 
-FROM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS sources
 LABEL org.action-plan.stage="build"
 WORKDIR /src
 ENV CI=true
@@ -30,7 +30,12 @@ COPY shared shared
 COPY web web
 COPY data/examples data/examples
 COPY data/schema data/schema
+FROM sources AS test
 RUN npm test -w shared/core && npm test -w shared/i18n && npm test -w web
+RUN touch /tests-passed
+
+FROM sources AS build
+COPY --from=test /tests-passed /tests-passed
 ARG BUILD_ID=""
 RUN BUILD_ID="${BUILD_ID}" npm run build -w web
 

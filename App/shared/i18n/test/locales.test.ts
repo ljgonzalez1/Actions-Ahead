@@ -86,16 +86,17 @@ describe('languages and clock', () => {
     const { LANGUAGE_CHOICES, OTHER_LANGUAGES, FALLBACK_LOCALE, MORE_LOCALES, localeLabel } = await import('@plan/config');
     expect(LANGUAGE_CHOICES.map((c) => [c.name, c.flag, c.code])).toEqual([
       ['Español', 'ES', 'es_CL'],
-      ['English', 'GB', 'en_GB'],
-      ['Português', 'PT', 'pt_PT'],
+      ['English', 'GB-ENG', 'en_GB'],
+      ['Português', 'PT', 'pt_BR'],
+      ['Français', 'FR', 'fr_CA'],
     ]);
-    expect(OTHER_LANGUAGES).toMatchObject({ name: 'Other languages', code: FALLBACK_LOCALE });
+    expect(OTHER_LANGUAGES).toMatchObject({ name: 'Other languages', code: 'en_US' });
     expect(localeLabel('es_CL')).toEqual({ name: 'Español', flag: 'ES' });
     expect(localeLabel('es_AR').name).toBe('Español (Argentina)');
     // The rest of the locales stay reachable (folded), none of them twice
     expect(MORE_LOCALES).not.toContain('es_CL');
     expect(MORE_LOCALES).not.toContain(FALLBACK_LOCALE);
-    expect(new Set([...MORE_LOCALES, ...LANGUAGE_CHOICES.map((c) => c.code), FALLBACK_LOCALE]).size).toBe(LOCALES.length);
+    expect(new Set([...MORE_LOCALES, ...LANGUAGE_CHOICES.map((c) => c.code), OTHER_LANGUAGES.code]).size).toBe(LOCALES.length);
   });
 
   it('formats times in 12 or 24 hours as the person wants, in any language', () => {

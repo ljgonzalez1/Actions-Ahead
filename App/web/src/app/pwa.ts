@@ -76,18 +76,23 @@ export function installMode(): InstallMode {
   if (getState().installPrompt) return 'prompt';
   if (p.ios) return p.safari ? 'ios-safari' : 'ios-other';
   if (p.macSafari) return 'mac-safari';
-  if (p.firefox) return 'unsupported';
+  if (p.firefox) return 'manual';
   return 'manual';
 }
 
 export async function install(): Promise<void> {
+  if (installMode() === 'installed') return;
   if (installMode() === 'prompt' && deferred) {
     const ev = deferred;
     deferred = null;
     update({ installPrompt: false });
-    await ev.prompt();
-    await ev.userChoice;
-    return;
+    try {
+      await ev.prompt();
+      await ev.userChoice;
+      return;
+    } catch {
+      // The browser invalidated the event. The manual instructions are still available.
+    }
   }
   openDialog({ kind: 'install' });
 }

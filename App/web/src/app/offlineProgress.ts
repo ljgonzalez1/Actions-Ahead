@@ -1,0 +1,133 @@
+import { applyOps, withinReplayWindow, type Intent, type IntentResponse, type Op, type PlanResponse, type VersionedRecord } from '@plan/core';
+import { api, ApiError } from './api.ts';
+import { accessOfflineQueue, deviceId, type OfflineQueue } from './offline.ts';
+import { newOpId } from './ops.ts';
+import { mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
+import { getState, update } from './store.ts';
+
+function showQueue(queue: OfflineQueue | null): void {
+  const s = getState();
+  const projection: Record<string, VersionedRecord> = {};
+  if (s.conn !== 'live' && !queue?.review && queue?.base.seq === s.head?.seq && queue?.base.hash === s.head?.hash && queue?.anchor.planUid === s.meta?.planUid) {
+    for (const item of queue?.entries ?? []) Object.assign(projection, item.projection);
+  }
+  update({ offlineCount: queue?.entries.length ?? 0, offlineReview: queue?.review ?? false, offlineProjection: projection });
+}
+
+export async function loadPendingProgress(): Promise<void> {
+  const uid = getState().session?.uid;
+  if (!uid) return;
+  const queue = await accessOfflineQueue(uid).catch(() => null);
+  if (getState().session?.uid === uid) showQueue(queue);
+}
+
+export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise<boolean> {
+  const s = getState();
+  const uid = s.session?.uid;
+  const anchor = s.offlineAnchor;
+  const head = s.head;
+  const plan = planOf(s);
+  const node = plan?.nodes[intent.nodeId];
+  if (!uid || !node || !plan || !anchor || !head || !s.meta || anchor.planUid !== s.meta.planUid || anchor.device !== deviceId()) return false;
+  try {
+    const queue = await accessOfflineQueue(uid, (before) => {
+      if (before && (before.review || before.entries.length >= 1000 || before.base.seq !== head.seq || before.base.hash !== head.hash || before.anchor.planUid !== anchor.planUid)) throw new Error('Review existing offline changes first');
+      const current = { ...s.nodes };
+      for (const entry of before?.entries ?? []) Object.assign(current, entry.projection);
+      // Another tab may have added a change since this click was evaluated.
+      const expected = s.offlineProjection[node.uid]?.version ?? s.nodes[node.uid]?.version ?? 0;
+      if ((current[node.uid]?.version ?? 0) !== expected) throw new Error('The offline step changed');
+      for (const op of ops) {
+        const target = plan.nodes[op.nodeId];
+        if (target && (current[target.uid]?.version ?? 0) !== (s.offlineProjection[target.uid]?.version ?? s.nodes[target.uid]?.version ?? 0)) throw new Error('The offline dependency changed');
+      }
+      const projected = applyOps(stateByKey(plan, current), ops, new Date().toISOString());
+      const projection: Record<string, VersionedRecord> = {};
+      for (const op of ops) {
+        const target = plan.nodes[op.nodeId];
+        const record = projected[op.nodeId];
+        if (target && record) projection[target.uid] = { ...record, version: (current[target.uid]?.version ?? 0) + 1 };
+      }
+      const entry = { id: newOpId(), request: { intent: { ...intent, nodeId: node.uid }, version: expected }, projection };
+      return { anchor: before?.anchor ?? anchor, base: before?.base ?? head, entries: [...(before?.entries ?? []), entry] };
+    });
+    if (!queue || getState().session?.uid !== uid) return false;
+    showQueue(queue);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
+  let queue = await accessOfflineQueue(uid);
+  while (queue && getState().session?.uid === uid && getState().conn === 'live') {
+    showQueue(queue);
+    if (queue.review) return;
+    const item = queue.entries[0];
+    if (!item) break;
+    let receipt;
+    try {
+      receipt = await api.operation(item.id);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'op-unknown')) return;
+    }
+    if (getState().session?.uid !== uid) return;
+    let answer: IntentResponse | undefined;
+    const valid = snapshot.serverNow !== undefined && withinReplayWindow(queue.anchor.at, snapshot.serverNow) &&
+      snapshot.document.plan.uid === queue.anchor.planUid && queue.anchor.device === deviceId();
+    try {
+      if (receipt?.status === 'done' && receipt.result) answer = receipt.result as IntentResponse;
+      else if (receipt?.status === 'running') return;
+      else if (!receipt && valid) {
+        const head = getState().head;
+        if (head?.seq === queue.base.seq && head.hash === queue.base.hash) {
+          answer = await api.replayIntent(item.request, { anchor: queue.anchor, ...queue.base }, item.id);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.network || error.status >= 500) return;
+    }
+    if (getState().session?.uid !== uid) return;
+    if (!answer || !Object.keys(answer.records).length) {
+      const stopped = await accessOfflineQueue(uid, (current) => current?.entries[0]?.id === item.id ? { ...current, review: true } : current);
+      showQueue(stopped);
+      return;
+    }
+    const committed = answer;
+    mergeRecords(committed.records);
+    const head = getState().head;
+    if (!head || head.seq < committed.seq) update({ head: { seq: committed.seq, hash: committed.hash } });
+    rememberPlan();
+    queue = await accessOfflineQueue(uid, (current) => {
+      if (!current || current.entries[0]?.id !== item.id) return current;
+      const entries = current.entries.slice(1);
+      return entries.length ? { ...current, base: { seq: committed.seq, hash: committed.hash }, entries } : null;
+    });
+  }
+  if (getState().session?.uid === uid) showQueue(queue);
+}
+
+let running: Promise<void> | undefined;
+
+export function replayPendingProgress(snapshot: PlanResponse): void {
+  const uid = getState().session?.uid;
+  if (!uid || running) return;
+  const run = () => reconcile(uid, snapshot);
+  const job = navigator.locks ? navigator.locks.request(`action-plan-offline-${uid}`, { ifAvailable: true }, (lock) => lock ? run() : undefined) : run();
+  running = job.catch(() => undefined).finally(() => { running = undefined; });
+}
+
+export async function copyPendingProgress(): Promise<void> {
+  const uid = getState().session?.uid;
+  if (!uid) return;
+  const queue = await accessOfflineQueue(uid);
+  if (queue) await navigator.clipboard.writeText(JSON.stringify(queue.entries.map(({ id, request }) => ({ id, ...request })), null, 2));
+}
+
+export async function discardPendingProgress(): Promise<void> {
+  const uid = getState().session?.uid;
+  if (!uid || running) return;
+  await accessOfflineQueue(uid, () => null);
+  if (getState().session?.uid === uid) showQueue(null);
+}

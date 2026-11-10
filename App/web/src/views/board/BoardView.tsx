@@ -1,3 +1,7 @@
+import { classifyEvent } from '@plan/core';
+import { eventLabels, priorityLabel } from '../../i18n/v8.ts';
+import { setKanban } from '../../app/ui.ts';
+import { Kanban } from './Kanban.tsx';
 import type { CompiledPlan, Evaluation, NodeEval, PlanLane, PlanNode } from '@plan/core';
 import { memo, useMemo, useState } from 'react';
 import { toggleCollapse } from '../../app/edits.ts';
@@ -27,10 +31,15 @@ const ORDER: Record<string, number> = { available: 0, failed: 1, blocked: 2, loc
 export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
   const { m } = useI18n();
   const [filter, setFilter] = useState<Filter>('todo');
+  const kanban = useStore((s) => s.device.kanban === true);
   const outside = useOutsideTab();
   const lanes = plan.lanes.filter((l) => !l.synthetic && !l.archived && !outside?.has(l.id));
   return (
     <div className={`board ${compact ? 'board-compact' : ''}`}>
+      <div className="board-toolbar">
+        <button className="btn btn-tonal" type="button" aria-pressed={kanban} onClick={() => setKanban(!kanban)}>Kanban</button>
+      </div>
+      {kanban ? <Kanban plan={plan} ev={ev} /> : <>
       <div className="board-toolbar">
         <Segmented
           label={m.board.filter}
@@ -54,12 +63,13 @@ export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evalu
           </button>
         </div>
       </div>
+      </>}
     </div>
   );
 }
 
 const Column = memo(function Column({ plan, ev, lane, filter }: { plan: CompiledPlan; ev: Evaluation; lane: PlanLane; filter: Filter }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const collapsed = useStore((s) => s.lines[lane.uid]?.collapsed ?? false);
   const le = ev.lanes[lane.id];
   const steps = useMemo(() => {
@@ -79,7 +89,7 @@ const Column = memo(function Column({ plan, ev, lane, filter }: { plan: Compiled
             {lane.name}
           </h2>
           <p className="muted small">
-            {m.priority.names[lane.priority]} · {le ? m.diagram.lineProgress(le.progress) : ''}
+            {priorityLabel(m, locale, lane.priority)} · {le ? m.diagram.lineProgress(le.progress) : ''}
           </p>
         </div>
         <div className="board-ring" aria-label={`${progress}%`}>
@@ -111,7 +121,7 @@ const Column = memo(function Column({ plan, ev, lane, filter }: { plan: Compiled
 });
 
 function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const busy = useStore((s) => !!s.busy[node.uid]);
   const files = useStore((s) => s.attachments.filter((a) => a.owner === node.uid).length);
   const canCheck = node.checkable && (ne.status === 'available' || ne.done || ne.status === 'failed');
@@ -130,7 +140,7 @@ function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date })
         <span className="board-step-title">{node.title}</span>
         {node.description && <span className="board-step-desc">{markdownPlain(node.description)}</span>}
         <span className="board-step-meta">
-          <span>{m.status[ne.status]}</span>
+          <span>{eventLabels(locale)[classifyEvent(ne)]}</span>
           {files > 0 && (
             <span>
               <Icon name="attachFile" /> {files}

@@ -41,6 +41,7 @@ export interface RepeatDoc {
 }
 
 export interface StateDoc {
+  phase?: "doing" | "cancelled";
   done?: boolean;
   at?: DateText;
   choice?: string | null;
@@ -53,6 +54,7 @@ export interface LinkDoc {
 }
 
 export interface StepDoc {
+  priority?: LinePriority;
   uid: string;
   id: string;
   type?: StepType;

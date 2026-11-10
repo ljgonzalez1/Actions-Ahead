@@ -1,4 +1,4 @@
-import { SHARES, SYNC } from '@plan/config';
+import { SYNC } from '@plan/config';
 import type { ShareViewResponse } from '@plan/core';
 import { localizeShareDates } from '@plan/core/file';
 import { applyTheme, applyTextSize, watchSystemTheme, watchTextSize } from './prefs.ts';
@@ -15,20 +15,14 @@ import { getState, update } from './store.ts';
  * unknown one (404) empties the screen: nothing of the plan stays on it (APP_REVOCAR).
  */
 
-/** The token of the address («…/{token}»), or null when this is not a shared link */
+/** Resolve only the dedicated read-only route. */
 export function shareTokenOf(path: string): string | null {
-  const last = path.split('/').filter(Boolean).pop() ?? '';
-  return SHARES.tokenPattern.test(last) ? last : null;
+  const match = /^\/shr\/([a-z0-9]{16})\/?$/.exec(path);
+  return match?.[1] ?? null;
 }
 
-/** The link to give for a token: SHARE_BASE_URL, or https://{subdomain}.{this host}{this path}{token} */
 export function shareLink(token: string): string {
-  const cfg = getState().config?.share;
-  if (cfg?.baseUrl) return `${cfg.baseUrl}/${token}`;
-  const sub = cfg?.subdomain ?? SHARES.defaultSubdomain;
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-  const host = location.host.startsWith(`${sub}.`) ? location.host : `${sub}.${location.host}`;
-  return `${location.protocol}//${host}${base}${token}`;
+  return new URL(`/shr/${token}`, location.origin).href;
 }
 
 let timer: number | null = null;

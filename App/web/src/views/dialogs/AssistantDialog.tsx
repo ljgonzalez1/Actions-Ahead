@@ -32,6 +32,7 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
   const [structure, setStructure] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   const lines = useStore((s) => s.data?.document.lines.length ?? 0);
   const steps = useStore((s) => s.data?.definition.tasks.length ?? 0);
   const files = useStore((s) => s.attachments.length);
@@ -40,6 +41,7 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
     setBusy(true);
     const ok = await assistantDoc(modify ? 'update' : 'create', cleanNotes(request, REQUEST_MAX), modify ? cleanNotes(structure, STRUCTURE_MAX) : '');
     setBusy(false);
+    setFailed(!ok);
     if (ok) setDone(true);
   };
   return (
@@ -48,7 +50,9 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
       icon="smartToy"
       size="md"
       fullOnPhone
-      onClose={closeDialog}
+      onClose={() => {
+        if (done || window.confirm(m.leave.unsaved)) closeDialog();
+      }}
       locked={busy}
       actions={
         done ? (
@@ -70,12 +74,12 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-text" onClick={() => openDialog({ kind: 'routes', via: 'ai' })} disabled={busy}>
+            <button type="button" className="btn btn-text" onClick={() => { if (window.confirm(m.leave.unsaved)) openDialog({ kind: 'routes', via: 'ai' }); }} disabled={busy}>
               {m.common.back}
             </button>
             <button type="button" className="btn btn-filled" disabled={busy || !request.trim()} onClick={() => void run()}>
               {busy ? <Busy /> : <Icon name="download" />}
-              {d.download}
+              {failed ? m.common.retry : d.download}
             </button>
           </>
         )

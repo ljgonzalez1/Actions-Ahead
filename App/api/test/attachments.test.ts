@@ -178,13 +178,13 @@ describe('documents', () => {
     expect(rows.length).toBeGreaterThan(5);
     for (const r of rows) {
       expect(r.compression).toBe('zip');
-      expect(r.object_key).toBe(`users/${anaUid}/${r.uid}`);
+      expect(r.object_key).toMatch(new RegExp(`^users/${anaUid}/documents/[a-f0-9]{64}-[0-9]+-${r.uid}\\.zip$`));
       const o = t.store.objects.get(r.object_key);
       expect(o?.type).toBe('application/zip');
       expect(o?.data.subarray(0, 2).toString('latin1')).toBe('PK');
       expect(o?.data.length).toBe(Number(r.stored_size));
       if (r.thumb_key) {
-        expect(r.thumb_key).toBe(`${r.object_key}.thumb.webp`);
+        expect(r.thumb_key).toMatch(new RegExp(`^users/${anaUid}/thumbnails/[a-f0-9]{64}-[0-9]+-${r.uid}\\.webp$`));
         const th = t.store.objects.get(r.thumb_key);
         expect(await sharp(th?.data).metadata()).toMatchObject({ format: 'webp', width: SIDE, height: SIDE });
       }

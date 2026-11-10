@@ -67,6 +67,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     trustProxy: deps.cfg.trustProxy,
     // Every JSON body; the uploads of plans (and of files) declare their own, larger limit
     bodyLimit: SERVER.jsonBodyLimitBytes,
+    requestTimeout: 390_000,
     logController: new LogController({ disableRequestLogging: deps.cfg.logLevel !== 'debug' && deps.cfg.logLevel !== 'trace' }),
     routerOptions: { maxParamLength: SERVER.maxParamLength },
   });

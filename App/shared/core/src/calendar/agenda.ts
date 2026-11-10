@@ -1,3 +1,4 @@
+import { classifyEvent, type EventStatus } from '../engine/eventStatus.ts';
 import { DAY_MS, type CalendarGroup } from '@plan/config';
 import { addDays, endOfDay, startOfDay, toISODate } from '../dates.ts';
 import type { CompiledPlan, PlanNode } from '../model.ts';
@@ -38,6 +39,7 @@ export interface AgendaEvent {
   impossible: boolean;
   /** Group of the visibility filters (null: no state of its own, always shown) */
   group: CalendarGroup | null;
+  eventStatus?: EventStatus;
 }
 
 export interface AgendaBar {
@@ -92,6 +94,7 @@ export function eventGroup(e: { kind: TimelineEntryKind; start: Date; end: Date;
   if (ne.status === 'cancelled' || ne.excludedBy === 'cancel') return 'cancelled';
   if (ne.status === 'failed') return 'failed';
   if (ne.status === 'excluded') return 'blocked';
+  if (ne.record.phase === 'doing' && ne.status === 'available') return 'active';
   const t = now.getTime();
   const last = (e.allDay ? endOfDay(e.end) : e.end).getTime();
   if ((DUE_KINDS.has(e.kind) && last < t) || ne.timing.overdue || ne.timing.late) return 'overdue';
@@ -123,6 +126,7 @@ function toEvents(entries: TimelineEntry[], plan: CompiledPlan, ev: Evaluation):
       risky: !!ne?.risk || (ne?.atRiskBy.length ?? 0) > 0,
       impossible: !!ne?.impossible,
       group,
+      ...(ne && node?.kind !== 'note' ? { eventStatus: classifyEvent(ne) } : {}),
     };
   });
 }

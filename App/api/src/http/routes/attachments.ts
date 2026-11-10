@@ -1,4 +1,4 @@
-import { HTTP_CACHE, RATE_LIMITS, type AttachmentOwnerKind } from '@plan/config';
+import { RATE_LIMITS, type AttachmentOwnerKind } from '@plan/config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { deadlineFor } from '../../services/ack.ts';
 import { invalidBody } from '../../services/errors.ts';
@@ -47,7 +47,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
     reply.header('Content-Type', f.meta.mime === 'text/plain' || f.meta.mime === 'text/markdown' ? `${f.meta.mime}; charset=utf-8` : f.meta.mime);
     reply.header('Content-Disposition', disposition(req.query.inline === '1' ? 'inline' : 'attachment', f.meta.storedName));
     reply.header('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
-    reply.header('Cache-Control', `private, max-age=${HTTP_CACHE.attachmentMaxAgeS}, immutable`);
+    reply.header('Cache-Control', 'private, no-store');
     return reply.send(f.data);
   });
 
@@ -56,7 +56,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
     const t = await deps.attachments.thumb(me.id, uid(req.params.uid));
     if (!t) return reply.code(404).send({ error: { code: 'not-found', message: 'No thumbnail' } });
     reply.header('Content-Type', 'image/webp');
-    reply.header('Cache-Control', `private, max-age=${HTTP_CACHE.attachmentMaxAgeS}, immutable`);
+    reply.header('Cache-Control', 'private, no-store');
     return reply.send(t);
   });
 

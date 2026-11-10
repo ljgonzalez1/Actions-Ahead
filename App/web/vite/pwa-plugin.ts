@@ -49,8 +49,8 @@ function coreFiles(bundle: OutputBundle): string[] {
       if (next) visit(next);
     }
   };
-  for (const c of chunks) if (c.isEntry) visit(c);
-  for (const f of Object.keys(bundle)) if (f.endsWith('.css') || f.endsWith('.woff2')) out.add(f);
+  for (const c of chunks) visit(c);
+  for (const f of Object.keys(bundle)) if (f.endsWith('.css') || f.endsWith('.woff2') || f.endsWith('.wasm')) out.add(f);
   return [...out];
 }
 
@@ -58,13 +58,8 @@ const SW_TEMPLATE = (build: string, precache: string[]): string => `/* Generated
 const PREFIX = ${JSON.stringify(OFFLINE.cachePrefix)};
 const APP = PREFIX + '-app-${build}';
 const RUNTIME = PREFIX + '-runtime-${build}';
-const FILES = PREFIX + '-files';
 const PRECACHE = ${JSON.stringify(precache)};
 const RUNTIME_MAX = ${OFFLINE.runtimeCacheMaxEntries};
-const FILES_MAX = ${OFFLINE.attachmentCacheMaxEntries};
-const FILES_MAX_BYTES = ${OFFLINE.attachmentCacheMaxBytes};
-const ATTACHMENT = /^\\/api\\/attachments\\/[A-Za-z0-9]{64}$/;
-const NAV_TIMEOUT = ${OFFLINE.navigationTimeoutMs};
 
 self.addEventListener('install', (event) => {
   // A new version takes over at once: the pages of the site reload into it (see app/pwa.ts)
@@ -74,7 +69,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX + '-') && k !== APP && k !== RUNTIME && k !== FILES).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX + '-') && k !== APP && k !== RUNTIME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -101,18 +96,11 @@ async function trim(name, max, maxBytes) {
   }
 }
 
-/** Moves an entry to the end (most recently used) */
-async function touch(cache, req, res) {
-  await cache.delete(req);
-  await cache.put(req, res);
-}
-
 self.addEventListener('message', (event) => {
   const d = event.data;
   if (d === 'SKIP_WAITING') self.skipWaiting();
-  else if (d === 'PURGE_USER') event.waitUntil(caches.delete(FILES));
-  else if (d === 'TRIM') event.waitUntil(Promise.all([caches.delete(RUNTIME), caches.delete(FILES)]));
-  else if (d && d.type === 'EVICT' && typeof d.url === 'string') event.waitUntil(caches.open(FILES).then((c) => c.delete(d.url)));
+  else if (d === 'PURGE_USER') event.waitUntil(caches.delete(PREFIX + '-files'));
+  else if (d === 'TRIM') event.waitUntil(Promise.all([caches.delete(RUNTIME), caches.delete(PREFIX + '-files')]));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -122,44 +110,12 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
 
-  // Files of the steps: from the device when kept (their content never changes), else the network
-  if (ATTACHMENT.test(path) && !url.search) {
-    event.respondWith((async () => {
-      const cache = await caches.open(FILES);
-      const hit = await cache.match(req);
-      if (hit) {
-        event.waitUntil(touch(cache, req, hit.clone()));
-        return hit;
-      }
-      const res = await fetch(req);
-      if (res.ok) {
-        event.waitUntil(cache.put(req, res.clone()).then(() => trim(FILES, FILES_MAX, FILES_MAX_BYTES)));
-      }
-      return res;
-    })());
-    return;
-  }
   if (path.startsWith('/api/') || path === '/version.json' || path === '/sw.js') return;
 
-  // Pages of the app: the network first (always the published version, so a reload never brings
-  // back an old one); the kept page only when the network fails or takes too long (offline)
+  // Each worker serves the shell that matches its precached application modules.
   if (req.mode === 'navigate') {
     if (/\\.[a-z0-9]+$/i.test(path)) return;
-    event.respondWith((async () => {
-      const network = fetch(req).then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(APP).then((c) => c.put('/index.html', copy)).catch(() => undefined);
-        }
-        return res;
-      });
-      event.waitUntil(network.catch(() => undefined));
-      const late = new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT, null));
-      const first = await Promise.race([network.catch(() => null), late]);
-      if (first) return first;
-      const kept = await caches.match('/index.html');
-      return kept || network;
-    })());
+    event.respondWith(caches.open(APP).then(async (cache) => (await cache.match('/index.html')) || fetch(req)));
     return;
   }
   // Code and pictures: kept versions first; what loads on demand is kept for next time

@@ -1,4 +1,4 @@
-import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MAIL, MIB, OPS, PLAN_STEPS_DEFAULT, PROFILE_POLICY, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
+import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MAIL, MIB, OPS, PLAN_STEPS_DEFAULT, PROFILE_POLICY, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
 import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileFields } from '@plan/core/policy';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { parseAllowedHosts, type AllowedHosts } from './hosts.ts';
  * operational values the .env may override). An invalid value stops the start with a clear message.
  */
 
-export type DbClient = 'postgres' | 'mysql' | 'mariadb';
+export type DbClient = 'postgres';
 export type DbSsl = 'off' | 'on' | 'require' | 'aws-rds';
 
 export interface DbConfig {
@@ -67,7 +67,7 @@ export interface ServerConfig {
   trustProxy: boolean;
   vapid: { publicKey: string | null; privateKey: string | null; subject: string | null };
   /** Largest uploaded tasks.yaml (bytes) */
-  /** Largest plan accepted on upload, in bytes (MAX_UPLOAD_KB × 1000; the sum of the files of a split plan) */
+  /** Largest plan accepted on upload, in bytes (MAX_UPLOAD_BYTES; the sum of the files of a split plan) */
   maxUploadBytes: number;
   /** Steps a plan may have, «repeat» instances included (PLAN_STEPS_MAX) */
   maxSteps: number;
@@ -94,11 +94,6 @@ export interface ServerConfig {
   gatewayRequired: boolean;
   /** Where the files are stored (required in production; without it, development keeps them in memory) */
   s3: S3Config | null;
-  /**
-   * Shared links (APP_COMPARTIR): SHARE_BASE_URL (the link is «that/{token}») or, when empty, the
-   * subdomain SHARE_SUBDOMAIN added to the host the app is opened on («https://sub.{host}/{path}/{token}»)
-   */
-  share: { baseUrl: string | null; subdomain: string };
   /** E-mails about accounts through SMTP2Go (null: SMTP_USERNAME empty, nothing is sent) */
   mail: MailConfig | null;
 }
@@ -124,15 +119,9 @@ export class ConfigError extends Error {
 
 /** Largest port number */
 const PORT_MAX = 65_535;
-/**
- * Bounds of MAX_UPLOAD_KB, in kilobytes of 1000 bytes: from 16 kB to 512 MB (512 000 kB). Above 64 MB,
- * raise GATEWAY_BODY_MAX too (twice the value, see SERVER.yamlRequestFactor)
- */
-const UPLOAD_KB_MIN = 16;
-const UPLOAD_KB_MAX = 512_000;
 /** Bounds of PLAN_STEPS_MAX */
 const STEPS_MIN = 1;
-const STEPS_MAX = 16_777_216;
+const STEPS_MAX = PLAN_STEPS_DEFAULT;
 /** Largest storage quota accepted from .env, in MiB (v7: 1 TiB → 16 TiB) */
 const QUOTA_MB_MAX = 16_777_216;
 /** Folders above the working directory where data/ is looked for (development) */
@@ -174,7 +163,7 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
     secretKey,
     forcePathStyle: bool(env['S3_FORCE_PATH_STYLE'], true),
     prefix: prefixRaw && !prefixRaw.endsWith('/') ? `${prefixRaw}/` : prefixRaw,
-    timeoutMs: int(env['S3_TIMEOUT_S'], 30, 5, 300) * 1000,
+    timeoutMs: int(env['S3_TIMEOUT_S'], 39, 5, 300) * 1000,
   };
 }
 
@@ -185,12 +174,8 @@ function bool(v: string | undefined, def: boolean): boolean {
 
 function clientFrom(raw: string | undefined, url: string | null): DbClient {
   const v = (raw ?? '').trim().toLowerCase();
-  if (/^(postgres|postgresql|pg|aurora-postgresql)$/.test(v)) return 'postgres';
-  if (/^(mysql|aurora-mysql|aurora)$/.test(v)) return 'mysql';
-  if (v === 'mariadb') return 'mariadb';
-  if (v) throw new ConfigError(`DB_CLIENT=«${raw}» is not valid: use postgres, mysql or mariadb`);
-  if (url?.startsWith('mysql')) return 'mysql';
-  if (url?.startsWith('mariadb')) return 'mariadb';
+  if (v && !/^(postgres|postgresql|pg|aurora-postgresql)$/.test(v)) throw new ConfigError('DB_CLIENT must be postgres');
+  if (url && !/^postgres(?:ql)?:\/\//i.test(url)) throw new ConfigError('DATABASE_URL must be a PostgreSQL URL');
   return 'postgres';
 }
 
@@ -222,18 +207,17 @@ function readVersion(): string {
   if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__) return __APP_VERSION__;
   try {
     const p = new URL('../../package.json', import.meta.url);
-    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? '5');
+    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? '8.0.0');
   } catch {
-    return process.env['APP_VERSION'] ?? '5';
+    return process.env['APP_VERSION'] ?? '8.0.0';
   }
 }
 
-function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean, dev: Credentials | null): Credentials | null {
+function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean): Credentials | null {
   const username = env[`${prefix}_USERNAME`]?.trim() ?? '';
   const password = env[`${prefix}_PASSWORD`] ?? '';
   if (!username && !password) {
     if (!required) return null;
-    if (dev && env['NODE_ENV'] !== 'production') return dev;
     throw new ConfigError(`${prefix}_USERNAME and ${prefix}_PASSWORD are required`);
   }
   if (!username || !password) throw new ConfigError(`${prefix}_USERNAME and ${prefix}_PASSWORD go together: set both`);
@@ -269,8 +253,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     poolMax: int(env['DB_POOL_MAX'], DATABASE.poolMaxDefault, 1, DATABASE.poolMaxLimit),
   };
 
-  const admin = credentials(env, 'ADMIN', true, { username: 'admin', password: 'admin' }) as Credentials;
-  const initialCreds = credentials(env, 'INITIAL_USER', false, null);
+  const admin = credentials(env, 'ADMIN', true) as Credentials;
+  const initialCreds = credentials(env, 'INITIAL_USER', false);
   if (initialCreds && initialCreds.username.toLowerCase() === admin.username.toLowerCase()) throw new ConfigError('INITIAL_USER_USERNAME must be different from ADMIN_USERNAME');
   let initialUser: ServerConfig['initialUser'] = null;
   if (initialCreds) {
@@ -333,7 +317,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       privateKey: env['VAPID_PRIVATE_KEY']?.trim() || null,
       subject: env['VAPID_SUBJECT']?.trim() || null,
     },
-    maxUploadBytes: int(env['MAX_UPLOAD_KB'], SERVER.yamlUploadMaxKb, UPLOAD_KB_MIN, UPLOAD_KB_MAX) * KB,
+    maxUploadBytes: int(env['MAX_UPLOAD_BYTES'], SERVER.yamlUploadMaxBytes, 16 * KB, SERVER.yamlUploadMaxBytes),
     maxSteps: int(env['PLAN_STEPS_MAX'], PLAN_STEPS_DEFAULT, STEPS_MIN, STEPS_MAX),
     ipCountryFile: ipFile === '' ? null : resolve(ipFile ?? join(dirname(process.argv[1] ?? '.'), IP_COUNTRY.dataFile)),
     ack: { minorMs: ackMinor, majorMs: Math.max(ackMajor, ackMinor) },
@@ -352,7 +336,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
     gatewayRequired: bool(env['GATEWAY_REQUIRED'], false),
     s3,
-    share: shareConfig(env),
     mail: mailConfig(env),
   };
 }
@@ -394,13 +377,4 @@ function secretOf(env: NodeJS.ProcessEnv, name: string): string {
     }
   }
   return env[name] ?? '';
-}
-
-/** SHARE_BASE_URL and SHARE_SUBDOMAIN (checked: a wrong value would print links that do not work) */
-function shareConfig(env: NodeJS.ProcessEnv): ServerConfig['share'] {
-  const baseUrl = env['SHARE_BASE_URL']?.trim().replace(/\/+$/, '') || null;
-  if (baseUrl && !/^https?:\/\/[a-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~%/-]*)?$/i.test(baseUrl)) throw new ConfigError(`SHARE_BASE_URL=«${baseUrl}» must be an address like https://sub.example.com/plan (no query or fragment)`);
-  const subdomain = (env['SHARE_SUBDOMAIN']?.trim().toLowerCase() || SHARES.defaultSubdomain).replace(/\.$/, '');
-  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) throw new ConfigError(`SHARE_SUBDOMAIN=«${subdomain}» must be one label of a domain name (letters, digits and «-»)`);
-  return { baseUrl, subdomain };
 }

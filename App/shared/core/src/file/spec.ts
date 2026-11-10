@@ -1,7 +1,7 @@
 import { COLOR_ALIASES, FORMAT_VERSION, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, TAB_ICONS } from '@plan/config';
 
 /**
- * Specification of tasks.yaml (format 5). One source for the reader and the JSON Schema.
+ * Specification of tasks.yaml (format 8). One source for the reader and the JSON Schema.
  *
  * The file is plain, systematic YAML: keys and fixed values (types, priorities, units, operators…)
  * are always written in English, exactly as specified here. Names, descriptions and other texts
@@ -131,6 +131,7 @@ export const STEP_SPEC: ObjectSpec = {
   desc: 'A step of a line',
   required: ['id', 'title'],
   fields: {
+    priority: str('Priority of the step; inherits the line when absent', { enum: LINE_PRIORITIES }),
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short unique key (UPPERCASE letters, digits and _) used to refer to the step from other steps' },
     type: str('Kind of step (default: task)', { enum: STEP_TYPES, enumAliases: TYPE_ALIASES }),
@@ -235,6 +236,7 @@ export const STEP_SPEC: ObjectSpec = {
           kind: 'object',
           desc: 'Detailed state',
           fields: {
+            phase: str('Explicit progress phase of an unfinished step', { enum: ['doing', 'cancelled'] }),
             done: bool('Checked'),
             at: date('When it was done (for dates depending on «STEP.done»)', ['2026-11-03', '2026-11-03 10:00']),
             choice: { kind: 'union', desc: 'Chosen option (decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
@@ -423,6 +425,7 @@ export const ROOT_SPEC: ObjectSpec = {
   desc: `Plan file (format ${FORMAT_VERSION})`,
   required: ['format', 'plan', 'lines'],
   fields: {
+    private_backup: { kind: 'any', desc: 'Signed private export metadata. Only the originating account can restore it.' },
     format: { kind: 'number', desc: `Version of the file format (${FORMAT_VERSION})`, integer: true, min: FORMAT_VERSION, max: FORMAT_VERSION },
     mode: str('Upload mode: full (default: the file replaces the whole plan) or lines (only the lines in the file are replaced or added)', { enum: UPLOAD_MODES, enumAliases: { complete: 'full', whole: 'full', partial: 'lines', merge: 'lines', parcial: 'lines', lineas: 'lines' } }),
     remove_lines: { kind: 'idList', desc: 'Only with «mode: lines»: keys of the lines to delete' },

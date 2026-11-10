@@ -1,3 +1,4 @@
+import type { OfflineAnchor } from './offline.ts';
 import {
   PLAN_LIMITS,
   PROGRESS_LIMITS,
@@ -177,8 +178,6 @@ export interface PublicConfig {
   ops: { pollMs: number; pollWindowMs: number; flexMs: number };
   /** Connection checks (CONNECTION) */
   connection: { pingMs: number; lostAfterMs: number };
-  /** Shared links: the base of the links (null: «https://{subdomain}.{host}{path}») */
-  share: { baseUrl: string | null; subdomain: string };
 }
 
 /* ───────────── Session and accounts ───────────── */
@@ -416,6 +415,8 @@ export type VersionedLineState = LineState & { version: number };
 
 /** GET /api/plan: everything the account has (files as metadata) */
 export interface PlanResponse {
+  offlineAnchor?: OfflineAnchor;
+  serverNow?: number;
   document: PlanDocument;
   rev: number;
   hash: string;
@@ -617,7 +618,7 @@ export type Change =
 export type ChangeBody = Change extends infer C ? (C extends { seq: number } ? Omit<C, 'seq'> : never) : never;
 
 /** GET /api/sync?seq=&hash= */
-export type SyncResponse = (Head & { reset: false; changes: Change[] }) | (Head & { reset: true });
+export type SyncResponse = { offlineAnchor?: OfflineAnchor } & (Head & ({ reset: false; changes: Change[] } | { reset: true }));
 
 /* ───────────── Files ───────────── */
 
@@ -687,6 +688,11 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
   const type = intent['type'];
   const confirmLate = intent['confirmLate'] === true;
   switch (type) {
+    case 'phase': {
+      const phase = intent['phase'];
+      if (phase !== 'doing' && phase !== 'cancelled' && phase !== null) return bad('phase');
+      return { ok: true, value: { version, intent: { type, nodeId, phase } } };
+    }
     case 'toggle':
     case 'uncheck':
       return { ok: true, value: { version, intent: type === 'toggle' ? { type, nodeId, confirmLate } : { type, nodeId } } };
@@ -733,6 +739,7 @@ export function validateUidList(input: unknown, key: string, max: number): Check
 
 /** A plain-text note of the account (it belongs to no plan) */
 export interface NoteInfo {
+  archivedAt: string | null;
   uid: string;
   body: string;
   position: number;

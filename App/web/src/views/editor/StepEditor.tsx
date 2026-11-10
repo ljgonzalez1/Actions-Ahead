@@ -1,4 +1,5 @@
-import { PLAN_LIMITS, STEP_KEY_MAX } from '@plan/config';
+import { priorityLabel } from '../../i18n/v8.ts';
+import { LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
 import type { CompiledPlan, PlanNode } from '@plan/core';
 import type { EditOp, StepPatch } from '@plan/core/edit';
 import { STEP_TYPES, type StepDoc, type StepFields, type StepType } from '@plan/core/file';
@@ -35,6 +36,7 @@ interface LinkRow {
 interface Form {
   title: string;
   type: StepType;
+  priority: LinePriority | '';
   line: string;
   key: string;
   label: string;
@@ -90,6 +92,7 @@ function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form 
   return {
     title: d?.title ?? '',
     type: d?.type ?? 'task',
+    priority: d?.priority ?? '',
     line,
     key: d?.id ?? '',
     label: d?.label ?? '',
@@ -144,6 +147,7 @@ function toFields(f: Form): Fields {
   const out: Fields = {
     title: cleanLine(f.title, PLAN_LIMITS.title),
     type: f.type,
+    priority: f.priority || undefined,
     id: f.key ? cleanLine(f.key, STEP_KEY_MAX).toUpperCase() : undefined,
     label: cleanLine(f.label, PLAN_LIMITS.label) || undefined,
     description: cleanText(f.description, PLAN_LIMITS.description) || undefined,
@@ -226,7 +230,7 @@ const TAB_FIELDS: Record<Tab, readonly string[]> = {
 
 /** Everything about a step: what it is, what it needs, its dates, options, details, files and the advanced fields */
 export function StepEditor({ uid }: { uid: string }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const e = m.editor;
   const plan = usePlan() as CompiledPlan;
   const doc = useStore((s) => s.data?.document);
@@ -316,6 +320,7 @@ export function StepEditor({ uid }: { uid: string }) {
       {tab === 'basics' && (
         <div className="form-grid">
           <TextField label={e.title} value={form.title} onChange={(v) => set({ title: v })} placeholder={e.titlePlaceholder} required autoFocus maxLength={PLAN_LIMITS.title} error={errorOf('title')} className="span-2" />
+          <SelectField label={m.priority.label} value={form.priority} onChange={(priority) => set({ priority })} options={(['', ...LINE_PRIORITIES] as const).map((value) => ({ value, label: priorityLabel(m, locale, value) }))} />
           <div className="field span-2">
             <span className="field-label">{e.type}</span>
             <div className="type-grid" role="radiogroup" aria-label={e.type}>

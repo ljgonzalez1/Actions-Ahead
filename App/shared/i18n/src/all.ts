@@ -1,6 +1,7 @@
 import type { LocaleCode } from '@plan/config';
 import enCA from '../messages/en_CA.ts';
 import enGB from '../messages/en_GB.ts';
+import enUS from '../messages/en_US.ts';
 import enIN from '../messages/en_IN.ts';
 import esAR from '../messages/es_AR.ts';
 import esCL from '../messages/es_CL.ts';
@@ -24,6 +25,7 @@ const FACTORIES: Readonly<Record<LocaleCode, MessagesFactory>> = {
   es_CL: esCL,
   en_CA: enCA,
   en_GB: enGB,
+  en_US: enUS,
   fr_CA: frCA,
   en_IN: enIN,
   pt_BR: ptBR,

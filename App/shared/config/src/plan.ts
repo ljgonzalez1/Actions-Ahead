@@ -2,8 +2,8 @@
  * Plan format, engine rules and limits.
  */
 
-/** Version written in every tasks.yaml («format: 5»). Older formats are not read */
-export const FORMAT_VERSION = 5;
+/** Version written in every tasks.yaml («format: 8»). Older formats are not read */
+export const FORMAT_VERSION = 8;
 
 /** Reserved key and line of the implicit start node the compiler adds to every plan */
 export const START_KEY = 'START';
@@ -37,9 +37,9 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
  * APP_YAML_PARTES: a plan of `splitAt` steps or more (inclusive; every entry under «steps»)
  * is written by the assistant as «<name>.part1.yaml», «<name>.part2.yaml»… (each part a complete
  * YAML with the header: format and plan). An upload takes at most `max` files; their total size
- * counts against MAX_UPLOAD_KB (it is one plan), and the limit of steps applies to the combination.
+ * counts against MAX_UPLOAD_BYTES (it is one plan), and the limit of steps applies to the combination.
  */
-export const YAML_PARTS = { splitAt: 6144, max: 256 } as const;
+export const YAML_PARTS = { splitAt: 10_001, declarationsPerFile: 16_384, max: 256 } as const;
 
 /**
  * Replacing a plan that has content needs both confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION):
@@ -52,9 +52,11 @@ export type ReplaceConfirmation = (typeof REPLACE_CONFIRMATIONS)[number];
 /* ───────────── Lines ───────────── */
 
 /** Priority of a line, from the most to the least important (YAML values, always English) */
-export const LINE_PRIORITIES = ['high', 'normal', 'secondary', 'optional'] as const;
+export const PRIORITIES = ['very_high', 'high', 'normal', 'low'] as const;
+export const LINE_PRIORITIES = [...PRIORITIES, 'secondary', 'optional'] as const;
 export type LinePriority = (typeof LINE_PRIORITIES)[number];
 export const DEFAULT_LINE_PRIORITY: LinePriority = 'normal';
+export const PRIORITY_WINDOW_HOURS: Readonly<Record<LinePriority, number>> = { very_high: 168, high: 48, normal: 24, low: 6, secondary: 6, optional: 6 };
 
 /* ───────────── Tabs ───────────── */
 

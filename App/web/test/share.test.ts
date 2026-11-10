@@ -6,8 +6,8 @@ import { shareTokenOf } from '../src/app/share.ts';
 
 describe('shared links in the address', () => {
   it('are the last part of the path: exactly 16 lowercase letters and digits', () => {
-    expect(shareTokenOf('/abcdefghij012345')).toBe('abcdefghij012345');
-    expect(shareTokenOf('/plan/abcdefghij012345/')).toBe('abcdefghij012345');
+    expect(shareTokenOf('/shr/abcdefghij012345')).toBe('abcdefghij012345');
+    expect(shareTokenOf('/shr/abcdefghij012345/')).toBe('abcdefghij012345');
     expect(shareTokenOf('/')).toBeNull();
     expect(shareTokenOf('/ABCDEFGHIJ012345')).toBeNull();
     expect(shareTokenOf('/abcdefghij01234')).toBeNull();

@@ -11,6 +11,7 @@ import type {
   Issue,
   IssueParams,
   PlanDefinition,
+  OfflineAnchor,
   PublicConfig,
   SessionUser,
   StorageUsage,
@@ -62,6 +63,8 @@ export interface Prefs {
 
 /** Preferences of this screen only */
 export interface DeviceState {
+  tab?: string | null;
+  kanban?: boolean;
   sidebarOpen: boolean;
   view: View;
 }
@@ -93,11 +96,11 @@ export type Dialog =
   | { kind: 'late'; nodeId: string; title: string; since: string; reason: 'late' | 'deadline' }
   | { kind: 'archive'; lineUid: string; name: string }
   /** The files chosen, shown before they are sent (APP_YAML_ADJUNTOS) */
-  | { kind: 'yamlFiles'; route: PlanRoute; files: File[] }
+  | { kind: 'yamlFiles'; route: PlanRoute; files: File[]; problem?: ErrorInfo }
   /** What an upload would change, and its confirmation (two for a replacement of a plan with content) */
-  | { kind: 'upload'; route: PlanRoute; files: UploadFileBody[]; preview: UploadPreviewResponse }
+  | { kind: 'upload'; route: PlanRoute; files: UploadFileBody[]; preview: UploadPreviewResponse; problem?: ErrorInfo }
   /** The two routes of a whole plan; `via` tells which entry opened it (an assistant or YAML) */
-  | { kind: 'routes'; via: 'ai' | 'yaml' | null }
+  | { kind: 'routes'; via: 'ai' | 'yaml' }
   /** The document for an assistant, for one route */
   | { kind: 'assistant'; route: PlanRoute }
   | { kind: 'input'; nodeId: string }
@@ -111,7 +114,7 @@ export type Dialog =
   | { kind: 'install' }
   | { kind: 'issues' }
   | { kind: 'viewer'; uid: string; list: string[] }
-  | { kind: 'wizard'; mode: 'step' | 'line'; line: string | null }
+  | { kind: 'wizard'; mode: 'step' | 'line'; line: string | null; date?: string; time?: string }
   | { kind: 'tab'; uid: string | null }
   | { kind: 'lineTabs'; lineUid: string }
   | { kind: 'deleteStep'; uid: string }
@@ -157,6 +160,11 @@ export interface AppState {
   session: SessionUser | null | undefined;
   /** Connection with the API */
   conn: 'live' | 'offline' | 'checking';
+  offlineSavedAt: number | null;
+  offlineAnchor: OfflineAnchor | null;
+  offlineCount: number;
+  offlineReview: boolean;
+  offlineProjection: Record<string, VersionedRecord>;
   /** Small notice: no contact with the server for 30 s, or contact again (APP_AVISO_CONEXION) */
   connNotice: 'lost' | 'recovered' | null;
   meta: PlanMeta | null;
@@ -178,6 +186,7 @@ export interface AppState {
   section: Section | null;
   /** Selected step (key) and whether its sheet is open */
   selected: string | null;
+  multiSelection: string[];
   sheetOpen: boolean;
   /** Section the sheet was opened from (its list): the sheet offers to go back to it (APP_VOLVER) */
   sheetFrom: Section | null;

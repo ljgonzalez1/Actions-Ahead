@@ -11,10 +11,8 @@
 #    s3       → the file storage, S3-compatible (profile «s3», the default in
 #               .env): photos and documents as plain files of the folder ./s3
 #    db       → PostgreSQL 18 (profile «postgres», the default in .env)
-#    mysql    → MySQL 8.4      (profile «mysql»)
-#    mariadb  → MariaDB 11.4   (profile «mariadb»)
 #  With an external database (e.g. AWS RDS) remove its profile from
-#  COMPOSE_PROFILES and fill DB_CLIENT, DB_HOST, DB_USER, DB_PASSWORD and DB_SSL
+#  COMPOSE_PROFILES and fill DB_HOST, DB_USER, DB_PASSWORD and DB_SSL
 #  in .env. With an external S3 (AWS S3, Cloudflare R2…) remove «s3» and fill
 #  the S3_* settings.
 #
@@ -29,13 +27,13 @@
 #  Use:   docker compose up -d --build
 #  Never run «docker compose down -v»: it deletes the volumes (the database).
 # ─────────────────────────────────────────────────────────────────────────────
-name: action-plan
+name: action-plan-v8
 
 x-api: &api
   build:
     context: .
     dockerfile: api/Dockerfile
-  image: action-plan-api:${IMAGE_TAG:-7}
+  image: action-plan-api:${IMAGE_TAG:-8}
   env_file:
     - .env
   environment:
@@ -54,12 +52,6 @@ x-api: &api
     db:
       condition: service_healthy
       required: false
-    mysql:
-      condition: service_healthy
-      required: false
-    mariadb:
-      condition: service_healthy
-      required: false
     s3:
       condition: service_healthy
       required: false
@@ -69,7 +61,7 @@ services:
     build:
       context: .
       dockerfile: gateway/Dockerfile
-    image: action-plan-gateway:${IMAGE_TAG:-7}
+    image: action-plan-gateway:${IMAGE_TAG:-8}
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-8080}:8080"
@@ -77,9 +69,19 @@ services:
     environment:
       GATEWAY_SECRET: ${GATEWAY_SECRET:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-128000000}
-      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-10s}
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-98s}
       TZ: ${TZ:-UTC}
+      API_UPSTREAM: ${API_UPSTREAM:-api:3001}
+      WEB_UPSTREAM: ${WEB_UPSTREAM:-web:3000}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
     volumes:
       - gateway-key:/run/gateway:ro
     networks: [edge, app]
@@ -97,7 +99,7 @@ services:
       dockerfile: web/Dockerfile
       args:
         BUILD_ID: ${BUILD_ID:-}
-    image: action-plan-web:${IMAGE_TAG:-7}
+    image: action-plan-web:${IMAGE_TAG:-8}
     restart: unless-stopped
     deploy:
       replicas: ${WEB_REPLICAS:-1}
@@ -144,7 +146,7 @@ services:
     build:
       context: .
       dockerfile: storage/Dockerfile
-    image: action-plan-s3:${IMAGE_TAG:-7}
+    image: action-plan-s3:${IMAGE_TAG:-8}
     profiles: [s3]
     restart: unless-stopped
     # Only the keys of the storage (none of the other passwords of .env)
@@ -183,45 +185,51 @@ services:
       timeout: 5s
       retries: 30
 
-  mysql:
-    image: mysql:8.4.13
-    profiles: [mysql]
-    restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: ${DB_NAME:-plan}
-      MYSQL_USER: ${DB_USER:-plan}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
-      TZ: ${TZ:-UTC}
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--max-allowed-packet=512M"]
-    volumes:
-      - mysqldata:/var/lib/mysql
-    networks: [data]
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" -p\"$${MYSQL_PASSWORD}\" --silent"]
-      interval: 5s
-      timeout: 5s
-      retries: 40
 
-  mariadb:
-    image: mariadb:11.4.13
-    profiles: [mariadb]
+  backup-db:
+    image: postgres:18.6-trixie
+    profiles: [backup]
     restart: unless-stopped
     environment:
-      MARIADB_DATABASE: ${DB_NAME:-plan}
-      MARIADB_USER: ${DB_USER:-plan}
-      MARIADB_PASSWORD: ${DB_PASSWORD:-}
-      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
-      TZ: ${TZ:-UTC}
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--max-allowed-packet=512M"]
+      POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
+      POSTGRES_USER: ${BACKUP_DB_USER:-plan_backup}
+      POSTGRES_PASSWORD: ${BACKUP_DB_PASSWORD:-}
     volumes:
-      - mariadbdata:/var/lib/mysql
-    networks: [data]
+      - backup-pgdata:/var/lib/postgresql
+    networks: [backup-data]
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
-      timeout: 5s
-      retries: 40
+      timeout: 6500ms
+      retries: 30
+
+  backup:
+    image: postgres:18.6-trixie
+    profiles: [backup]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup/snapshot.sh"]
+    environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-plan}
+      DB_USER: ${DB_USER:-plan}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      BACKUP_HOST: backup-db
+      BACKUP_PORT: "5432"
+      BACKUP_DB_NAME: ${BACKUP_DB_NAME:-plan_backup}
+      BACKUP_DB_USER: ${BACKUP_DB_USER:-plan_backup}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:-}
+      BACKUP_CONFIRM_TARGET: ${BACKUP_CONFIRM_TARGET:-}
+      BACKUP_INTERVAL_S: ${BACKUP_INTERVAL_S:-300}
+      BACKUP_SOURCE_SSLMODE: ${BACKUP_SOURCE_SSLMODE:-disable}
+    volumes:
+      - ./backup/snapshot.sh:/backup/snapshot.sh:ro
+    networks: [data, backup-data, egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      backup-db:
+        condition: service_healthy
 
 networks:
   # The published port of the gateway
@@ -238,9 +246,11 @@ networks:
   # The API sends push notifications and e-mails (SMTP2Go), and reaches an external database or S3, through this one
   egress: {}
 
+  backup-data:
+    internal: true
+
 volumes:
   pgdata:
-  mysqldata:
-  mariadbdata:
+  backup-pgdata:
   # The key the gateway sends to the API (written by «migrate»)
   gateway-key:

@@ -37,7 +37,7 @@ export const ISSUE_CODES = [
   // reading
   'yaml-syntax', 'yaml-alias', 'documents-merged', 'text-cleaned', 'file-empty', 'file-not-mapping', 'format-missing', 'format-unsupported',
   'key-unknown', 'key-renamed', 'value-dropped', 'value-coerced', 'text-truncated', 'limit-exceeded',
-  // format 5: keys, fixed values and expressions are written in English, exactly as specified
+  // format 8: keys, fixed values and expressions are written in English, exactly as specified
   'key-not-canonical', 'value-not-canonical', 'value-not-allowed', 'expr-not-canonical', 'format-english',
   // tabs
   'tab-unknown', 'tab-icon-unknown',

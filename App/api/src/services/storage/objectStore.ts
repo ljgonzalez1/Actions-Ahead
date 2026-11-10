@@ -30,8 +30,8 @@ export interface ObjectStore {
 }
 
 export const userPrefix = (userUid: string): string => `users/${userUid}/`;
-export const fileKey = (userUid: string, fileUid: string): string => `${userPrefix(userUid)}${fileUid}`;
-export const thumbKey = (userUid: string, fileUid: string): string => `${fileKey(userUid, fileUid)}.thumb.webp`;
+export const fileKey = (userUid: string, fileUid: string, digest: string, stamp: number): string => `${userPrefix(userUid)}documents/${digest}-${stamp}-${fileUid}.zip`;
+export const thumbKey = (userUid: string, fileUid: string, digest: string, stamp: number): string => `${userPrefix(userUid)}thumbnails/${digest}-${stamp}-${fileUid}.webp`;
 
 /** Objects in memory: the tests, and nothing else */
 export class MemoryStore implements ObjectStore {
