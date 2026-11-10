@@ -1,38 +1,6 @@
-import { OPS } from '@plan/config';
-import type { OpInfo, OpStatus } from '@plan/core';
-import { sql } from 'kysely';
-import type { Db } from '../db/connection.ts';
-import type { Database } from '../db/schema.ts';
-import { nowIso, parseJson } from '../db/util.ts';
-import { AppError } from './errors.ts';
-
-export { confirmOp, opAbandoned, opScope, type OpScope } from '../db/opScope.ts';
-
-/**
- * Changes that can be asked about (APP_TIMEOUT_BACKEND, APP_TIMEOUT_ROLLBACK).
- *
- * The app sends every change with an identifier of its own («X-Op-Id»). The API registers it
- * («running») before running it, and the transaction that writes the change marks it «applied»
- * in the same commit (confirmOp, called by withAccount): the change and its mark are committed
- * together or not at all, so the mark always tells the truth. Once the route answered, the answer
- * is kept («done», or «failed» with its error), and a retry with the same identifier gets that
- * answer instead of applying the change again.
- *
- * When the app gives a change up (its window ended without an answer), the API marks it
- * «abandoned» unless it was applied already: the row lock makes both exclusive, so a change in
- * the middle of its commit is either committed first (and the app is told: the confirmation is
- * recovered, nothing is undone) or finds the mark and rolls back (the only rollback needed). An
- * identifier the API never saw is kept as abandoned too: if the request arrives later, it is
- * refused.
- */
-
-export const opUnknown = () => new AppError(404, 'op-unknown', 'There is no change with this identifier');
-
-const ROUTE_MAX = 120;
-/** Waiting for the commit of a change that is being given up (PostgreSQL; MySQL uses its own wait) */
 const ABANDON_LOCK_MS = 5000;
 
-type Row = Pick<Database['operations'], 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
+type Row = Pick<Selectable<Database['operations']>, 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
 
 function info(r: Row): OpInfo {
   return { id: r.op_id, status: r.status as OpStatus, httpStatus: r.http_status, result: r.result ? parseJson<unknown>(r.result, null) : null };
