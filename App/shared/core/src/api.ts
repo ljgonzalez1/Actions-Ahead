@@ -58,6 +58,7 @@ export const API_ERROR_CODES = [
   'plan-conflict',
   'plan-invalid',
   'state-conflict',
+  'selection-too-complex',
   'ack-timeout',
   'upload-too-large',
   'upload-empty',

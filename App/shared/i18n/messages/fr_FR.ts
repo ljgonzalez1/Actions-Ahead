@@ -332,6 +332,7 @@ export default function messages(f: Fmt): Messages {
     'plan-conflict': () => 'Le plan a changé sur un autre appareil. Il a été rechargé\u00a0: vérifiez-le et réessayez.',
     'plan-invalid': (p) => `La modification n’a pas été enregistrée\u00a0: ${f.plural(Number(p['count'] ?? 1), { one: 'il y a # problème', other: 'il y a # problèmes' })}.`,
     'state-conflict': () => 'L’étape a changé sur un autre appareil entre-temps\u00a0: votre modification n’a pas été appliquée.',
+    'selection-too-complex': () => 'Cette sélection demande trop de calculs. Traitez-la en groupes plus petits.',
     'ack-timeout': () => 'Le serveur n’a pas confirmé la modification à temps\u00a0: elle n’a pas été appliquée. Vérifiez votre connexion et réessayez.',
     'upload-too-large': (p) => `Le fichier est trop volumineux (maximum ${f.bytes(Number(p['max']))}).`,
     'upload-empty': () => 'Le fichier est vide.',
