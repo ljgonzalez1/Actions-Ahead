@@ -1,6 +1,8 @@
+import { OPS } from '@plan/config';
 import { applyOps, withinReplayWindow, type Intent, type IntentResponse, type Op, type PlanResponse, type VersionedRecord } from '@plan/core';
 import { api, ApiError } from './api.ts';
 import { accessOfflineQueue, deviceId, type OfflineQueue } from './offline.ts';
+import { ackTime, opTimes } from './http.ts';
 import { newOpId } from './ops.ts';
 import { mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
 import { getState, update } from './store.ts';
@@ -59,6 +61,19 @@ export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise
   }
 }
 
+/** Maximum observation period before settling an interrupted replay on the server.
+ * This is based on the API's acknowledged limits, plus network/polling tolerance.
+ * The stored timestamp uses the server clock, not the device clock.
+ */
+function runningWaitMs(): number {
+  return Math.max(30_000, ackTime('minor') + (getState().config?.ops.flexMs ?? OPS.flexMs) + opTimes.pollWindowMs + 5_000);
+}
+
+async function requireReview(uid: string, id: string): Promise<void> {
+  const stopped = await accessOfflineQueue(uid, (current) => current?.entries[0]?.id === id ? { ...current, review: true } : current);
+  if (getState().session?.uid === uid) showQueue(stopped);
+}
+
 async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
   let queue = await accessOfflineQueue(uid);
   while (queue && getState().session?.uid === uid && getState().conn === 'live') {
@@ -78,7 +93,37 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
       snapshot.document.plan.uid === queue.anchor.planUid && queue.anchor.device === deviceId();
     try {
       if (receipt?.status === 'done' && receipt.result) answer = receipt.result as IntentResponse;
-      else if (receipt?.status === 'running') return;
+      else if (receipt?.status === 'running') {
+        const serverNow = snapshot.serverNow;
+        if (valid && serverNow !== undefined) {
+          const observed = item.runningSince;
+          if (observed === undefined) {
+            // Keep the first sighting across reloads and tabs; a stopped worker cannot block forever.
+            queue = await accessOfflineQueue(uid, (current) => {
+              const first = current?.entries[0];
+              return current && first?.id === item.id
+                ? { ...current, entries: [{ ...first, runningSince: serverNow }, ...current.entries.slice(1)] }
+                : current;
+            });
+            if (getState().session?.uid === uid) showQueue(queue);
+            return;
+          }
+          // An invalid/future timestamp must never reset the wait indefinitely.
+          if (!Number.isSafeInteger(observed) || observed > serverNow) {
+            await requireReview(uid, item.id);
+            return;
+          }
+          if (serverNow - observed < runningWaitMs()) return;
+        }
+        // Expired (including the six-hour offline window) or stuck. The server's row lock
+        // makes this atomic with commit: a completed change is recovered, not applied twice.
+        const settled = await api.abandonOperation(item.id);
+        if (settled.status === 'done' && settled.result) answer = settled.result as IntentResponse;
+        else {
+          await requireReview(uid, item.id);
+          return;
+        }
+      }
       else if (!receipt && valid) {
         const head = getState().head;
         if (head?.seq === queue.base.seq && head.hash === queue.base.hash) {
@@ -86,12 +131,15 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
         }
       }
     } catch (error) {
-      if (!(error instanceof ApiError) || error.network || error.status >= 500) return;
+      // A failed settlement is uncertain; never resend the same change with another ID.
+      // Expose copy/discard controls instead of leaving the entire queue silently blocked.
+      if (!(error instanceof ApiError) || error.network || error.status >= 500) {
+        if (receipt?.status !== 'running') return;
+      }
     }
     if (getState().session?.uid !== uid) return;
     if (!answer || !Object.keys(answer.records).length) {
-      const stopped = await accessOfflineQueue(uid, (current) => current?.entries[0]?.id === item.id ? { ...current, review: true } : current);
-      showQueue(stopped);
+      await requireReview(uid, item.id);
       return;
     }
     const committed = answer;

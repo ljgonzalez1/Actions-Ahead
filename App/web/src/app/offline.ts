@@ -127,6 +127,8 @@ export interface PendingIntent {
   id: string;
   request: IntentRequest;
   projection: Record<string, VersionedRecord>;
+  /** Server time when this operation was first observed running (survives reloads). */
+  runningSince?: number;
 }
 
 export interface OfflineQueue {

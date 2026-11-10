@@ -219,6 +219,8 @@ export const api = {
   intent: (req: IntentRequest) => change<IntentResponse>('POST', '/api/state/intent', req, 'minor'),
   completeSelection: (steps: { uid: string; version: number }[]) => change<Head & { records: Record<string, VersionedRecord> }>('POST', '/api/state/complete-selection', { steps }, 'major'),
   operation: (id: string) => json<OpResponse>('GET', `/api/ops/${enc(id)}`).then((r) => r.op),
+  /** Atomic with the operation's commit: either it was applied or can never be applied later. */
+  abandonOperation: (id: string) => json<OpResponse>('POST', `/api/ops/${enc(id)}/abandon`, {}).then((r) => r.op),
   replayIntent: (req: IntentRequest, offline: OfflineWrite, id: string) => change<IntentResponse>('POST', '/api/state/intent', { ...req, offline }, 'minor', id, true),
   lineState: (uid: string, collapsed: boolean) => change<Head>('PUT', `/api/lines/${enc(uid)}/state`, { collapsed }, 'minor'),
   lineTabs: (uid: string, tabs: string[]) => change<TabsResponse>('PUT', `/api/lines/${enc(uid)}/tabs`, { tabs }, 'minor'),
