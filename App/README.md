@@ -8,6 +8,8 @@ Nested subgoals (groups within groups, UID-preserving cross-line moves, ordered 
 
 The default guided task/line editor and the opt-in advanced editor share a typed draft, validations and save operations. Their behavior, device-local preference and test strategy are described in [Guided and advanced editors](docs/V8_EDITORS.md).
 
+Administrator-managed SMTP settings, version-bound verification codes, and idempotent administrative messages are described in [SMTP administration](docs/V8_SMTP_ADMIN.md). To enable configuration from the administration panel, set `SMTP_SETTINGS_KEY` to the output of `openssl rand -hex 32` in your private `.env` **on every API instance** before starting. Keep this key safe across reinstalls or restores: SMTP credentials stored in PostgreSQL are AES-256-GCM encrypted using it. Saving a configuration does not enable user email until an administrator tests and verifies that revision.
+
 ## Start a fresh instance
 
 Use a new directory and empty PostgreSQL and S3 storage. The default Compose project is `action-plan-v8`. `data` and `s3` are bind mounts. The database uses the `pgdata` volume.

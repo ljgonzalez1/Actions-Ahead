@@ -26,6 +26,16 @@ export function buildMigrations(dialect: Dialect): Record<string, Migration> {
         await db.schema.alterTable('node_state').dropColumn('choices').execute();
       },
     },
+    '0005_admin_smtp': {
+      async up(db: AnyDb): Promise<void> {
+        const table = TABLES.find((t) => t.name === 'admin_mail_deliveries');
+        if (!table) throw new Error('admin_mail_deliveries schema is missing');
+        await createTable(db, table, dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.dropTable('admin_mail_deliveries').ifExists().execute();
+      },
+    },
     '0004_account_avatars': {
       async up(db: AnyDb): Promise<void> {
         const columns = (await existingTables(db)).get('users') ?? new Set<string>();

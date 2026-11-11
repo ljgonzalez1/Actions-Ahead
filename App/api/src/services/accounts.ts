@@ -180,6 +180,8 @@ export class Accounts {
 
   /** The e-mails about accounts (set by the wiring; null in tests that do not send any) */
   mail: AccountMail | null = null;
+  /** Current managed transport readiness, checked against DB across API instances. */
+  mailReady: (() => Promise<boolean>) | null = null;
   avatars: Avatars | null = null;
 
   constructor(
@@ -475,8 +477,12 @@ export class Accounts {
     return this.cfg.passwordReset && this.mail?.resetEnabled === true;
   }
 
+  async canResetPasswordNow(): Promise<boolean> {
+    return this.canResetPassword && (!this.mailReady || await this.mailReady());
+  }
+
   async requestReset(email: string): Promise<void> {
-    if (!this.canResetPassword) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+    if (!await this.canResetPasswordNow()) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
     const key = emailKey(email);
     if (!this.resets.hit(key)) return;
     const token = randomToken(PASSWORD_RESET.bytes);
@@ -497,7 +503,7 @@ export class Accounts {
   }
 
   async confirmReset(token: string, next: string): Promise<void> {
-    if (!this.canResetPassword) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
+    if (!await this.canResetPasswordNow()) throw new AppError(404, 'feature-disabled', 'Password reset is not available');
     const invalid = () => badRequest('upload-token', 'The link is not valid any more');
     if (token.length < 24 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) throw invalid();
     const problems = passwordProblems(next);

@@ -271,6 +271,13 @@ export const api = {
   pushUnsubscribe: (endpoint: string) => json<void>('POST', '/api/push/unsubscribe', { endpoint }, { ack: 'minor' }),
   pushTest: () => json<{ sent: number }>('POST', '/api/push/test', {}),
 
+  /* SMTP configuration, verification and administrative messaging (administrator only) */
+  smtpStatus: () => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('GET', '/api/admin/smtp'),
+  smtpSave: (settings: import('./smtpTypes.ts').SmtpDraft) => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('PUT', '/api/admin/smtp', settings),
+  smtpRequestTest: (recipient: string) => json<{ requested: boolean; expiresAt: string }>('POST', '/api/admin/smtp/test', { recipient }),
+  smtpVerify: (code: string, version: number) => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('POST', '/api/admin/smtp/verify', { code, version }),
+  smtpSend: (message: { requestId: string; userId: number; recipientEmail: string; subject: string; text: string }) => json<{ status: string; requestId: string }>('POST', '/api/admin/smtp/messages', message, { timeoutMs: 90000 }),
+
   /* Administration */
   backupStatus: () => json<{ emailVerified: boolean; backup: { configured: boolean; enabled: boolean; state: string; generation: number; lastSuccessAt: string | null; stalledSince: string | null; errorCode: string | null; pendingBytes: number | null } }>('GET', '/api/admin/backup'),
   backupToggle: (enabled: boolean, generation: number) => json<{ backup: { configured: boolean; enabled: boolean; state: string; generation: number; lastSuccessAt: string | null; stalledSince: string | null; errorCode: string | null; pendingBytes: number | null } }>('PUT', '/api/admin/backup', { enabled, generation }, { ack: 'minor' }),

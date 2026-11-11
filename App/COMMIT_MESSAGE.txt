@@ -1,12 +1,15 @@
-fix(v8): restore type safety and runtime tests across editors and metrics
+feat(v8): add encrypted admin SMTP settings, verification and messaging
 
-- Remove unused hierarchy imports and checklist model constants
-- Keep drag geometry in ChecklistEditor and restore reqToDoc import
-- Await file selection before updating pending React state
-- Complete typed option-date fixtures and avatar request headers
-- Use a declared API error code when approving an absent account
-- Exempt only the implicit all-time quota sentinel from timezone offset checks
-- Retain strict IANA offset validation on explicitly configured periods
-- Replace obsolete TypeScript compiler API calls in native editor tests with Node type transformation
-- Add regression tests for implicit non-UTC quotas and explicit DST mismatches
-- Preserve existing Compose deployment, project features and test suites
+- Persist versioned SMTP configuration in PostgreSQL with AES-256-GCM encrypted credentials
+- Support SMTP2Go and standard SMTP transports with STARTTLS, implicit TLS and optional authentication
+- Restrict configuration and message endpoints to administrators, redacting credentials and SMTP errors
+- Require a version-bound eight-digit email challenge with ten-minute expiry and five attempts
+- Invalidate challenges and verification when the saved configuration changes
+- Gate ordinary account email and password-reset availability on managed SMTP readiness
+- Allow test messages before activation without enabling user email
+- Add recipient preview and explicit confirmation for administrator-composed messages
+- Record message idempotency keys and statuses before delivery; never blindly resend uncertain outcomes
+- Reject stale recipient addresses and concurrent configuration edits
+- Extend API tests, native crypto regression coverage and translated admin UI labels
+- Add database migration, deployment documentation and requirement matrix evidence
+- Preserve existing features, tests and Docker Compose architecture without adding Swarm

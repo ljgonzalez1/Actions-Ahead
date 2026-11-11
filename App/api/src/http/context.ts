@@ -1,4 +1,5 @@
 import type { Log } from '../bootstrap.ts';
+import type { AdminSmtp } from '../services/adminSmtp.ts';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Accounts, UserRow } from '../services/accounts.ts';
@@ -21,6 +22,7 @@ import type { Trim } from '../services/trim.ts';
 export interface AppDeps {
   cfg: ServerConfig;
   db: Db;
+  smtp: AdminSmtp;
   log: Log;
   accounts: Accounts;
   avatars: Avatars;
