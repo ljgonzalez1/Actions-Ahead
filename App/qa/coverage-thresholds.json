@@ -1,0 +1,7 @@
+{
+  "$comment": "Conservative, nonzero initial floors. Recalibrate only from actual reports and increase on each release. Never auto-lower on failures.",
+  "shared/core": { "lines": 10, "functions": 10, "branches": 5 },
+  "shared/i18n": { "lines": 10, "functions": 10, "branches": 5 },
+  "api": { "lines": 10, "functions": 10, "branches": 5 },
+  "web": { "lines": 10, "functions": 10, "branches": 5 }
+}

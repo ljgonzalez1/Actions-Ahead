@@ -1,4 +1,4 @@
-import { FORMAT_VERSION, PLAN_LIMITS, YAML_PARTS } from '@plan/config';
+import { FORMAT_VERSION, PLAN_LIMITS } from '@plan/config';
 import { checkConsistency } from '../engine/consistency.ts';
 import { checkDeclaredProgress } from '../engine/progress.ts';
 import { compileDefinition } from '../engine/compile.ts';
@@ -17,6 +17,7 @@ import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } fro
 import { mergeLines } from './merge.ts';
 import { combineParts, type PartFile } from './parts.ts';
 import { hierarchyIssues } from '../hierarchy.ts';
+import { FILE_STEP_DECLARATIONS_MAX } from './limitGuards.ts';
 
 /**
  * Reads a plan (YAML text or canonical document) → canonical document + definition + compiled
@@ -249,8 +250,8 @@ function checkFileDeclarations(r: ReadResult): void {
   }
   if (!Array.isArray(r.doc.lines)) return;
   const count = r.doc.lines.reduce((total: number, line: unknown) => total + (isPlainObject(line) && Array.isArray(line.steps) ? line.steps.length : 0), 0);
-  if (count > YAML_PARTS.declarationsPerFile) {
-    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: YAML_PARTS.declarationsPerFile }, ['lines']);
+  if (count > FILE_STEP_DECLARATIONS_MAX) {
+    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: FILE_STEP_DECLARATIONS_MAX }, ['lines']);
     locateIssues(r, [issue], (path) => path);
     r.doc = null;
   }

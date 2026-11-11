@@ -28,17 +28,21 @@ COPY api/package.json api/
 COPY web/package.json web/
 # Install scripts are not run (no package needs them: native code comes prebuilt)
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --ignore-scripts
+# The test stage needs all project sources; partial subsets hide cross-workspace regressions.
 COPY shared shared
 COPY api api
+COPY web web
 COPY backup backup
+COPY gateway gateway
+COPY docs docs
+COPY scripts scripts
+COPY qa qa
+COPY compose.yml example.env template.env README.md ./
 COPY data/examples data/examples
 COPY data/schema data/schema
 FROM sources AS test
-RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
- && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
- && ./node_modules/.bin/tsc -p shared/core --noEmit \
- && ./node_modules/.bin/tsc -p api --noEmit
-RUN npm run test:backup && npm test -w shared/core && npm test -w shared/i18n && npm test -w api
+# Fail the image build on any type error, native regression, API, web, or coverage failure.
+RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence
 RUN touch /tests-passed
 
 FROM sources AS build

@@ -133,3 +133,13 @@ Decision routes support single/multiple selection and reversible discarded alter
 ### v8 build.6 — Account avatars
 
 Optional avatar selection in account requests, private WebP profile images, safe transactional replacement with avatar revision checks, rejected/expired request cleanup, and orphan recovery. See [the avatar design and verification notes](docs/V8_AVATARS.md).
+
+## Pruebas de aceptación reproducibles (v8)
+
+Las pruebas nativas, de cobertura y de integración aislada se describen en
+[`docs/V8_TEST_INFRA_1_TO_3.md`](docs/V8_TEST_INFRA_1_TO_3.md).
+El inventario de 124 criterios con estado de ejecución está en
+[`docs/V8_TEST_1_3_MATRIX.csv`](docs/V8_TEST_1_3_MATRIX.csv).
+Ejecuta `npm run qa:docker` para ensayar PostgreSQL, S3, SMTP, dos instancias
+Fastify y Chromium en una red Compose desechable y **sin puertos publicados**.
+Esto requiere un Docker Engine local; no sustituye la validación del despliegue.

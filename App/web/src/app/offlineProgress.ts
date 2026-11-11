@@ -1,7 +1,7 @@
 import { OPS } from '@plan/config';
 import { applyOps, withinReplayWindow, type Intent, type IntentResponse, type Op, type PlanResponse, type VersionedRecord } from '@plan/core';
 import { api, ApiError } from './api.ts';
-import { accessOfflineQueue, deviceId, type OfflineQueue } from './offline.ts';
+import { accessOfflineQueue, deviceId, withOfflineReplayLease, type OfflineQueue } from './offline.ts';
 import { ackTime, opTimes } from './http.ts';
 import { newOpId } from './ops.ts';
 import { applySnapshot, mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
@@ -74,9 +74,10 @@ async function requireReview(uid: string, id: string): Promise<void> {
   if (getState().session?.uid === uid) showQueue(stopped);
 }
 
-async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
+async function reconcile(uid: string, snapshot: PlanResponse, stillOwn: () => Promise<boolean>): Promise<void> {
   let queue = await accessOfflineQueue(uid);
   while (queue && getState().session?.uid === uid && getState().conn === 'live') {
+    if (!(await stillOwn())) return;
     showQueue(queue);
     if (queue.review) return;
     const item = queue.entries[0];
@@ -151,6 +152,7 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
         }
         // Expired (including the six-hour offline window) or stuck. The server's row lock
         // makes this atomic with commit: a completed change is recovered, not applied twice.
+        if (!(await stillOwn())) return;
         const settled = await api.abandonOperation(item.id);
         if (settled.status === 'done' && settled.result) answer = settled.result as IntentResponse;
         else {
@@ -161,6 +163,7 @@ async function reconcile(uid: string, snapshot: PlanResponse): Promise<void> {
       else if (!receipt && valid) {
         const head = getState().head;
         if (head?.seq === queue.base.seq && head.hash === queue.base.hash) {
+          if (!(await stillOwn())) return;
           answer = await api.replayIntent(item.request, { anchor: queue.anchor, ...queue.base }, item.id);
         }
       }
@@ -217,8 +220,10 @@ let running: Promise<void> | undefined;
 export function replayPendingProgress(snapshot: PlanResponse): void {
   const uid = getState().session?.uid;
   if (!uid || running) return;
-  const run = () => reconcile(uid, snapshot);
-  const job = navigator.locks ? navigator.locks.request(`action-plan-offline-${uid}`, { ifAvailable: true }, (lock) => lock ? run() : undefined) : run();
+  const run = (owned: () => Promise<boolean>) => reconcile(uid, snapshot, owned);
+  const job = navigator.locks
+    ? navigator.locks.request(`action-plan-offline-${uid}`, { ifAvailable: true }, (lock) => lock ? withOfflineReplayLease(uid, run) : undefined)
+    : withOfflineReplayLease(uid, run);
   running = job.catch(() => undefined).finally(() => { running = undefined; });
 }
 

@@ -1,15 +1,9 @@
-feat(v8): add encrypted admin SMTP settings, verification and messaging
+test(v8): harden reproducible QA startup and Chromium PWA smoke
 
-- Persist versioned SMTP configuration in PostgreSQL with AES-256-GCM encrypted credentials
-- Support SMTP2Go and standard SMTP transports with STARTTLS, implicit TLS and optional authentication
-- Restrict configuration and message endpoints to administrators, redacting credentials and SMTP errors
-- Require a version-bound eight-digit email challenge with ten-minute expiry and five attempts
-- Invalidate challenges and verification when the saved configuration changes
-- Gate ordinary account email and password-reset availability on managed SMTP readiness
-- Allow test messages before activation without enabling user email
-- Add recipient preview and explicit confirmation for administrator-composed messages
-- Record message idempotency keys and statuses before delivery; never blindly resend uncertain outcomes
-- Reject stale recipient addresses and concurrent configuration edits
-- Extend API tests, native crypto regression coverage and translated admin UI labels
-- Add database migration, deployment documentation and requirement matrix evidence
-- Preserve existing features, tests and Docker Compose architecture without adding Swarm
+- Build disposable QA images before starting the gateway readiness deadline
+- Abort integration startup if an image build fails and always remove QA volumes
+- Exercise Docker runner success and failure ordering with isolated native regressions
+- Trust only the ephemeral Chromium QA HTTP origin for Service Worker testing
+- Assert an actual PWA Service Worker registration instead of API presence only
+- Handle empty WebDriver session deletion responses without spurious errors
+- Preserve existing suites and Docker Compose deployment without Swarm

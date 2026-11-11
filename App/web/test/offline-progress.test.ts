@@ -26,6 +26,7 @@ vi.mock('../src/app/offline.ts', () => ({
     return fake.queue;
   },
   deviceId: () => 'test-device',
+  withOfflineReplayLease: async (_uid: string, run: (owned: () => Promise<boolean>) => Promise<void>) => run(async () => true),
 }));
 vi.mock('../src/app/api.ts', () => {
   class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }

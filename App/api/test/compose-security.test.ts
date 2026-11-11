@@ -39,6 +39,8 @@ describe('Docker Compose configuration and browser-origin security', () => {
     expect(cookieOriginAllowed('https://attacker.example.net', 'https', 'api.example.net', '*')).toBe(false);
     expect(cookieOriginAllowed('null', 'https', 'api.example.net', allowed)).toBe(false);
     expect(cookieOriginAllowed(undefined, 'https', 'api.example.net', allowed)).toBe(true);
+    expect(cookieOriginAllowed('http://localhost:8080', 'http', 'localhost:8080', '*')).toBe(true);
+    expect(cookieOriginAllowed('http://localhost:8080', 'http', 'localhost', '*')).toBe(false);
   });
 
   it('uses a literal wildcard CORS response without credential sharing', async () => {

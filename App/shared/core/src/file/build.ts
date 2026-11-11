@@ -12,6 +12,7 @@ import type { Ctx } from './ctx.ts';
 import { isPlainObject, normKey, stripQuotes, toBool } from './normalize.ts';
 import { colorNotCanonical, dateNotCanonical, durationNotCanonical, reqNotCanonical } from './strict.ts';
 import { FORMAT_VERSION, WEEKDAYS, type StepType } from './spec.ts';
+import { countBeforeExpansion } from './limitGuards.ts';
 
 /**
  * Canonical document → plan definition. Ids and uids are checked (missing or invalid ones are
@@ -484,8 +485,14 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   const laneIds = new Set(rawLanes.map((l) => l.id));
   const tasks: TaskDef[] = [];
   // Counted before building anything: a plan over the limit is not built at all (memory of the server)
-  const stepCount = rawTasks.reduce((n, r) => n + instancesOf(r.o), 0);
-  if (stepCount > maxSteps) ctx.issue('error', 'limit-exceeded', { what: 'steps', count: stepCount, max: maxSteps });
+  const counts = (function* () { for (const r of rawTasks) yield instancesOf(r.o); })();
+  const { allowed: stepsAllowed } = countBeforeExpansion(counts, maxSteps);
+  if (!stepsAllowed) {
+    // The validator reports the total number of requested instances without constructing them.
+    // Keep existing exact-count diagnostics for callers even though the guard stops early.
+    const requested = rawTasks.reduce((sum, item) => sum + instancesOf(item.o), 0);
+    ctx.issue('error', 'limit-exceeded', { what: 'steps', count: requested, max: maxSteps });
+  }
   else for (const r of rawTasks) tasks.push(...convertStep(r.o, r.id, r.uid, r.lane, r.path, h, laneIds));
 
   /* Lines: conversion */

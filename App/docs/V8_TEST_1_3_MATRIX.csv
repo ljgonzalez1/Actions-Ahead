@@ -1,0 +1,125 @@
+section,case,requirement,evidence,status
+1.1 Runner reproducible,1,PostgreSQL real,API real test suite,ADDED_NOT_RUN
+1.1 Runner reproducible,2,S3 compatible real,API real test suite,ADDED_NOT_RUN
+1.1 Runner reproducible,3,SMTP de prueba,API real test suite,ADDED_NOT_RUN
+1.1 Runner reproducible,4,Dos instancias independientes de API,API real test suite,ADDED_NOT_RUN
+1.1 Runner reproducible,5,Versiones de imágenes y dependencias fijadas,qa/compose.yml and lockfile,ADDED_NOT_RUN
+1.1 Runner reproducible,6,Cuentas y bases desechables,real test suite,ADDED_NOT_RUN
+1.1 Runner reproducible,7,Fixtures y reloj reproducibles,partial: fixture dates fixed but not global wall clock,PARTIAL
+1.1 Runner reproducible,8,Dos corridas consecutivas,qa:real:twice,ADDED_NOT_RUN
+1.1 Runner reproducible,9,Corrida paralela,CI parallel isolated compose,ADDED_NOT_RUN
+1.1 Runner reproducible,10,Limpieza entre ejecuciones,run cleanup and drop database,AUTOMATED_NOT_RUN
+1.1 Runner reproducible,11,Evitar acceso a producción,qa isolated network + host check,ADDED_NOT_RUN
+1.2 Barrera Docker,1,Construir api/Dockerfile desde cero,quality workflow build,ADDED_NOT_RUN
+1.2 Barrera Docker,2,Construir web/Dockerfile desde cero,quality workflow build,ADDED_NOT_RUN
+1.2 Barrera Docker,3,Inyectar test fallido,qa/prove-build-gates.mjs,ADDED_NOT_RUN
+1.2 Barrera Docker,4,Inyectar error TypeScript,qa/prove-build-gates.mjs,ADDED_NOT_RUN
+1.2 Barrera Docker,5,Etapa final depende de test,Dockerfiles + native assertions,AUTOMATED_NOT_RUN
+1.2 Barrera Docker,6,No reutilizar marca antigua,no-cache mutation test,AUTOMATED_NOT_RUN
+1.2 Barrera Docker,7,Integración dentro del Docker build,gap: real services run in CI before Docker build,GAP
+1.2 Barrera Docker,8,E2E dentro del Docker build,gap: Chromium runs in CI before Docker build,GAP
+1.2 Barrera Docker,9,Escala controlada dentro del Docker build,gap: scale guards in build; full scale opt in,GAP
+1.2 Barrera Docker,10,Pruebas antes del build de entrega,quality workflow,ADDED_NOT_RUN
+1.2 Barrera Docker,11,Smoke en imágenes finales,qa/smoke-final-images.mjs,ADDED_NOT_RUN
+1.2 Barrera Docker,12,Comprobar ambos Dockerfiles,quality workflow and mutations,CONDITIONAL_UNVERIFIED
+1.3 Cobertura,1,Cobertura de cuatro workspaces,npm run coverage,AUTOMATED_NOT_RUN
+1.3 Cobertura,2,Líneas funciones ramas,Vitest V8,AUTOMATED_NOT_RUN
+1.3 Cobertura,3,Informes JSON HTML,Vitest reporters,AUTOMATED_NOT_RUN
+1.3 Cobertura,4,Archivos sin ejecutar,scripts/coverage-evidence.mjs,AUTOMATED_NOT_RUN
+1.3 Cobertura,5,Ramas sin ejercitar,scripts/coverage-evidence.mjs,AUTOMATED_NOT_RUN
+1.3 Cobertura,6,Umbrales por workspace,qa/coverage-thresholds.json,ADDED_NOT_RUN
+1.3 Cobertura,7,Exclusiones justificadas,coverage exclude d.ts only,AUTOMATED_NOT_RUN
+1.3 Cobertura,8,Revisar cobertura nueva,partial: floors but no previous-commit delta,PARTIAL
+1.3 Cobertura,9,Requisitos AP2 vinculados a tests,this CSV,AUTOMATED_NOT_RUN
+1.3 Cobertura,10,Ramas bajo 100 por ciento documentadas,coverage-evidence.json measured output,AUTOMATED_NOT_RUN
+2.1 Versión y UID,1,Aceptar format 8,yaml-adversarial QA test,AUTOMATED_NOT_RUN
+2.1 Versión y UID,2,Rechazar format 5,yaml-adversarial QA test,AUTOMATED_NOT_RUN
+2.1 Versión y UID,3,Rechazar format ausente,uploader strict checkFileDeclarations,AUTOMATED_NOT_RUN
+2.1 Versión y UID,4,Rechazar formatos mezclados,parts tests,AUTOMATED_NOT_RUN
+2.1 Versión y UID,5,Aceptar UID 64 caracteres,uid and yaml QA tests,AUTOMATED_NOT_RUN
+2.1 Versión y UID,6,Rechazar UID 63 caracteres,gap: legacy normalization repairs invalid UID,GAP
+2.1 Versión y UID,7,Rechazar UID 65 caracteres,gap: legacy normalization repairs invalid UID,GAP
+2.1 Versión y UID,8,Rechazar caracteres fuera ASCII alfanumérico,gap: legacy normalization repairs invalid UID,GAP
+2.1 Versión y UID,9,Rechazar UID duplicado entre entidades,gap: legacy normalization repairs some duplicate UID,GAP
+2.1 Versión y UID,10,Generar UID seguro y reintentar colisión,uid QA test and implementation,AUTOMATED_NOT_RUN
+2.1 Versión y UID,11,Mantener UID al renombrar,decision and hierarchy tests,AUTOMATED_NOT_RUN
+2.1 Versión y UID,12,Mantener UID al mover,nested group tests,AUTOMATED_NOT_RUN
+2.1 Versión y UID,13,Mantener progreso tras reimportar,core and API tests,AUTOMATED_NOT_RUN
+2.1 Versión y UID,14,Rechazar UID inexistente,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.1 Versión y UID,15,Rechazar dos altas con UID colisionado,gap: standalone API atomic operation test missing,GAP
+2.2 Límites,1,Aceptar 16384 nodos por archivo,full scale opt in,CONDITIONAL_UNVERIFIED
+2.2 Límites,2,Rechazar 16385 nodos,full scale opt in,CONDITIONAL_UNVERIFIED
+2.2 Límites,3,Aceptar 1048576 combinados,ultra scale opt in,CONDITIONAL_UNVERIFIED
+2.2 Límites,4,Rechazar 1048577 nodos,ultra scale opt in,CONDITIONAL_UNVERIFIED
+2.2 Límites,5,Rechazar repeat expandido excesivo,native boundaries,AUTOMATED_NOT_RUN
+2.2 Límites,6,Abortar antes de materialización,native count guard,AUTOMATED_NOT_RUN
+2.2 Límites,7,Aceptar 67108864 bytes YAML,full scale opt in,CONDITIONAL_UNVERIFIED
+2.2 Límites,8,Rechazar 67108865 bytes YAML,native guard; full HTTP not exercised,AUTOMATED_NOT_RUN
+2.2 Límites,9,UTF8 multibyte,native and yaml scale tests,AUTOMATED_NOT_RUN
+2.2 Límites,10,Pegar texto y archivo elegido,gap: browser file chooser UI E2E not covered,GAP
+2.2 Límites,11,Varias partes en límite total,gap: exact combined byte acceptance not exercised,GAP
+2.2 Límites,12,Rechazar exceso acumulado,api upload + native guard,AUTOMATED_NOT_RUN
+2.2 Límites,13,No modificar estado tras cada rechazo,existing atomic API tests and some gaps,AUTOMATED_NOT_RUN
+2.3 Gateway,1,YAML válido de 64 MiB,gap: physical full 64 MiB gateway not executed,GAP
+2.3 Gateway,2,Multipart bajo 128 MiB,gap: endpoint accepts JSON parts not HTTP multipart,GAP
+2.3 Gateway,3,Rechazar HTTP mayor 128 MiB,qa real gateway test,ADDED_NOT_RUN
+2.3 Gateway,4,Diferenciar error gateway/importador,qa real gateway test,ADDED_NOT_RUN
+2.3 Gateway,5,client_max_body_size efectivo,nginx -T probe,ADDED_NOT_RUN
+2.3 Gateway,6,worker_connections 768,nginx -T probe,ADDED_NOT_RUN
+2.3 Gateway,7,nginx -t y nginx -T,qa/run.mjs probe,ADDED_NOT_RUN
+2.3 Gateway,8,Límite de archivos abiertos,qa/run.mjs ulimit probe,ADDED_NOT_RUN
+2.3 Gateway,9,Conexiones simultáneas a upstream,qa real gateway test,ADDED_NOT_RUN
+2.4 Partes,1,Archivo único válido,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,2,Dos partes válidas pequeñas,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,3,Partes fuera de orden,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,4,Parte duplicada,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,5,Parte faltante,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,6,Parte truncada,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.4 Partes,7,Encabezado discordante,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,8,Pie discordante,gap: no explicit footer contract fixture,GAP
+2.4 Partes,9,Hash o entrega inválida,gap: no integrity hash test,GAP
+2.4 Partes,10,Formatos mezclados,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,11,Referencias entre partes,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,12,Continuación de línea,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,13,Continuación de grupo,gap: dedicated cross-part group continuation test,GAP
+2.4 Partes,14,UID duplicado entre partes,gap: dedicated cross-part UID test,GAP
+2.4 Partes,15,Extensión yaml.txt,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,16,Extensión YAML.TXT,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,17,Colisión nombres normalizados,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.4 Partes,18,Rechazo txt genérico,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,19,Unido equivale a completo,parts tests,AUTOMATED_NOT_RUN
+2.4 Partes,20,Rechazo atómico de entrega inválida,API existing tests partial,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,1,Aliases YAML excesivos,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,2,Alias circulares,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,3,Profundidad YAML excesiva,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,4,Claves duplicadas,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,5,Carácteres de control,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,6,Entrada binaria inválida,gap: byte decoder transport test missing,GAP
+2.5 Seguridad parser,7,UTF8 inválido,gap: byte decoder transport test missing,GAP
+2.5 Seguridad parser,8,Nombres de archivo manipulados,parts tests partial,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,9,Contenido fuera de esquema,loader tests,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,10,Fechas incompatibles,loader and metrics tests,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,11,Referencia inexistente,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,12,Ciclo ilegal de requisitos,yaml adversarial QA test,AUTOMATED_NOT_RUN
+2.5 Seguridad parser,13,Errores archivo línea columna,parts and parser tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,1,Ruta única,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,2,Varias rutas,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,3,Opción duplicada,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,4,Opción inexistente,decision tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,5,Requisitos de ruta elegida,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,6,AND de dos opciones,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,7,OR de varias opciones,decision-routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,8,Único a múltiple,decision routes tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,9,Múltiple a único con dos elegidas,API decision tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,10,Cancelar cardinalidad,API decision tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,11,Conservar progreso anterior,decision tests,AUTOMATED_NOT_RUN
+3.1 Decisiones,12,Selecciones concurrentes,api decision-qa test,AUTOMATED_NOT_RUN
+3.2 Descartes,1,Descartar sin elegir otra,decision-routes tests,AUTOMATED_NOT_RUN
+3.2 Descartes,2,Dejar una alternativa,decision-routes tests,AUTOMATED_NOT_RUN
+3.2 Descartes,3,Descartar todas sin completar,decision-routes tests,AUTOMATED_NOT_RUN
+3.2 Descartes,4,Restaurar opción,decision-routes tests,AUTOMATED_NOT_RUN
+3.2 Descartes,5,Descartar una mientras otra elegida,decision-qa test,AUTOMATED_NOT_RUN
+3.2 Descartes,6,No cancelar ramas ajenas,decision-qa test,AUTOMATED_NOT_RUN
+3.2 Descartes,7,Conservar al recargar,API decision tests,AUTOMATED_NOT_RUN
+3.2 Descartes,8,Conservar al exportar/importar,core decision tests,AUTOMATED_NOT_RUN
+3.2 Descartes,9,Mostrar descartes en calendario/tablero,gap: browser-level visual regression missing,GAP
