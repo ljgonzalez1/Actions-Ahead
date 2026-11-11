@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('QA network is isolated and every dependency is disposable and pinned', () => {
@@ -15,14 +14,14 @@ test('QA network is isolated and every dependency is disposable and pinned', () 
   assert.doesNotMatch(text, /^(\s+)?volumes:\s*$/m);
 });
 
-test('QA harness rejects arbitrary production endpoints and projects', () => {
-  const child = spawnSync(process.execPath, ['qa/run.mjs'], {
-    cwd: new URL('..', import.meta.url),
-    env: { ...process.env, DATABASE_URL: 'postgresql://any@example.com/prod' },
-    encoding: 'utf8', timeout: 1500,
-  });
-  assert.notEqual(child.status, 0);
-  assert.match(child.stderr, /refuses externally configured databases/);
+test('QA harness excludes inherited production endpoints and Compose project names', () => {
+  const runner = read('qa/run.mjs');
+  assert.match(runner, /allowedEnvKeys/);
+  assert.match(runner, /--project-name', project/);
+  assert.match(runner, /--env-file', '\/dev\/null'/);
+  for (const unsafe of ['DATABASE_URL', 'S3_ENDPOINT', 'COMPOSE_PROJECT_NAME']) {
+    assert.ok(!runner.match(new RegExp(`allowedEnvKeys[^;]*['\"]${unsafe}['\"]`)), `Leaked ${unsafe}`);
+  }
 });
 
 test('QA must drop PostgreSQL database and purge S3 objects per run', () => {

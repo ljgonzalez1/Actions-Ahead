@@ -84,7 +84,10 @@ describe('QA YAML version, IDs, and adversarial input', () => {
   it('rejects invalid YAML containing unescaped NUL and reports a location', () => {
     const r = parseYaml(BASE + '\ninvalid: "a\0b"\n');
     expect(r.problems.length).toBeGreaterThan(0);
-    expect(r.problems.some((i) => i.line !== undefined)).toBe(true);
+    expect(r.problems).toContainEqual(expect.objectContaining({ line: BASE.split('\n').length + 1, col: 12, kind: 'reserved-char' }));
+    const imported = loadPlanText(BASE + '\ninvalid: "a\0b"\n', opts);
+    expect(imported.ok).toBe(false);
+    expect(imported.issues).toContainEqual(expect.objectContaining({ code: 'yaml-syntax', severity: 'fatal' }));
   });
 });
 
@@ -105,6 +108,8 @@ describe('multipart names and integrity', () => {
     const conflict = loadPlanParts(parts(BASE, BASE.replace('format: 8', 'format: 5')), null, opts);
     expect(conflict.ok).toBe(false);
     expect(conflict.issues.map((i) => i.code)).toContain('part-conflict');
+    expect(conflict.issues.map((i) => i.code)).toContain('format-unsupported');
+    expect(conflict.issues).toContainEqual(expect.objectContaining({ code: 'part-conflict', file: 'qa.part2.yaml', line: 1 }));
   });
 
   it('reorders valid parts and preserves source names on syntax failures', () => {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { smtpKey, encryptSmtpCredentials, decryptSmtpCredentials } from '../api/src/services/smtpCrypto.ts';
+import { MAX_ADMIN_SMTP_BODY, validAdminSmtpBody, adminSmtpBodyHtml } from '../api/src/services/smtpBody.ts';
 
 const key = randomBytes(32);
 
@@ -48,4 +49,15 @@ test('independent keys recover credentials only with the matching key', () => {
   assert.deepEqual(decryptSmtpCredentials(second, b), { username: 'B', password: '2' });
   assert.throws(() => decryptSmtpCredentials(second, a));
   assert.throws(() => decryptSmtpCredentials(key, b));
+});
+
+
+test('admin SMTP accepts multiline message bodies without allowing header or control injection', () => {
+  const text = 'Hello <user>!\r\nSecond & third\nLast\tline';
+  assert.equal(validAdminSmtpBody(text), true);
+  assert.equal(adminSmtpBodyHtml(text), '<p>Hello &lt;user&gt;!<br>Second &amp; third<br>Last\tline</p>');
+  for (const invalid of ['', ' \n ', 'bad\u0000data', 'bad\u001bdata', 'bad\rdata', 'x'.repeat(MAX_ADMIN_SMTP_BODY + 1)]) {
+    assert.equal(validAdminSmtpBody(invalid), false);
+  }
+  assert.equal(validAdminSmtpBody('x'.repeat(MAX_ADMIN_SMTP_BODY)), true);
 });

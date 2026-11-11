@@ -38,4 +38,7 @@ for (const workspace of workspaces) {
 }
 mkdirSync('reports', { recursive: true });
 writeFileSync('reports/coverage-evidence.json', JSON.stringify(report, null, 2) + '\n');
-if (bad) process.exitCode = 1;
+if (bad) {
+  console.error('Coverage evidence is incomplete. Run `npm run coverage` successfully in App/ before `npm run qa:coverage:evidence`.');
+  process.exitCode = 1;
+}

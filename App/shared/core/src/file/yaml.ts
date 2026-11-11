@@ -72,8 +72,22 @@ export interface ParsedYaml {
   problems: YamlProblem[];
 }
 
+/** NUL cannot occur literally in a YAML 1.2 stream, including inside quoted scalars.
+ * Detect it before yaml.parseAllDocuments: some parser versions accept it as plain text.
+ * Unlike harmless Unicode formatting cleanup, this is a malformed input, not a repair.
+ */
+export function invalidYamlNul(text: string): { line: number; col: number } | null {
+  const at = text.indexOf('\0');
+  if (at < 0) return null;
+  const before = text.slice(0, at);
+  const lines = before.split(/\r\n|\n|\r/);
+  return { line: lines.length, col: (lines[lines.length - 1]?.length ?? 0) + 1 };
+}
+
 export function parseYaml(text: string): ParsedYaml {
   const lc = new LineCounter();
+  const invalid = invalidYamlNul(text);
+  if (invalid) return { doc: null, documents: 0, lc, problems: [{ kind: 'reserved-char', detail: 'NUL (U+0000) is not permitted in YAML', ...invalid }] };
   let docs: ReturnType<typeof parseAllDocuments>;
   try {
     docs = parseAllDocuments(text, { lineCounter: lc, prettyErrors: false, merge: false, uniqueKeys: true, version: '1.2', strict: true, customTags: [] });

@@ -1,15 +1,46 @@
 #!/usr/bin/env node
-/** Runs startup/syntax smoke over independently built final images. No production credentials. */
+/**
+ * Smoke the two real final runtime images. Without --use-existing, build them
+ * from the current source first, so this command also works independently.
+ * CI may pass --use-existing after its explicit, gated image builds.
+ * No test results are inferred from the local `npm run build` output.
+ */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', timeout: 30_000 }).trim();
-for (const image of ['action-plan-api:qa', 'action-plan-web:qa']) {
-  const config = JSON.parse(docker('image', 'inspect', image));
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const docker = (...args) => execFileSync('docker', args, {
+  encoding: 'utf8', timeout: 30_000,
+}).trim();
+const services = [
+  { name: 'api', image: 'action-plan-api:qa' },
+  { name: 'web', image: 'action-plan-web:qa' },
+];
+
+if (!process.argv.includes('--use-existing')) {
+  // Building target app also executes the typecheck, tests and measured coverage
+  // because the Dockerfile's `build` stage requires the tested marker.
+  for (const service of services) {
+    console.log(`Building current ${service.name} final image with its full QA gates`);
+    execFileSync('docker', [
+      'build', '--progress=plain', '--file', `${service.name}/Dockerfile`,
+      '--target', 'app', '--tag', service.image, root,
+    ], { stdio: 'inherit', timeout: 1_800_000 });
+  }
+}
+for (const { image } of services) {
+  let config;
+  try { config = JSON.parse(docker('image', 'inspect', image)); }
+  catch {
+    throw new Error(`Missing final image ${image}. Run npm run qa:smoke:final (without --use-existing) to build gated images first.`);
+  }
   assert.ok(config[0]?.Config?.Healthcheck, `${image} must retain its HEALTHCHECK`);
 }
-// Final API bundle is checked for valid JavaScript; real HTTP operations are covered by qa:docker
-// with two independently wired Fastify servers on real PostgreSQL and S3.
+
+// The API bundle is checked for valid JavaScript; real HTTP operations require
+// qa:docker, which provisions PostgreSQL, S3 and two Fastify servers.
 docker('run', '--rm', '--entrypoint', 'node', 'action-plan-api:qa', '--check', '/app/server.mjs');
 let cid = '';
 try {
@@ -31,4 +62,6 @@ try {
   const body = await page.text();
   assert.match(body, /<html\b/i);
   console.log('Final images: API entrypoint syntax and real web health/page smoke passed');
-} finally { if (cid) { try { docker('stop', cid); } catch { /* best-effort cleanup */ } } }
+} finally {
+  if (cid) { try { docker('stop', cid); } catch { /* best-effort cleanup */ } }
+}

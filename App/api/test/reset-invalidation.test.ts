@@ -36,6 +36,10 @@ describe('password reset links stop working after credential changes', () => {
     };
     mailer = new Mailer(config, quiet, transport as unknown as ReturnType<typeof Mailer.transportOf>);
     t.deps.accounts.mail = new AccountMail(mailer, { publicUrl: 'https://plan.example.test', adminEmail: null, siteName: null });
+    // The injected Mailer is our isolated verified test transport. The production
+    // readiness callback still points to the original AdminSmtp instance; replace
+    // it only in this test fixture, without bypassing production verification.
+    t.deps.accounts.mailReady = async () => mailer.enabled;
     admin = await t.login(ADMIN);
     const created = await admin.ok<{ user: { id: number } }>(admin.post('/api/admin/users', { username: 'resetperson', password: 'Original-password-32', ...profile('reset') }));
     accountId = created.user.id;
@@ -44,6 +48,20 @@ describe('password reset links stop working after credential changes', () => {
   afterEach(async () => {
     await mailer.settle();
     await t.close();
+  });
+
+
+  it('does not issue or redeem reset links when SMTP verification is unavailable', async () => {
+    t.deps.accounts.mailReady = async () => false;
+    const count = sent.length;
+    const blocked = await t.client().post('/api/auth/password-reset', { email: 'personareset@example.com' });
+    expect(blocked.statusCode).toBe(404);
+    expect(codeOf(blocked)).toBe('feature-disabled');
+    await mailer.settle();
+    expect(sent).toHaveLength(count);
+    const confirmation = await redeem('invalid-but-well-formed-reset-token');
+    expect(confirmation.statusCode).toBe(404);
+    expect(codeOf(confirmation)).toBe('feature-disabled');
   });
 
   it('invalidates a link after the owner changes their password', async () => {

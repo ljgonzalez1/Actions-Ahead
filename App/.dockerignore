@@ -11,6 +11,10 @@
 .env
 .env.*
 **/*.env
+# These public example templates are needed by both Dockerfile test stages.
+# Private .env files remain excluded by the rules above.
+!example.env
+!template.env
 *.pem
 *.key
 *.crt

@@ -8,13 +8,13 @@ import type { Database } from '../db/schema.ts';
 import { conflict, invalidBody, notFound, unavailable, unprocessable } from './errors.ts';
 import { Mailer, type MailMessage, type MailResult } from './mailer.ts';
 import { smtpKey, encryptSmtpCredentials, decryptSmtpCredentials } from './smtpCrypto.ts';
+import { validAdminSmtpBody, adminSmtpBodyHtml } from './smtpBody.ts';
 export { smtpKey, encryptSmtpCredentials, decryptSmtpCredentials } from './smtpCrypto.ts';
 
 /** All configurable SMTP changes and challenges are serialized by this row across API instances. */
 export const SMTP_KEY = 'admin_smtp_v1';
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const MAX_TEXT = 20_000;
 const silentLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 export interface SmtpView {
@@ -238,7 +238,7 @@ export class AdminSmtp {
     if (!/^[a-zA-Z0-9_-]{16,64}$/.test(input.requestId)) throw invalidBody('requestId');
     if (!Number.isSafeInteger(input.userId) || input.userId <= 0) throw invalidBody('userId');
     if (!emailOk(input.recipientEmail)) throw invalidBody('recipientEmail');
-    if (!printable(input.subject, 200) || !printable(input.text, MAX_TEXT)) throw invalidBody('subject/text');
+    if (!printable(input.subject, 200) || !validAdminSmtpBody(input.text)) throw invalidBody('subject/text');
     this.requireKey();
     await this.seed();
     const hash = digest(JSON.stringify([adminId, input.userId, input.recipientEmail.toLowerCase(), input.subject, input.text]));
@@ -264,8 +264,7 @@ export class AdminSmtp {
       const result = await this.db.kysely.transaction().execute(async (trx) => {
         const s = await this.locked(trx);
         if (!s.enabled || s.verifiedVersion !== s.version || !this.key || s.version !== prepared.version) return { ok: false, error: 'changed' };
-        const escaped = input.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-        return safeDelivery(await this.sender(this.mailConfig(s)).deliver({ to: prepared.recipient, subject: input.subject, text: input.text, html: `<p>${escaped}</p>` }, 'admin-message', 0));
+        return safeDelivery(await this.sender(this.mailConfig(s)).deliver({ to: prepared.recipient, subject: input.subject, text: input.text, html: adminSmtpBodyHtml(input.text) }, 'admin-message', 0));
       });
       status = result.ok ? 'sent' : result.error === 'changed' ? 'configuration-changed' : 'delivery-unknown';
     } catch { status = 'delivery-unknown'; }

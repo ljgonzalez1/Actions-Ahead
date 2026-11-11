@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+const portableWorkflow = () => {
+  const template = read('qa/quality-workflow.yml');
+  const installed = new URL('../../.github/workflows/quality.yml', import.meta.url);
+  // A standalone App checkout or Docker build context need not contain the GitHub root.
+  // When it does, require the installed action to match the tested portable template.
+  if (existsSync(installed)) assert.equal(readFileSync(installed, 'utf8'), template, 'Installed GitHub workflow differs from QA template');
+  return template;
+};
 for (const service of ['api', 'web']) {
   test(`${service} production image requires full typecheck, tests, measured coverage`, () => {
     const dockerfile = read(`${service}/Dockerfile`);
@@ -16,10 +24,19 @@ test('Docker context excludes local secrets, development dependencies and Git hi
   const ignore = read('.dockerignore');
   for (const required of ['**/node_modules', '.env', '.env.*', '.git', '*.pem', '*.key']) assert.ok(ignore.split('\n').includes(required), required);
 });
+test('Docker keeps its public environment templates without exposing private .env files', () => {
+  const rules = read('.dockerignore').split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
+  for (const name of ['example.env', 'template.env']) {
+    assert.ok(existsSync(new URL(`../${name}`, import.meta.url)), `${name} is required by Docker COPY`);
+    assert.ok(rules.lastIndexOf(`!${name}`) > rules.lastIndexOf('**/*.env'),
+      `${name} must be explicitly included after the wildcard exclude`);
+  }
+  assert.ok(rules.includes('.env') && rules.includes('.env.*') && rules.includes('**/*.env'),
+    'Private .env files must remain excluded from Docker build contexts');
+});
 test('CI runs quality gates before both Docker image builds', () => {
   // Docker build context is App/ only; the actual GitHub workflow lives at repository root.
-  if (!existsSync(new URL('../../.github/workflows/quality.yml', import.meta.url))) return;
-  const workflow = read('../.github/workflows/quality.yml');
+  const workflow = portableWorkflow();
   const type = workflow.indexOf('npm run typecheck');
   const tests = workflow.indexOf('npm test');
   const coverage = workflow.indexOf('npm run coverage');
@@ -44,12 +61,13 @@ test('root npm test cannot silently omit a workspace or native regression family
   }
   assert.match(scripts.test, /npm run check:docs && npm run test:backup/);
   assert.match(scripts['test:acceptance:runtime'], /test-qa-runner-native\.mjs/);
+  assert.match(scripts['test:acceptance:runtime'], /test-final-image-gates-native\.mjs/);
   assert.match(scripts.coverage, /coverage -w web/);
   assert.match(scripts['qa:integration:all'], /qa:real:twice.*browser-e2e/);
 });
 
 test('CI requires real integration and an independent smoke of both final images', () => {
-  const workflow = read('../.github/workflows/quality.yml');
+  const workflow = portableWorkflow();
   assert.match(workflow, /npm run qa:docker/);
   assert.match(workflow, /npm run qa:smoke:final/);
   assert.match(workflow, /docker build --file api\/Dockerfile --target app/);

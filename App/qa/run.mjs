@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 const file = fileURLToPath(new URL('./compose.yml', import.meta.url));
 const root = resolve(file, '../..');
-if (process.env['QA_REAL_INFRA'] || process.env['DATABASE_URL'] || process.env['S3_ENDPOINT'] || process.env['COMPOSE_PROJECT_NAME']) {
-  throw new Error('QA runner refuses externally configured databases, S3 or Compose projects');
-}
+// Deployment variables (DATABASE_URL, S3_ENDPOINT, COMPOSE_PROJECT_NAME, etc.)
+// can be present in the operator's shell. Ignore them completely rather than
+// rejecting QA: docker compose gets a fresh project name via CLI and a strict
+// allowlisted environment. Never forward application or production secrets.
 const project = `apqa${randomBytes(7).toString('hex')}`;
 const args = ['compose', '--env-file', '/dev/null', '--project-name', project, '--file', file];
 // Deliberately do not forward deployment secrets or application environment variables.
@@ -46,7 +47,7 @@ async function checkEffectiveGateway() {
   throw Error('Could not inspect running QA gateway with nginx -t/-T after the images were built');
 }
 try {
-  const docker = spawnSync('docker', ['--version'], { encoding: 'utf8', timeout: 5000 });
+  const docker = spawnSync('docker', ['--version'], { env, encoding: 'utf8', timeout: 5000 });
   if (docker.status !== 0) throw Error('Docker Engine is required for qa:docker');
   // Never start test infrastructure on a remote/production Docker daemon.
   if ((env.DOCKER_HOST && env.DOCKER_HOST !== 'unix:///var/run/docker.sock') ||

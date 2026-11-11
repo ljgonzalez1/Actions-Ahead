@@ -9,12 +9,16 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const appRoot = resolve(import.meta.dirname, '..');
-function driver(failBuild) {
+function driver(failBuild, extraEnv = {}) {
   const base = mkdtempSync(join(tmpdir(), 'qa-driver-native-'));
   const commands = join(base, 'commands.log');
   const binary = join(base, 'docker');
   const script = `#!/bin/sh
 printf '%s\\n' "$*" >> '${commands}'
+if [ -n "$DATABASE_URL$S3_ENDPOINT$COMPOSE_PROJECT_NAME" ]; then
+  echo 'Production environment leaked to Docker' >&2
+  exit 61
+fi
 case "$1" in
   --version) echo 'Docker version (fake QA driver)'; exit 0;;
   context) echo 'unix:///var/run/docker.sock'; exit 0;;
@@ -37,7 +41,7 @@ exit 57
   try {
     const child = spawnSync(process.execPath, ['qa/run.mjs'], {
       cwd: appRoot, timeout: 8000, encoding: 'utf8',
-      env: { PATH: `${base}:${process.env.PATH || '/usr/bin:/bin'}`, HOME: base, DOCKER_CONFIG: base },
+      env: { PATH: `${base}:${process.env.PATH || '/usr/bin:/bin'}`, HOME: base, DOCKER_CONFIG: base, ...extraEnv },
     });
     return { child, calls: readFileSync(commands, 'utf8').split('\n').filter(Boolean) };
   } finally {
@@ -72,4 +76,15 @@ test('Chromium QA treats only isolated test origin as secure and verifies actual
   assert.match(source, /execute\/async/);
   assert.match(source, /serviceWorker\.getRegistration\(\)/);
   assert.match(source, /assert\.equal\(registered, true/);
+});
+
+test('inherited deployment endpoints do not stop the QA runner or reach Docker', () => {
+  const { child, calls } = driver(false, {
+    DATABASE_URL: 'postgresql://prod.example/private',
+    S3_ENDPOINT: 'https://prod.example/storage',
+    COMPOSE_PROJECT_NAME: 'production',
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.ok(calls.some((line) => /--project-name apqa[a-f0-9]+/.test(line)));
+  assert.ok(!calls.some((line) => /--project-name production/.test(line)));
 });

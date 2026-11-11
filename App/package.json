@@ -26,7 +26,7 @@
     "test:metrics:runtime": "node --experimental-strip-types --test scripts/test-metrics-native.mjs",
     "test:groups:runtime": "node --experimental-transform-types --test scripts/test-groups-native.mjs",
     "test:editor:runtime": "node --experimental-transform-types --experimental-vm-modules --test scripts/test-editor-native.mjs scripts/test-editor-mode-native.mjs && node --experimental-transform-types --experimental-vm-modules --test scripts/test-editor-draft-native.mjs",
-    "test:acceptance:runtime": "node --experimental-strip-types --test scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-connection-native.mjs scripts/test-quality-gate-native.mjs scripts/test-qa-infrastructure-native.mjs scripts/test-qa-runner-native.mjs",
+    "test:acceptance:runtime": "node --experimental-strip-types --test scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-connection-native.mjs scripts/test-quality-gate-native.mjs scripts/test-qa-infrastructure-native.mjs scripts/test-qa-runner-native.mjs scripts/test-final-image-gates-native.mjs",
     "qa:coverage:evidence": "node scripts/coverage-evidence.mjs",
     "qa:api:smoke": "node scripts/http-contract-smoke.mjs",
     "qa:real": "npm exec -w api -- vitest run test/real-infrastructure.test.ts --maxWorkers=1 --minWorkers=1",

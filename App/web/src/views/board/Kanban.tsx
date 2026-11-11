@@ -1,7 +1,7 @@
 import { blockingSummary } from '../../lib/blockingLabels.ts';
 import { classifyEvent, type CompiledPlan, type Evaluation, type EventStatus } from '@plan/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { kanbanDeviceKey, parseKanbanView, KANBAN_PAGE_SIZE } from './kanbanDevice.ts';
+import { kanbanDeviceKey, parseKanbanView, isKanbanFilter, KANBAN_PAGE_SIZE } from './kanbanDevice.ts';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
 import { runIntent } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
@@ -79,7 +79,7 @@ export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
     <>
       <label className="board-toolbar">
         {m.board.filter}
-        <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+        <select value={filter} onChange={(e) => { if (isKanbanFilter(e.target.value)) setFilter(e.target.value); }}>
           <option value="all">{m.common.all}</option>
           {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

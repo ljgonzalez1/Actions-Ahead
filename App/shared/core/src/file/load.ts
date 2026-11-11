@@ -13,7 +13,7 @@ import { isPlainObject, normalizeRoot, type Origin } from './normalize.ts';
 import { reconcileIds } from './reconcile.ts';
 import { repairDefinition } from './repair.ts';
 import { cleanText, isBlankYaml } from './text.ts';
-import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
+import { invalidYamlNul, locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
 import { mergeLines } from './merge.ts';
 import { combineParts, type PartFile } from './parts.ts';
 import { hierarchyIssues } from '../hierarchy.ts';
@@ -72,6 +72,12 @@ export interface ReadResult {
 export function readPlanText(input: string): ReadResult {
   const ctx = makeCtx();
   const hash = hashText(input);
+  // Never let the text normalizer erase a literal NUL before YAML validation.
+  const nul = invalidYamlNul(input);
+  if (nul) {
+    ctx.issue('fatal', 'yaml-syntax', { kind: 'reserved-char', detail: 'NUL (U+0000) is not permitted in YAML' }, undefined, nul);
+    return { doc: null, issues: ctx.issues, empty: false, hash, origin: null, parsed: null, ctx };
+  }
   const cleaned = cleanText(input);
   const text = cleaned.text;
   const empty = isBlankYaml(text);
@@ -264,6 +270,21 @@ export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument 
     return { ...result, files: names };
   }
   const reads = parts.map((p) => readPlanText(p.text));
+  // Detect incompatible multipart headers before rejecting individual unsupported formats.
+  // Otherwise the per-file validation discards a document and hides the cross-part conflict.
+  const firstFormatIndex = reads.findIndex((r) => r.doc?.['format'] !== undefined);
+  if (firstFormatIndex >= 0) {
+    const expected = reads[firstFormatIndex]?.doc?.['format'];
+    reads.forEach((r, k) => {
+      const actual = r.doc?.['format'];
+      if (actual === undefined || actual === expected) return;
+      const issue = r.ctx.issue('error', 'part-conflict', {
+        what: 'format', file: names[k] ?? '', other: names[firstFormatIndex] ?? '',
+        value: String(actual), expected: String(expected),
+      }, ['format']);
+      locateIssues(r, [issue], (path) => path);
+    });
+  }
   reads.forEach((read) => {
     checkFileDeclarations(read);
     if (read.doc?.['private_backup'] !== undefined) {

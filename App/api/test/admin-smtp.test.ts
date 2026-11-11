@@ -112,6 +112,34 @@ describe('admin SMTP: configuration, verification and messaging', () => {
     expect((await admin.post('/api/admin/smtp/messages', { ...payload, text: 'different content' })).statusCode).toBe(409);
   });
 
+
+  it('allows message body line breaks but rejects control characters and header injection', async () => {
+    const admin = await t.login(ADMIN);
+    await admin.ok(admin.put('/api/admin/smtp', settings()));
+    await admin.ok(admin.post('/api/admin/smtp/test', { recipient: 'admin@example.com' }));
+    const code = sent.at(-1)!.text.match(CODE)?.[1];
+    await admin.ok(admin.post('/api/admin/smtp/verify', { code, version: 1 }));
+    const created = await admin.ok<{ user: { id: number } }>(admin.post('/api/admin/users', {
+      username: 'multiline', password: 'Pass-p4ss-w0rd', ...profile('multiline'),
+    }));
+    await t.deps.smtp.settle();
+    const payload = { requestId: 'multiline_message_01', userId: created.user.id,
+      recipientEmail: profile('multiline').email, subject: 'Normal subject', text: 'First line\r\nSecond <line>\nThird line' };
+    const result = await admin.ok<{ status: string }>(admin.post('/api/admin/smtp/messages', payload));
+    expect(result.status).toBe('sent');
+    expect(sent.at(-1)?.text).toBe(payload.text);
+    expect(sent.at(-1)?.html).toContain('First line<br>Second &lt;line&gt;<br>Third line');
+    for (const [i, change] of [
+      { text: 'Bad\u0000body' },
+      { text: 'Bad\u001bbody' },
+      { text: 'Bad\rbody' },
+      { subject: 'Injected\r\nBcc: attacker@example.com' },
+    ].entries()) {
+      const invalid = await admin.post('/api/admin/smtp/messages', { ...payload, requestId: `invalid_message_${i}_abcd`, ...change });
+      expect(invalid.statusCode).toBe(400);
+    }
+  });
+
   it('does not double-send on concurrent retries and rejects a changed recipient preview', async () => {
     const admin = await t.login(ADMIN);
     await admin.ok(admin.put('/api/admin/smtp', settings()));
