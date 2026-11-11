@@ -1,0 +1,315 @@
+/* v8 · AP2_PORTADA: the sign-in as the first screen of a longer landing page. The page scrolls in
+   .landing (the hero keeps v7's look); the access bar stays on top while scrolling, respecting the
+   safe areas; on phones its buttons sit at the top right without covering the content. */
+
+.landing {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  scroll-padding-top: 4.5rem;
+}
+.landing .login {
+  position: relative;
+  inset: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.login-top-space {
+  grid-column: 1 / -1;
+  height: 2.75rem;
+}
+.landing-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  margin-bottom: -3.75rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) 0.5rem max(1.5rem, env(safe-area-inset-left));
+  color: #fff;
+  transition:
+    background var(--dur-m),
+    color var(--dur-m),
+    box-shadow var(--dur-m);
+}
+.landing.card-hidden .landing-bar {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--md-on-surface);
+  box-shadow: var(--shadow-1);
+}
+.landing.card-hidden .landing-bar .login-brand {
+  text-shadow: none;
+}
+.landing.card-hidden .landing-bar .login-lang {
+  color: var(--md-on-surface);
+  background: var(--md-surface-container);
+}
+.landing-access {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* On computers the card keeps its place: the bar shows the access buttons once the card is out of view */
+.landing-access-btn {
+  display: none;
+}
+.landing.card-hidden .landing-access-btn {
+  display: inline-flex;
+}
+.landing-more-cue {
+  position: absolute;
+  left: 50%;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.28);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-weight: 650;
+  font-size: calc(0.875rem * var(--tx));
+  text-decoration: none;
+}
+.landing-more-cue:focus-visible,
+.landing-access .btn:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.landing-sections {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.5rem, 7vw, 5rem);
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vw, 5rem) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+}
+.landing-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 3rem);
+}
+.landing-section.is-flipped .landing-copy {
+  order: 2;
+}
+.landing-copy h2 {
+  margin: 0.5rem 0;
+  font-size: calc(clamp(1.5rem, 3.2vw, 2.25rem) * var(--tx));
+  font-weight: 800;
+  line-height: 1.15;
+}
+.landing-copy p {
+  font-size: calc(1.0625rem * var(--tx));
+  line-height: 1.55;
+  color: var(--md-on-surface-variant);
+}
+.landing-icon {
+  color: var(--md-primary);
+}
+.landing-points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.landing-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: calc(0.9375rem * var(--tx));
+}
+.landing-points .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--st-done);
+}
+.landing-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: var(--md-surface-container);
+}
+.landing-svg {
+  width: 100%;
+  height: auto;
+}
+.landing-svg .fig-bg {
+  fill: var(--md-surface-lowest);
+}
+.landing-steps {
+  display: grid;
+  gap: 0.625rem;
+}
+.landing-step {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: var(--md-surface-lowest);
+  font-weight: 650;
+}
+.landing-step-dot {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  border: 3px solid currentColor;
+}
+.landing-step-done {
+  color: var(--st-done);
+}
+.landing-step-done .landing-step-dot {
+  background: currentColor;
+}
+.landing-step-doing {
+  color: var(--md-primary);
+}
+.landing-step-doing .landing-step-dot {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.landing-step-todo {
+  color: var(--md-on-surface);
+}
+.landing-step-wait {
+  color: var(--st-wait);
+}
+.landing-step-wait .landing-step-dot {
+  border-style: dashed;
+}
+.landing-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.landing-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  background: var(--md-surface-lowest);
+  min-height: 9rem;
+}
+.landing-col-title {
+  font-size: calc(0.8125rem * var(--tx));
+  font-weight: 750;
+}
+.landing-card {
+  display: block;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  background: var(--md-surface-high);
+  border-inline-start: 4px solid var(--md-primary);
+}
+.landing-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.landing-flow li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 1rem;
+  background: var(--md-surface-lowest);
+  font-weight: 650;
+}
+.landing-flow-n {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.landing-devices {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.25rem;
+  min-height: 8rem;
+  color: var(--md-primary);
+}
+.landing-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem;
+  border-radius: 1.75rem;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  text-align: center;
+}
+.landing-cta h2 {
+  font-size: calc(1.75rem * var(--tx));
+  font-weight: 800;
+}
+.landing-footer {
+  text-align: center;
+  padding-bottom: 1rem;
+}
+
+@media (max-width: 767px), (max-height: 520px) {
+  .landing-bar {
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  /* Phones: both accesses always at the top right; the hero leaves them room */
+  .landing-access-btn {
+    display: inline-flex;
+  }
+  .landing-access-btn span {
+    max-width: 8.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .landing .login-brand span {
+    display: none;
+  }
+  .login-top-space {
+    height: 2.5rem;
+  }
+  .landing-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing-section.is-flipped .landing-copy {
+    order: 0;
+  }
+  .landing-more-cue {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .landing-access-btn .icon {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-bar {
+    transition: none;
+  }
+}

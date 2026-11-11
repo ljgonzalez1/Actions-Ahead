@@ -1,0 +1,247 @@
+# yaml-language-server: $schema=../../schema/tasks.schema.json
+format: 8
+
+plan:
+  uid: "hj72ml1jec7ijtxbspf1v8udmfenwtea3iq3bxl7azpsrydmjnzug4pn5h1kj4d2"
+  title: "Mudanza a Valdivia"
+  subtitle: "Familia de cuatro · enero a marzo de 2027"
+  start: 2027-01-04
+  goal: MUD_LLEGADA
+
+tabs:
+  - uid: "YJyLl9XdRUm6QEp1rEUQN9Ge9coPssZt7lZq8EENu6ifHDjRZ6MFatJ6tFBkCT2h"
+    id: HOGAR
+    name: "Hogar"
+    icon: house
+    color: amber
+  - uid: "SOGJdjgt2nVm3ZizcXAhPV7wDOjY2pCNg3LU0JPEZDw8JHFrQMWJEK0qzZ3OZo45"
+    id: FAMILIA
+    name: "Familia"
+    icon: people-group
+    color: pink
+  - uid: "bEngfcgleo6cEND70qo01y9MQKKjPlEBUGYqkUNwA5EkbSJxHptUM6o4OqG8av2T"
+    id: TRAMITES
+    name: "Trámites"
+    icon: file-contract
+    color: teal
+
+timeline:
+  - date: 2027-01-15
+    text: "Cierre de matrículas del colegio"
+    kind: deadline
+    step: COLE_MATRICULA
+  - date: 2027-03-31
+    text: "Termina el contrato del departamento actual"
+    kind: deadline
+    step: ARR_ENTREGA
+
+lines:
+  - uid: "usqvigd8pxcvnc07dovenaglvhshlbtbe7jfea30g6fjwyq9z94apy37l3wdd0s8"
+    id: CASA
+    name: "Nuevo hogar"
+    description: "Arriendo en Valdivia (o un Airbnb mientras se busca)"
+    goal: CASA_LISTA
+    order: 1
+    priority: high
+    tabs: [HOGAR]
+    steps:
+      - uid: "a8aajn4xcvuqrnve86jub34chmgkpqskoboloitxryuv1ntufg0yhmkpx62puinb"
+        id: CASA_BUSCAR
+        title: "Buscar arriendos en Valdivia"
+        tags: [arriendo]
+      # ASSUMPTION: «los fines de semana de enero» = tres visitas, una por semana desde el sábado 9
+      - uid: "ux627ems81q5p375pvqu49794izx1w6jv5uubbgqs76xz3hckj1fntt329ta1fwn"
+        id: CASA_VISITA
+        title: "Visitar departamentos"
+        requires: CASA_BUSCAR
+        date: 2027-01-09 10:00
+        duration: 6 h
+        repeat:
+          times: 3
+          every: 1 w
+          chained: false
+          title: "Visita de departamentos {n} de {total}"
+      - uid: "r1dalshdds3rxkvrrgk0h0lmf0mkcmq96ffdsls6tpkpx2dzt9ygedj9e50l9bya"
+        id: CASA_POSTULAR
+        title: "Postular al arriendo elegido"
+        requires: CASA_VISITA
+      - uid: "awq7ipd31k6blxfusptw3lkfw6dbcy897l7tuqnclcsli16ifii4b4yddxzvgbse"
+        id: CASA_RESPUESTA
+        type: wait
+        title: "Respuesta del corredor"
+        requires: CASA_POSTULAR
+        expected:
+          from: CASA_POSTULAR.done + 5 bd
+          to: CASA_POSTULAR.done + 10 bd
+      - uid: "3hrq4pbm3t934z9nl5mcx3h31fshyaf3t9rkeztrth5hd7fh38iqxltiqqjcek4b"
+        id: CASA_DECIDE
+        type: decision
+        title: "¿Conseguimos arriendo antes del 15 de febrero?"
+        requires: CASA_RESPUESTA
+        options:
+          - name: "Sí"
+          - name: "No"
+            note: "Nos quedamos un mes en un Airbnb mientras buscamos"
+      - uid: "h4j59cswqysppkkl0a0i88juhv5adlog6us22239krkfiej8po5l1qaq9pftdgnh"
+        id: CASA_FIRMA
+        title: "Firmar el contrato de arriendo"
+        requires: CASA_DECIDE=«Sí»
+        due: 2027-02-15
+      - uid: "zd80zimmxvxz8qjtixtokzfxmzs0ddodge13lvemykw3fzauuweev17pokvvioec"
+        id: CASA_AIRBNB
+        title: "Reservar un Airbnb por un mes"
+        requires: CASA_DECIDE=«No»
+      - uid: "7f117rdgtm2gxe36ovmppbdzsftjtkdomddvpmbptyitlvibx8khvm7s325gdtjs"
+        id: CASA_LISTA
+        type: milestone
+        title: "Tenemos dónde llegar"
+        requires: CASA_FIRMA or CASA_AIRBNB
+
+  - uid: "ax3lt4cb7cok1h5uyj9xqo9fynmh3x3cse3r8xs61nwhi9wpq61ii5ewxh30aqtp"
+    id: COLE
+    name: "Colegio de los niños"
+    goal: COLE_LISTO
+    order: 2
+    priority: high
+    tabs: [FAMILIA]
+    steps:
+      - uid: "l5d8ihyr9sggsxa4jty94gwacb9y9ycibrkrce91dh36o6ik7tg8me1tntf3u1n2"
+        id: COLE_DOCS
+        type: document
+        title: "Pedir certificados de notas y de traslado"
+      - uid: "itv9ybwcnrrilikcsmbwzhnqup6d1t8sdatocmb96qyy11pwmpjypcnxfvgdiny8"
+        id: COLE_ELEGIR
+        title: "Elegir colegio en Valdivia"
+        due: 2027-01-10
+      - uid: "xznu6nsngw7383y3t21umrzswr3uyt7mdk5tek7z90mrd79uko09j4rkayrww8zk"
+        id: COLE_MATRICULA
+        title: "Matricular a los niños"
+        requires: COLE_ELEGIR and COLE_DOCS
+        deadline: 2027-01-15
+      - uid: "8g8z4lln2kjyw70b1u9j5r7x59867lbvrc0dje1af8z6brfurv8hfirju21dzomn"
+        id: COLE_UNIFORME
+        title: "Comprar uniformes y útiles"
+        requires: COLE_MATRICULA
+        due: 2027-02-28
+      - uid: "386yi75r7bfrrdku9fxvdtgr9ux9l8vfro7kenvla3zst4qeye8h4q9g9ohiv7ea"
+        id: COLE_LISTO
+        type: milestone
+        title: "Niños matriculados"
+        requires: COLE_MATRICULA and COLE_UNIFORME
+
+  - uid: "apdu4ibfc1n5l1scyjcii2t75thpb9ozpafv7ql0p98rxli2lxukpijeu3efuayz"
+    id: TRAB
+    name: "Trabajo"
+    description: "Seguir en la misma empresa, en remoto"
+    goal: TRAB_ANEXO
+    order: 3
+    priority: normal
+    tabs: [FAMILIA]
+    steps:
+      - uid: "zb4815v58tvbpx8lu1umje018xlcq6agzmo3b8fxehd643sv3fyz9mpomxw6xt0y"
+        id: TRAB_AVISO
+        title: "Avisar en el trabajo que me cambio de ciudad"
+        due: MUD_DIA - 30 d
+      - uid: "s4v38lyhu4w5167szwnya8qbfo29gccqxz872d3ohbt1eflkb8o1uq8sh9jvs8ks"
+        id: TRAB_ANEXO
+        title: "Firmar el anexo de trabajo remoto"
+        requires: TRAB_AVISO
+
+  - uid: "y90hk5o0sbm0b7c0jqfwv5t9jdl9yftl73zxe8b74oxsvse33ybyrt5mrb7xfhea"
+    id: ARR
+    name: "Departamento actual"
+    goal: ARR_GARANTIA
+    order: 4
+    priority: normal
+    tabs: [HOGAR, TRAMITES]
+    steps:
+      # ASSUMPTION: 60 días antes del fin del contrato (31 de marzo) = 30 de enero
+      - uid: "z0p66alctj1kltomxuemvsgdgxlmrpeqg54u1bl51qf04bt5pyq3bo2xcb5b1nwl"
+        id: ARR_AVISO
+        title: "Avisar al dueño que no renovamos"
+        deadline: 2027-01-30
+      - uid: "6ngapjr57wzlxs3sn3mdjs3fw2gmr397511tdzy3829p7mkn2kvjmey3mbsz4xhr"
+        id: ARR_ENTREGA
+        title: "Entregar el departamento"
+        requires: ARR_AVISO and MUD_DIA
+        deadline: 2027-03-31
+      - uid: "pul4ndneso2ia9w6liisnubu8dn4sirs5a6bonm7jjld7mu3pgab6gb4cykc57gt"
+        id: ARR_GARANTIA
+        type: wait
+        title: "Devolución de la garantía"
+        requires: ARR_ENTREGA
+        expected:
+          from: ARR_ENTREGA.done + 5 bd
+          to: ARR_ENTREGA.done + 30 d
+
+  - uid: "uc5dd2p6ejk0jtqir3y1qhjenx4xtn2gqmjlakzbcetcf6dkcuqhwl8xljfm07nt"
+    id: MUD
+    name: "Mudanza"
+    goal: MUD_LLEGADA
+    order: 5
+    priority: high
+    tabs: [HOGAR]
+    steps:
+      # MISSING: los nombres de las empresas cotizadas (se usan nombres genéricos)
+      - uid: "utv8hhg3c3b78hvhdxeevsyt82w8hwyj1ote8ive5pfflpwsfftr2u1z894jy6ub"
+        id: MUD_COTIZAR
+        title: "Pedir la tercera cotización de mudanza"
+        description: "Ya hay dos cotizaciones; falta una."
+      - uid: "ozpf2r5hevzwxuam464pvyobtyngn1argrgssy58q0ehm427cfwa8ceak17o8go5"
+        id: MUD_ELEGIR
+        type: decision
+        title: "¿Qué empresa de mudanza contratamos?"
+        requires: MUD_COTIZAR
+        options: ["Primera cotización", "Segunda cotización", "Tercera cotización"]
+      - uid: "jhpqzdrh8q6xdfvi5m9hgas69wsbr72megta21s3osdui3q4cx5wxb965knus4jh"
+        id: MUD_RESERVA
+        title: "Reservar la mudanza"
+        requires: MUD_ELEGIR
+        due: MUD_DIA - 21 d
+      - uid: "lp8tjz5bn231yhuqgklp8jya8se648enceo9vjunw0p2ms5ygixdojg8dr59uetp"
+        id: MUD_MUEBLES
+        title: "Vender o regalar los muebles que no caben"
+        due: MUD_DIA - 7 d
+      - uid: "8bbrncs6qrsygiem36haftz8uoty7ems89jcd6eb38n2cq4s7ze52m9wezakexgy"
+        id: MUD_EMBALAR
+        title: "Embalar la casa"
+        requires: MUD_RESERVA
+        date:
+          from: MUD_DIA - 7 d
+          to: MUD_DIA - 1 d
+      - uid: "pes15dlp89usly59w6uh5dygu8z41hwlbqs3djnov0cuodk6nt5xnbrfk5pc6r9y"
+        id: MUD_DIA
+        title: "Día de la mudanza"
+        requires: MUD_EMBALAR and MUD_MUEBLES and CASA_LISTA
+        date: 2027-03-27 08:00
+        duration: 10 h
+      - uid: "674dmj53ca1ljqyi0cycrkttcijkvwxksnsz26unokopltlhixhkl5jjxjso60ak"
+        id: MUD_LLEGADA
+        type: milestone
+        title: "Instalados en Valdivia"
+        requires: MUD_DIA
+
+  - uid: "sughz9gdbemya473bu4twdaqmbcpb46pbs1uigu7lvpea88ay5syyphzhi56rnt0"
+    id: TRAM
+    name: "Trámites al llegar"
+    goal: TRAM_LISTO
+    order: 6
+    priority: low
+    tabs: [TRAMITES]
+    steps:
+      - uid: "ke4axy6bchx0r4lcfgvxyhk1iusv0h79ezp6kiehu37clbov601y5gw0hyhtbxer"
+        id: TRAM_SERVICIOS
+        title: "Trasladar luz, agua e internet"
+        requires: CASA_LISTA
+        not_before: MUD_DIA - 14 d
+        due: MUD_DIA
+      - uid: "kopvarw62h0ehjds4fyoaumdkegcawxqdlzut9aw638ygx1wswrzq85aqovuh4op"
+        id: TRAM_DOMICILIO
+        title: "Cambio de domicilio"
+        requires: MUD_DIA
+        due: MUD_DIA + 30 d
+      - uid: "9dlr2xi2aelgtnwd8t7kipshaz0uyg0fnkrcgzss3u7lqlvs7fiwk0uvumxyga47"
+        id: TRAM_LISTO
+        type: milestone
+        title: "Trámites al día"
+        requires: TRAM_SERVICIOS and TRAM_DOMICILIO

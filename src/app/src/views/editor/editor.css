@@ -1,0 +1,440 @@
+/* v8 · editor area: state of a step, decisions, the editor modes, range sliders and money controls */
+
+/* ───────────── State of a step (AP2_HACIENDO_UI) ───────────── */
+
+.step-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.step-state-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 1.75rem;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  font-size: calc(0.8rem * var(--tx, 1));
+  font-weight: 650;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+/*
+ * One colour per category, the same in every view: the tokens of the views area (styles/views.css,
+ * `--cat-<category>`), with the same values as a fallback until both areas are merged. Icon and
+ * text differ too, so colour is never the only mark.
+ */
+.state-badge.is-done {
+  --badge: var(--cat-done, var(--st-done));
+}
+.state-badge.is-failed {
+  --badge: var(--cat-failed, var(--md-error));
+}
+.state-badge.is-cancelled {
+  --badge: var(--cat-cancelled, var(--md-on-surface-variant));
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.state-badge.is-off_route {
+  --badge: var(--cat-off_route, var(--md-outline));
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.state-badge.is-time_conflict {
+  --badge: var(--cat-time_conflict, var(--md-tertiary));
+}
+.state-badge.is-doing {
+  --badge: var(--cat-doing, var(--st-wait));
+}
+.state-badge.is-waiting {
+  --badge: var(--cat-waiting, var(--st-warn));
+  border-style: dashed;
+}
+.state-badge.is-todo {
+  --badge: var(--cat-todo, var(--md-primary));
+}
+.state-badge[class*='is-'] {
+  background: color-mix(in oklab, var(--badge) 16%, var(--md-surface-lowest));
+  border-color: color-mix(in oklab, var(--badge) 50%, transparent);
+  color: var(--md-on-surface);
+}
+.state-badge[class*='is-'] .icon {
+  color: var(--badge);
+}
+.sync-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--st-warn);
+  font-weight: 600;
+}
+.step-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.step-state-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.step-state-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  font-size: calc(0.82rem * var(--tx, 1));
+}
+.step-state-note.is-error {
+  color: var(--md-error);
+}
+.step-state-note.is-queued {
+  color: var(--st-warn);
+}
+.step-state-why > .btn {
+  padding-inline: 0.25rem;
+}
+
+/* ───────────── Transitions and their effects ───────────── */
+
+.transition-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.state-pill {
+  display: inline-flex;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  font-weight: 600;
+  font-size: calc(0.8rem * var(--tx, 1));
+}
+.state-pill.is-doing {
+  background: color-mix(in oklab, var(--cat-doing, var(--st-wait)) 18%, var(--md-surface-lowest));
+}
+.state-pill.is-done {
+  background: color-mix(in oklab, var(--cat-done, var(--st-done)) 18%, var(--md-surface-lowest));
+}
+.state-pill.is-failed {
+  background: color-mix(in oklab, var(--cat-failed, var(--md-error)) 18%, var(--md-surface-lowest));
+}
+.state-pill.is-cancelled {
+  background: color-mix(in oklab, var(--cat-cancelled, var(--md-on-surface-variant)) 18%, var(--md-surface-lowest));
+  text-decoration: line-through;
+}
+.effects-list,
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-inline-start: 0;
+  list-style: none;
+}
+.effects-list > li::before {
+  content: '•';
+  margin-inline-end: 0.4em;
+  color: var(--md-outline);
+}
+.rules-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+}
+
+/* ───────────── Explanation of a block (AP2_EXPLICAR_BLOQUEOS) ───────────── */
+
+.block-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.block-explain-rule {
+  font-weight: 600;
+}
+.block-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.block-stage {
+  border-inline-start: 2px solid var(--md-outline-variant);
+  padding-inline-start: 0.7rem;
+}
+.block-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: calc(0.78rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+  font-weight: 600;
+}
+.block-stage-n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-size: 0.75rem;
+}
+.block-stage-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+.block-stage-steps > li.is-target {
+  font-weight: 650;
+}
+.block-cause,
+.block-until {
+  display: block;
+  font-size: calc(0.76rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+}
+
+/* ───────────── Decisions (AP2_DEC_RUTAS_UI, AP2_DEC_DESCARTAR_UI) ───────────── */
+
+.decision-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.decision-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+}
+.decision-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+.decision-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 0.75rem;
+  background: var(--md-surface-lowest);
+}
+.decision-row.is-marked {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+.decision-row.is-chosen {
+  background: color-mix(in oklab, var(--st-done-container) 55%, var(--md-surface-lowest));
+}
+.decision-row.is-discarded {
+  background: var(--md-surface-low);
+  border-style: dashed;
+}
+.decision-row.is-discarded .decision-label {
+  text-decoration: line-through;
+  color: var(--md-on-surface-variant);
+}
+.decision-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1 1 12rem;
+  min-height: 2.75rem;
+  min-width: 0;
+  cursor: pointer;
+}
+.decision-choice input {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+.decision-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.decision-label small {
+  color: var(--md-on-surface-variant);
+}
+.decision-status {
+  font-size: calc(0.74rem * var(--tx, 1));
+  font-weight: 650;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  white-space: nowrap;
+}
+.decision-status.is-chosen {
+  background: var(--st-done-container);
+  color: var(--st-on-done-container);
+}
+.decision-status.is-discarded {
+  background: transparent;
+  border: 1px dashed var(--md-outline);
+}
+.decision-ask {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border-radius: 0.6rem;
+  background: var(--st-warn-container);
+  color: var(--st-on-warn-container);
+}
+.decision-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: sticky;
+  bottom: 0;
+  padding-block: 0.4rem;
+  background: var(--md-surface);
+}
+
+/* ───────────── The node editor (both modes) ───────────── */
+
+.list-check {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  accent-color: var(--md-primary);
+}
+.ed-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.25rem 1rem 0;
+}
+.ed-toolbar .switch-row,
+.ed-toolbar .field {
+  max-width: 28rem;
+}
+.ed-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.ed-group + .ed-group {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--md-outline-variant);
+}
+.ed-group-title {
+  font-size: calc(0.92rem * var(--tx, 1));
+  font-weight: 650;
+}
+.ed-extra {
+  border: 1px dashed var(--md-outline-variant);
+  border-radius: 0.75rem;
+  padding: 0.4rem 0.7rem;
+}
+.ed-extra > summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.ed-extra[open] > summary {
+  margin-bottom: 0.5rem;
+}
+.ed-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ed-review-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 30%) 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ed-review-row > dt {
+  color: var(--md-on-surface-variant);
+  font-size: calc(0.82rem * var(--tx, 1));
+}
+.ed-review-row > dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .ed-review-row {
+    grid-template-columns: 1fr auto;
+  }
+  .ed-review-row > dd {
+    grid-column: 1;
+  }
+}
+.ed-save-note {
+  margin-top: 0.75rem;
+  align-items: center;
+}
+.bd-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--md-surface-low);
+}
+.type-grid-guided .type-option {
+  min-height: 3.5rem;
+}
+
+/* ───────────── Money and partial progress in the sheet ───────────── */
+
+.ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+.ledger-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--md-outline-variant);
+  overflow-wrap: anywhere;
+}
+
+.box-path {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: calc(0.78rem * var(--tx, 1));
+}
+.box-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+.box-path li + li::before {
+  content: '›';
+  margin-inline-end: 0.2rem;
+  color: var(--md-outline);
+}

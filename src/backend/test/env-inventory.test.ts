@@ -1,0 +1,207 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
+
+/**
+ * AP2_ENV_GUIA, AP2_ENV_EJEMPLO and the owner's item «Completar y documentar el template de
+ * entorno»: every environment variable really read by v8 and its deployment services is
+ * documented in template.env, and template.env documents nothing that nobody reads. .env has the
+ * same settings as template.env.
+ *
+ * What counts as «read» (scanned from the files below):
+ *   · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
+ *     import.meta.env.X, and in backend/src/config and backend/src/backup/config.ts the names passed
+ *     as string literals to the helpers; dynamic names (template literals) are declared in DYNAMIC_READS;
+ *   · compose.yml and stack.yml: every ${X…} interpolation (read from .env by Docker Compose);
+ *   · the gateway's template: every ${X} (rendered from the container's environment);
+ *   · shell entrypoints: every $X / ${X} not assigned in the same script;
+ *   · Dockerfiles: ARG and ENV names.
+ * What counts as «documented» in template.env: a line «X=…» or «# X=…» (a setting), or
+ * «#   internal: X» (set by compose.yml, stack.yml, an image or a tool).
+ *
+ * TO EXTEND (other areas): read a new variable with a literal name (env['BACKUP_X']) and add it to
+ * template.env with its comment; the test then passes. A name built at run time must be added to
+ * DYNAMIC_READS below. Removing a read means removing its lines from template.env and .env.
+ */
+
+const SRC = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const TEMPLATE = join(ROOT, 'template.env');
+const DOTENV = join(ROOT, '.env');
+const HAS_ROOT = existsSync(TEMPLATE) && existsSync(join(ROOT, 'compose.yml'));
+
+/** Folders and files of the product (tests, maintainer scripts and dependencies are not configuration) */
+const CODE_DIRS = ['backend/src', 'app/src', 'app/serve', 'app/vite', 'shared/config/src', 'shared/i18n/src', 'shared/core/src'];
+const CODE_FILES = ['backend/build.mjs', 'app/vite.config.ts'];
+const SHELL_FILES = ['backend/docker-entrypoint.sh', 's3/docker-entrypoint.sh', 'gateway/12-gateway-key.envsh'];
+const DOCKERFILES = ['backend/Dockerfile', 'app/Dockerfile', 'gateway/Dockerfile', 's3/Dockerfile'];
+const GATEWAY_TEMPLATES = ['gateway/default.conf.template'];
+const COMPOSE_FILES = ['compose.yml', 'stack.yml'];
+
+/** Names read through template literals in backend/src/config/env.ts (kept in sync by a check below) */
+const DYNAMIC_READS = [
+  // credentials(env, 'ADMIN' | 'INITIAL_USER', …): `${prefix}_USERNAME`, `${prefix}_PASSWORD`
+  'ADMIN_USERNAME',
+  'ADMIN_PASSWORD',
+  'INITIAL_USER_USERNAME',
+  'INITIAL_USER_PASSWORD',
+  // the profile of the first user: `INITIAL_USER_${k}`
+  'INITIAL_USER_FIRST_NAMES',
+  'INITIAL_USER_LAST_NAMES',
+  'INITIAL_USER_BIRTH_DATE',
+  'INITIAL_USER_PHONE',
+  'INITIAL_USER_EMAIL',
+  // withFileSecrets: `${name}_FILE` (and `name`, checked against it)
+  ...SECRET_FILE_VARIABLES,
+  ...SECRET_FILE_VARIABLES.map((n) => `${n}_FILE`),
+];
+/** Template literals of env.ts that build a variable name (each one is covered by DYNAMIC_READS) */
+const DYNAMIC_SITES = 4;
+
+/** Read by tools, not by a file of the repository */
+const TOOL_VARIABLES = ['COMPOSE_PROFILES'];
+/** Not configuration: the system, Vite's own constants, parts of dynamic names (INITIAL_USER_ + FIRST_NAMES…) */
+// BACKUP_DB_CLIENT: only the name used in the messages of a retired engine (the backup database has no engine setting)
+const NOT_CONFIGURATION = new Set(['PATH', 'HOME', 'PWD', 'TMPDIR', 'CI', 'BASE_URL', 'DEV', 'PROD', 'MODE', 'SSR', 'INITIAL_USER', 'FIRST_NAMES', 'LAST_NAMES', 'BIRTH_DATE', 'BACKUP_DB_CLIENT']);
+
+function walk(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'dist' || name === 'coverage') continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx|mjs|js)$/.test(name) && !/\.d\.ts$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+const text = (p: string): string => (existsSync(p) ? readFileSync(p, 'utf8') : '');
+const NAME = '[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*';
+
+type Reads = Map<string, Set<string>>;
+function add(reads: Reads, name: string, where: string): void {
+  if (NOT_CONFIGURATION.has(name)) return;
+  if (!reads.has(name)) reads.set(name, new Set());
+  reads.get(name)?.add(where);
+}
+
+/** Every variable read, with the files that read it */
+function scanReads(): Reads {
+  const reads: Reads = new Map();
+  const code = [...CODE_DIRS.flatMap((d) => walk(join(SRC, d))), ...CODE_FILES.map((f) => join(SRC, f)).filter(existsSync)];
+  for (const file of code) {
+    const t = text(file);
+    const where = relative(SRC, file);
+    for (const re of [new RegExp(`process\\.env\\.(${NAME})`, 'g'), new RegExp(`process\\.env\\[['"](${NAME})['"]\\]`, 'g'), new RegExp(`\\benv\\[['"](${NAME})['"]\\]`, 'g'), new RegExp(`import\\.meta\\.env\\.(${NAME})`, 'g')]) {
+      for (const m of t.matchAll(re)) add(reads, m[1] as string, where);
+    }
+    // The helpers of env.ts take the names as literals: get('S3_ENDPOINT'), read('PUBLIC_APP_URL', …)
+    if (where.startsWith('backend/src/config/') || where === 'backend/src/backup/config.ts') for (const m of t.matchAll(/'([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)'/g)) add(reads, m[1] as string, where);
+  }
+  for (const n of DYNAMIC_READS) add(reads, n, 'backend/src/config/env.ts (dynamic)');
+  for (const f of SHELL_FILES) {
+    const t = text(join(SRC, f));
+    const assigned = new Set([...t.matchAll(new RegExp(`^\\s*(?:export\\s+)?(${NAME})=`, 'gm')), ...t.matchAll(new RegExp(`\\bfor (${NAME}) in`, 'g'))].map((m) => m[1] as string));
+    for (const m of t.matchAll(new RegExp(`\\$\\{?(${NAME})`, 'g'))) if (!assigned.has(m[1] as string)) add(reads, m[1] as string, f);
+    // Names checked through «eval value=\${$name}» loops: for name in A B C
+    for (const m of t.matchAll(/for name in ([A-Z0-9_ ]+);/g)) for (const n of (m[1] ?? '').trim().split(/\s+/)) add(reads, n, f);
+  }
+  for (const f of DOCKERFILES) {
+    const t = text(join(SRC, f));
+    for (const m of t.matchAll(new RegExp(`^ARG (${NAME})`, 'gm'))) add(reads, m[1] as string, f);
+    for (const block of t.matchAll(/^ENV ((?:[^\n]*\\\n)*[^\n]*)/gm)) for (const m of (block[1] ?? '').matchAll(new RegExp(`(?:^|\\s)(${NAME})=`, 'g'))) add(reads, m[1] as string, f);
+  }
+  for (const f of GATEWAY_TEMPLATES) for (const m of text(join(SRC, f)).matchAll(new RegExp(`\\$\\{(${NAME})\\}`, 'g'))) add(reads, m[1] as string, f);
+  for (const f of COMPOSE_FILES) {
+    const t = text(join(ROOT, f));
+    for (const m of t.matchAll(new RegExp(`(?<!\\$)\\$\\{(${NAME})(?::?[-?][^}]*)?\\}`, 'g'))) add(reads, m[1] as string, f);
+    // environment: keys set for the containers (internal names such as ROOT_ACCESS_KEY)
+    for (const m of t.matchAll(new RegExp(`^\\s{6}(${NAME}):`, 'gm'))) add(reads, m[1] as string, `${f} (environment)`);
+  }
+  for (const n of TOOL_VARIABLES) add(reads, n, 'Docker Compose');
+  return reads;
+}
+
+interface Documented {
+  settings: Set<string>;
+  active: Set<string>;
+  internal: Set<string>;
+}
+function parseTemplate(t: string): Documented {
+  const settings = new Set<string>();
+  const active = new Set<string>();
+  const internal = new Set<string>();
+  for (const line of t.split('\n')) {
+    let m = new RegExp(`^(${NAME})=`).exec(line);
+    if (m) {
+      settings.add(m[1] as string);
+      active.add(m[1] as string);
+      continue;
+    }
+    m = new RegExp(`^#\\s?(${NAME})=`).exec(line);
+    if (m) {
+      settings.add(m[1] as string);
+      continue;
+    }
+    m = new RegExp(`^#\\s+internal:\\s+(${NAME})\\b`).exec(line);
+    if (m) internal.add(m[1] as string);
+  }
+  return { settings, active, internal };
+}
+
+describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
+  it('declares every dynamic read of env.ts', () => {
+    const env = text(join(SRC, 'backend/src/config/env.ts'));
+    const sites = [...env.matchAll(/env\[`[^`]*\$\{[^`]*`\]/g)].length;
+    expect(sites, 'a new env[`…${…}…`] read in env.ts needs its names in DYNAMIC_READS (and DYNAMIC_SITES updated)').toBe(DYNAMIC_SITES);
+  });
+
+  it.skipIf(!HAS_ROOT)('template.env documents every variable read by v8 and its deployment services', () => {
+    const reads = scanReads();
+    const doc = parseTemplate(text(TEMPLATE));
+    const missing = [...reads.keys()].filter((n) => !doc.settings.has(n) && !doc.internal.has(n)).map((n) => `${n} (read by ${[...(reads.get(n) ?? [])].join(', ')})`);
+    expect(missing, 'variables read but not documented in template.env').toEqual([]);
+  });
+
+  it.skipIf(!HAS_ROOT)('template.env documents nothing that nobody reads', () => {
+    const reads = scanReads();
+    const doc = parseTemplate(text(TEMPLATE));
+    const unknown = [...doc.settings, ...doc.internal].filter((n) => !reads.has(n));
+    expect(unknown, 'documented in template.env but read by nothing (remove them, or the reading code is missing)').toEqual([]);
+  });
+
+  it.skipIf(!HAS_ROOT)('a variable is either a setting or internal, never both', () => {
+    const doc = parseTemplate(text(TEMPLATE));
+    expect([...doc.internal].filter((n) => doc.settings.has(n))).toEqual([]);
+  });
+
+  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env has exactly the settings of the base case of template.env', () => {
+    const tpl = parseTemplate(text(TEMPLATE));
+    const env = parseTemplate(text(DOTENV));
+    expect([...env.active].sort()).toEqual([...tpl.active].sort());
+  });
+
+  it.skipIf(!HAS_ROOT)('every example credential of template.env is marked to be replaced', () => {
+    const lines = text(TEMPLATE).split('\n');
+    for (const name of ['ADMIN_PASSWORD', 'INITIAL_USER_PASSWORD', 'DB_PASSWORD', 'S3_SECRET_KEY', 'BACKUP_DB_PASSWORD']) {
+      const line = lines.find((l) => l.startsWith(`${name}=`)) ?? '';
+      expect(line, name).toMatch(/=change-this/);
+    }
+    // Generated when empty: never an example value that could be kept by mistake
+    for (const name of ['JWT_SECRET', 'GATEWAY_SECRET', 'VAPID_PRIVATE_KEY'])
+      expect(
+        lines.find((l) => l.startsWith(`${name}=`)),
+        name,
+      ).toBe(`${name}=`);
+  });
+
+  it.skipIf(!HAS_ROOT)('v8 retired settings are gone (SHARE_*, MySQL/MariaDB profiles, PUBLIC_URL, *_REPLICAS of v7)', () => {
+    const doc = parseTemplate(text(TEMPLATE));
+    for (const old of ['SHARE_BASE_URL', 'SHARE_SUBDOMAIN', 'PUBLIC_URL', 'API_REPLICAS', 'WEB_REPLICAS']) expect(doc.settings.has(old), old).toBe(false);
+    const compose = text(join(ROOT, 'compose.yml'));
+    expect(compose).not.toMatch(/mysql|mariadb/i);
+    expect(compose).not.toMatch(/\.\/data:/);
+  });
+});

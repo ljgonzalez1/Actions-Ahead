@@ -1,0 +1,608 @@
+/* v8 · flows area: the AI flow, the YAML importer, drafts, shares list, notes archive, appearance,
+   install guides and push states. Tokens from styles/index.css; no per-language branches (the
+   locale's optional layout values arrive as CSS variables, see i18n/index.ts). */
+
+/* ───── The steps of the AI flow ───── */
+.flow-steps {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1.25rem 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.flow-step {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.flow-step button {
+  width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  color: var(--md-on-surface-variant);
+  font-size: calc(0.8125rem * var(--tx) * var(--locale-label-scale, 1));
+  letter-spacing: var(--locale-letter-spacing, 0);
+  font-weight: 650;
+  text-align: start;
+}
+.flow-step button:not(:disabled):hover {
+  background: var(--md-surface-container);
+}
+.flow-step-n {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid var(--md-outline-variant);
+  font-variant-numeric: tabular-nums;
+}
+.flow-step-n .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.flow-step-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flow-step.is-current button {
+  color: var(--md-on-surface);
+}
+.flow-step.is-current .flow-step-n {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.flow-step.is-done .flow-step-n {
+  border-color: var(--st-done);
+  color: var(--st-done);
+}
+.flow-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.flow-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-low);
+  text-align: start;
+  transition:
+    border-color var(--dur-s),
+    background var(--dur-s);
+}
+.flow-option:not(:disabled):hover {
+  background: var(--md-surface-container);
+}
+.flow-option.is-chosen {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+.flow-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.flow-option-title {
+  display: block;
+  font-weight: 700;
+  font-size: calc(1rem * var(--tx));
+  color: var(--md-on-surface);
+}
+.flow-option-hint,
+.flow-option-note {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: calc(0.875rem * var(--tx));
+  color: var(--md-on-surface-variant);
+}
+.flow-option-note {
+  font-weight: 650;
+}
+.step-done {
+  color: var(--st-done);
+}
+/* AP2_DOC_SUGERENCIAS: the suggestion of the empty box, light but legible (about 5:1 on the surface) */
+.field-suggestion::placeholder {
+  color: color-mix(in oklab, var(--md-on-surface-variant) 82%, var(--md-surface));
+  opacity: 1;
+  white-space: pre-line;
+}
+.draft-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.5rem;
+}
+.draft-status .icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.draft-local,
+.draft-error,
+.draft-conflict {
+  color: var(--st-warn);
+}
+.draft-saved {
+  color: var(--st-done);
+}
+.draft-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+.draft-versions figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: flex-start;
+}
+.draft-versions .pre {
+  margin: 0;
+  width: 100%;
+  max-height: 10rem;
+}
+
+/* ───── The importer ───── */
+.import-mode {
+  align-self: flex-start;
+}
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  border: 2px dashed var(--md-outline-variant);
+  background: var(--md-surface-low);
+  text-align: center;
+  transition:
+    border-color var(--dur-s),
+    background var(--dur-s);
+}
+.drop-zone.is-over {
+  border-color: var(--md-primary);
+  background: var(--md-primary-container);
+}
+.file-renamed {
+  display: block;
+  font-family: inherit;
+  font-size: calc(0.75rem * var(--tx));
+  color: var(--md-on-surface-variant);
+}
+.import-paste {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: calc(0.8125rem * var(--tx));
+  min-height: 10rem;
+}
+.callout-info {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+.save-guide {
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+}
+.save-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+  font-weight: 650;
+  list-style: none;
+}
+.save-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.save-guide > summary .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.save-guide[open] .save-guide-chevron {
+  transform: rotate(180deg);
+}
+.save-guide-body {
+  padding: 0 0.875rem 0.875rem;
+  font-size: calc(0.875rem * var(--tx));
+}
+.save-guide-h {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 700;
+  margin: 0.25rem 0;
+}
+.save-guide-h .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.save-guide-names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.save-guide-names code,
+.save-guide-example {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+.save-guide-example {
+  margin: 0;
+}
+.import-issue-list li.is-focused {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+.issue-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-lowest);
+}
+.issue-detail:focus-visible {
+  outline: 2px solid var(--md-primary);
+}
+.issue-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.issue-excerpt {
+  margin: 0;
+  white-space: pre;
+  overflow-x: auto;
+}
+.excerpt-n {
+  color: var(--md-on-surface-variant);
+  user-select: none;
+}
+.excerpt-here {
+  display: inline;
+  background: color-mix(in oklab, var(--md-error) 16%, transparent);
+  font-weight: 700;
+}
+.import-deletion-list {
+  font-size: calc(0.875rem * var(--tx));
+}
+.import-consequence {
+  color: inherit;
+  opacity: 0.85;
+}
+.confirm-row {
+  align-items: flex-start;
+}
+
+/* AP2_CAMBIOS_EXTENDER: the whole list (virtualised) */
+.change-all-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.tag-toggle {
+  cursor: pointer;
+  min-height: 2.25rem;
+}
+.tag-toggle[aria-pressed='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  box-shadow: inset 0 0 0 2px var(--md-secondary);
+}
+.change-virtual {
+  height: min(55dvh, 28rem);
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-lowest);
+  position: relative;
+}
+.change-virtual:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.change-virtual-rows {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
+.change-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  overflow: hidden;
+  font-size: calc(0.875rem * var(--tx));
+  border-bottom: 1px solid color-mix(in oklab, var(--md-outline-variant) 50%, transparent);
+}
+.change-row .icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.change-text,
+.change-group-label {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.change-row-group {
+  background: var(--md-surface-container);
+  font-weight: 700;
+}
+.change-row-grouped {
+  padding-inline-start: 1.75rem;
+}
+.change-row.is-active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+/* ───── The question before leaving (on top of the flow) ───── */
+.leave-question .modal-actions {
+  flex-wrap: wrap-reverse;
+}
+
+/* ───── The robot button of the side bar ───── */
+.rail-ai .rail-pill {
+  background: color-mix(in oklab, var(--md-primary) 14%, transparent);
+  color: var(--md-primary);
+}
+
+@media (max-width: 40rem) {
+  .flow-steps {
+    padding-inline: 1rem;
+  }
+  .flow-step-label {
+    font-size: calc(0.75rem * var(--tx));
+  }
+  .change-virtual {
+    height: min(50dvh, 22rem);
+  }
+  .change-row {
+    font-size: calc(0.8125rem * var(--tx));
+    padding: 0 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-option,
+  .drop-zone {
+    transition: none;
+  }
+}
+
+/* ───── Appearance: computer, sun, moon (AP2_APARIENCIA_ICONOS) ───── */
+.appearance-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.appearance-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 5.25rem;
+  padding: 0.625rem 0.375rem;
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-low);
+  color: var(--md-on-surface);
+  font-size: calc(0.875rem * var(--tx) * var(--locale-label-scale, 1));
+  font-weight: 650;
+  text-align: center;
+}
+.appearance-option:hover {
+  background: var(--md-surface-container);
+}
+.appearance-option:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.appearance-option.is-on {
+  border: 2px solid var(--md-primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+.appearance-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 1.25rem;
+  font-size: calc(0.75rem * var(--tx));
+  font-weight: 750;
+}
+.appearance-mark .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* ───── Install guides ───── */
+.guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.guide-step {
+  display: grid;
+  grid-template-columns: 1.75rem 2.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border-radius: 1rem;
+  background: var(--md-surface-low);
+}
+.guide-step-n {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-weight: 750;
+}
+.guide-icon {
+  width: 2rem;
+  height: 2rem;
+  padding: 0.25rem;
+  border-radius: 0.625rem;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+}
+.guide-step-text {
+  font-size: calc(0.9375rem * var(--tx));
+  line-height: 1.4;
+}
+
+/* ───── Notifications (AP2_PUSH_SUSCRIPCION) ───── */
+.push-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+}
+.push-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.push-head > .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+.push-on .push-head > .icon {
+  color: var(--st-done);
+}
+.push-denied .push-head > .icon,
+.push-unsupported .push-head > .icon {
+  color: var(--md-error);
+}
+
+/* ───── Shared links: the history ───── */
+.share-filters {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.share-count {
+  margin-inline-start: 0.375rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  font-size: calc(0.75rem * var(--tx));
+  font-variant-numeric: tabular-nums;
+}
+.share-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.share-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: calc(0.75rem * var(--tx));
+  font-weight: 750;
+}
+.share-status .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.share-status-active {
+  background: var(--st-done-container);
+  color: var(--st-on-done-container);
+}
+.share-status-expired {
+  background: var(--st-warn-container);
+  color: var(--st-on-warn-container);
+}
+.share-status-revoked {
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+}
+.share-link.is-dead {
+  text-decoration: line-through;
+  color: var(--md-on-surface-variant);
+}
+.share-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ───── Notes: active and archived ───── */
+.notes-tabs {
+  align-self: flex-start;
+}
+.note-archived-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.25rem;
+  color: var(--md-on-surface);
+}
+.note-archived {
+  background: var(--md-surface-low);
+}
+
+/* ───── AP2_UI_PANTALLAS: the keyboard and the safe areas (variables set by app/viewport.ts) ───── */
+/* With the on-screen keyboard open, a dialog fits in what stays visible above it (iOS Safari does not
+   resize the layout for the keyboard; other browsers resize it and --kb stays 0) */
+html[data-kb='open'] .modal-layer {
+  bottom: var(--kb, 0px);
+}
+html[data-kb='open'] .modal-surface {
+  max-height: calc(var(--vvh, 100dvh) - 0.5rem);
+}
+html[data-kb='open'] .modal-full-phone .modal-surface {
+  height: var(--vvh, 100dvh);
+  max-height: var(--vvh, 100dvh);
+}
+/* The bottom bar of phones is hidden behind the keyboard anyway: it does not push the content */
+html[data-kb='open'] .bnav {
+  visibility: hidden;
+}
+/* Landscape phones: the sides of the notch stay clear for dialogs too */
+@media (max-width: 1023px) and (orientation: landscape) {
+  .modal-surface {
+    margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .modal-full-phone .modal-surface {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+}
+/* AP2_UI_IDIOMAS: buttons and chips follow the optional size of the language (a variable: no branches) */
+.btn,
+.tag,
+.seg > button,
+.rail-label,
+.bnav-label {
+  letter-spacing: var(--locale-letter-spacing, 0);
+}
+.rail-label,
+.bnav-label {
+  font-size: calc(0.6875rem * var(--tx) * var(--locale-label-scale, 1));
+}

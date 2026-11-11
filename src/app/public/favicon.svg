@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg{fill:#f1efe9}.a{stroke:#2f43c9}.b{stroke:#08865f}.c{stroke:#c4520a}.s{fill:#1c1b19}
+    @media (prefers-color-scheme: dark){.bg{fill:#202126}.a{stroke:#a9b6ff}.b{stroke:#3fe0a8}.c{stroke:#ffa45c}.s{fill:#f2f1ed}}
+  </style>
+  <rect class="bg" width="64" height="64" rx="15"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <path class="a" d="M18 13v25l14 14"/><path class="b" d="M32 13v39"/><path class="c" d="M46 13v25L32 52"/>
+  </g>
+  <circle class="s" cx="32" cy="52" r="7"/>
+</svg>
