@@ -143,3 +143,7 @@ El inventario de 124 criterios con estado de ejecución está en
 Ejecuta `npm run qa:docker` para ensayar PostgreSQL, S3, SMTP, dos instancias
 Fastify y Chromium en una red Compose desechable y **sin puertos publicados**.
 Esto requiere un Docker Engine local; no sustituye la validación del despliegue.
+
+### Extended section 4–7 verification
+
+Run `npm run test:domain:runtime` for the dependency-free domain regressions. The complete list of 125 blocking, recurrence, timer, quantitative and offline criteria with evidence status is in [`docs/V8_TEST_4_TO_7_MATRIX.csv`](docs/V8_TEST_4_TO_7_MATRIX.csv); see [`docs/V8_TEST_4_TO_7.md`](docs/V8_TEST_4_TO_7.md) for limitations and execution instructions. This does not replace the full Vitest, Docker or real-browser acceptance suites.

@@ -1,11 +1,14 @@
-fix(v8): restore SMTP reset regressions and include public Docker env templates
+test(v8): expand blocking, recurrence, metrics and offline acceptance matrix
 
-- Wire password-reset test readiness to its injected capture mailer without disabling production SMTP verification
-- Assert reset links remain unavailable when the test SMTP transport is not ready
-- Accept safe multiline administrative email bodies while rejecting control characters and header injection
-- Escape administrative HTML before converting CRLF/LF into line breaks
-- Add native and Fastify regression coverage for multiline email and SMTP readiness
-- Explicitly include example.env and template.env after Docker wildcard exclusions
-- Preserve exclusion of private .env files and fix the root Git ignore typo
-- Add a Docker-context regression test to protect API, web and QA image builds
-- Preserve all previous features, suites and Docker Compose architecture
+- Exercise real blocking evaluator with independent controllers and half-open event windows
+- Verify XOR ownership, conflict detection, cancellation and release
+- Test series expansion, occurrence identities and date shifts in the real compiler
+- Assert business-day recalculation after correction, holiday changes and undo
+- Verify automatic wait evaluation at 05:00 without requiring a visible browser
+- Cover five-of-seven quotas, correction journals, exact boundaries and invalid counts
+- Exercise reversible partial contributions, exact money and shared fund accounting
+- Test precise six-hour offline replay boundary, backwards clocks and invalid timestamps
+- Preserve offline FIFO and isolate queued writes across account/plan transitions
+- Add disposable two-instance PostgreSQL XOR contention integration test
+- Track all 125 section-4-to-7 checks with explicit evidence and pending E2E states
+- Keep the full existing test chain, Docker Compose deployment and no Swarm

@@ -15,7 +15,7 @@
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w api",
     "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p api --noEmit && tsc -p web --noEmit",
-    "test": "npm run test:acceptance:runtime && npm run test:smtp:runtime && npm run test:avatar:runtime && npm run test:metrics:runtime && npm run test:groups:runtime && npm run test:editor:runtime && npm run check:docs && npm run test:backup && npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
+    "test": "npm run test:acceptance:runtime && npm run test:smtp:runtime && npm run test:avatar:runtime && npm run test:metrics:runtime && npm run test:domain:runtime && npm run test:groups:runtime && npm run test:editor:runtime && npm run check:docs && npm run test:backup && npm test -w shared/core && npm test -w shared/i18n && npm test -w api && npm test -w web",
     "check:docs": "node scripts/check-doc-links.mjs && node scripts/check-env-example.mjs",
     "coverage": "npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w api && npm run coverage -w web",
     "schema": "npm run schema -w shared/core",
@@ -34,7 +34,8 @@
     "qa:docker": "node qa/run.mjs",
     "qa:prove-build-gates": "node qa/prove-build-gates.mjs",
     "qa:integration:all": "npm run qa:real:twice && node qa/browser-e2e.mjs",
-    "qa:smoke:final": "node qa/smoke-final-images.mjs"
+    "qa:smoke:final": "node qa/smoke-final-images.mjs",
+    "test:domain:runtime": "node --experimental-transform-types --test scripts/test-domain-matrix-native.mjs"
   },
   "engines": {
     "node": ">=22"

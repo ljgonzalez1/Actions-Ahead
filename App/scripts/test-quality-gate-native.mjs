@@ -56,7 +56,7 @@ test('root npm test cannot silently omit a workspace or native regression family
   for (const workspace of ['shared/core', 'shared/i18n', 'api', 'web']) {
     assert.ok(scripts.test.includes(`npm test -w ${workspace}`), `Missing Vitest workspace ${workspace}`);
   }
-  for (const family of ['acceptance', 'smtp', 'avatar', 'metrics', 'groups', 'editor']) {
+  for (const family of ['acceptance', 'smtp', 'avatar', 'metrics', 'domain', 'groups', 'editor']) {
     assert.ok(scripts.test.includes(`npm run test:${family}:runtime`), `Missing native test family ${family}`);
   }
   assert.match(scripts.test, /npm run check:docs && npm run test:backup/);

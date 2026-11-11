@@ -185,4 +185,41 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
     const state = await clientB.ok<{ nodes: Record<string, { checked: boolean; version: number }> }>(clientB.get('/api/plan'));
     expect(state.nodes[step]).toMatchObject({ checked: true, version: 1 });
   }, 30_000);
+
+  it('AP2_XOR: two API instances compete for one PostgreSQL-backed exclusive resource', async () => {
+    const aUid = uid('qa-exclusive-a');
+    const bUid = uid('qa-exclusive-b');
+    // Keep the existing plan UID and all completed task UIDs. An unrelated
+    // full-plan replacement is intentionally confirmation-gated by the API.
+    const yaml = `format: 8
+plan: { uid: ${uid('qa-real-plan')}, title: QA real, start: '2026-11-11' }
+lines:
+  - uid: ${uid('qa-real-line')}
+    id: LINE
+    name: Real
+    steps:
+      - { uid: ${uid('qa-real-step')}, id: TASK, title: Real database step }
+      - { uid: ${aUid}, id: A, title: Operator A, xor: { group: shared-machine } }
+      - { uid: ${bUid}, id: B, title: Operator B, xor: { group: shared-machine } }
+`;
+    const preview = await clientA.ok<{ token: string }>(clientA.post('/api/plan/upload/preview', { text: yaml }));
+    expect((await clientA.post('/api/plan/upload/apply', { text: yaml, token: preview.token })).statusCode).toBe(200);
+    const request = (client: Client, nodeId: string, phase: 'doing' | null, version: number) =>
+      client.post('/api/state/intent', { intent: { type: 'phase', nodeId, phase }, version });
+    const results = await Promise.all([request(clientA, aUid, 'doing', 0), request(clientB, bUid, 'doing', 0)]);
+    expect(results.every((r) => r.statusCode === 200 || r.statusCode === 409)).toBe(true);
+    const viewA = await clientA.ok<{ nodes: Record<string, { phase: string | null }> }>(clientA.get('/api/plan'));
+    const viewB = await clientB.ok<{ nodes: Record<string, { phase: string | null }> }>(clientB.get('/api/plan'));
+    const owners = [aUid, bUid].filter((key) => viewA.nodes[key]?.phase === 'doing');
+    expect(owners).toHaveLength(1);
+    expect([aUid, bUid].filter((key) => viewB.nodes[key]?.phase === 'doing')).toEqual(owners);
+    const holder = owners[0]!;
+    const follower = holder === aUid ? bUid : aUid;
+    expect((await request(clientA, holder, null, 1)).statusCode).toBe(200);
+    expect((await request(clientB, follower, 'doing', 0)).statusCode).toBe(200);
+    const final = await clientA.ok<{ nodes: Record<string, { phase: string | null }> }>(clientA.get('/api/plan'));
+    expect(final.nodes[holder]?.phase).not.toBe('doing');
+    expect(final.nodes[follower]?.phase).toBe('doing');
+  }, 30_000);
+
 });
