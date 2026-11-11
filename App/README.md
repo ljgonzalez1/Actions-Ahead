@@ -147,3 +147,7 @@ Esto requiere un Docker Engine local; no sustituye la validación del despliegue
 ### Extended section 4–7 verification
 
 Run `npm run test:domain:runtime` for the dependency-free domain regressions. The complete list of 125 blocking, recurrence, timer, quantitative and offline criteria with evidence status is in [`docs/V8_TEST_4_TO_7_MATRIX.csv`](docs/V8_TEST_4_TO_7_MATRIX.csv); see [`docs/V8_TEST_4_TO_7.md`](docs/V8_TEST_4_TO_7.md) for limitations and execution instructions. This does not replace the full Vitest, Docker or real-browser acceptance suites.
+
+### Build.16: offline cleanup and QA PostgreSQL permissions
+
+The [build.16 regression fixes](docs/V8_BUILD16_QA_FIXES.md) address stale offline drafts/queues after explicit logout in partially upgraded IndexedDB stores, update the browser test fixtures, correct the ephemeral PostgreSQL 18 QA tmpfs ownership, and stop gateway polling promptly when QA dependencies fail. Full real-Docker retesting is still required.

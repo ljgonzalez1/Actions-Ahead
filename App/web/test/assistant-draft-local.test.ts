@@ -1,74 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalAssistantDraft } from '../src/app/offline.ts';
 
-/** AP2_DOC_BORRADORES: local drafts do not share the lifecycle of readable plan snapshots. */
-function makeDatabase() {
-  const stores = {
-    snapshots: new Map<string, unknown>(),
-    queue: new Map<string, unknown>(),
-    'assistant-drafts': new Map<string, unknown>(),
-  };
-  const db = {
-    objectStoreNames: { contains: (name: string) => Object.hasOwn(stores, name) },
-    createObjectStore: () => undefined,
-    transaction: () => {
-      let aborted = false;
-      const transaction = {
-        error: null,
-        oncomplete: null as (() => void) | null,
-        onabort: null as (() => void) | null,
-        abort: () => { aborted = true; queueMicrotask(() => transaction.onabort?.()); },
-        objectStore: (name: string) => {
-          const store = stores[name as keyof typeof stores];
-          const finish = () => { if (!aborted) queueMicrotask(() => { if (!aborted) transaction.oncomplete?.(); }); };
-          return {
-            get: (key: string) => {
-              const request = { result: undefined as unknown, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null };
-              queueMicrotask(() => { request.result = store.get(key); request.onsuccess?.(); finish(); });
-              return request;
-            },
-            put: (value: unknown, key: string) => { store.set(key, value); finish(); },
-            delete: (key: string) => { store.delete(key); finish(); },
-            clear: () => { store.clear(); finish(); },
-            openCursor: () => {
-              const keys = [...store.keys()];
-              let index = 0;
-              const request = { result: null as { key: string; delete: () => void; continue: () => void } | null, onsuccess: null as (() => void) | null };
-              const advance = () => queueMicrotask(() => {
-                if (aborted) return;
-                const key = keys[index++];
-                request.result = key === undefined ? null : { key, delete: () => { store.delete(key); }, continue: advance };
-                request.onsuccess?.();
-                if (key === undefined) finish();
-              });
-              advance();
-              return request;
-            },
-          };
-        },
-      };
-      return transaction;
-    },
-  };
-  return {
-    stores,
-    indexedDB: {
-      open: () => {
-        const request = { result: db, onupgradeneeded: null as (() => void) | null, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
-        queueMicrotask(() => { request.onupgradeneeded?.(); request.onsuccess?.(); });
-        return request;
-      },
-    },
-  };
-}
+import { offlineIndexedDbFixture } from './support/offlineIndexedDb.ts';
 
-let database: ReturnType<typeof makeDatabase>;
+let database: ReturnType<typeof offlineIndexedDbFixture>;
 let storage: Map<string, string>;
 const draft = (request: string, savedAt: number): LocalAssistantDraft => ({ request, structure: '', serverVersion: 0, savedAt, dirty: true });
 
 beforeEach(() => {
   vi.resetModules();
-  database = makeDatabase();
+  database = offlineIndexedDbFixture();
   storage = new Map();
   vi.stubGlobal('indexedDB', database.indexedDB);
   vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value); } });
@@ -89,6 +30,36 @@ describe('assistant draft IndexedDB isolation', () => {
     expect((await offline.readLocalAssistantDraft('alice', 'create', ''))?.request).toBe('A request before the session expires');
     await offline.clearOfflineSnapshots('alice');
     expect(await offline.readLocalAssistantDraft('alice', 'create', '')).toBeNull();
+  });
+
+  it('deletes available private data even if an older database lacks the replay-lock store', async () => {
+    // A version-4 IndexedDB database can be partially migrated after an interrupted upgrade.
+    // Missing optional stores must never make the entire explicit sign-out a no-op.
+    database = offlineIndexedDbFixture({ missingStores: ['replay-locks'], upgrade: false });
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const offline = await import('../src/app/offline.ts');
+    offline.authorizeOfflineAccount('alice');
+    await offline.writeLocalAssistantDraft('alice', 'create', '', draft('Unsent user request', 101));
+    await offline.accessOfflineQueue('alice', () => ({
+      anchor: { at: 1_800_000_000_000, token: 'token', device: 'device-1', planUid: 'plan-1' },
+      base: { seq: 1, hash: 'h' }, entries: [],
+    }));
+    await offline.clearOfflineSnapshots('alice');
+    expect(database.stores.queue.size).toBe(0);
+    expect(database.stores['assistant-drafts'].size).toBe(0);
+    expect(await offline.readLocalAssistantDraft('alice', 'create', '')).toBeNull();
+  });
+
+  it('does not delete another account’s unsent request when the current account signs out', async () => {
+    const offline = await import('../src/app/offline.ts');
+    offline.authorizeOfflineAccount('alice');
+    await offline.writeLocalAssistantDraft('alice', 'create', '', draft('Alice request', 1));
+    database.stores['assistant-drafts'].set('bob:create:', draft('Bob request', 2));
+    database.stores.queue.set('bob', { pending: true });
+    await offline.clearOfflineSnapshots('alice');
+    expect(database.stores['assistant-drafts'].has('alice:create:')).toBe(false);
+    expect(database.stores['assistant-drafts'].get('bob:create:')).toEqual(draft('Bob request', 2));
+    expect(database.stores.queue.get('bob')).toEqual({ pending: true });
   });
 
   it('keeps the latest request when an earlier asynchronous write arrives later', async () => {

@@ -1,14 +1,12 @@
-test(v8): expand blocking, recurrence, metrics and offline acceptance matrix
+fix(v8): repair offline cleanup fixtures and PostgreSQL QA startup
 
-- Exercise real blocking evaluator with independent controllers and half-open event windows
-- Verify XOR ownership, conflict detection, cancellation and release
-- Test series expansion, occurrence identities and date shifts in the real compiler
-- Assert business-day recalculation after correction, holiday changes and undo
-- Verify automatic wait evaluation at 05:00 without requiring a visible browser
-- Cover five-of-seven quotas, correction journals, exact boundaries and invalid counts
-- Exercise reversible partial contributions, exact money and shared fund accounting
-- Test precise six-hour offline replay boundary, backwards clocks and invalid timestamps
-- Preserve offline FIFO and isolate queued writes across account/plan transitions
-- Add disposable two-instance PostgreSQL XOR contention integration test
-- Track all 125 section-4-to-7 checks with explicit evidence and pending E2E states
-- Keep the full existing test chain, Docker Compose deployment and no Swarm
+- Share a transaction-aware IndexedDB fixture with all four real offline stores
+- Wait for queued cursor operations to finish before marking a transaction complete
+- Cover expiry preservation, scoped logout cleanup and cross-account data isolation
+- Tolerate missing auxiliary stores in partially upgraded offline databases
+- Delete an account's replay lock, draft and queue on explicit sign-out
+- Mount PostgreSQL 18 QA tmpfs with postgres UID/GID 999 and private mode 0700
+- Stop gateway readiness polling promptly after a Compose dependency fails
+- Test fast-fail QA cleanup without contacting production hosts or secrets
+- Document the reported failures, root causes and required real-host retests
+- Preserve all existing domain, editor, API, coverage and Docker build gates

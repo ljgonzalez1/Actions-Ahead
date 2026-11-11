@@ -25,10 +25,11 @@ const capture = (subArgs) => spawnSync('docker', [...args, ...subArgs], { cwd: r
 let finished = false;
 const cleanup = async () => { if (finished) return; finished = true; await run(['down', '--volumes', '--remove-orphans']); };
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void cleanup().then(() => process.exit(130)); });
-async function checkEffectiveGateway() {
+async function checkEffectiveGateway(hasQaFailed = () => false) {
   // Poll while the runner is active: --abort-on-container-exit stops nginx afterward.
   for (let i = 0; i < 150; i++) {
     await sleep(500);
+    if (hasQaFailed()) throw Error('QA services exited before gateway readiness (inspect the failing container logs above)');
     const ps = capture(['ps', '-q', 'qa-gateway']);
     if (ps.status !== 0 || !ps.stdout.trim()) continue;
     const check = capture(['exec', '-T', 'qa-gateway', 'nginx', '-t']);
@@ -62,8 +63,11 @@ try {
   // image build can take several minutes: polling nginx during it would fail spuriously.
   const buildCode = await run(['build']);
   if (buildCode !== 0) throw Error(`QA image build failed (exit ${buildCode}); integration tests were not started`);
-  const running = run(['up', '--no-build', '--abort-on-container-exit', '--exit-code-from', 'qa-runner']);
-  const probe = checkEffectiveGateway().then(() => null, (e) => e);
+  let qaExitCode = null;
+  const running = run(['up', '--no-build', '--abort-on-container-exit', '--exit-code-from', 'qa-runner'])
+    .then((code) => { qaExitCode = code; return code; });
+  const probe = checkEffectiveGateway(() => qaExitCode !== null && qaExitCode !== 0)
+    .then(() => null, (e) => e);
   const [code, error] = await Promise.all([running, probe]);
   if (error) { console.error(error.message); process.exitCode = 1; }
   if (code !== 0) process.exitCode = code;

@@ -7,8 +7,10 @@ services:
       POSTGRES_USER: qa_runner
       POSTGRES_PASSWORD: qa-local-postgres-not-production
       POSTGRES_DB: postgres
+    # PostgreSQL 18 runs as UID/GID 999 and stores PGDATA beneath /var/lib/postgresql/18/docker.
+    # A root-owned 0700 tmpfs prevents even mkdir /var/lib/postgresql; make it postgres-owned.
     tmpfs:
-      - /var/lib/postgresql:size=512m,mode=0700
+      - /var/lib/postgresql:size=512m,mode=0700,uid=999,gid=999
     networks: [sandbox]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U qa_runner -d postgres"]

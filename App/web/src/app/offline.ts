@@ -109,24 +109,38 @@ export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void
 async function clearOfflineData(includePending: boolean, queueAccount?: string): Promise<void> {
   try {
     const db = await openDatabase();
-    const transaction = db.transaction(includePending ? [STORE, QUEUE, DRAFTS, REPLAY_LOCKS] : [STORE], 'readwrite');
-    transaction.objectStore(STORE).clear();
+    // A previous or partially upgraded browser database can lack one of the
+    // auxiliary stores. Including a missing store in IDBDatabase.transaction()
+    // throws synchronously and previously prevented *all* remaining cleanup.
+    // Clear each existing store within one transaction, regardless of which
+    // optional stores are available; do not discard unrelated accounts' queues.
+    const names = (includePending ? [STORE, QUEUE, DRAFTS, REPLAY_LOCKS] : [STORE])
+      .filter((name) => db.objectStoreNames.contains(name));
+    if (names.length === 0) return;
+    const transaction = db.transaction(names, 'readwrite');
+    if (names.includes(STORE)) transaction.objectStore(STORE).clear();
     if (includePending) {
-      if (queueAccount) transaction.objectStore(REPLAY_LOCKS).delete(queueAccount);
-      else transaction.objectStore(REPLAY_LOCKS).clear();
-      const pending = transaction.objectStore(QUEUE);
-      if (queueAccount) pending.delete(queueAccount);
-      else pending.clear();
-      const drafts = transaction.objectStore(DRAFTS);
-      if (queueAccount) {
-        const cursor = drafts.openCursor();
-        cursor.onsuccess = () => {
-          const row = cursor.result;
-          if (!row) return;
-          if (typeof row.key === 'string' && row.key.startsWith(`${queueAccount}:`)) row.delete();
-          row.continue();
-        };
-      } else drafts.clear();
+      if (names.includes(REPLAY_LOCKS)) {
+        if (queueAccount) transaction.objectStore(REPLAY_LOCKS).delete(queueAccount);
+        else transaction.objectStore(REPLAY_LOCKS).clear();
+      }
+      if (names.includes(QUEUE)) {
+        const pending = transaction.objectStore(QUEUE);
+        if (queueAccount) pending.delete(queueAccount);
+        else pending.clear();
+      }
+      if (names.includes(DRAFTS)) {
+        const drafts = transaction.objectStore(DRAFTS);
+        if (queueAccount) {
+          const cursor = drafts.openCursor();
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (!row) return;
+            if (typeof row.key === 'string' && row.key.startsWith(`${queueAccount}:`)) row.delete();
+            row.continue();
+          };
+        } else drafts.clear();
+      }
     }
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();

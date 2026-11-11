@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const appRoot = resolve(import.meta.dirname, '..');
-function driver(failBuild, extraEnv = {}) {
+function driver(failBuild, extraEnv = {}, failUp = false) {
   const base = mkdtempSync(join(tmpdir(), 'qa-driver-native-'));
   const commands = join(base, 'commands.log');
   const binary = join(base, 'docker');
@@ -25,7 +25,7 @@ case "$1" in
 esac
 case " $* " in
   *' build '*) exit ${failBuild ? 41 : 0};;
-  *' up '*) exit 0;;
+  *' up '*) exit ${failUp ? 42 : 0};;
   *' ps -q qa-gateway '*) echo abc123; exit 0;;
   *' exec -T qa-gateway nginx -t '*) exit 0;;
   *' exec -T qa-gateway nginx -T '*)
@@ -87,4 +87,14 @@ test('inherited deployment endpoints do not stop the QA runner or reach Docker',
   assert.equal(child.status, 0, child.stderr);
   assert.ok(calls.some((line) => /--project-name apqa[a-f0-9]+/.test(line)));
   assert.ok(!calls.some((line) => /--project-name production/.test(line)));
+});
+
+
+test('a failed QA dependency ends the gateway probe promptly and still removes disposable volumes', () => {
+  const { child, calls } = driver(false, {}, true);
+  assert.notEqual(child.status, 0);
+  assert.notEqual(child.error?.code, 'ETIMEDOUT', `QA hung after dependency failure: ${child.stderr}`);
+  assert.match(child.stderr, /QA services exited before gateway readiness/);
+  assert.ok(calls.some((line) => line.includes(' up --no-build ')));
+  assert.ok(calls.some((line) => line.includes(' down --volumes --remove-orphans')));
 });
