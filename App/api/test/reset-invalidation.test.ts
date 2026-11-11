@@ -105,4 +105,69 @@ describe('password reset links stop working after credential changes', () => {
     expect((await redeem(first)).statusCode).toBe(204);
     expect(codeOf(await redeem(second))).toBe('upload-token');
   });
+
+  it('redeems a valid link only once, even when two clients race for the same token', async () => {
+    const token = await requestLink('personareset@example.com');
+    const [left, right] = await Promise.all([redeem(token), redeem(token)]);
+    expect([left.statusCode, right.statusCode].sort()).toEqual([204, 400]);
+    const user = await t.login({ username: 'resetperson', password: 'New-pass8word-6!ok' });
+    expect((await user.get('/api/auth/me')).statusCode).toBe(200);
+    const row = await t.db.kysely.selectFrom('password_resets').select('id').where('user_id', '=', accountId).execute();
+    expect(row).toHaveLength(0);
+  });
+
+  it('rejects expired tokens without resetting the credentials or revealing the token', async () => {
+    const token = await requestLink('personareset@example.com');
+    await t.db.kysely.updateTable('password_resets').set({ expires_at: '2001-01-01T00:00:00.000Z' }).where('user_id', '=', accountId).execute();
+    const expired = await redeem(token);
+    expect(expired.statusCode).toBe(400);
+    expect(codeOf(expired)).toBe('upload-token');
+    expect(expired.body).not.toContain(token);
+    await t.login({ username: 'resetperson', password: 'Original-password-32' });
+  });
+
+  it('rejects altered, malformed and unknown tokens with the same public code', async () => {
+    const token = await requestLink('personareset@example.com');
+    for (const forged of [token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'), 'not-a-valid-token', '*'.repeat(40)]) {
+      const response = await redeem(forged);
+      expect(response.statusCode).toBe(400);
+      expect(codeOf(response)).toBe('upload-token');
+      expect(response.body).not.toContain(token);
+    }
+    expect((await redeem(token)).statusCode).toBe(204);
+  });
+
+  it('answers unknown accounts indistinguishably from known accounts and sends no mail', async () => {
+    const before = sent.length;
+    const unknown = await t.client().post('/api/auth/password-reset', { email: 'unknown-account@example.com' });
+    expect(unknown.statusCode).toBe(202);
+    expect(unknown.body).toBe(JSON.stringify({ status: 'sent' }));
+    await mailer.settle();
+    expect(sent.length).toBe(before);
+    const known = await t.client().post('/api/auth/password-reset', { email: 'personareset@example.com' });
+    expect(known.statusCode).toBe(202);
+    expect(known.body).toBe(unknown.body);
+    await mailer.settle();
+    expect(sent.length).toBe(before + 1);
+  });
+
+  it('bounds repeated reset requests without exposing quota state to callers', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await t.client().post('/api/auth/password-reset', { email: 'personareset@example.com' })).statusCode);
+    await mailer.settle();
+    expect(statuses).toEqual([202, 202, 202, 202, 202, 202]);
+    // Configuration: PASSWORD_RESET.maxPerHour=3, enforced by the per-address rate limiter.
+    expect(sent.length).toBe(3);
+    expect((await t.db.kysely.selectFrom('password_resets').select('id').where('user_id', '=', accountId).execute())).toHaveLength(3);
+  });
+
+  it('does not create a usable reset request when the owner is frozen', async () => {
+    await admin.ok(admin.post(`/api/admin/users/${accountId}/freeze`));
+    const before = sent.length;
+    expect((await t.client().post('/api/auth/password-reset', { email: 'personareset@example.com' })).statusCode).toBe(202);
+    await mailer.settle();
+    expect(sent.length).toBe(before);
+    expect((await t.db.kysely.selectFrom('password_resets').select('id').where('user_id', '=', accountId).execute())).toHaveLength(0);
+  });
+
 });

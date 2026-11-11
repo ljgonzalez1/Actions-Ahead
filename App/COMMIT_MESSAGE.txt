@@ -1,9 +1,14 @@
-fix(v8): unblock strict Docker QA gates and expand frontend coverage
+test(v8): expand PostgreSQL, backup, S3, avatar and account-security regression matrix
 
-- Remove unsupported --minWorkers CLI flag while retaining one real QA worker
-- Copy public .dockerignore policy into both Docker test stages for native security regressions
-- Require the policy copy and correct QA CLI in native gate tests
-- Exercise real UI transitions, persistence, editor conversions and temporal labels
-- Add HTTP error classification, device detection, file transport and diagram tests
-- Keep all existing production build gates, isolated QA stack and coverage floors
-- Document the observed failures, corrections and host-only verification limits
+- Add executable fail-closed restore/reclone guards and checkpoint confirmation tests
+- Expand opt-in real PostgreSQL replication tests with reversed transaction starts
+- Verify six-hour backup alert boundaries, persistent claims, and mail gating
+- Exercise S3 HTTP errors, bounded retries, missing keys, and recovery
+- Verify image EXIF, transparency, WebP sizing, SHA-256 keys and failed uploads
+- Test avatar registration, CAS races, cross-session updates and admin ownership
+- Permit administrators to change only their own avatar through /api/me/avatar
+- Extend SMTP one-use/expiration, configuration invalidation and competing edits
+- Extend password reset single-use, concurrent redeem, expiry, privacy and limits
+- Extend disposable real-S3 and two-API idempotency and survival scenarios
+- Document environment-dependent tests and unimplemented chaos/host failover
+- Preserve all existing coverage floors, tests and Docker quality gates

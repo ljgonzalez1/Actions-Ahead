@@ -222,4 +222,47 @@ lines:
     expect(final.nodes[follower]?.phase).toBe('doing');
   }, 30_000);
 
+
+  it('S3-compatible service keeps two identical payloads isolated by user prefix and distinct keys', async () => {
+    const payload = randomBytes(1024);
+    const keyA = `users/qa-u1-${randomBytes(6).toString('hex')}/documents/same.bin`;
+    const keyB = `users/qa-u2-${randomBytes(6).toString('hex')}/documents/same.bin`;
+    await Promise.all([store.put(keyA, payload, 'application/octet-stream'), store.put(keyB, payload, 'application/octet-stream')]);
+    expect(await store.get(keyA)).toEqual(payload);
+    expect(await store.get(keyB)).toEqual(payload);
+    await store.delete([keyA]);
+    expect(await store.get(keyA)).toBeNull();
+    expect(await store.get(keyB)).toEqual(payload);
+    await store.delete([keyB]);
+  });
+
+  it('two API replicas share the authenticated session and one idempotent receipt in PostgreSQL', async () => {
+    clientB.cookie = clientA.cookie;
+    const first = await clientA.ok<{ user: { uid: string } }>(clientA.get('/api/auth/me'));
+    const second = await clientB.ok<{ user: { uid: string } }>(clientB.get('/api/auth/me'));
+    expect(first.user.uid).toBe(second.user.uid);
+    const payload = { name: `QA multi API ${randomBytes(6).toString('hex')}`, icon: null, color: null };
+    const headers = { 'x-op-id': `qa-cross-api-${randomBytes(6).toString('hex')}` };
+    const aResult = await clientA.post('/api/tabs', payload, headers);
+    expect(aResult.statusCode, aResult.body).toBe(200);
+    const bResult = await clientB.post('/api/tabs', payload, headers);
+    expect(bResult.statusCode, bResult.body).toBe(200);
+    expect(bResult.json()).toEqual(aResult.json());
+    expect(bResult.headers['x-op-replay']).toBe('1');
+    const aView = await clientA.ok<{ tabs: Array<{ name: string }> }>(clientA.get('/api/plan'));
+    const bView = await clientB.ok<{ tabs: Array<{ name: string }> }>(clientB.get('/api/plan'));
+    expect(aView.tabs.filter((tab) => tab.name === payload.name)).toHaveLength(1);
+    expect(bView.tabs.filter((tab) => tab.name === payload.name)).toHaveLength(1);
+  }, 30_000);
+
+  it('the surviving API remains usable after the second API has been stopped', async () => {
+    expect((await clientA.get('/api/health')).statusCode).toBe(200);
+    expect((await clientB.get('/api/health')).statusCode).toBe(200);
+    await serverB.close();
+    await b.worker.stop();
+    expect((await clientA.get('/api/health')).statusCode).toBe(200);
+    expect((await clientA.get('/api/auth/me')).statusCode).toBe(200);
+    // A managed host/gateway switch is a distinct scenario, not covered by this in-process test.
+  }, 30_000);
+
 });

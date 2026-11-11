@@ -185,4 +185,54 @@ describe('SMTP credential encryption', () => {
     expect(() => decryptSmtpCredentials(Buffer.alloc(32, 1), value)).toThrow();
     expect(() => decryptSmtpCredentials(key, value.slice(0, -3) + 'xyz')).toThrow();
   });
+
+  it('an expired SMTP verification code is rejected, and a used code never verifies twice', async () => {
+    const admin = await t.login(ADMIN);
+    await admin.ok(admin.put('/api/admin/smtp', settings()));
+    await admin.ok(admin.post('/api/admin/smtp/test', { recipient: 'admin@example.com' }));
+    const old = sent.at(-1)!.text.match(CODE)?.[1];
+    const original = await t.db.kysely.selectFrom('app_settings').select('value').where('key', '=', 'admin_smtp_v1').executeTakeFirstOrThrow();
+    const record = JSON.parse(original.value) as { challenge: { expiresAt: string } | null };
+    expect(record.challenge).not.toBeNull();
+    record.challenge!.expiresAt = '2000-01-01T00:00:00.000Z';
+    await t.db.kysely.updateTable('app_settings').set({ value: JSON.stringify(record) }).where('key', '=', 'admin_smtp_v1').execute();
+    const expired = await admin.post('/api/admin/smtp/verify', { code: old, version: 1 });
+    expect(expired.statusCode).toBe(422);
+    expect((await admin.ok<{ smtp: { verified: boolean } }>(admin.get('/api/admin/smtp'))).smtp.verified).toBe(false);
+    await admin.ok(admin.post('/api/admin/smtp/test', { recipient: 'admin@example.com' }));
+    const current = sent.at(-1)!.text.match(CODE)?.[1];
+    expect((await admin.post('/api/admin/smtp/verify', { code: current, version: 1 })).statusCode).toBe(200);
+    expect((await admin.post('/api/admin/smtp/verify', { code: current, version: 1 })).statusCode).toBe(409);
+  });
+
+  it.each([
+    { from: 'changed@example.com' },
+    { host: 'other.smtp.example.com' },
+    { username: 'new-credential', password: 'new-secret' },
+  ])('changing the SMTP sender, host or credentials revokes verified delivery: %j', async (change) => {
+    const admin = await t.login(ADMIN);
+    await admin.ok(admin.put('/api/admin/smtp', settings()));
+    await admin.ok(admin.post('/api/admin/smtp/test', { recipient: 'admin@example.com' }));
+    const code = sent.at(-1)!.text.match(CODE)?.[1];
+    await admin.ok(admin.post('/api/admin/smtp/verify', { code, version: 1 }));
+    expect((await admin.ok<{ smtp: { verified: boolean } }>(admin.get('/api/admin/smtp'))).smtp.verified).toBe(true);
+    const changed = await admin.ok<{ smtp: { version: number; verified: boolean } }>(admin.put('/api/admin/smtp', settings(1, { username: '', password: '', ...change })));
+    expect(changed.smtp).toMatchObject({ version: 2, verified: false });
+    expect(await t.deps.smtp.ready()).toBe(false);
+    expect(sent.map((message) => message.text).join(' ')).not.toContain('SMTP-SECRET-MUST-NEVER-LEAK');
+  });
+
+  it('simultaneous administrators cannot both overwrite the same SMTP version', async () => {
+    const first = await t.login(ADMIN, '192.0.2.71');
+    const second = await t.login(ADMIN, '192.0.2.72');
+    const result = await Promise.all([
+      first.put('/api/admin/smtp', settings(0, { fromName: 'First operator' })),
+      second.put('/api/admin/smtp', settings(0, { fromName: 'Second operator' })),
+    ]);
+    expect(result.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const actual = await first.ok<{ smtp: { version: number; fromName: string } }>(first.get('/api/admin/smtp'));
+    expect(actual.smtp.version).toBe(1);
+    expect(['First operator', 'Second operator']).toContain(actual.smtp.fromName);
+  });
+
 });
