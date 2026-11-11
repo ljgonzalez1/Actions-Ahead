@@ -1,14 +1,13 @@
-feat(v8): implement UID-stable nested subgoals and group navigation
+feat(v8): unify guided and advanced editors with persistent device mode
 
-- Add flat UID-addressed containers with arbitrary-depth parent relationships
-- Validate containment cycles, global UID collisions and cross-line references
-- Aggregate descendant completion and define empty-group semantics
-- Support atomic create, rename, move, reorder and promote operations
-- Preserve task identities, quantitative progress and external dependencies on moves
-- Extend simple and advanced editors with group selectors and move previews
-- Render collapsible group frames in diagram without resetting pan or zoom
-- Add expandable editor hierarchy and contextual paths in board, Kanban and calendar
-- Expose closed-group descendants when opening a task from another view
-- Keep YAML import/export and the generated JSON schema consistent
-- Add core, API, web and native regression tests without reducing existing coverage
-- Preserve the existing Docker Compose deployment
+- Use one typed task draft, validation pipeline and atomic edit command for creation and updates
+- Make the guided step-by-step workflow the default, including review before saving
+- Expose all schema fields directly in advanced mode without duplicating form state
+- Preserve incomplete entries, validation errors, attachments and navigation on mode changes
+- Add device-local advanced-mode checkbox to editors and Settings with cross-tab sync
+- Support decisions, complex dates, nested containers, quantitative goals and requirements
+- Restore reverse dependency creation without losing existing requirements
+- Create new lines with their initial tab memberships in the same server transaction
+- Extend runtime and Vitest regression suites without removing existing tests
+- Document editor behavior, limitations and unverified browser integration
+- Retain the existing Docker Compose deployment

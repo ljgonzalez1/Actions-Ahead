@@ -112,6 +112,16 @@ export function PlanEditor() {
       issues={issues}
       blocking={blocking.length}
       onSave={() => void save()}
+      summary={<div className="stack-sm">
+        <p><strong>{e.planTitle}:</strong> {form.title}</p>
+        <p><strong>{e.planSubtitle}:</strong> {form.subtitle || '—'}</p>
+        <p><strong>{e.planStart}:</strong> {form.start || '—'}</p>
+        <p><strong>{e.planGoal}:</strong> {form.goal || '—'}</p>
+        <p><strong>{e.workdays}:</strong> {form.workdays.join(', ')}</p>
+        <p><strong>{e.holidays}:</strong> {form.holidays.filter(Boolean).join(', ') || '—'}</p>
+        <p><strong>{e.timeline}:</strong> {form.timeline.filter((row) => row.date && row.text).length}</p>
+        <p><strong>Funds:</strong> {form.funds.length}</p>
+      </div>}
     >
       {tab === 'funds' && <section className="stack-sm" aria-label="Fondos monetarios">
         <p className="field-hint">Los fondos son compartidos entre las tareas que los utilicen. La disponibilidad no incluye montos reservados o pagados. Cada moneda es independiente.</p>

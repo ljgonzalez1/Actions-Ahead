@@ -6,6 +6,8 @@ The new quantitative features (n-of-m quotas, half-open IANA periods, partial am
 
 Nested subgoals (groups within groups, UID-preserving cross-line moves, ordered children, aggregated progress and diagram/board/calendar navigation) are documented in [Nested subgoals](docs/V8_NESTED_GROUPS.md).
 
+The default guided task/line editor and the opt-in advanced editor share a typed draft, validations and save operations. Their behavior, device-local preference and test strategy are described in [Guided and advanced editors](docs/V8_EDITORS.md).
+
 ## Start a fresh instance
 
 Use a new directory and empty PostgreSQL and S3 storage. The default Compose project is `action-plan-v8`. `data` and `s3` are bind mounts. The database uses the `pgdata` volume.
