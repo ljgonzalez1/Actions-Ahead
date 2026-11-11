@@ -6,7 +6,7 @@ import { nowIso, withAccount, type Q } from '../db/util.ts';
 import { badRequest, conflict } from './errors.ts';
 
 /** Account-scoped assistant requests, kept apart from the plan and its snapshots. */
-const LIMITS = { create: 20_000, structure: 10_000 } as const;
+const LIMITS = { create: 100_000, structure: 10_000 } as const;
 type DraftMode = AssistantDraft['mode'];
 
 /** Preserve the literal request, including significant whitespace, while removing unsafe controls. */

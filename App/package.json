@@ -22,10 +22,10 @@
     "docs": "npm run docs -w api",
     "test:backup": "node --test backup/test/*.test.mjs",
     "test:smtp:runtime": "node --experimental-strip-types --test scripts/test-smtp-native.mjs",
-    "test:avatar:runtime": "node --experimental-transform-types --test scripts/test-avatar-native.mjs",
+    "test:avatar:runtime": "node scripts/native-test-runner.mjs scripts/test-avatar-native.mjs",
     "test:metrics:runtime": "node --experimental-strip-types --test scripts/test-metrics-native.mjs",
-    "test:groups:runtime": "node --experimental-transform-types --test scripts/test-groups-native.mjs",
-    "test:editor:runtime": "node --experimental-transform-types --experimental-vm-modules --test scripts/test-editor-native.mjs scripts/test-editor-mode-native.mjs && node --experimental-transform-types --experimental-vm-modules --test scripts/test-editor-draft-native.mjs",
+    "test:groups:runtime": "node scripts/native-test-runner.mjs scripts/test-groups-native.mjs",
+    "test:editor:runtime": "node scripts/native-test-runner.mjs --vm scripts/test-editor-native.mjs scripts/test-editor-mode-native.mjs && node scripts/native-test-runner.mjs --vm scripts/test-editor-draft-native.mjs",
     "test:acceptance:runtime": "node --experimental-strip-types --test scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-connection-native.mjs scripts/test-quality-gate-native.mjs scripts/test-qa-infrastructure-native.mjs scripts/test-qa-runner-native.mjs scripts/test-final-image-gates-native.mjs",
     "qa:coverage:evidence": "node scripts/coverage-evidence.mjs",
     "qa:api:smoke": "node scripts/http-contract-smoke.mjs",
@@ -35,7 +35,7 @@
     "qa:prove-build-gates": "node qa/prove-build-gates.mjs",
     "qa:integration:all": "npm run qa:real:twice && node qa/browser-e2e.mjs",
     "qa:smoke:final": "node qa/smoke-final-images.mjs",
-    "test:domain:runtime": "node --experimental-transform-types --test scripts/test-domain-matrix-native.mjs"
+    "test:domain:runtime": "node scripts/native-test-runner.mjs scripts/test-domain-matrix-native.mjs"
   },
   "engines": {
     "node": ">=22"

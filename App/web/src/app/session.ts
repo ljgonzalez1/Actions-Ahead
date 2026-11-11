@@ -15,7 +15,7 @@ import { warnStorage } from './files.ts';
 import { applySnapshot, planOf, rememberPlan } from './plan.ts';
 import { applyTextSize, applyTheme, loadDevice, watchSystemTheme, watchTextSize } from './prefs.ts';
 import { refreshPushState, startLocalReminders } from './push.ts';
-import { checkSiteVersion, initPwa, purgeUserCaches } from './pwa.ts';
+import { checkSiteVersion, purgeUserCaches } from './pwa.ts';
 import { getState, initialState, update } from './store.ts';
 import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
 import { openDialog, showOnDiagram, showSnack } from './ui.ts';
@@ -140,7 +140,6 @@ export async function boot(): Promise<void> {
     if (getState().session?.role !== 'user') return;
     void checkNow().then(() => (getState().meta ? undefined : reloadSnapshot())).catch(() => undefined);
   });
-  initPwa();
   startLocalReminders();
   setUnauthorizedHandler(() => {
     if (getState().session) {

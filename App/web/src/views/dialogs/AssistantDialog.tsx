@@ -14,7 +14,7 @@ import { Modal } from '../ui/Modal.tsx';
 import { ReplaceWarning } from './PlanRoutes.tsx';
 
 /** Longest texts (characters), as the server accepts them */
-const REQUEST_MAX = 20_000;
+const REQUEST_MAX = 100_000;
 const STRUCTURE_MAX = 10_000;
 /** Rows of the boxes: more than the suggestion, so it never fills the whole box */
 const ROWS = 9;

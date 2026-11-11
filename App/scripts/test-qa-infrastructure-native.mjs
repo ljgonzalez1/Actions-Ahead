@@ -67,3 +67,16 @@ test('real infrastructure QA uses a supported single-worker Vitest invocation', 
   assert.match(scripts['qa:real'], /--maxWorkers=1/);
   assert.doesNotMatch(scripts['qa:real'], /--minWorkers(?:=|\s|$)/);
 });
+
+
+test('native runtime regressions remain compatible with Node 26 and Node 22', () => {
+  const runner = read('scripts/native-test-runner.mjs');
+  const scripts = JSON.parse(read('package.json')).scripts;
+  assert.match(runner, /major < 26/);
+  assert.match(runner, /--experimental-transform-types/);
+  assert.match(runner, /process\.execPath/);
+  for (const name of ['test:avatar:runtime', 'test:groups:runtime', 'test:domain:runtime', 'test:editor:runtime']) {
+    assert.match(scripts[name], /node scripts\/native-test-runner\.mjs/, `${name} bypasses the compatibility runner`);
+    assert.doesNotMatch(scripts[name], /--experimental-transform-types/, `${name} uses a Node 26-incompatible flag`);
+  }
+});

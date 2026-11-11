@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installErrorHandlers, reportError, startBootWatchdog } from './app/errors.ts';
 import { boot } from './app/session.ts';
+import { initPwa } from './app/pwa.ts';
 import { bootShare, shareTokenOf } from './app/share.ts';
 import { getState } from './app/store.ts';
 import { initLocale, setHourCycle } from './i18n/index.ts';
@@ -17,6 +18,9 @@ import { ErrorBoundary } from './views/ui/ErrorBoundary.tsx';
 async function start(): Promise<void> {
   installErrorHandlers();
   startBootWatchdog();
+  // Register the service worker independently of locale, authentication and API startup.
+  // A failed bootstrap must not leave the installed/offline app without its worker.
+  initPwa();
   // 12 or 24 hours as this device last had it (the account's choice arrives with the session)
   setHourCycle(getState().prefs.hourCycle);
   await initLocale();

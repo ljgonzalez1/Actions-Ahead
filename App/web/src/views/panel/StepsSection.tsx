@@ -18,6 +18,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { ScrollRow } from '../ui/ScrollRow.tsx';
+import { searchEntries } from './searchIndex.ts';
 
 type Filter = 'available' | 'pending' | 'all' | 'done';
 
@@ -33,9 +34,6 @@ function matches(f: Filter, ne: NodeEval): boolean {
       return true;
   }
 }
-
-/** Text for searching: lower case, without accents («Mudanza» finds «mudánza») */
-const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Results of a search shown at most */
 const RESULTS_MAX = 200;
@@ -61,8 +59,11 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState<readonly string[]>([]);
   const [folded, setFolded] = useState<ReadonlySet<string>>(loadFolds);
-  const q = fold(useDeferredValue(query).trim());
+  const q = useDeferredValue(query).trim();
   const lines = useStore((s) => s.lines);
+  const attachments = useStore((s) => s.attachments);
+  const tabs = useStore((s) => s.tabs);
+  const lineTabs = useStore((s) => s.lineTabs);
   const outside = useOutsideTab();
 
   const lanes = plan.lanes.filter((l) => !l.synthetic && !l.archived && !outside?.has(l.id));
@@ -135,22 +136,25 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
   const results = useMemo(() => {
     if (!searching) return [];
     const shown = new Map(lanes.map((l) => [l.id, l]));
-    const want = tags.map(fold);
-    const out: PlanNode[] = [];
-    for (const id of plan.topo) {
+    const byOwner = new Map<string, string[]>();
+    for (const attachment of attachments) {
+      const names = byOwner.get(attachment.owner) ?? [];
+      names.push(attachment.name);
+      byOwner.set(attachment.owner, names);
+    }
+    const tabNames = new Map(tabs.map((tab) => [tab.uid, tab.name]));
+    const candidates = plan.topo.flatMap((id) => {
       const n = plan.nodes[id];
       const ne = ev.nodes[id];
-      if (!n || !ne || n.kind === 'note' || n.kind === 'start' || !shown.has(n.lane) || !matches(filter, ne)) continue;
-      const own = n.tags.map(fold);
-      // Every chosen tag (a step with «casa» and «papeles» matches both chips)
-      if (!want.every((t) => own.includes(t))) continue;
-      if (q && !fold([n.title, n.description ?? '', n.address ?? '', shown.get(n.lane)?.name ?? '', n.id, ...n.tags].join('\n')).includes(q)) continue;
-      out.push(n);
-      if (out.length >= RESULTS_MAX) break;
-    }
-    return out;
+      if (!n || !ne || n.kind === 'note' || n.kind === 'start' || !shown.has(n.lane) || !matches(filter, ne)) return [];
+      const lane = shown.get(n.lane);
+      return [{ ...n, lineName: lane?.name ?? '',
+        tabNames: (lineTabs[lane?.uid ?? ''] ?? []).map((uid) => tabNames.get(uid) ?? '').filter(Boolean),
+        attachmentNames: [...(byOwner.get(n.uid) ?? []), ...(byOwner.get(lane?.uid ?? '') ?? [])], }];
+    });
+    return searchEntries(candidates, q, tags, RESULTS_MAX);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching, q, tags, plan, ev, filter, laneKeys]);
+  }, [searching, q, tags, plan, ev, filter, laneKeys, attachments, tabs, lineTabs]);
   // A search looks among every step at first (the status chips can narrow it afterwards)
   const startSearch = () => {
     if (!searching) setFilter('all');

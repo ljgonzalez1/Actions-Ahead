@@ -8,7 +8,7 @@ import { badRequest } from './errors.ts';
 import type { Plans } from './plans.ts';
 
 /** Longest request accepted for the document for assistants (characters) */
-export const REQUEST_MAX = 20_000;
+export const REQUEST_MAX = 100_000;
 /** Longest request of changes to the structure (C.2 of an edit) */
 export const STRUCTURE_MAX = 10_000;
 const APP_NAME = 'Action Plan';

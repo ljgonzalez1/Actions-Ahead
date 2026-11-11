@@ -55,6 +55,17 @@ try {
     if (registered) break;
     await delay(250);
   }
+  if (!registered) {
+    // Surface the actual underlying problem instead of presenting an opaque false/true result.
+    const diagnosis = await asyncScript(`
+      const done = arguments[arguments.length - 1];
+      Promise.all([
+        fetch('/sw.js', { cache: 'no-store' }).then(r => ({ status: r.status, type: r.headers.get('content-type') })).catch(e => ({ error: String(e) })),
+        navigator.serviceWorker.getRegistrations().then(r => r.map(x => ({ scope: x.scope, installing: x.installing?.state, active: x.active?.state }))).catch(e => ({ error: String(e) })),
+      ]).then(([worker, registrations]) => done({ worker, registrations, secure: window.isSecureContext, url: location.href, root: Boolean(document.getElementById('root')) }));
+    `);
+    console.error('PWA service-worker registration diagnostics:', JSON.stringify(diagnosis));
+  }
   assert.equal(registered, true, 'Built PWA must actually register its service worker');
   const desktopScreenshot = await call(`/session/${session}/screenshot`);
   assert.ok(typeof desktopScreenshot === 'string' && desktopScreenshot.length > 100, 'Desktop screenshot must be real');
