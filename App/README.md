@@ -1,8 +1,10 @@
 # Action Plan v8
 
-Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface supports Español, English and Português (three shipped message bundles).
+Action Plan organizes a plan as a dependency graph, a calendar and a board. It includes a Kanban, independent notes, read-only share links and Word instructions for an external assistant. The web client, API, gateway, PostgreSQL and S3-compatible store run as separate services. The v8 user interface ships 14 regional locales across six languages: Español, English, Português, Français, Italiano and हिन्दी.
 
 The new quantitative features (n-of-m quotas, half-open IANA periods, partial amounts and exact monetary reservations/payments) are documented in [Quantitative progress](docs/QUANTITATIVE_PROGRESS.md).
+
+Nested subgoals (groups within groups, UID-preserving cross-line moves, ordered children, aggregated progress and diagram/board/calendar navigation) are documented in [Nested subgoals](docs/V8_NESTED_GROUPS.md).
 
 ## Start a fresh instance
 
@@ -59,7 +61,7 @@ Password reset is visible when explicitly enabled and an HTTPS `PUBLIC_URL` and 
 
 Independent HTTP clients can use the [v8 API client guide](docs/API_CLIENT_GUIDE.md).
 
-The schema is [data/schema/tasks.schema.json](data/schema/tasks.schema.json). New plans use `format: 8`. The plan UID and the UIDs of tabs, lines and steps identify those elements. Keep them when renaming or moving items. Keys and fixed values use English. Plan text can use any supported language.
+The schema is [data/schema/tasks.schema.json](data/schema/tasks.schema.json). New plans use `format: 8`. The plan UID and the UIDs of tabs, lines, groups and steps identify those elements. Keep them when renaming or moving items. Keys and fixed values use English. Plan text can use any supported language.
 
 Options has independent YAML download and upload actions. Files can be pasted or selected. The importer accepts `.yaml`, `.yml` and the equivalent names with a final `.txt`. Number parts as `plan.part1.yaml`, `plan.part2.yaml` and so on. The assistant target is 10,000 declarations per file. The importer allows 16,384 declarations per part and 64 MiB combined, and defaults to 1,048,576 expanded steps. A private download is one file even above the per-file admission limit. The small-to-medium format round trip and multipart import rules apply independently of that download policy.
 
@@ -78,6 +80,7 @@ Supported progress actions may be saved locally while offline. The reconnection 
 ```sh
 npm ci
 npm run typecheck
+npm run test:groups:runtime
 npm test
 npm run check:docs
 npm test -w api -- test/shares.test.ts

@@ -2,10 +2,11 @@ import { LINE_KEY_MAX, LINE_KEY_MIN, LINE_KEY_SUGGESTED, STEP_KEY_MAX, UID_PATTE
 import { atomsOf, filterReq, formatReq, parseReqLenient, RESERVED_IDS } from '../expr/req.ts';
 import type { Issue, IssueCode, IssueParams } from '../issues.ts';
 import { newUid } from '../uid.ts';
+import { findGroup, groupDescendants, hierarchyChildren } from '../hierarchy.ts';
 import { sanitizeId, slugWords } from '../file/build.ts';
 import { allUids, findLine, findStep, referencesTo, renameInText, renameLineKey, renameStepKey, stepKeys } from '../file/docTools.ts';
-import type { LineDoc, LineFields, PlanDocument, PlanInfoDoc, RequirementDoc, StepDoc, StepFields, TimelineDoc } from '../file/document.ts';
-import { LINE_SPEC, PLAN_SPEC, STEP_SPEC, TIMELINE_SPEC } from '../file/spec.ts';
+import type { GroupDoc, LineDoc, LineFields, PlanDocument, PlanInfoDoc, RequirementDoc, StepDoc, StepFields, TimelineDoc } from '../file/document.ts';
+import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, STEP_SPEC, TIMELINE_SPEC } from '../file/spec.ts';
 
 /**
  * Edit operations: how the editor changes a plan without uploading a file. Operations are applied
@@ -24,6 +25,8 @@ export type PlanPatch = Nullable<Omit<PlanInfoDoc, 'uid'>>;
 export type LinePatch = Nullable<LineFields>;
 export type StepPatch = Nullable<Omit<StepFields, 'state'>>;
 export type NewLine = Partial<LineFields> & { name: string };
+export type GroupPatch = Nullable<Omit<GroupDoc, 'uid' | 'parent'>>;
+export type NewGroup = Omit<GroupPatch, 'name'> & { name: string };
 export type NewStep = Partial<Omit<StepFields, 'state'>> & { title: string };
 
 export type EditOp =
@@ -35,9 +38,16 @@ export type EditOp =
   | { op: 'line.delete'; uid: string; steps: 'delete' | 'move'; target?: string; detach?: boolean }
   /** Every line uid, in the new order (left to right) */
   | { op: 'line.reorder'; order: string[] }
+  | { op: 'group.create'; uid?: string; line: string; group: NewGroup & { parent?: string | null } }
+  | { op: 'group.update'; uid: string; set: GroupPatch }
+  | { op: 'group.move'; uid: string; line: string; parent?: string | null; order?: number }
+  /** Promote direct children to the deleted container's parent; nothing is deleted from progress. */
+  | { op: 'group.delete'; uid: string }
+  /** Full permutation of direct group+step child UIDs (including both kinds). */
+  | { op: 'group.reorder'; line: string; parent?: string | null; order: string[] }
   | { op: 'step.create'; uid?: string; line: string; step: NewStep }
   | { op: 'step.update'; uid: string; set: StepPatch }
-  | { op: 'step.move'; uid: string; line: string }
+  | { op: 'step.move'; uid: string; line: string; group?: string | null; order?: number }
   /** `detach` removes the references other steps make to it (requirements, goals…) */
   | { op: 'step.delete'; uid: string; detach?: boolean };
 
@@ -49,6 +59,11 @@ export const EDIT_OPS: readonly EditOpName[] = [
   'line.update',
   'line.delete',
   'line.reorder',
+  'group.create',
+  'group.update',
+  'group.move',
+  'group.delete',
+  'group.reorder',
   'step.create',
   'step.update',
   'step.move',
@@ -69,10 +84,11 @@ export interface EditResult {
 /** Keys an operation may set (identity and progress are never changed by an edit) */
 const PLAN_FIELDS = new Set(Object.keys(PLAN_SPEC.fields).filter((k) => k !== 'uid'));
 // The tabs of a line have their own table (and their own requests): they are not edited here
-const LINE_FIELDS = new Set(Object.keys(LINE_SPEC.fields).filter((k) => k !== 'uid' && k !== 'steps' && k !== 'tabs'));
+const LINE_FIELDS = new Set(Object.keys(LINE_SPEC.fields).filter((k) => k !== 'uid' && k !== 'steps' && k !== 'groups' && k !== 'tabs'));
+const GROUP_FIELDS = new Set(Object.keys(GROUP_SPEC.fields).filter((k) => k !== 'uid' && k !== 'parent'));
 const STEP_FIELDS = new Set(Object.keys(STEP_SPEC.fields).filter((k) => k !== 'uid' && k !== 'state'));
 const TIMELINE_FIELDS = new Set(Object.keys(TIMELINE_SPEC.fields));
-const REQUIRED: Readonly<Record<string, readonly string[]>> = { plan: ['title'], line: ['id', 'name'], step: ['id', 'title'] };
+const REQUIRED: Readonly<Record<string, readonly string[]>> = { plan: ['title'], line: ['id', 'name'], step: ['id', 'title'], group: ['name'] };
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Nesting allowed in a field value (requirement trees are the deepest) */
 const MAX_VALUE_DEPTH = 12;
@@ -309,7 +325,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
   const real = (uid: string): string => uidMap[uid] ?? uid;
 
   /** Copies the allowed fields of a patch (null removes); returns false when something was wrong */
-  const patchObject = (i: number, target: Record<string, unknown>, set: Record<string, unknown>, allowed: ReadonlySet<string>, kind: 'plan' | 'line' | 'step'): boolean => {
+  const patchObject = (i: number, target: Record<string, unknown>, set: Record<string, unknown>, allowed: ReadonlySet<string>, kind: 'plan' | 'line' | 'step' | 'group'): boolean => {
     let ok = true;
     for (const [k, raw] of Object.entries(set)) {
       if (!allowed.has(k)) {
@@ -381,6 +397,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
         if (op.steps === 'move') {
           const target = op.target ? findLine(doc, real(op.target)) : null;
           if (!target || target.line.uid === line.uid) return fail(i, 'edit-not-found', { kind: 'line', uid: op.target ?? '' });
+          target.line.groups = [...(target.line.groups ?? []), ...(line.groups ?? [])];
           for (const s of line.steps) {
             if (s.shared_with) s.shared_with = s.shared_with.filter((x) => x !== target.line.id);
             target.line.steps.push(s);
@@ -414,6 +431,80 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
           const found = findLine(doc, u);
           if (found) found.line.order = n + 1;
         });
+        return;
+      }
+      case 'group.create': {
+        const target = findLine(doc, real(op.line));
+        if (!target) return fail(i, 'edit-not-found', { kind: 'line', uid: op.line });
+        const fields: Record<string, unknown> = {};
+        const { parent, ...groupFields } = op.group;
+        if (!patchObject(i, fields, groupFields as Record<string, unknown>, GROUP_FIELDS, 'group')) return;
+        if (typeof fields['name'] !== 'string' || !fields['name'].trim()) return fail(i, 'edit-required', { kind: 'group', field: 'name' });
+        const dest = parent ? real(parent) : null;
+        if (dest && !(target.line.groups ?? []).some((g) => g.uid === dest)) return fail(i, 'edit-not-found', { kind: 'group', uid: dest });
+        const g = { ...fields, uid: takeUid(op.uid), ...(dest ? { parent: dest } : {}) } as GroupDoc;
+        (target.line.groups ??= []).push(g);
+        return;
+      }
+      case 'group.update': {
+        const target = findGroup(doc, real(op.uid));
+        if (!target) return fail(i, 'edit-not-found', { kind: 'group', uid: op.uid });
+        patchObject(i, target.group as unknown as Record<string, unknown>, op.set as Record<string, unknown>, GROUP_FIELDS, 'group');
+        return;
+      }
+      case 'group.move': {
+        const from = findGroup(doc, real(op.uid));
+        const target = findLine(doc, real(op.line));
+        if (!from) return fail(i, 'edit-not-found', { kind: 'group', uid: op.uid });
+        if (!target) return fail(i, 'edit-not-found', { kind: 'line', uid: op.line });
+        const dest = op.parent ? real(op.parent) : null;
+        const moved = groupDescendants(from.line, from.group.uid);
+        if (dest && moved.has(dest)) return fail(i, 'edit-invalid', { kind: 'group', field: 'parent', reason: 'A group cannot move into itself or one of its descendants' });
+        if (dest && !(target.line.groups ?? []).some((g) => g.uid === dest)) return fail(i, 'edit-not-found', { kind: 'group', uid: dest });
+        // A cross-line move transfers the entire subtree, including its steps; their UIDs and
+        // dependency keys are unchanged. No progress table or attachment is touched.
+        if (from.line !== target.line) {
+          const members = (from.line.groups ?? []).filter((g) => moved.has(g.uid));
+          const steps = from.line.steps.filter((s) => !!s.group && moved.has(s.group));
+          from.line.groups = (from.line.groups ?? []).filter((g) => !moved.has(g.uid));
+          from.line.steps = from.line.steps.filter((s) => !s.group || !moved.has(s.group));
+          target.line.groups = [...(target.line.groups ?? []), ...members];
+          target.line.steps.push(...steps);
+          // A line goal must remain a step in the line. References elsewhere stay untouched.
+          if (from.line.goal && steps.some((s) => s.id === from.line.goal)) delete from.line.goal;
+        }
+        if (dest) from.group.parent = dest;
+        else delete from.group.parent;
+        if (op.order !== undefined) from.group.order = op.order;
+        return;
+      }
+      case 'group.delete': {
+        const from = findGroup(doc, real(op.uid));
+        if (!from) return fail(i, 'edit-not-found', { kind: 'group', uid: op.uid });
+        for (const g of from.line.groups ?? []) if (g.parent === from.group.uid) {
+          if (from.group.parent) g.parent = from.group.parent;
+          else delete g.parent;
+        }
+        for (const s of from.line.steps) if (s.group === from.group.uid) {
+          if (from.group.parent) s.group = from.group.parent;
+          else delete s.group;
+        }
+        from.line.groups!.splice(from.index, 1);
+        return;
+      }
+      case 'group.reorder': {
+        const line = findLine(doc, real(op.line))?.line;
+        if (!line) return fail(i, 'edit-not-found', { kind: 'line', uid: op.line });
+        const parent = op.parent ? real(op.parent) : null;
+        if (parent && !(line.groups ?? []).some((g) => g.uid === parent)) return fail(i, 'edit-not-found', { kind: 'group', uid: parent });
+        const original = hierarchyChildren(line, parent).map((c) => c.uid);
+        const order = op.order.map(real);
+        const wanted = new Set(original);
+        if (order.length !== wanted.size || new Set(order).size !== order.length || order.some((u) => !wanted.has(u)))
+          return fail(i, 'edit-invalid', { kind: 'group', field: 'order', reason: 'Order must include every direct child exactly once' });
+        const indexes = new Map(order.map((uid, n) => [uid, n + 1]));
+        for (const group of line.groups ?? []) if (indexes.has(group.uid)) group.order = indexes.get(group.uid)!;
+        for (const step of line.steps) if (indexes.has(step.uid)) step.order = indexes.get(step.uid)!;
         return;
       }
       case 'step.create': {
@@ -452,13 +543,23 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
         if (!found) return fail(i, 'edit-not-found', { kind: 'step', uid: op.uid });
         const target = findLine(doc, real(op.line));
         if (!target) return fail(i, 'edit-not-found', { kind: 'line', uid: op.line });
-        if (target.line.uid === found.line.uid) return;
+        const dest = op.group === undefined ? (target.line === found.line ? found.step.group ?? null : null) : (op.group ? real(op.group) : null);
+        if (dest && !(target.line.groups ?? []).some((g) => g.uid === dest)) return fail(i, 'edit-not-found', { kind: 'group', uid: dest });
+        if (target.line.uid === found.line.uid) {
+          if (dest) found.step.group = dest;
+          else delete found.step.group;
+          if (op.order !== undefined) found.step.order = op.order;
+          return;
+        }
         found.line.steps.splice(found.index, 1);
         if (found.line.goal === found.step.id) delete found.line.goal;
         if (found.step.shared_with) {
           found.step.shared_with = found.step.shared_with.filter((x) => x !== target.line.id);
           if (!found.step.shared_with.length) delete found.step.shared_with;
         }
+        if (dest) found.step.group = dest;
+        else delete found.step.group;
+        if (op.order !== undefined) found.step.order = op.order;
         target.line.steps.push(found.step);
         return;
       }

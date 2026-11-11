@@ -19,7 +19,7 @@ import { FORMAT_VERSION, WEEKDAYS, type StepType } from './spec.ts';
  * Whole-plan checks (references, goals, cycles…) happen afterwards in repair.ts.
  */
 
-export type UidOwner = 'plan' | 'tab' | 'line' | 'step';
+export type UidOwner = 'plan' | 'tab' | 'line' | 'step' | 'group';
 
 /** A fix that must be written back into the document (uids and keys) */
 export interface DocFix {
@@ -452,6 +452,17 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
         id = s;
       }
       rawTasks.push({ o: t, lane, path, id, uid: takeUid(t['uid'], 'step', path, id) });
+    });
+  }
+
+  // Group identities are separate from task identities. Existing task UIDs have precedence,
+  // so an invalid or duplicated group UID cannot unexpectedly change a step's progress key.
+  for (const { raw, path } of rawLanes) {
+    if (!Array.isArray(raw['groups'])) continue;
+    raw['groups'].forEach((item, i) => {
+      if (!isPlainObject(item)) return;
+      const groupPath: SourcePath = [...path, 'groups', i];
+      takeUid(item['uid'], 'group', groupPath, String(item['name'] ?? ''));
     });
   }
 

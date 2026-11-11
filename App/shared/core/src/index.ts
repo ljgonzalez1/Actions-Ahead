@@ -21,9 +21,12 @@ export { summarizeChanges } from './diff/summary.ts';
 export { planToMermaid } from './export/mermaid.ts';
 export * from './api.ts';
 export * from './checklist.ts';
+export * from './hierarchy.ts';
 
 export * from './engine/eventStatus.ts';
 
 export * from './offline.ts';
 
 export { collectBlocking, type ActiveBlocker, type BlockingSnapshot } from './engine/blocking.ts';
+
+export * from './layout/groups.ts';

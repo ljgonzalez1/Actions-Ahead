@@ -6,6 +6,7 @@ import { runIntent } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
 import { openNode } from '../../app/ui.ts';
 import { eventLabels } from '../../i18n/v8.ts';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 import { useI18n } from '../../i18n/index.ts';
 
 type Column = 'todo' | 'doing' | 'done';
@@ -65,6 +66,7 @@ export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
                 <li className="board-step" key={id} draggable={!readOnly && !!plan.nodes[id]?.checkable} onDragStart={(e) => e.dataTransfer.setData('application/x-action-plan-step', id)}>
                   <button type="button" className="board-step-main" onClick={() => openNode(id, { sheet: true })}>
                     <span className="board-step-title">{plan.nodes[id]?.title}</span>
+                    {plan.nodes[id] && <GroupPathBadge uid={plan.nodes[id]!.uid} />}
                     <span className="muted small">{labels[status]}</span>
                     {ev.nodes[id]?.blockedBy[0] && <span className="muted small">{blockingSummary(ev.nodes[id]!.blockedBy[0]!, plan, locale)}</span>}
                   </button>

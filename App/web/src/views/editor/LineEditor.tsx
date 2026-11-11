@@ -21,6 +21,8 @@ import { same } from './model.ts';
 import { EditorShell } from './Shell.tsx';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 import { MarkdownField } from './inputs.tsx';
+import { GroupManager } from './GroupManager.tsx';
+import { groupLabels } from '../../lib/groupLabels.ts';
 
 interface Form {
   name: string;
@@ -48,7 +50,7 @@ function toFields(f: Form): Fields {
   };
 }
 
-type Tab = 'basics' | 'files';
+type Tab = 'basics' | 'groups' | 'files';
 
 /** Name, key, description, goal, colour, priority, tabs, place and state of a line, and its files */
 export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab }) {
@@ -109,10 +111,11 @@ export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab 
       icon="edit"
       tabs={[
         { id: 'basics', label: e.sections.basics, icon: 'editNote', errors: blocking.length },
+        { id: 'groups', label: groupLabels(locale).title, icon: 'folder', count: line?.groups?.length ?? 0 },
         { id: 'files', label: e.sections.files, icon: 'attachFile', count: fileCount },
       ]}
       tab={tab}
-      onTab={(id) => setTab(id === 'files' ? 'files' : 'basics')}
+      onTab={(id) => setTab(id === 'files' ? 'files' : id === 'groups' ? 'groups' : 'basics')}
       dirty={!!ops}
       busy={busy}
       checking={checking}
@@ -121,6 +124,7 @@ export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab 
       onSave={() => void save()}
       extraActions={<IconButton icon="del" label={m.common.delete} onClick={() => openDialog({ kind: 'deleteLine', uid })} className="text-error" />}
     >
+      {tab === 'groups' && <GroupManager lineUid={uid} />}
       {tab === 'files' && <AttachmentList owner={uid} ownerKind="line" title={form.name || line.name} />}
       <div className="form-grid" hidden={tab !== 'basics'}>
         <TextField label={e.lineName} value={form.name} onChange={(v) => set({ name: v })} required autoFocus maxLength={PLAN_LIMITS.title} error={errorOf('name')} />

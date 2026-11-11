@@ -16,6 +16,7 @@ import { cleanText, isBlankYaml } from './text.ts';
 import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
 import { mergeLines } from './merge.ts';
 import { combineParts, type PartFile } from './parts.ts';
+import { hierarchyIssues } from '../hierarchy.ts';
 
 /**
  * Reads a plan (YAML text or canonical document) → canonical document + definition + compiled
@@ -127,6 +128,7 @@ function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Om
   delete document.mode;
   delete document.remove_lines;
   applyFixes(document, fixes);
+  ctx.issues.push(...hierarchyIssues(document));
   canonicalChecklists(document, definition);
   if (!Array.isArray(document.lines)) document.lines = [];
   for (const l of document.lines) if (!Array.isArray(l.steps)) l.steps = [];

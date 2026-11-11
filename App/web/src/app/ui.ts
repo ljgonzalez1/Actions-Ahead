@@ -3,6 +3,7 @@ import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
 import { ApiError } from './api.ts';
 import { saveDevice } from './prefs.ts';
+import { revealStepGroups } from './groups.ts';
 import { getState, update } from './store.ts';
 import type { Dialog, EditorTarget, ErrorInfo, Section, Snack, View } from './types.ts';
 
@@ -111,6 +112,9 @@ export let sheetOpenedAt = 0;
  * to go back there, where the list is as it was (APP_VOLVER, APP_SCROLL).
  */
 export function openNode(id: string, opts: { sheet?: boolean; zoom?: boolean; from?: Section } = {}): void {
+  const doc = getState().data?.document;
+  const uid = getState().data?.plan.nodes[id]?.uid;
+  if (doc && uid) revealStepGroups(doc, uid);
   const sheet = opts.sheet ?? true;
   if (sheet) sheetOpenedAt = performance.now();
   update({ selected: id, sheetOpen: sheet, sheetFrom: sheet ? (opts.from ?? null) : null, focus: { id, zoom: opts.zoom ?? false, seq: ++focusSeq }, section: sheet ? null : getState().section });
@@ -129,6 +133,7 @@ export const scrollOf = (key: string): number => panelScroll.get(key) ?? 0;
 
 export function showOnDiagram(id: string): void {
   const s = getState();
+  if (s.data?.plan.nodes[id]) revealStepGroups(s.data.document, s.data.plan.nodes[id]!.uid);
   const laneId = s.data?.plan.nodes[id]?.lane;
   const lane = s.data?.plan.lanes.find((entry) => entry.id === laneId);
   if (!s.share && lane && s.prefs.tab && !s.lineTabs[lane.uid]?.includes(s.prefs.tab)) {

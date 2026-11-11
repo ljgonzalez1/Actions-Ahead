@@ -2,7 +2,7 @@ import { blockingSummary, blockingLabels } from '../../lib/blockingLabels.ts';
 import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
-import { classifyEvent, checklistLeaves, explainReq, metricCompletionAt, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
+import { groupPath, classifyEvent, checklistLeaves, explainReq, metricCompletionAt, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
 import { useState, type ReactNode } from 'react';
 import { acknowledgeFailure, choose, discardOption, restoreOption, setValue, tickItem, toggle } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
@@ -21,6 +21,7 @@ import { Markdown } from '../ui/Markdown.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { QuantitativeSection } from './QuantitativeSection.tsx';
+import { groupLabels } from '../../lib/groupLabels.ts';
 
 const SAFE_PROTOCOLS = ['https:', 'http:', 'mailto:', 'tel:'];
 /** Phone numbers have at least this many digits */
@@ -252,10 +253,13 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
   const open = useStore((st) => st.sheetOpen);
   const view = useStore((st) => st.device.view);
   const from = useStore((st) => st.sheetFrom);
+  const doc = useStore((st) => st.data?.document);
   const node = selected ? plan.nodes[selected] : undefined;
   const ne = selected ? ev.nodes[selected] : undefined;
   if (!open || !node || !ne || node.kind === 'start') return null;
   const lane = plan.lanes.find((l) => l.id === node.lane);
+  const containers = doc ? groupPath(doc, node.uid) : [];
+  const w = groupLabels(locale);
   const reqRows = explainReq(plan, ev, node.req);
   const isRoot = ne.status === 'failed' && (ne.failedBy === 'late' || ne.failedBy === 'deadline');
   const names = (ids: readonly string[]) => ids.map((id) => plan.nodes[id]?.title ?? id).join(', ');
@@ -273,6 +277,9 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
             {goal ? s.goal : m.kinds[node.kind]}
             {lane && !lane.synthetic ? ` · ${lane.name}` : ''}
           </p>
+          {containers.length > 0 && <div className="group-breadcrumbs" aria-label={w.path}>
+            {containers.map((g, index) => <span key={g.uid}>{index > 0 ? ' › ' : ''}{g.name}</span>)}
+          </div>}
           <h2 className="sheet-title">{node.title}</h2>
         </div>
         <IconButton icon="edit" label={s.edit} onClick={() => openEditor({ kind: 'step', uid: node.uid })} />

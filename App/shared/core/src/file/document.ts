@@ -74,10 +74,26 @@ export interface XorRuleDoc {
   until?: DateText;
 }
 
+/** Flat, UID-addressed container; a parent links to another group in the same line.
+ * Keeping groups separate from steps prevents containment from becoming an implicit dependency.
+ * The list may express arbitrarily deep nesting without recursive YAML objects. */
+export interface GroupDoc {
+  uid: string;
+  name: string;
+  description?: string;
+  parent?: string;
+  /** Explicit sibling order. The current list order breaks ties. */
+  order?: number;
+}
+
 export interface StepDoc {
   priority?: LinePriority;
   uid: string;
   id: string;
+  /** Containing group UID in this line; absent means a direct child of the line. */
+  group?: string;
+  /** Position among its group siblings (other steps and groups). */
+  order?: number;
   type?: StepType;
   title: string;
   label?: string;
@@ -135,6 +151,7 @@ export interface LineDoc {
   tabs?: string[];
   archived?: boolean;
   cancelled?: boolean;
+  groups?: GroupDoc[];
   steps: StepDoc[];
 }
 

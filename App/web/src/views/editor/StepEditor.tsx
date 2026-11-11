@@ -22,6 +22,9 @@ import { DateInput, DurationInput, MarkdownField, MultiPick, RowList, StepSelect
 import { dateFromDoc, dateToDoc, durationFromDoc, durationToDoc, EMPTY_DATE, reqFromExpr, reqToDoc, same, type DateValue, type DurationValue, type ReqItem, type ReqValue } from './model.ts';
 import { EditorShell, type EditorTab } from './Shell.tsx';
 import { QuantitativeEditor } from './QuantitativeEditor.tsx';
+import { GroupManager } from './GroupManager.tsx';
+import { locationOptions } from '../../lib/groupHierarchy.ts';
+import { groupLabels } from '../../lib/groupLabels.ts';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 
 interface OptionRow {
@@ -294,6 +297,7 @@ export function StepEditor({ uid }: { uid: string }) {
   const defaultLine = found?.line ?? (selected ? plan.lanes.find((l) => l.id === plan.nodes[selected]?.lane)?.uid : undefined) ?? plan.lanes.find((l) => !l.synthetic && !l.archived)?.uid ?? '';
   const [initial] = useState(() => toForm(found?.step ?? null, node, defaultLine));
   const [form, setForm] = useState<Form>(initial);
+  const [container, setContainer] = useState(found?.step.group ?? '');
   const [tab, setTab] = useState<Tab>('basics');
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
@@ -306,9 +310,10 @@ export function StepEditor({ uid }: { uid: string }) {
     const list: EditOp[] = [];
     const set = patchOf(before, after);
     if (Object.keys(set).length) list.push({ op: 'step.update', uid, set });
-    if (form.line && form.line !== initial.line) list.push({ op: 'step.move', uid, line: form.line });
+    if (form.line && (form.line !== initial.line || container !== (found?.step.group ?? '')))
+      list.push({ op: 'step.move', uid, line: form.line, group: container || null });
     return list.length ? list : null;
-  }, [after, before, form.line, initial.line, uid]);
+  }, [after, before, form.line, initial.line, container, found?.step.group, uid]);
   const { issues, blocking, checking } = useEditCheck(ops);
   const dirty = ops !== null && ops.length > 0;
 
@@ -383,7 +388,8 @@ export function StepEditor({ uid }: { uid: string }) {
               ))}
             </div>
           </div>
-          <SelectField label={e.line} value={form.line} onChange={(v) => set({ line: v })} options={lanes.map((l) => ({ value: l.uid, label: l.name }))} error={errorOf('line')} />
+          <SelectField label={e.line} value={form.line} onChange={(v) => { set({ line: v }); setContainer(''); }} options={lanes.map((l) => ({ value: l.uid, label: l.name }))} error={errorOf('line')} />
+          <SelectField label={groupLabels(locale).parent} value={container} onChange={setContainer} options={[{ value: '', label: groupLabels(locale).root }, ...(doc ? locationOptions(doc, form.line) : [])]} />
           <TextField
             label={e.key}
             value={form.key}
@@ -540,6 +546,7 @@ export function StepEditor({ uid }: { uid: string }) {
 
       {tab === 'advanced' && (
         <div className="form-grid">
+          <div className="span-2"><GroupManager lineUid={form.line} compact /></div>
           <TextField label={e.label} value={form.label} onChange={(v) => set({ label: v })} hint={e.labelHint} maxLength={PLAN_LIMITS.label} className="span-2" />
           <div className="span-2 stack-sm card-flat">
             <Switch label={e.input} checked={form.inputOn} onChange={(v) => set({ inputOn: v })} />

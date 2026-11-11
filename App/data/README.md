@@ -103,6 +103,10 @@ tabs:
 
 Icons: `house`, `heart-pulse`, `briefcase`, `graduation-cap`, `plane`, `sack-dollar`, `people-group`, `dumbbell`, `book`, `car`, `paw`, `seedling`, `palette`, `music`, `utensils`, `screwdriver-wrench`, `baby`, `scale-balanced`, `file-contract`, `star`. Up to 40 tabs.
 
+## Nested containers (build.4)
+
+A line may declare `groups`, a flat list of boxes with immutable `uid`, name and optional parent UID (`parent`). A step may specify `group` containing a group UID within its line. `order` is a non-negative integer specifying the position among siblings (both subgroups and tasks). This is **containment**, not the `requires` dependency graph. Groups may contain other groups without a fixed nesting depth. A group with no steps has aggregate progress `0/0` and is **not** considered completed. Group UIDs remain unchanged when subtrees are moved; task UIDs and progress remain unchanged as well. See [the complete group contract](../docs/V8_NESTED_GROUPS.md).
+
 ## Lines
 
 ```yaml

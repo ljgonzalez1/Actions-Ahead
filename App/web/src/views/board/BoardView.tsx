@@ -19,6 +19,7 @@ import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { markdownPlain } from '../../lib/markdown.ts';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 
 type Filter = 'todo' | 'all' | 'done';
 
@@ -139,6 +140,7 @@ function StepRow({ node, ne, now, plan }: { node: PlanNode; ne: NodeEval; now: D
       )}
       <button type="button" className="board-step-main" onClick={() => openNode(node.id, { sheet: true })}>
         <span className="board-step-title">{node.title}</span>
+        <GroupPathBadge uid={node.uid} />
         {node.description && <span className="board-step-desc">{markdownPlain(node.description)}</span>}
         {ne.blockedBy.map((source, i) => <span key={`${source.controller}-${i}`} className="muted small">{blockingSummary(source, plan, locale)}</span>)}
         <span className="board-step-meta">

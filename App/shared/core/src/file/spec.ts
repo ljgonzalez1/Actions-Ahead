@@ -133,6 +133,8 @@ export const STEP_SPEC: ObjectSpec = {
   required: ['id', 'title'],
   fields: {
     priority: str('Priority of the step; inherits the line when absent', { enum: LINE_PRIORITIES }),
+    group: { kind: 'uid', desc: 'UID of containing group in this line (independent of requirements)' },
+    order: { kind: 'number', desc: 'Sibling position inside its group, or the line root', integer: true, min: 0, max: 2147483647 },
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short unique key (UPPERCASE letters, digits and _) used to refer to the step from other steps' },
     type: str('Kind of step (default: task)', { enum: STEP_TYPES, enumAliases: TYPE_ALIASES }),
@@ -324,11 +326,26 @@ const COLOR_SPEC: Spec = {
   of: [{ kind: 'number', desc: 'OKLCH hue 0–360', min: 0, max: 360 }, str('Color', { examples: ['#e53935', 'blue', ...Object.keys(NAMED_COLORS).slice(0, 4)] })],
 };
 
+export const GROUP_SPEC: ObjectSpec = {
+  kind: 'object',
+  title: 'Nested group',
+  desc: 'UID-addressed container, independent of dependency edges. Flat entries support unrestricted nesting.',
+  required: ['name'],
+  fields: {
+    uid: { kind: 'uid', desc: UID_DESC },
+    name: str('Container name'),
+    description: str('Optional explanation'),
+    parent: { kind: 'uid', desc: 'UID of its parent group in the same line (omit for a root container)' },
+    order: { kind: 'number', desc: 'Position among siblings (groups and steps)', integer: true, min: 0, max: 2147483647 },
+  },
+};
+
 export const LINE_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Line',
   desc: 'Line of steps (an area of the plan with its own color and goal)',
-  required: ['id', 'name', 'goal'],
+  // An empty line or a line with an inferred objective is valid.
+  required: ['id', 'name'],
   fields: {
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short key of the line (2 to 6 UPPERCASE letters or digits)' },
@@ -349,7 +366,8 @@ export const LINE_SPEC: ObjectSpec = {
     tabs: { kind: 'idList', desc: 'Keys of the tabs this line belongs to (every line is always in the main tab too)' },
     archived: bool('The line is archived (kept, hidden from the diagram)'),
     cancelled: bool('The line is cancelled (it will not be done; what depends on it cannot be met)'),
-    steps: { kind: 'list', desc: 'Steps of the line (order does not matter)', of: STEP_SPEC },
+    groups: { kind: 'list', desc: 'Flat list of nested containers identified by stable UIDs', of: GROUP_SPEC },
+    steps: { kind: 'list', desc: 'Steps of the line (order does not matter for dependencies)', of: STEP_SPEC },
   },
   aliases: {
     uuid: 'uid', key: 'id', code: 'id', clave: 'id', sigla: 'id',
@@ -361,7 +379,7 @@ export const LINE_SPEC: ObjectSpec = {
     archivada: 'archived', archivado: 'archived',
     canceled: 'cancelled', cancelada: 'cancelled', cancelado: 'cancelled',
     prioridad: 'priority', importance: 'priority', importancia: 'priority', priorite: 'priority', prioridade: 'priority', priorita: 'priority',
-    tab: 'tabs', pestana: 'tabs', pestanas: 'tabs', groups: 'tabs', grupos: 'tabs', onglets: 'tabs', abas: 'tabs', schede: 'tabs', categories: 'tabs', categorias: 'tabs',
+    tab: 'tabs', pestana: 'tabs', pestanas: 'tabs', onglets: 'tabs', abas: 'tabs', schede: 'tabs', categories: 'tabs', categorias: 'tabs',
     tasks: 'steps', items: 'steps', nodes: 'steps', pasos: 'steps', tareas: 'steps', actividades: 'steps',
   },
 };

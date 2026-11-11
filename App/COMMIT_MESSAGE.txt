@@ -1,0 +1,14 @@
+feat(v8): implement UID-stable nested subgoals and group navigation
+
+- Add flat UID-addressed containers with arbitrary-depth parent relationships
+- Validate containment cycles, global UID collisions and cross-line references
+- Aggregate descendant completion and define empty-group semantics
+- Support atomic create, rename, move, reorder and promote operations
+- Preserve task identities, quantitative progress and external dependencies on moves
+- Extend simple and advanced editors with group selectors and move previews
+- Render collapsible group frames in diagram without resetting pan or zoom
+- Add expandable editor hierarchy and contextual paths in board, Kanban and calendar
+- Expose closed-group descendants when opening a task from another view
+- Keep YAML import/export and the generated JSON schema consistent
+- Add core, API, web and native regression tests without reducing existing coverage
+- Preserve the existing Docker Compose deployment

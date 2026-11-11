@@ -953,6 +953,27 @@ export function touchedBy(ops: readonly EditOp[]): Set<string> {
         if (op.target) out.add(op.target);
         out.add('order');
         break;
+      case 'group.create':
+        if (op.uid) out.add(op.uid);
+        out.add(op.line);
+        if (op.group.parent) out.add(op.group.parent);
+        break;
+      case 'group.update':
+      case 'group.delete':
+        out.add(op.uid);
+        out.add('plan');
+        break;
+      case 'group.move':
+        out.add(op.uid);
+        out.add(op.line);
+        if (op.parent) out.add(op.parent);
+        out.add('plan');
+        break;
+      case 'group.reorder':
+        out.add(op.line);
+        if (op.parent) out.add(op.parent);
+        for (const uid of op.order) out.add(uid);
+        break;
       case 'step.create':
         if (op.uid) out.add(op.uid);
         out.add(op.line);
@@ -964,6 +985,7 @@ export function touchedBy(ops: readonly EditOp[]): Set<string> {
       case 'step.move':
         out.add(op.uid);
         out.add(op.line);
+        if (op.group) out.add(op.group);
         break;
     }
   }
