@@ -82,7 +82,7 @@ function AccountCard({ u, onForm }: { u: AdminUser; onForm: (f: Form) => void })
     <li className={`account-card status-${u.status}`} aria-busy={busy || undefined}>
       <div className="account-head">
         <span className="avatar" aria-hidden="true">
-          {initials(u)}
+          {u.hasAvatar ? <img src={`/api/admin/users/${u.id}/avatar?v=${u.avatarRevision}`} alt="" /> : initials(u)}
         </span>
         <div className="account-names">
           <p className="account-name">{name || u.username}</p>

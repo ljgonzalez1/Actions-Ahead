@@ -52,6 +52,11 @@ export const API_ERROR_CODES = [
   'profile-invalid',
   'registration-closed',
   'registration-full',
+  'avatar-invalid',
+  'avatar-revision',
+  'avatar-conflict',
+  'avatar-unavailable',
+  'account-status',
   'user-not-found',
   'api-access',
   'token-limit',
@@ -233,6 +238,8 @@ export interface SessionUser {
   profile: Profile;
   /** Fields of the profile are empty (they may stay so: the app only reminds now and then) */
   profileIncomplete: boolean;
+  hasAvatar: boolean;
+  avatarRevision: number;
   apiAccess: boolean;
   prefs: UserPrefs;
 }
@@ -246,6 +253,7 @@ export interface RegisterRequest extends ProfileFields {
   password: string;
   notes?: string;
   locale?: string;
+  avatarData?: string;
 }
 
 export interface RegisterResponse {
@@ -309,6 +317,8 @@ export interface AdminUser {
   lastSeenAt: string | null;
   storageBytes: number;
   steps: number;
+  hasAvatar: boolean;
+  avatarRevision: number;
 }
 
 export interface AdminUsersResponse {

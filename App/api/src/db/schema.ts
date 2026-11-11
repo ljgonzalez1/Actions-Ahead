@@ -117,6 +117,8 @@ export const TABLES: readonly TableDef[] = [
       opt('admin_notes', 'text'),
       opt('locale', 'short'),
       opt('prefs', 'text'),
+      opt('avatar_key', 'text'),
+      c('avatar_revision', 'int', { default: 0 }),
       c('api_access', 'bool', { default: false }),
       c('token_version', 'int', { default: 1 }),
       c('created_at', 'ts'),
@@ -365,6 +367,8 @@ export interface Database {
     admin_notes: string | null;
     locale: string | null;
     prefs: string | null;
+    avatar_key: string | null;
+    avatar_revision: ColumnType<number, number | undefined, number>;
     api_access: Bool;
     token_version: ColumnType<number, number | undefined, number>;
     created_at: Ts;

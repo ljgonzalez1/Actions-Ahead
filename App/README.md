@@ -127,3 +127,7 @@ The draft workflow has new unit/integration tests, but full multi-device/browser
 Decision routes support single/multiple selection and reversible discarded alternatives. See [docs/DECISION_ROUTES.md](docs/DECISION_ROUTES.md) for the data contract and acceptance tests. Docker Compose is the supported deployment; no Docker Swarm services are provided.
 
 - [Directed event blockers and exclusive resource groups](docs/EVENT_BLOCKING_XOR.md).
+
+### v8 build.6 — Account avatars
+
+Optional avatar selection in account requests, private WebP profile images, safe transactional replacement with avatar revision checks, rejected/expired request cleanup, and orphan recovery. See [the avatar design and verification notes](docs/V8_AVATARS.md).

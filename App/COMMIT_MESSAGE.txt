@@ -1,13 +1,15 @@
-feat(v8): unify guided and advanced editors with persistent device mode
+feat(v8): add safe account avatars with revision-checked replacement
 
-- Use one typed task draft, validation pipeline and atomic edit command for creation and updates
-- Make the guided step-by-step workflow the default, including review before saving
-- Expose all schema fields directly in advanced mode without duplicating form state
-- Preserve incomplete entries, validation errors, attachments and navigation on mode changes
-- Add device-local advanced-mode checkbox to editors and Settings with cross-tab sync
-- Support decisions, complex dates, nested containers, quantitative goals and requirements
-- Restore reverse dependency creation without losing existing requirements
-- Create new lines with their initial tab memberships in the same server transaction
-- Extend runtime and Vitest regression suites without removing existing tests
-- Document editor behavior, limitations and unverified browser integration
-- Retain the existing Docker Compose deployment
+- Support optional avatar preview, change and removal in account requests
+- Keep pending avatar references when the administrator approves an account
+- Expose authenticated avatar retrieval in profiles and the admin account list
+- Add profile avatar preview and confirmation with unchanged-image failure semantics
+- Normalize bounded PNG/JPEG/WebP inputs into private 256px WebP objects
+- Upload and verify new S3 objects before transactional profile reference changes
+- Serialize competing changes by row lock and optimistic avatar revision
+- Delete replaced images only after commit and only when unreferenced
+- Expire pending account requests after 30 days and clean rejected images
+- Recover old orphan uploads, preserving all live references and recent uploads
+- Extend schema migrations, API contracts and all language variants
+- Add avatar unit and integration regression suites without removing existing tests
+- Document operational and verification limits; preserve Docker Compose

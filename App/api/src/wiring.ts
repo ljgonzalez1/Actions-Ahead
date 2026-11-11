@@ -6,6 +6,7 @@ import type { Db } from './db/connection.ts';
 import { randomToken, setSettingOnce } from './db/util.ts';
 import type { AppDeps } from './http/context.ts';
 import { Accounts, SETTING_JWT } from './services/accounts.ts';
+import { Avatars } from './services/avatars.ts';
 import { Attachments } from './services/attachments/service.ts';
 import { ThumbWorker } from './services/attachments/thumbs.ts';
 import { Audit } from './services/audit.ts';
@@ -68,6 +69,8 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
   const plans = new Plans(cfg, db, audit, backups, secret);
   const store = opts.store ?? createStore(cfg, log);
+  const avatars = new Avatars(db, store, log);
+  accounts.avatars = avatars;
   const worker = new ThumbWorker(log, opts.fontDir);
   const attachments = new Attachments(cfg, db, log, store, worker, audit, plans);
   plans.attachments = attachments;
@@ -82,6 +85,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     db,
     log,
     accounts,
+    avatars,
     plans,
     attachments,
     audit,
@@ -108,6 +112,8 @@ export function startMaintenance(deps: AppDeps): () => void {
     setInterval(() => void deps.audit.prune().catch(() => undefined), AUDIT_LOG.pruneEveryMs),
     setInterval(() => void deps.ops.prune().catch((e) => deps.log.warn(`Results of changes not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.ipStats.flush(), MAINTENANCE_EVERY_MS),
+    setInterval(() => void deps.accounts.expireRequests().catch((e) => deps.log.warn(`Pending request expiry failed: ${String(e)}`)), 60 * 60 * 1000),
+    setInterval(() => void deps.avatars.pruneOrphans().catch((e) => deps.log.warn(`Avatar orphan cleanup failed: ${String(e)}`)), 60 * 60 * 1000),
     setInterval(() => {
       void monitorBackupHealth(deps.db, new Date(), Number(process.env['BACKUP_MAX_DELAY_S'] ?? 300))
         .then(() => deliverBackupAlerts(deps.db, deps.cfg, deps.log, backupMailer))

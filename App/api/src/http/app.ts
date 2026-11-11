@@ -67,7 +67,7 @@ export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*'
     return;
   }
   reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id');
+  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Avatar-Revision, X-Op-Id');
   reply.header('Access-Control-Expose-Headers', 'Content-Disposition, Retry-After, X-Op-Replay');
   reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
 }

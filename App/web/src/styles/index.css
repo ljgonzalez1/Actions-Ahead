@@ -7594,3 +7594,10 @@ html:not([data-motion]) #splash * {
 
 .group-path-badge { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--md-on-surface-variant, #666); font-size: .78rem; line-height: 1.35; }
 .group-breadcrumbs { display: block; color: var(--md-on-surface-variant, #666); font-size: .83rem; overflow-wrap: anywhere; margin-block: .2rem; }
+
+/* Avatar previews: local files are never loaded from an untrusted remote URL. */
+.avatar-picker-line { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.avatar-picker-image, .avatar-picker-empty { width: 6rem; height: 6rem; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--border, currentColor); }
+.avatar-picker-empty { display: grid; place-items: center; font-size: 2rem; opacity: .5; }
+.avatar-picker .btn { align-self: flex-start; }
+.account-head .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }

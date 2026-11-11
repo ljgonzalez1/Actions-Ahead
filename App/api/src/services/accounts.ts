@@ -25,6 +25,7 @@ import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
 import { getSetting, nowIso, parseJson, randomToken, sha256, toBool, type Q } from '../db/util.ts';
 import { RateLimiter } from '../http/input.ts';
+import { AVATAR_PENDING_DAYS, registrationAvatar, type Avatars } from './avatars.ts';
 import type { Audit } from './audit.ts';
 import { AppError, badRequest, conflict, forbidden, notFound, tooMany, unprocessable } from './errors.ts';
 
@@ -70,6 +71,8 @@ export interface UserRow {
   admin_notes: string | null;
   locale: string | null;
   prefs: string | null;
+  avatar_key: string | null;
+  avatar_revision: number;
   api_access: boolean;
   created_at: string;
   approved_at: string | null;
@@ -102,6 +105,8 @@ function normalize(r: Record<string, unknown>): UserRow {
     admin_notes: (r['admin_notes'] as string | null) ?? null,
     locale: (r['locale'] as string | null) ?? null,
     prefs: (r['prefs'] as string | null) ?? null,
+    avatar_key: (r['avatar_key'] as string | null) ?? null,
+    avatar_revision: Number(r['avatar_revision'] ?? 0),
     api_access: toBool(r['api_access']),
     created_at: String(r['created_at']),
     approved_at: (r['approved_at'] as string | null) ?? null,
@@ -125,6 +130,8 @@ export function toSessionUser(u: UserRow): SessionUser {
     locale: isLocale(u.locale) ? u.locale : null,
     profile: profileOf(u),
     profileIncomplete: profileIncomplete(u),
+    hasAvatar: !!u.avatar_key,
+    avatarRevision: u.avatar_revision,
     apiAccess: u.api_access,
     prefs: parseJson<UserPrefs>(u.prefs, {}),
   };
@@ -173,6 +180,7 @@ export class Accounts {
 
   /** The e-mails about accounts (set by the wiring; null in tests that do not send any) */
   mail: AccountMail | null = null;
+  avatars: Avatars | null = null;
 
   constructor(
     private readonly cfg: ServerConfig,
@@ -314,15 +322,24 @@ export class Accounts {
     const pending = await this.db.kysely.selectFrom('users').select((eb) => eb.fn.countAll<number>().as('n')).where('status', '=', 'pending').executeTakeFirst();
     if (Number(pending?.n ?? 0) >= REGISTRATION.pendingMax) throw new AppError(503, 'registration-full', 'There are too many requests waiting: try again later');
     this.registrations.hit(ip);
+    const avatarBytes = registrationAvatar(body['avatarData']);
     const hash = await hashPassword(password);
-    await this.db.kysely.transaction().execute(async (trx) => {
-      await this.ensureFree(trx, username, profile.email, null);
-      const now = nowIso();
-      await trx
-        .insertInto('users')
-        .values({ uid: newUid(), username, username_key: usernameKey(username), password_hash: hash, role: 'user', status: 'pending', ...profileColumns(profile), admin_notes: notes || null, locale, prefs: JSON.stringify(FIRST_STEPS), api_access: false, created_at: now, updated_at: now })
-        .execute();
-    });
+    const accountUid = newUid();
+    if (avatarBytes && !this.avatars) throw new AppError(503, 'avatar-unavailable', 'Avatar storage is unavailable');
+    const avatarKey = avatarBytes ? await this.avatars!.prepare(accountUid, avatarBytes) : null;
+    try {
+      await this.db.kysely.transaction().execute(async (trx) => {
+        await this.ensureFree(trx, username, profile.email, null);
+        const now = nowIso();
+        await trx.insertInto('users').values({ uid: accountUid, username, username_key: usernameKey(username), password_hash: hash,
+          role: 'user', status: 'pending', ...profileColumns(profile), avatar_key: avatarKey,
+          admin_notes: notes || null, locale, prefs: JSON.stringify(FIRST_STEPS), api_access: false,
+          created_at: now, updated_at: now }).execute();
+      });
+    } catch (error) {
+      if (avatarKey) await this.avatars!.deleteIfUnreferenced(avatarKey).catch(() => undefined);
+      throw error;
+    }
     await this.audit.log({ id: null, username }, 'register', profile.email, ip);
     // «We received your request», and the request to the administrator (in the background)
     this.mail?.requestReceived({ username, firstNames: profile.firstNames || null, lastNames: profile.lastNames || null, email: profile.email || null, locale });
@@ -530,6 +547,8 @@ export class Accounts {
         lastLoginAt: u.last_login_at,
         lastSeenAt: u.last_seen_at,
         storageBytes: bytes.get(u.id) ?? 0,
+        hasAvatar: !!u.avatar_key,
+        avatarRevision: u.avatar_revision,
         steps: steps.get(u.id) ?? 0,
       };
     });
@@ -627,6 +646,9 @@ export class Accounts {
     const u = await this.target(id);
     if (u.status !== 'pending') return this.adminOne(u.username);
     await this.db.kysely.transaction().execute(async (trx) => {
+      const row = await trx.selectFrom('users').select('status').where('id', '=', u.id).forUpdate().executeTakeFirst();
+      if (!row) throw notFound('account');
+      if (row.status !== 'pending') throw conflict('account-status', 'The account request is no longer pending');
       await trx.updateTable('users').set({ status: 'active', approved_at: nowIso(), updated_at: nowIso() }).where('id', '=', u.id).execute();
       const has = await trx.selectFrom('plans').select('user_id').where('user_id', '=', u.id).executeTakeFirst();
       if (!has) await this.createPlan(trx, u.id, u.username);
@@ -666,6 +688,22 @@ export class Accounts {
     this.forget(u.id);
     await this.audit.log(admin, u.status === 'pending' ? 'admin-reject' : 'admin-delete', u.username, ip);
     return u.username;
+  }
+
+  /** Pending requests expire after 30 days; row locks prevent racing an approval. */
+  async expireRequests(now = Date.now()): Promise<number> {
+    const cutoff = new Date(now - AVATAR_PENDING_DAYS * 86_400_000).toISOString();
+    const expired = await this.db.kysely.transaction().execute(async (trx) => {
+      const rows = await trx.selectFrom('users').select(['id', 'uid', 'avatar_key'])
+        .where('status', '=', 'pending').where('created_at', '<', cutoff).forUpdate().skipLocked().execute();
+      for (const row of rows) await trx.deleteFrom('users').where('id', '=', row.id).where('status', '=', 'pending').execute();
+      return rows;
+    });
+    for (const row of expired) {
+      this.forget(Number(row.id));
+      if (row.avatar_key && this.avatars) await this.avatars.deleteIfUnreferenced(row.avatar_key).catch(() => undefined);
+    }
+    return expired.length;
   }
 
   /* ───────── start-up: the administrator and the first user from .env ───────── */
