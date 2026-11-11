@@ -34,6 +34,14 @@ describe('exact decimal quantities', () => {
 });
 
 describe('n-out-of-m opportunities and half-open periods', () => {
+  it('permits the implicit all-time period in a non-UTC IANA zone', () => {
+    const implicit: QuotaSpec = { ...quota, periods: [], opportunities: quota.opportunities.map(({ period: _period, ...item }) => item) };
+    expect(() => validateQuotaSpec(implicit)).not.toThrow();
+    const state = updateQuota(implicit, undefined, { id: 'default_1', period: 'default', opportunity: 'try_1', outcome: 'success' }, at('2026-11-10T12:00:00Z'));
+    expect(quotaSummary(implicit, state, at('2026-11-10T12:00:00Z'))[0]).toMatchObject({ period: 'default', successes: 1 });
+    // Explicit bounds remain strict even when the offset resembles the sentinel value.
+    expect(() => validateQuotaSpec({ ...implicit, periods: [{ id: 'default', start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z' }] })).toThrow(/offset/i);
+  });
   it('rejects n>m, duplicate opportunities and bad timezone', () => {
     validateQuotaSpec(quota);
     expect(() => validateQuotaSpec({ ...quota, required: 4 })).toThrow();

@@ -647,7 +647,7 @@ export class Accounts {
     if (u.status !== 'pending') return this.adminOne(u.username);
     await this.db.kysely.transaction().execute(async (trx) => {
       const row = await trx.selectFrom('users').select('status').where('id', '=', u.id).forUpdate().executeTakeFirst();
-      if (!row) throw notFound('account');
+      if (!row) throw notFound('user-not-found', 'The account does not exist');
       if (row.status !== 'pending') throw conflict('account-status', 'The account request is no longer pending');
       await trx.updateTable('users').set({ status: 'active', approved_at: nowIso(), updated_at: nowIso() }).where('id', '=', u.id).execute();
       const has = await trx.selectFrom('plans').select('user_id').where('user_id', '=', u.id).executeTakeFirst();

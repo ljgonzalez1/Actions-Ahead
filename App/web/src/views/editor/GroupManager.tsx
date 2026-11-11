@@ -1,6 +1,6 @@
 import { doneUidsFromEvaluation, groupAggregates, groupDescendants, hierarchyChildren } from '@plan/core';
 import type { EditOp } from '@plan/core/edit';
-import type { LineDoc, PlanDocument } from '@plan/core/file';
+import type { LineDoc } from '@plan/core/file';
 import { useMemo, useState } from 'react';
 import { applyEdit } from '../../app/editing.ts';
 import { useEvaluation } from '../../app/plan.ts';

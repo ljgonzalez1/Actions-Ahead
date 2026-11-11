@@ -63,6 +63,13 @@ test('shared exact funds: reserved vs paid, immutable replay, refund', () => {
   assertMetricsRecord({money},{money:a},[fund]);
 });
 
+test('implicit quota sentinel accepts IANA time zones; explicit wrong offsets are still rejected', () => {
+  const spec = { ...quota, periods: [], opportunities: quota.opportunities.map(({ period, ...o }) => o) };
+  assert.doesNotThrow(() => validateQuotaSpec(spec));
+  const state = updateQuota(spec, undefined, {id:'default_evt', period:'default', opportunity:spec.opportunities[0].id, outcome:'success'}, t);
+  assert.equal(quotaSummary(spec, state, t)[0].successes, 1);
+  assert.throws(() => validateQuotaSpec({ ...spec, periods:[{id:'default',start:'2026-11-01T00:00:00Z',end:'2026-12-01T00:00:00Z'}] }), /offset/i);
+});
 test('IANA boundary offset mismatches are rejected instead of silently shifting DST periods', () => {
   assert.throws(() => validateQuotaSpec({ ...quota, periods: [{ ...quota.periods[0], end:'2026-09-08T00:00:00-04:00' }] }), /offset/);
 });

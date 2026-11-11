@@ -1,15 +1,12 @@
-feat(v8): add safe account avatars with revision-checked replacement
+fix(v8): restore type safety and runtime tests across editors and metrics
 
-- Support optional avatar preview, change and removal in account requests
-- Keep pending avatar references when the administrator approves an account
-- Expose authenticated avatar retrieval in profiles and the admin account list
-- Add profile avatar preview and confirmation with unchanged-image failure semantics
-- Normalize bounded PNG/JPEG/WebP inputs into private 256px WebP objects
-- Upload and verify new S3 objects before transactional profile reference changes
-- Serialize competing changes by row lock and optimistic avatar revision
-- Delete replaced images only after commit and only when unreferenced
-- Expire pending account requests after 30 days and clean rejected images
-- Recover old orphan uploads, preserving all live references and recent uploads
-- Extend schema migrations, API contracts and all language variants
-- Add avatar unit and integration regression suites without removing existing tests
-- Document operational and verification limits; preserve Docker Compose
+- Remove unused hierarchy imports and checklist model constants
+- Keep drag geometry in ChecklistEditor and restore reqToDoc import
+- Await file selection before updating pending React state
+- Complete typed option-date fixtures and avatar request headers
+- Use a declared API error code when approving an absent account
+- Exempt only the implicit all-time quota sentinel from timezone offset checks
+- Retain strict IANA offset validation on explicitly configured periods
+- Replace obsolete TypeScript compiler API calls in native editor tests with Node type transformation
+- Add regression tests for implicit non-UTC quotas and explicit DST mismatches
+- Preserve existing Compose deployment, project features and test suites

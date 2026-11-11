@@ -140,7 +140,8 @@ describe('profile avatar CAS replacement', () => {
   it('never permits unsigned, missing or fractional avatar revisions', async () => {
     const user = await t.login(ANA);
     for (const revision of [undefined, '', '1.5', '-1', 'abc']) {
-      const h = revision === undefined ? { 'content-type': 'image/png' } : { 'content-type': 'image/png', 'x-avatar-revision': revision };
+      const h: Record<string, string> = { 'content-type': 'image/png' };
+      if (revision !== undefined) h['x-avatar-revision'] = revision;
       const r = await user.put('/api/me/avatar', png, h);
       expect(r.statusCode).toBe(400);
     }

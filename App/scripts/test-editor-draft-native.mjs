@@ -3,7 +3,7 @@
  * The core edit operations and their mutations are real, not mocked. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
+import { stripTypeScriptTypes } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { applyEdits, suggestLineKey, suggestStepKey } from '../shared/core/src/edit/ops.ts';
@@ -13,14 +13,9 @@ import { all, any, atom, formatReq } from '../shared/core/src/expr/req.ts';
 import * as checklist from '../web/src/views/editor/checklistModel.ts';
 import * as sanitize from '../web/src/lib/sanitize.ts';
 
-const require = createRequire(import.meta.url);
-// Use the project's TypeScript dependency when installed; the runner also supports the
-// globally installed compiler in an isolated/offline inspection environment.
-let ts;
-try { ts = require('typescript'); }
-catch { ts = require('/opt/nvm/versions/node/v22.16.0/lib/node_modules/typescript'); }
+// Node's built-in transformer is independent of the TypeScript package version.
 const src = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const compile = (source) => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+const compile = (source) => stripTypeScriptTypes(source, { mode: 'transform' });
 const synthetic = (name, exports) => new vm.SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
 }, { identifier: name });
