@@ -14,6 +14,7 @@ import { cap, monthName } from '../../lib/format.ts';
 import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 import { CalendarFilterMenu, CalendarFilterRow, type FilterProps } from './CalendarFilters.tsx';
 import { CALENDAR_HOURS, readAgendaSlot } from './slots.ts';
 
@@ -408,6 +409,11 @@ function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledP
   );
 }
 
+function EventGroupPath({ nodeId }: { nodeId: string }) {
+  const uid = useStore((s) => s.data?.plan.nodes[nodeId]?.uid);
+  return uid ? <GroupPathBadge uid={uid} /> : null;
+}
+
 function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boolean }) {
   const { m, fmt } = useI18n();
   if (!events.length) return <p className="agenda-none">{m.calendar.noEvents}</p>;
@@ -419,10 +425,12 @@ function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boole
             <span className="event-dot" aria-hidden="true" />
             <span className="event-main">
               <span className="event-title">{e.label}</span>
+              {e.node && <EventGroupPath nodeId={e.node} />}
               <span className="event-sub">
                 {e.eventStatus ? eventLabels(m)[e.eventStatus] : m.calendar.kinds[e.kind]}
                 {e.allDay ? (compact ? '' : ` · ${m.calendar.allDay}`) : ` · ${fmt.time(e.start)}`}
                 {dayIdx(e.end) > dayIdx(e.start) ? ` · ${fmt.date(e.start)} – ${fmt.date(e.end)}` : ''}
+                {e.blockInfo.length ? ` · ${e.blockInfo.join('; ')}` : ''}
                 {e.impossible ? ` · ${m.status.impossible}` : e.risky ? ` · ${m.status.risk}` : e.upcoming && e.status !== 'done' ? ` · ${m.status.upcoming}` : ''}
               </span>
             </span>

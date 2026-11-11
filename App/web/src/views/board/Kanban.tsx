@@ -1,3 +1,4 @@
+import { blockingSummary } from '../../lib/blockingLabels.ts';
 import { classifyEvent, type CompiledPlan, type Evaluation, type EventStatus } from '@plan/core';
 import { useMemo, useState } from 'react';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
@@ -5,6 +6,7 @@ import { runIntent } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
 import { openNode } from '../../app/ui.ts';
 import { eventLabels } from '../../i18n/v8.ts';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 import { useI18n } from '../../i18n/index.ts';
 
 type Column = 'todo' | 'doing' | 'done';
@@ -12,7 +14,7 @@ const COLUMNS: readonly Column[] = ['todo', 'doing', 'done'];
 const PAGE_SIZE = 100;
 
 export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const labels = eventLabels(m);
   const outside = useOutsideTab();
   const readOnly = useStore((s) => !!s.share);
@@ -64,7 +66,9 @@ export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
                 <li className="board-step" key={id} draggable={!readOnly && !!plan.nodes[id]?.checkable} onDragStart={(e) => e.dataTransfer.setData('application/x-action-plan-step', id)}>
                   <button type="button" className="board-step-main" onClick={() => openNode(id, { sheet: true })}>
                     <span className="board-step-title">{plan.nodes[id]?.title}</span>
+                    {plan.nodes[id] && <GroupPathBadge uid={plan.nodes[id]!.uid} />}
                     <span className="muted small">{labels[status]}</span>
+                    {ev.nodes[id]?.blockedBy[0] && <span className="muted small">{blockingSummary(ev.nodes[id]!.blockedBy[0]!, plan, locale)}</span>}
                   </button>
                   {!readOnly && plan.nodes[id]?.checkable && (status === 'todo' || status === 'doing' || status === 'done') && (
                     <select value="" aria-label={m.common.change} onChange={(e) => move(id, e.target.value as Column)}>

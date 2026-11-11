@@ -106,6 +106,19 @@ export async function saveProfile(profile: Record<string, string>): Promise<bool
   }
 }
 
+/** Only update the session after the server confirms the new avatar reference. */
+export async function saveAvatar(choice: File | null, revision: number): Promise<boolean> {
+  try {
+    const result = choice ? await api.uploadAvatar(choice, revision) : await api.removeAvatar(revision);
+    update({ session: result.user });
+    showSnack(t().avatar.saved);
+    return true;
+  } catch (e) {
+    changeFailed(e, t().avatar.title);
+    return false;
+  }
+}
+
 export async function changePassword(current: string, next: string): Promise<boolean> {
   try {
     await api.changePassword(current, next);

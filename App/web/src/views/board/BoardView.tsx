@@ -1,3 +1,4 @@
+import { blockingSummary } from '../../lib/blockingLabels.ts';
 import { classifyEvent } from '@plan/core';
 import { eventLabels, priorityLabel } from '../../i18n/v8.ts';
 import { setKanban } from '../../app/ui.ts';
@@ -18,6 +19,7 @@ import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { markdownPlain } from '../../lib/markdown.ts';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 
 type Filter = 'todo' | 'all' | 'done';
 
@@ -105,7 +107,7 @@ const Column = memo(function Column({ plan, ev, lane, filter }: { plan: Compiled
       {!collapsed && (
         <ul className="board-steps">
           {steps.map(({ node, ne }) => (
-            <StepRow key={node.uid} node={node} ne={ne} now={ev.now} />
+            <StepRow key={node.uid} node={node} ne={ne} now={ev.now} plan={plan} />
           ))}
           {!steps.length && <li className="muted small board-empty">{filter === 'done' ? m.board.noneDone : m.board.noneTodo}</li>}
           <li>
@@ -120,8 +122,8 @@ const Column = memo(function Column({ plan, ev, lane, filter }: { plan: Compiled
   );
 });
 
-function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
-  const { m } = useI18n();
+function StepRow({ node, ne, now, plan }: { node: PlanNode; ne: NodeEval; now: Date; plan: CompiledPlan }) {
+  const { m, locale } = useI18n();
   const busy = useStore((s) => !!s.busy[node.uid]);
   const files = useStore((s) => s.attachments.filter((a) => a.owner === node.uid).length);
   const canCheck = node.checkable && (ne.status === 'available' || ne.done || ne.status === 'failed');
@@ -138,7 +140,9 @@ function StepRow({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date })
       )}
       <button type="button" className="board-step-main" onClick={() => openNode(node.id, { sheet: true })}>
         <span className="board-step-title">{node.title}</span>
+        <GroupPathBadge uid={node.uid} />
         {node.description && <span className="board-step-desc">{markdownPlain(node.description)}</span>}
+        {ne.blockedBy.map((source, i) => <span key={`${source.controller}-${i}`} className="muted small">{blockingSummary(source, plan, locale)}</span>)}
         <span className="board-step-meta">
           <span>{eventLabels(m)[classifyEvent(ne)]}</span>
           {files > 0 && (

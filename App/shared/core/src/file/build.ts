@@ -1,4 +1,5 @@
 import { DEFAULT_LINE_PRIORITY, DEFAULT_WORKDAYS, isGoalHue, LINE_CHROMA, LINE_KEY_MAX, LINE_PRIORITIES, outsideGoalHue, PLAN_LIMITS, STEP_KEY_MAX, TAB_ICONS, TAB_LIMITS, type LinePriority } from '@plan/config';
+import { assertMetricsRecord, decimalUnits, unitsText, validateFund, validateMoneySpec, validatePartialSpec, validateQuotaSpec, type FundSpec, type MoneySpec, type PartialSpec, type QuotaSpec } from '../metrics.ts';
 import { parseLocal } from '../dates.ts';
 import { fold, parseAbsolute, parseDateRange, parseDateString, parseDuration } from '../expr/date.ts';
 import { all, any, atom, ExprError, formatReq, hasNot, ID_PATTERN, liftNegations, parseReqLenient, RESERVED_IDS } from '../expr/req.ts';
@@ -18,7 +19,7 @@ import { FORMAT_VERSION, WEEKDAYS, type StepType } from './spec.ts';
  * Whole-plan checks (references, goals, cycles…) happen afterwards in repair.ts.
  */
 
-export type UidOwner = 'plan' | 'tab' | 'line' | 'step';
+export type UidOwner = 'plan' | 'tab' | 'line' | 'step' | 'group';
 
 /** A fix that must be written back into the document (uids and keys) */
 export interface DocFix {
@@ -183,6 +184,7 @@ function parseReqField(v: unknown, path: SourcePath, field: string, h: Helpers, 
       step: 'step', id: 'step', paso: 'step',
       label: 'label', text: 'label', etiqueta: 'label', texto: 'label',
       style: 'style', estilo: 'style',
+      at_least: 'at_least', paid_at_least: 'paid_at_least',
     };
     const o: Record<string, unknown> = {};
     const others: Array<[string, unknown]> = [];
@@ -219,7 +221,12 @@ function parseReqField(v: unknown, path: SourcePath, field: string, h: Helpers, 
       else if (styleRaw && String(o['style']) !== (strong ? 'critical' : 'normal'))
         h.ctx.issue('error', 'value-not-canonical', { field: 'style', value: String(o['style']), expected: strong ? 'critical' : 'normal' }, [...path, 'style'], { nodeId });
       const label = o['label'] !== undefined && o['label'] !== null ? String(o['label']).slice(0, PLAN_LIMITS.label) : null;
-      if (inner && inner.op === 'atom') parts.push({ op: 'atom', atom: { ...inner.atom, label, strong } });
+      if (inner && inner.op === 'atom') {
+        const atLeast = o['at_least'] === undefined ? null : String(o['at_least']);
+        const paidAtLeast = o['paid_at_least'] === undefined ? null : String(o['paid_at_least']);
+        if (atLeast && paidAtLeast) h.ctx.issue('error', 'requires-invalid', { field, value: 'Cannot combine at_least and paid_at_least' }, path, { nodeId });
+        parts.push({ op: 'atom', atom: { ...inner.atom, label, strong, ...(atLeast ? { atLeast } : {}), ...(paidAtLeast ? { paidAtLeast } : {}) } });
+      }
       else if (inner) {
         h.ctx.issue('warning', 'requires-fixed', { field, value: String(o['step']), fixed: formatReq(inner), reason: 'step-not-single' }, [...path, 'step'], { nodeId });
         parts.push(inner);
@@ -448,6 +455,17 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
     });
   }
 
+  // Group identities are separate from task identities. Existing task UIDs have precedence,
+  // so an invalid or duplicated group UID cannot unexpectedly change a step's progress key.
+  for (const { raw, path } of rawLanes) {
+    if (!Array.isArray(raw['groups'])) continue;
+    raw['groups'].forEach((item, i) => {
+      if (!isPlainObject(item)) return;
+      const groupPath: SourcePath = [...path, 'groups', i];
+      takeUid(item['uid'], 'group', groupPath, String(item['name'] ?? ''));
+    });
+  }
+
   // Renamed keys are also replaced inside expressions (longest first)
   const pairs = [...renames.entries()].filter(([a, b]) => a !== b).sort((x, y) => y[0].length - x[0].length);
   const mkSubst = (list: Array<[string, string]>) => {
@@ -547,6 +565,24 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   tasks.sort((a, b) => naturalCompare(a.id, b.id));
 
   // Without a start, relative dates would move every day: the creation date is written into the plan
+  const funds: FundSpec[] = [];
+  for (const [i, raw] of (Array.isArray(planObj['funds']) ? planObj['funds'] : []).entries()) {
+    try {
+      const fund = raw as FundSpec;
+      const normalized: FundSpec = { ...fund, decimals: fund.decimals ?? new Intl.NumberFormat('en', { style: 'currency', currency: fund.currency }).resolvedOptions().maximumFractionDigits };
+      validateFund(normalized);
+      if (funds.some((f) => f.id === normalized.id)) throw new Error('Duplicate fund key');
+      funds.push(normalized);
+    } catch (e) { ctx.issue('error', 'state-invalid', { step: 'plan', value: `funds: ${(e as Error).message}` }, ['plan', 'funds', i]); }
+  }
+  for (const task of tasks) {
+    if (task.money) {
+      try { validateMoneySpec(task.money, funds); } catch (e) { ctx.issue('error', 'state-invalid', { step: task.id, value: `money: ${(e as Error).message}` }, task.src ? [...task.src, 'money'] : []); }
+    }
+    if (task.declared?.metrics) {
+      try { assertMetricsRecord(task, task.declared.metrics, funds); } catch (e) { ctx.issue('error', 'state-invalid', { step: task.id, value: `state.metrics: ${(e as Error).message}` }, task.src ? [...task.src, 'state', 'metrics'] : []); }
+    }
+  }
   const planStart = start ?? `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   if (!start) fixes.push({ path: ['plan', 'start'], key: 'start', value: planStart });
   return {
@@ -559,6 +595,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
       objective: planObj['goal'] !== undefined && planObj['goal'] !== null ? h.substId(String(planObj['goal'])) : null,
       workdays: workdays.length ? workdays : [...DEFAULT_WORKDAYS],
       holidays: [...new Set(holidays)].sort(),
+      funds,
       tabs,
       lanes,
       tasks,
@@ -708,6 +745,44 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     block = bb === true ? '' : bb === false ? null : String(o['blocked']).slice(0, PLAN_LIMITS.label);
   }
 
+  /** Read controlled destinations and exclusive resources without converting UIDs to mutable keys. */
+  const parsedWindow = (obj: Record<string, unknown>, field: 'blocks' | 'xor') => {
+    const when = obj['when'] === undefined ? 'doing' as const : obj['when'];
+    if (when !== 'doing' && when !== 'window') ctx.issue('error', 'state-invalid', { step: id, value: `${field}.when` }, p(field, 'when'), { nodeId: id });
+    const from = obj['from'] !== undefined ? parseDate(obj['from'], p(field, 'from'), `${field}.from`, h, id) : null;
+    const until = obj['until'] !== undefined ? parseDate(obj['until'], p(field, 'until'), `${field}.until`, h, id) : null;
+    if (when === 'window' && (!from || !until)) ctx.issue('error', 'state-invalid', { step: id, value: `${field} requires from and until` }, p(field), { nodeId: id });
+    if (when === 'doing' && (from || until)) ctx.issue('error', 'state-invalid', { step: id, value: `${field}: doing must not specify from/until` }, p(field), { nodeId: id });
+    return { when: when === 'window' ? 'window' as const : 'doing' as const, from, until };
+  };
+  let blocks: TaskDef['blocks'] = null;
+  if (has('blocks')) {
+    const value = o['blocks'];
+    if (!isPlainObject(value) || !Array.isArray(value['targets']) || value['targets'].length === 0 || value['targets'].length > 256) ctx.issue('error', 'state-invalid', { step: id, value: 'blocks.targets' }, p('blocks'), { nodeId: id });
+    else {
+      const targets: NonNullable<TaskDef['blocks']>['targets'] = [];
+      value['targets'].forEach((raw, i) => {
+        if (!isPlainObject(raw) || Object.keys(raw).length !== 1 || (raw['step'] === undefined) === (raw['line'] === undefined)) {
+          ctx.issue('error', 'state-invalid', { step: id, value: 'blocks.targets' }, p('blocks', 'targets', i), { nodeId: id }); return;
+        }
+        const kind = raw['step'] === undefined ? 'line' : 'step';
+        const target = raw[kind];
+        if (typeof target !== 'string' || !/^[A-Za-z0-9]{64}$/.test(target)) {
+          ctx.issue('error', 'state-invalid', { step: id, value: 'blocks target UID' }, p('blocks', 'targets', i), { nodeId: id }); return;
+        }
+        targets.push({ kind, uid: target });
+      });
+      const reason = typeof value['reason'] === 'string' ? clip(value['reason'], PLAN_LIMITS.label, 'blocks.reason', p('blocks', 'reason'), ctx, id) : '';
+      blocks = { targets, reason, ...parsedWindow(value, 'blocks') };
+    }
+  }
+  let xor: TaskDef['xor'] = null;
+  if (has('xor')) {
+    const value = o['xor'];
+    if (!isPlainObject(value) || typeof value['group'] !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value['group'])) ctx.issue('error', 'state-invalid', { step: id, value: 'xor.group' }, p('xor'), { nodeId: id });
+    else xor = { group: value['group'], ...parsedWindow(value, 'xor') };
+  }
+
   const description = has('description') ? clip(String(o['description']).trim(), PLAN_LIMITS.description, 'description', p('description'), ctx, id) : null;
   const tags = Array.isArray(o['tags'])
     ? [...new Set(o['tags'].map((x) => String(x).trim().replace(/^#/, '').slice(0, PLAN_LIMITS.tag)).filter(Boolean))].slice(0, PLAN_LIMITS.tags)
@@ -732,6 +807,18 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     : [];
   for (const s of shared) if (!laneIds.has(s)) ctx.issue('error', 'shared-unknown', { step: id, line: s }, p('shared_with'), { nodeId: id });
 
+  const quantitative = <T>(field: 'quota' | 'partial' | 'money', normalize: (value: any) => T, validate: (spec: T) => void): T | null => {
+    if (!has(field)) return null;
+    try { const spec = normalize(o[field]); validate(spec); return spec; }
+    catch (e) { ctx.issue('error', 'state-invalid', { step: id, value: `${field}: ${(e as Error).message}` }, p(field), { nodeId: id }); return null; }
+  };
+  const quota = quantitative<QuotaSpec>('quota', (v) => ({ ...v, periods: v.periods ?? [] }), validateQuotaSpec);
+  const partial = quantitative<PartialSpec>('partial', (v) => ({ ...v, decimals: v.decimals ?? 0, thresholds: v.thresholds ?? [] }), validatePartialSpec);
+  const money = quantitative<MoneySpec>('money', (v) => ({ ...v, min: v.min ?? '0', max: v.max ?? unitsText(decimalUnits(v.required, 6) * 2n, 6), step: v.step ?? '1' }), (v) => {
+    if (!v.fund || !v.currency || !v.required) throw new Error('Missing fund, currency or required amount');
+  });
+  if ([quota, partial, money].filter(Boolean).length > 1) ctx.issue('error', 'state-invalid', { step: id, value: 'Choose one of quota, partial, or money per step' }, path, { nodeId: id });
+  if ((quota || partial || money) && !['task', 'wait', 'doc', 'cloud'].includes(kind)) ctx.issue('error', 'state-invalid', { step: id, value: 'Quantitative progress only applies to checkable steps' }, path, { nodeId: id });
   const task: TaskDef = {
     ...(typeof o['priority'] === 'string' && (LINE_PRIORITIES as readonly string[]).includes(o['priority']) ? { priority: o['priority'] as LinePriority } : {}),
     uid,
@@ -749,6 +836,8 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     req,
     soft: Array.isArray(o['suggested']) ? o['suggested'].map((x) => h.substId(String(x))) : [],
     block,
+    blocks,
+    xor,
     blockIf: any([has('blocked_if') ? parseReqField(o['blocked_if'], p('blocked_if'), 'blocked_if', h, id) : null, liftedBlock].filter((x): x is ReqExpr => !!x)),
     restarts: has('restarts') ? h.substId(String(o['restarts'])) : null,
     annotates: has('annotates') ? h.substId(String(o['annotates'])) : null,
@@ -757,6 +846,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     timing,
     input,
     checklist,
+    quota, partial, money,
     declared,
     series: null,
     src: path,
@@ -809,6 +899,10 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
   }
   if (isPlainObject(s)) {
     const declared: DeclaredState = {};
+    if (s['metrics'] !== undefined) {
+      if (!isPlainObject(s['metrics'])) ctx.issue('error', 'state-invalid', { step: id, value: 'state.metrics must be an object' }, [...path, 'metrics'], { nodeId: id });
+      else declared.metrics = s['metrics'] as DeclaredState['metrics'];
+    }
     if (s['phase'] === 'doing' || s['phase'] === 'cancelled') {
       if (s['done'] === true || typeof s['choice'] === 'string' || s['at'] || ['note', 'milestone', 'junction'].includes(kind)) {
         ctx.issue('error', 'state-invalid', { step: id, value: s['phase'] }, [...path, 'phase'], { nodeId: id });
@@ -911,6 +1005,7 @@ function expandSeries(task: TaskDef, r: unknown, path: SourcePath, h: Helpers, t
     timing: { ...EMPTY_TIMING },
     input: null,
     checklist: null,
+    quota: null, partial: null, money: null,
     declared: null,
     series: null,
   });

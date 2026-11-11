@@ -26,5 +26,29 @@ export function buildMigrations(dialect: Dialect): Record<string, Migration> {
         await db.schema.alterTable('node_state').dropColumn('choices').execute();
       },
     },
+    '0004_account_avatars': {
+      async up(db: AnyDb): Promise<void> {
+        const columns = (await existingTables(db)).get('users') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'users');
+        if (!table) throw new Error('users schema is missing');
+        if (!columns.has('avatar_key')) await addColumn(db, table, 'avatar_key', dialect);
+        if (!columns.has('avatar_revision')) await addColumn(db, table, 'avatar_revision', dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('users').dropColumn('avatar_revision').execute();
+        await db.schema.alterTable('users').dropColumn('avatar_key').execute();
+      },
+    },
+    '0003_quantitative_progress': {
+      async up(db: AnyDb): Promise<void> {
+        const cols = (await existingTables(db)).get('node_state') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'node_state');
+        if (!table) throw new Error('node_state schema is missing');
+        if (!cols.has('metrics')) await addColumn(db, table, 'metrics', dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('node_state').dropColumn('metrics').execute();
+      },
+    },
   };
 }

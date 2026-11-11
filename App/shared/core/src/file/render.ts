@@ -3,7 +3,7 @@ import { DEFAULT_LINE_PRIORITY } from '@plan/config';
 import { deriveUid } from '../uid.ts';
 import type { NodeRecord } from '../model.ts';
 import type { ChecklistItemDoc, LineDoc, PlanDocument, StateDoc, StepDoc, TabDoc } from './document.ts';
-import { LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
+import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
  * Canonical document (+ tabs and current progress) → YAML text (format 8), with the keys in a
@@ -39,6 +39,7 @@ const TAB_KEYS = Object.keys(TAB_SPEC.fields);
 /** Steps that complete by themselves (no «state» is written for them) */
 const AUTOMATIC = new Set(['milestone', 'junction', 'note']);
 const LINE_KEYS = Object.keys(LINE_SPEC.fields);
+const GROUP_KEYS = Object.keys(GROUP_SPEC.fields);
 const PLAN_KEYS = Object.keys(PLAN_SPEC.fields);
 const TIMELINE_KEYS = Object.keys(TIMELINE_SPEC.fields);
 const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k !== 'remove_lines');
@@ -47,6 +48,7 @@ const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k 
 function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   if (AUTOMATIC.has(step.type ?? 'task')) return undefined;
   const s: StateDoc = {};
+  if (rec?.metrics) s.metrics = rec.metrics;
   if (rec?.phase) s.phase = rec.phase;
   if (step.type === 'decision') {
     const identities = (step.options ?? []).map((o) => typeof o === 'string' ? { uid: deriveUid(step.uid, `option:${o}`), name: o } : { uid: o.uid ?? deriveUid(step.uid, `option:${o.name}`), name: o.name });
@@ -86,6 +88,7 @@ export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string 
         ...l,
         priority: l.priority ?? DEFAULT_LINE_PRIORITY,
         tabs: opts.lineTabs ? [...(opts.lineTabs[l.uid] ?? [])] : l.tabs,
+        groups: l.groups?.map((g) => ordered(g, GROUP_KEYS)),
         steps: l.steps.map((s) => ordered({ ...s, state: states ? stateOf(s, states[s.uid]) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
       },
       LINE_KEYS,

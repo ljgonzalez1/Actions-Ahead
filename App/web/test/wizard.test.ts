@@ -36,6 +36,7 @@ const base: WizardForm = {
   description: '',
   kind: 'task',
   options: [],
+  selection: 'single',
   lineUid: lane?.uid ?? 'new',
   newLine: '',
   priority: 'normal',
@@ -71,6 +72,7 @@ describe('the wizard says what is missing', () => {
     expect(codes(check({ kind: 'decision' }))).toContain('error:decision-no-options');
     expect(codes(check({ kind: 'decision', options: ['Sí'] }))).toContain('warning:options-one');
     expect(codes(check({ kind: 'decision', options: ['Sí', 'No'] }))).toEqual([]);
+    expect(codes(check({ kind: 'decision', selection: 'multiple', options: ['Sí', 'No'] }))).toEqual([]);
   });
 
   it('texts typed but not added, repeated names and a goal that is replaced', () => {

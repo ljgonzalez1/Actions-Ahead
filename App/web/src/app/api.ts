@@ -207,6 +207,12 @@ export const api = {
   setLocale: (locale: LocaleCode) => json<SessionResponse>('PUT', '/api/me/locale', { locale }, { ack: 'minor' }),
   setPrefs: (prefs: UserPrefs) => change<SessionResponse & Partial<Head>>('PUT', '/api/me/prefs', prefs, 'minor'),
   setProfile: (profile: Record<string, string>) => json<SessionResponse>('PUT', '/api/me/profile', profile, { ack: 'minor' }),
+  uploadAvatar: (file: File, revision: number) => json<SessionResponse>('PUT', '/api/me/avatar', undefined, {
+    raw: file, contentType: file.type, ack: 'major', headers: { 'X-Avatar-Revision': String(revision) },
+  }),
+  removeAvatar: (revision: number) => json<SessionResponse>('DELETE', '/api/me/avatar', undefined, {
+    ack: 'minor', headers: { 'X-Avatar-Revision': String(revision) },
+  }),
   changePassword: (current: string, next: string) => json<void>('POST', '/api/me/password', { current, next }, { ack: 'minor' }),
   tokens: () => json<{ tokens: TokenInfo[] }>('GET', '/api/me/tokens'),
   createToken: (name: string, days: number) => json<TokenCreated>('POST', '/api/me/tokens', { name, days }, { ack: 'minor' }),

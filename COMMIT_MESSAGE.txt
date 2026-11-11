@@ -1,0 +1,11 @@
+feat(v8): implement quotas, partial progress and exact monetary goals
+
+- Add audited n-of-m opportunities with historical corrections and impossibility detection
+- Define IANA half-open periods with DST offset checks and closure revisions
+- Track reversible exact quantity contributions and AND/OR dependency thresholds
+- Add shared currency-specific funds, exact reservations, confirmed payments and refunds
+- Serialize allocations through account-scoped PostgreSQL transactions
+- Persist quantitative journals in node_state and YAML with replay validation
+- Add step and fund editors, exact linked money slider, confirmation and audit views
+- Extend core, API and web tests plus dependency-free Node runtime coverage
+- Document v8 quantitative contracts without introducing Docker Swarm

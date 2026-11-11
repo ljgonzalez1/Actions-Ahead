@@ -117,6 +117,8 @@ export const TABLES: readonly TableDef[] = [
       opt('admin_notes', 'text'),
       opt('locale', 'short'),
       opt('prefs', 'text'),
+      opt('avatar_key', 'text'),
+      c('avatar_revision', 'int', { default: 0 }),
       c('api_access', 'bool', { default: false }),
       c('token_version', 'int', { default: 1 }),
       c('created_at', 'ts'),
@@ -203,6 +205,7 @@ export const TABLES: readonly TableDef[] = [
       c('updated_at', 'ts'),
       /** v7: items of its checklist that are done (JSON: item uid → when), APP_CHECKLIST */
       opt('checklist', 'longtext'),
+      opt('metrics', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
   },
@@ -364,6 +367,8 @@ export interface Database {
     admin_notes: string | null;
     locale: string | null;
     prefs: string | null;
+    avatar_key: string | null;
+    avatar_revision: ColumnType<number, number | undefined, number>;
     api_access: Bool;
     token_version: ColumnType<number, number | undefined, number>;
     created_at: Ts;
@@ -403,6 +408,7 @@ export interface Database {
     version: ColumnType<number, number | undefined, number>;
     updated_at: Ts;
     checklist: ColumnType<string | null, string | null | undefined, string | null>;
+    metrics: ColumnType<string | null, string | null | undefined, string | null>;
   };
   line_state: { user_id: number; line_uid: string; collapsed: Bool; version: ColumnType<number, number | undefined, number>; updated_at: Ts };
   tabs: { user_id: number; uid: string; tab_key: string; name: string; icon: string | null; color: string | null; position: number; created_at: Ts; updated_at: Ts };

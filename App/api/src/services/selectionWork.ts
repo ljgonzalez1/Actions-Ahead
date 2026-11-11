@@ -38,6 +38,31 @@ export function selectionComponents(plan: CompiledPlan): (id: string) => string 
     for (const ref of refsOfDate(expr)) link(owner, ref.id);
   };
 
+  const groups = new Map<string, string>();
+  const memberIds = new Map<string, string[]>();
+  const laneIdByUid = new Map(plan.lanes.map((lane) => [lane.uid, lane.id]));
+  for (const node of Object.values(plan.nodes)) {
+    const members = memberIds.get(node.lane) ?? [];
+    members.push(node.id);
+    memberIds.set(node.lane, members);
+  }
+  for (const node of Object.values(plan.nodes)) {
+    if (node.blocks) {
+      for (const target of node.blocks.targets) {
+        if (target.kind === 'step') link(node.id, plan.uidToId[target.uid] ?? '');
+        else for (const member of memberIds.get(laneIdByUid.get(target.uid) ?? '') ?? []) link(node.id, member);
+      }
+      linkDate(node.id, node.blocks.from);
+      linkDate(node.id, node.blocks.until);
+    }
+    if (node.xor) {
+      const other = groups.get(node.xor.group);
+      if (other) link(node.id, other);
+      else groups.set(node.xor.group, node.id);
+      linkDate(node.id, node.xor.from);
+      linkDate(node.id, node.xor.until);
+    }
+  }
   for (const edge of plan.edges) if (!edge.implicit) link(edge.from, edge.to);
   for (const node of Object.values(plan.nodes)) {
     linkReq(node.id, node.blockIf);

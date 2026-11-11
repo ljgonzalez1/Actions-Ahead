@@ -94,6 +94,9 @@ export class Trim {
     // The file storage: objects nobody refers to, and files whose object is gone (a storage that
     // cannot be listed right now is left alone: nothing is removed on a guess)
     const referenced = new Set(files.flatMap((a) => (a.thumb_key ? [a.object_key, a.thumb_key] : [a.object_key])));
+    // Avatars are stored in the same user prefix but have no attachment rows.
+    for (const row of await q.selectFrom('users').select('avatar_key').where('avatar_key', 'is not', null).execute())
+      if (row.avatar_key) referenced.add(row.avatar_key);
     let stored: Awaited<ReturnType<ObjectStore['list']>> | null = null;
     try {
       stored = await this.store.list('users/');
@@ -103,7 +106,7 @@ export class Trim {
     if (stored) {
       const graceEdge = Date.now() - OBJECT_GRACE_MS;
       const present = new Set(stored.map((o) => o.key));
-      for (const o of stored) if (!referenced.has(o.key) && (!o.modified || Date.parse(o.modified) < graceEdge)) push('orphan-objects', o.key, o.key.split('/').pop()?.slice(0, 12) ?? o.key, o.size);
+      for (const o of stored) if (!referenced.has(o.key) && (!!o.modified && Date.parse(o.modified) < graceEdge)) push('orphan-objects', o.key, o.key.split('/').pop()?.slice(0, 12) ?? o.key, o.size);
       for (const a of files) if (!present.has(a.object_key) && Date.parse(a.created_at ?? '') < graceEdge) push('missing-objects', a.uid, a.display_name, 0);
     }
     for (const s of await q.selectFrom('node_state').select(['user_id', 'node_uid']).execute())

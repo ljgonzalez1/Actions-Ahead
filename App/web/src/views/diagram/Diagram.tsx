@@ -2,11 +2,12 @@ import { priorityLabel } from '../../i18n/v8.ts';
 import { Menu } from '../ui/Menu.tsx';
 import { advanceHead } from '../../app/sync.ts';
 import { ATTACHMENT_KIND_ORDER, DIAGRAM_KEYS, DIAGRAM_PERF, DIAGRAM_TEXT as TX, DIAGRAM_UI, HOVER_TIP, LANE_BOX, LANE_HEAD as LH, MARKS, STEP_RULER, THUMBNAIL, UI_TIMING, ZOOM } from '@plan/config';
-import { layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
+import { groupFrames, hiddenContainerUids, groupAggregates, doneUidsFromEvaluation, layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { openTab } from '../../app/account.ts';
 import { api } from '../../app/api.ts';
 import { toggleCollapse } from '../../app/edits.ts';
+import { toggleGroupClosed, useClosedGroups } from '../../app/groups.ts';
 import { mergeRecords, useOutsideTab } from '../../app/plan.ts';
 import { TEXT_SIZE_EVENT, textRemPx } from '../../app/prefs.ts';
 import { exportDiagramPng, setDiagramSource } from '../../app/exporter.ts';
@@ -25,6 +26,7 @@ import { animateLayout, newRegistry, type Registry, type Viewport } from './anim
 import { cullRect, visibleIn, type Visible } from './cull.ts';
 import { browserFxEnvironment, buildScene, EMPTY_SCENE, fxModeOf, type FxMode } from './fx.ts';
 import { LaneMenu } from './LaneMenu.tsx';
+import { GroupOutlines, GroupControls } from './GroupFrames.tsx';
 import { markdownPlain } from '../../lib/markdown.ts';
 import { Station } from './Station.tsx';
 import { HoverTip, type TipContent } from './Tooltip.tsx';
@@ -476,6 +478,18 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const fxStage = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
   const reg = useRef<Registry>(newRegistry()).current;
+  const doc = useStore((s) => s.data?.document);
+  const closedGroups = useClosedGroups(plan.uid);
+  const closedContainers = useMemo(() => doc ? hiddenContainerUids(doc, closedGroups) : new Set<string>(), [doc, closedGroups]);
+  const groupHiddenSteps = useMemo(() => {
+    const hidden = new Set<string>();
+    if (!doc || !closedContainers.size) return hidden;
+    for (const line of doc.lines) for (const step of line.steps) if (step.group && closedContainers.has(step.group)) {
+      const id = plan.uidToId[step.uid];
+      if (id) hidden.add(id);
+    }
+    return hidden;
+  }, [doc, plan, closedContainers]);
   const lines = useStore((s) => s.lines);
   const selected = useStore((s) => s.selected);
   const multiSelection = useStore((s) => s.multiSelection);
@@ -540,11 +554,16 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const target = useMemo(() => build(hidden), [build, hidden]);
   const [shown, setShown] = useState<DiagramLayout>(target);
   const layout = shown;
+  const allFrames = useMemo(() => doc ? groupFrames(doc, plan, layout) : [], [doc, plan, layout]);
+  const frames = useMemo(() => allFrames.filter((g) => !g.parent || !closedContainers.has(g.parent)), [allFrames, closedContainers]);
+  const aggregates = useMemo(() => doc ? groupAggregates(doc, doneUidsFromEvaluation(doc, ev)) : new Map(), [doc, ev]);
   const goals = useMemo(() => new Set(plan.lanes.map((l) => l.objective).filter((x): x is string => !!x)), [plan]);
   const laneCode = useMemo(() => new Map(plan.lanes.map((l) => [l.id, l.synthetic ? '' : l.id.slice(0, LH.codeMax)])), [plan]);
 
   /* Pan and zoom */
   const onTap = useCallback((target: Element | null, e: PointerEvent) => {
+    const group = target?.closest('[data-group-toggle]');
+    if (group) { toggleGroupClosed(plan.uid, group.getAttribute('data-group-toggle') ?? ''); return; }
     const t = target?.closest('[data-lane-toggle]');
     if (t) {
       void toggleCollapse(t.getAttribute('data-lane-toggle') ?? '');
@@ -580,7 +599,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       openNode(id, { sheet: true });
     } else clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compact]);
+  }, [compact, plan.uid]);
 
   const layers = useMemo(
     () => ({
@@ -655,9 +674,15 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   // The picture of the diagram has them in its SVG (a canvas is not part of it)
   const svgFx = fxMode === 'svg' || !!exporting;
   const scene = useMemo(() => (fxMode === 'canvas' ? buildScene(layout, plan, ev, false) : EMPTY_SCENE), [fxMode, layout, plan, ev]);
-  useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas', onFxUnavailable);
+  useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas' && closedGroups.size === 0, onFxUnavailable);
 
-  const visible: Visible = exporting ? null : culled;
+  const visible: Visible = useMemo(() => {
+    if (!groupHiddenSteps.size) return exporting ? null : culled;
+    const keep = new Set(culled ?? [...Object.keys(layout.nodes), ...layout.edges.map((edge) => `e${edge.index}`)]);
+    for (const id of groupHiddenSteps) keep.delete(id);
+    for (const edge of plan.edges) if (groupHiddenSteps.has(edge.from) || groupHiddenSteps.has(edge.to)) keep.delete(`e${edge.index}`);
+    return keep;
+  }, [exporting, culled, layout, plan.edges, groupHiddenSteps]);
   // What a screen reader says of each step, worked out once per plan and evaluation (not on every render)
   const ariaOf = useMemo(() => {
     const cache = new Map<string, string>();
@@ -1001,6 +1026,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
             </defs>
             <g ref={underCam} className="diagram-content">
               <Lanes layout={layout} lanes={ev.lanes} reg={reg} />
+              <GroupOutlines frames={frames} closed={closedGroups} />
               <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />
             </g>
           </svg>
@@ -1016,6 +1042,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
               <Stubs layout={layout} plan={plan} outside={outside} tabs={tabs} lineTabs={lineTabs} hiddenLine={hiddenLine} />
               <EdgeLabels layout={layout} statuses={ev.edges} visible={visible} />
               <LaneHeads layout={layout} plan={plan} ev={ev} reg={reg} busy={busy} readOnly={readOnly} />
+              <GroupControls frames={frames} planUid={plan.uid} closed={closedGroups} aggregates={aggregates} />
               <g>
                 {plan.topo.map((id) => {
                   const geo = layout.nodes[id];

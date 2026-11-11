@@ -2,6 +2,7 @@ import type { Log } from '../bootstrap.ts';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Accounts, UserRow } from '../services/accounts.ts';
+import type { Avatars } from '../services/avatars.ts';
 import type { Attachments } from '../services/attachments/service.ts';
 import type { Audit } from '../services/audit.ts';
 import type { BackupFiles } from '../services/backups.ts';
@@ -22,6 +23,7 @@ export interface AppDeps {
   db: Db;
   log: Log;
   accounts: Accounts;
+  avatars: Avatars;
   plans: Plans;
   attachments: Attachments;
   audit: Audit;

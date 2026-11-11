@@ -33,7 +33,8 @@ import { ShareDialog } from './ShareDialog.tsx';
 import { LineTabsDialog, TabDialog, TabLinesDialog } from './TabDialog.tsx';
 
 const Viewer = lazy(() => import('../attachments/Viewer.tsx'));
-const AddWizard = lazy(() => import('../wizard/AddWizard.tsx'));
+const NewStepEditor = lazy(() => import('../editor/NewStepEditor.tsx'));
+const NewLineEditor = lazy(() => import('../editor/NewLineEditor.tsx'));
 const SizesDialog = lazy(() => import('../sizes/SizesDialog.tsx'));
 const Tutorial = lazy(() => import('../tutorial/Tutorial.tsx'));
 
@@ -108,11 +109,11 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
         </Suspense>
       );
     case 'wizard':
-      return (
-        <Suspense fallback={<Loading />}>
-          <AddWizard mode={dialog.mode} line={dialog.line} date={dialog.date} time={dialog.time} />
-        </Suspense>
-      );
+      return <Suspense fallback={<Loading />}>
+        {dialog.mode === 'step'
+          ? <NewStepEditor line={dialog.line} date={dialog.date} time={dialog.time} />
+          : <NewLineEditor />}
+      </Suspense>;
     case 'sizes':
       return (
         <Suspense fallback={<Loading />}>

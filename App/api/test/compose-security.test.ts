@@ -7,8 +7,6 @@ import { cookieOriginAllowed } from '../src/http/app.ts';
 import { BackupFiles } from '../src/services/backups.ts';
 import { startApp, ANA, quiet } from './helpers.ts';
 
-// Retain the historical filename so extracting a Compose-only release on top of the previous
-// release replaces the obsolete Swarm tests rather than silently keeping seven broken tests.
 const BASE = { ADMIN_USERNAME: 'operator', ADMIN_PASSWORD: 'an-administrator-password', IP_COUNTRY_FILE: '' };
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
