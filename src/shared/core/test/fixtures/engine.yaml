@@ -1,0 +1,82 @@
+# Synthetic plan to test the engine (not user content)
+format: 8
+plan:
+  uid: "engine00000000000000000000000000000000000000000000000000000001"
+  title: Engine tests
+  start: "2026-11-03"
+  holidays: ["2026-12-08", "2026-12-25"]
+
+timeline:
+  - { date: "2027-02-03", text: "Test horizon" }
+
+lines:
+  - id: G
+    name: General
+    goal: PREP
+    steps:
+      - { id: R1, title: "Root with a soft deadline", due: "2026-11-04 11:30" }
+      - { id: R2, title: "Suggested root", suggested: [R1] }
+      - { id: PREP, title: "Prepare the decision" }
+
+  - id: D
+    name: Decision with branches
+    goal: END_DEC
+    steps:
+      - id: DEC
+        type: decision
+        title: "Which route?"
+        requires: PREP
+        options:
+          - { name: A, expires: "2026-11-27" }
+          - B
+          - C
+      - { id: OA, type: milestone, title: "Route A", requires: "DEC=A" }
+      - { id: A1, title: "Step A with a hard deadline", requires: OA, deadline: "2026-11-27" }
+      - { id: SA0, title: "Only useful for route A" }
+      - { id: A2, title: "Close A", requires: "A1 and SA0" }
+      - { id: OB, type: milestone, title: "Route B", requires: "DEC=B" }
+      - { id: B1, title: "Step B", requires: OB }
+      - { id: OC, type: milestone, title: "Route C", requires: "DEC=C" }
+      - { id: C2, title: "Step C", requires: OC }
+      - { id: END_DEC, type: milestone, title: "End of the decision", requires: "A2 or B1 or C2" }
+
+  - id: M
+    name: Exclusive method
+    goal: PF
+    steps:
+      - { id: MET, type: decision, title: "How?", options: [Paper, Digital] }
+      - { id: P1, title: "Print", requires: "MET=Paper" }
+      - { id: P2, title: "Deliver", requires: P1 }
+      - { id: P3, title: "Upload", requires: "MET=Digital" }
+      - { id: PF, type: milestone, title: "Delivered", requires: "P2 or P3" }
+
+  - id: L
+    name: Loop
+    goal: LF
+    steps:
+      - { id: L1, title: "Apply" }
+      - { id: L2, type: wait, title: "Wait for the result", requires: L1, auto_complete: "L1.done + 2 d" }
+      - { id: L3, type: decision, title: "Accepted?", requires: L2, options: ["Yes", "No"] }
+      - { id: L4, title: "Fix and apply again", requires: 'L3="No"', restarts: L1 }
+      - { id: LF, type: milestone, title: "Accepted", requires: 'L3="Yes"' }
+
+  - id: Q
+    name: Detour
+    goal: QS
+    steps:
+      - id: Q1
+        type: decision
+        title: "Is it clear?"
+        options:
+          - "Yes"
+          - { name: "Ask for clarification", detour: true }
+      - { id: QS, title: "Go on", requires: 'Q1="Yes"' }
+      - { id: QA, title: "Ask for clarification", requires: "Q1=«Ask for clarification»" }
+
+  - id: U
+    name: Uncheck
+    goal: UF
+    steps:
+      - { id: U1, title: "One" }
+      - { id: U2, title: "Two", requires: U1 }
+      - { id: UF, type: milestone, title: "End", requires: U2 }

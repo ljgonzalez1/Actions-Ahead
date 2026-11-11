@@ -1,0 +1,289 @@
+# yaml-language-server: $schema=../../schema/tasks.schema.json
+format: 8
+
+plan:
+  uid: "jhvv51a0dowdmtghr7icrkydh6tmsjxehbd3h7wj538w5q1hhsl4smhgn3i2szgp"
+  title: "Magíster en el Reino Unido"
+  subtitle: "Postulación con beca · inicio en septiembre de 2027"
+  start: 2027-01-11
+  goal: VIA_VUELO
+
+tabs:
+  - uid: "sIbbVy7tKkf2nuNhmEE48Jp41ylQkZ5eGyi79GZ9RyOxAAo21gqdOOyJ9LcO3UkB"
+    id: POSTULACION
+    name: "Postulación"
+    icon: graduation-cap
+    color: blue
+  - uid: "gvoX4gzeAacuw7u3ohGKR7pc0xzoXTYYl8dJCgJtGGT0gBRFCyQKRnkg3iLqIsTX"
+    id: DINERO
+    name: "Dinero"
+    icon: sack-dollar
+    color: green
+  - uid: "w7ukLMktIOTUDHvdalia684xxd3lmebP8Gxd3DcrG2N6wcA2sWLP8VgW6VIcAKnE"
+    id: VIAJE
+    name: "Viaje"
+    icon: plane
+    color: sky
+
+timeline:
+  - date: 2027-05-15
+    text: "Cierre de la postulación a la beca"
+    kind: deadline
+    step: BECA_POSTULAR
+
+lines:
+  - uid: "ql0i49txlwtcvho2fuxbmvwv31hrsxasf9x0cl658wjeyrw2mavuel7ih32mazs5"
+    id: IDI
+    name: "Inglés (IELTS)"
+    goal: IDI_OK
+    order: 1
+    priority: high
+    tabs: [POSTULACION]
+    steps:
+      - uid: "em5m2dp63pidu9rmy6wldh2fd76q5fscps3d4jcects36lhgo8bb5qvh4yll0rp9"
+        id: IDI_INSCRIBIR
+        title: "Inscribirme en el IELTS"
+        due: 2027-01-31
+        links:
+          - text: "Fechas del examen"
+            url: "https://www.ejemplo.org/ielts/fechas"
+      # ASSUMPTION: la fecha se elige al inscribirse (20 de febrero o 20 de marzo); se ingresa al marcar
+      - uid: "78qs93d1q28x8k1821lubrm7gcg2n67atpl92u38ma2q51967hhqn4hnf96csgyu"
+        id: IDI_RINDE
+        title: "Rendir el IELTS"
+        requires: IDI_INSCRIBIR
+        not_before: 2027-02-20
+        due: 2027-03-20
+        input:
+          label: "Fecha del examen"
+          required: true
+      - uid: "f578l1gnw1lf0htvmf4cvfzazlrpzsd19pnyzywf2whcxbdnyhfz0m53f5zyyga2"
+        id: IDI_RESULTADO
+        type: wait
+        title: "Resultado del IELTS"
+        requires: IDI_RINDE
+        auto_complete: IDI_RINDE.value + 13 d
+      - uid: "xee6l2o129boex5p1lifw3xuq0ezhb0cms188yhf6bip91b3of2kt9awpjl8lvgx"
+        id: IDI_NOTA
+        type: decision
+        title: "¿Obtuve 7.0 o más?"
+        requires: IDI_RESULTADO
+        options: ["Sí", "No"]
+      - uid: "wjd7yqn331rf431i3adokwydudmn04gorzwgfyyqdwu9t56qi1e5wnd8abo77r1b"
+        id: IDI_REPETIR
+        title: "Volver a rendir el IELTS"
+        requires: IDI_NOTA=«No»
+        restarts: IDI_RINDE
+      - uid: "r6vs6sxxccvk6503o8ezczc8vwgtttm4nykakfuo5fppdbyhpf9ub94knqbfrf1o"
+        id: IDI_OK
+        type: milestone
+        title: "Inglés acreditado"
+        requires: IDI_NOTA=«Sí»
+
+  - uid: "idjb4ch5vi4y7agctkd18jbwtnk2b6tn0ueazm1v0amoipsbyyxh3uh6cfvp536o"
+    id: DOC
+    name: "Documentos"
+    goal: DOC_LISTOS
+    order: 2
+    priority: high
+    tabs: [POSTULACION]
+    steps:
+      - uid: "p6s1gjssgg794waahpowy4zpp0seeipa2atv71qugzlm0k2enhyar4qskiptmj6z"
+        id: DOC_TITULO
+        type: document
+        title: "Certificado de título"
+      - uid: "toxoia7uvjto1qdy41leb12c2y890zt50642fwslcgbi8n5pi5sr824058e2x6mw"
+        id: DOC_NOTAS
+        type: document
+        title: "Concentración de notas"
+      - uid: "32vzzc3d0zs18k0hlll4kcnfdkl10org81z0dz9ynj3s823t4wdxqq01dn3q7l8w"
+        id: DOC_TRAD
+        title: "Encargar la traducción oficial"
+        requires: DOC_TITULO and DOC_NOTAS
+        due: 2027-03-01
+      - uid: "mi7ltv87gwpaapll4t990u133w6uqzpy1605m42uboywwumszsvl9grofiopb3nf"
+        id: DOC_TRAD_LISTA
+        type: wait
+        title: "Traducción lista"
+        requires: DOC_TRAD
+        auto_complete: DOC_TRAD.done + 10 bd
+      # ASSUMPTION: se pide desde el 15 de abril para que siga vigente al postular a la beca
+      - uid: "1w86wjq8vrx10smiai6ser3z1uhtf73h7rhzu0npgb3j8qg4mo0a0l3l0wuqu5nr"
+        id: DOC_ANTEC
+        type: document
+        title: "Certificado de antecedentes"
+        not_before: 2027-04-15
+        validity: 30 d
+      - uid: "wg8f7dxxcsqbl5h1ux8n7cwoilldltbi2xljpk759y0oyp2tb9ai85ttx3p1uerg"
+        id: DOC_LISTOS
+        type: milestone
+        title: "Documentos listos"
+        requires: DOC_TRAD_LISTA and DOC_ANTEC
+
+  - uid: "nk7ld0zarzrbfcsyg7s5865xglwbjm7uu7urcid7ete985h9iibsbmqurldpbj0p"
+    id: CAR
+    name: "Cartas de recomendación"
+    goal: CAR_RECIBIDAS
+    order: 3
+    priority: normal
+    tabs: [POSTULACION]
+    steps:
+      - uid: "zdpevifag8bhgq8ypkgrrvlfbijf3wc3gp8dwyjatpngt9zwb4eepm1bdkn40yig"
+        id: CAR_JEFA
+        title: "Pedir carta a mi exjefa"
+        due: 2027-02-01
+      - uid: "vs2n8pzaf9pdpyqule2w8dzycwfuh69z82xjoz0i6g2j8uairr2hlfblr92c301j"
+        id: CAR_PROFESOR
+        title: "Pedir carta a mi profesor guía"
+        due: 2027-02-01
+      - uid: "kdw7a61tc7v4sz6j3mp7awokm1gcu5okqyc0k4k5cxoxi0l32gsvext92pujveqb"
+        id: CAR_RECIBIDAS
+        type: wait
+        title: "Recibir las dos cartas"
+        requires: CAR_JEFA and CAR_PROFESOR
+        expected:
+          from: CAR_PROFESOR.done + 5 bd
+          to: CAR_PROFESOR.done + 15 bd
+
+  - uid: "40wphknox05n808bn1rujs2euy27y2r7en6496060cpv6zj41gz6n70fex820dot"
+    id: UNI
+    name: "Universidades"
+    goal: UNI_ACEPTAR
+    order: 4
+    priority: high
+    tabs: [POSTULACION]
+    steps:
+      - uid: "i5p0ei711kp70aoq2xzqxcspsy4puz5krk9ewv8w6vpuq1whsz1yrw5oxsnobil3"
+        id: UNI_A
+        title: "Postular a la universidad A"
+        requires: DOC_TRAD_LISTA and CAR_RECIBIDAS
+        deadline: 2027-03-31
+      - uid: "uui9msxw04k05nbb1hc5kemvq5lp68ukcliprxg3pqum5umskp2hjc8phhn3jj3r"
+        id: UNI_B
+        title: "Postular a la universidad B"
+        requires: DOC_TRAD_LISTA and CAR_RECIBIDAS
+        deadline: 2027-04-15
+      - uid: "rx2e277cmjkpftrc00r99880ctct2mnx0p5p9pip7o2phfwxz7vvon848eiehrpm"
+        id: UNI_C
+        title: "Postular a la universidad C"
+        requires: DOC_TRAD_LISTA and CAR_RECIBIDAS
+        deadline: 2027-04-30
+      - uid: "x8wwa26t5z46daesy4cfisalkiiic10grepe5jzpavkfsygvjlqqq2g2bp2o4mdl"
+        id: UNI_RESP_A
+        type: wait
+        title: "Respuesta de la universidad A"
+        requires: UNI_A
+        expected:
+          from: UNI_A.done + 2 w
+          to: UNI_A.done + 8 w
+      - uid: "rrtrgbfpg9aoe1k1p9ztzi6onzmal2d7lqmt477gtv0qv1az6sizszwhc1ajk3u5"
+        id: UNI_RESP_B
+        type: wait
+        title: "Respuesta de la universidad B"
+        requires: UNI_B
+        expected:
+          from: UNI_B.done + 2 w
+          to: UNI_B.done + 8 w
+      - uid: "jvh035leb883b2npgbejo96h3bkyiud4zqn4m1n9fdnvoi598nbzhounsoepb3oc"
+        id: UNI_RESP_C
+        type: wait
+        title: "Respuesta de la universidad C"
+        requires: UNI_C
+        expected:
+          from: UNI_C.done + 2 w
+          to: UNI_C.done + 8 w
+      - uid: "8ds4kjb648kxblm60c761uebrg7e1e22i5mgfkc91g5l1k42tsohqtzwq4crzqyg"
+        id: UNI_DECIDE
+        type: decision
+        title: "¿Qué oferta acepto?"
+        requires: UNI_RESP_A or UNI_RESP_B or UNI_RESP_C
+        options:
+          - name: "Universidad A"
+          - name: "Universidad B"
+          - name: "Universidad C"
+          - name: "Ninguna"
+            note: "No me aceptaron: postulo de nuevo el próximo año"
+      - uid: "sabv1ajhjwc4z2kv7rrb9s0e6dlxjwcobfp89js13b2nujjildhv2znayefvbcq7"
+        id: UNI_NOTA
+        type: note
+        title: "Una oferta condicional también sirve para la beca"
+        annotates: UNI_DECIDE
+      - uid: "av36vocs9434crs1x5pmg1psko5393wxeakh34tjyrnk961477rftbydw5qukeeu"
+        id: UNI_ACEPTAR
+        title: "Aceptar la oferta y descargar la carta de aceptación"
+        requires: UNI_DECIDE=«Universidad A» or UNI_DECIDE=«Universidad B» or UNI_DECIDE=«Universidad C»
+      - uid: "o1407x8rhzzafqq0i9mfd39c8l27dyqyn949payp2e8wn7zz5s7r12fre27uxm9a"
+        id: UNI_OTRO_ANO
+        title: "Preparar la postulación del próximo año"
+        requires: UNI_DECIDE=«Ninguna»
+
+  - uid: "9qngtgbmiwkft1upmjqk8e6bkqdtaqgfx27zmw15bo43dwilxuwoiftcbk4jwehi"
+    id: BECA
+    name: "Financiamiento"
+    goal: BECA_FINANCIADO
+    order: 5
+    priority: high
+    tabs: [DINERO]
+    steps:
+      - uid: "srrhu7tuytcceimj48jx7ggrqqbsh4wxge5vxjawjji38fy2qu6bkgcm88oue1dv"
+        id: BECA_POSTULAR
+        title: "Postular a la beca"
+        requires: UNI_ACEPTAR and DOC_LISTOS and IDI_OK
+        deadline: 2027-05-15
+      - uid: "revvpeixa7314063xwarvoxaty5ug7slz8xbdxfc54lad626nbv8xchwx7ygdt38"
+        id: BECA_RESPUESTA
+        type: wait
+        title: "Resultado de la beca"
+        requires: BECA_POSTULAR
+        expected:
+          from: 2027-07-01
+          to: 2027-08-31
+      - uid: "okxnr7l4mwo6dpz3zrq6iw05d92vay57e314v4bwm80jf56gpq5nxum271ucyk2n"
+        id: BECA_RESULTADO
+        type: decision
+        title: "¿Me dieron la beca?"
+        requires: BECA_RESPUESTA
+        options: ["Sí", "No"]
+      - uid: "gkmgvw8795kwsoqtjvmlmsqdu4csh3j99v76uy5viyxf2avqtvujkjive585m6wd"
+        id: BECA_FIRMA
+        title: "Firmar el convenio de la beca"
+        requires: BECA_RESULTADO=«Sí»
+      - uid: "435dhnlvapzkqvljm4mnzmwxfs241x8gpboxmsbcllg8frr0ezghvnzct2mr40fk"
+        id: BECA_CREDITO
+        title: "Pedir un crédito de estudios"
+        requires: BECA_RESULTADO=«No»
+      - uid: "qbtghjcr0d7fnaxqni56lak1txw79auor9n3au8u6dkhwbt927alr9wsh5inaqjn"
+        id: BECA_FINANCIADO
+        type: milestone
+        title: "Financiamiento asegurado"
+        requires: BECA_FIRMA or BECA_CREDITO
+
+  - uid: "qc9zeeb0nlflugxzwsehaghr9s7pgx7vkcgiujw5myj8srpnp00l03kdf5xfzdkf"
+    id: VIA
+    name: "Viaje"
+    goal: VIA_VUELO
+    order: 6
+    priority: low
+    tabs: [VIAJE, DINERO]
+    steps:
+      - uid: "og1h054yhbeiqklcew6i3qndgxk55qpggdulzdumnw7kcckw7gv3l6uynmcy17ax"
+        id: VIA_VISA
+        title: "Pedir la visa de estudiante"
+        requires: BECA_FINANCIADO
+      - uid: "mhj1p785y28qu8mducwm5gfywjbhg3th8ubs1xnwu3g21lk15t9t3e347hokzpcj"
+        id: VIA_VISA_LISTA
+        type: wait
+        title: "Visa aprobada"
+        requires: VIA_VISA
+        expected:
+          from: VIA_VISA.done + 2 w
+          to: VIA_VISA.done + 4 w
+      - uid: "xig7wyx8qqighyfrjtvpe7ra6rmo358l2wfzqsr87ue1z9dy5fe24enul95klnz9"
+        id: VIA_PASAJES
+        title: "Comprar los pasajes"
+        requires: VIA_VISA_LISTA
+      - uid: "1tlkscfqaf0f3ock546bfis285njisedwrqrrc2f0pmihousd1w4uborsxnup66f"
+        id: VIA_VUELO
+        title: "Viajar al Reino Unido"
+        requires: VIA_PASAJES
+        date: 2027-09-12 21:00

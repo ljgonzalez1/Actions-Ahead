@@ -1,0 +1,13 @@
+{
+  "name": "action-plan-e2e",
+  "private": true,
+  "version": "8.0.0",
+  "description": "Browser tests of Action Plan 8 (Playwright: Chromium, Firefox, WebKit), run in their own image against the final images (see run.sh). Not a workspace of src/: its browsers come with the pinned Playwright image.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}

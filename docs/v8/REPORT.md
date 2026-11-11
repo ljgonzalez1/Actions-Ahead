@@ -1,0 +1,121 @@
+# Action Plan v8 · delivery report
+
+This report closes the upgrade from v7 to v8. It lists every item of the owner's request with its
+status, the tests that were run (and where), and what could not be verified here. The 196 `AP2_*`
+steps of the specification are traced one by one in [`TRACEABILITY.md`](TRACEABILITY.md); each area
+has its own report in [`reports/`](reports/) and the contracts between areas are in
+[`contracts/`](contracts/).
+
+Status words: **Done** (implemented and covered by automated tests), **Partial** (implemented in
+part, or the part that needs a real browser, device or external service is not verified),
+**Not done**, **Deployment** (the phase after this delivery: never marked as done here).
+
+## Owner's request
+
+| Item | Status | Where / how it was checked |
+| --- | --- | --- |
+| Upgrade v7 → v8 following the instructions (modular, extensible, loosely coupled) | Done / Partial per step | `TRACEABILITY.md` (134 Done, 44 Partial, 1 Not done, 3 Owner, 14 Deployment) |
+| Tests green, edge cases and error handling | Done | host: typecheck + 1,600+ tests; Docker: the same suites in the test stage of each image + real PostgreSQL/S3 (`npm run test:docker`) |
+| Automatic Kanban of what I am doing now, with a hotkey | Done | Board: To do · Doing · Done, default inner tab, Alt+4 (rebindable); `app/test/views-board*.test.ts` |
+| Ctrl/⌘-click selects several nodes and completes them together; no key-map hint while a node is selected; not on phones | Done | `app/test/diagram-*.test.ts` (selection, bulk completion, key-map gesture) |
+| Escape deselects (desktop) | Done | same suites |
+| Remove the moving marks of the lines | Done | tracks are static; `FLOW_FX` and its drawing removed |
+| Languages: Español (Spain flag) es-CL, English (England flag) en-GB, Português (Portugal flag) pt-BR, Français (France flag) fr-CA, others in American English en-US; regional variants | Done (not reviewed by native speakers) | `shared/config/src/locales.ts`; regional rules enforced by `shared/i18n/test/regional.test.ts` |
+| One AI flow from a robot button in the sidebar (replace or edit); direct YAML operations in Options | Done | `docs/v8/reports/flows.md` |
+| The whole plan visible without connection (UI, resources, full copy per account; browser and PWA, phone and desktop) | Done (real devices not verified) | IndexedDB copy + service worker; unit/integration tests; Playwright smoke spec «opens again without network» |
+| MED privacy check as a whole word | Done | `backend/test/shares.test.ts` (the suite passes) |
+| Default timeouts ×1.30 in frontend, API, gateway, reverse proxy and S3; explicit `.env` values kept | Done | `shared/config/src/timeouts.ts`, `docs/timeouts.md`, `backend/test/timeouts.test.ts`; `.env` keeps `ACK_MINOR_MS=4000`, `ACK_MAJOR_MS=45000`, `OPS_POLL_MS=1500` |
+| «Volver a intentar» after a failed edit, never applied twice | Done | retry checks the receipt of the first request (`GET /api/ops/:id`) |
+| One DOCX per AI operation (replace / edit), any plan size | Done | streaming writer; 16,384 nodes: +24 MB, 100,000 nodes: +110 MB of memory (`docs/v8/reports/docx.md`) |
+| One complete YAML download from Options (also above the parts threshold) | Done | `GET /api/plan/yaml` streams one file |
+| Direct YAML upload and validation in Options | Done | multipart upload with byte counting, preview, deletions confirmed by uid |
+| Refresh the plan when the server is reachable again (keep the last usable copy on failure) | Done | offline area |
+| Part 0 of the Word in the user's language (replace and edit) | Done | five locales; `backend/test/docs*.test.ts` |
+| DOCX generation limit 3.25 × the original (2.5 × the adjusted timeout) | Done | `DOCX_GENERATION_TIMEOUT_MS` 65 s; gateway 67 s; browser 69 s |
+| Complete, commented environment template | Done | `template.env` (named as in the requested layout; it is the `example.env` of the spec) + `backend/test/env-inventory.test.ts` |
+| Classify events: failed, cancelled, off route, time conflict, doing, done, to do, waiting — the same in every view | Done | `shared/core` `classifyNode`; board, calendar, steps, legend, diagram |
+| Steps panel: leave out events blocked for more than three days; available again when they can be done | Done | views area |
+| Complete an available task from its node's circle | Done | diagram area |
+| Labels visible and legible when zooming further out | Done (not checked visually) | one large title per step below zoom 0.42, down to 0.14 |
+| Reassign shortcuts in Settings, detect conflicts, show the current keys in the help | Done | Settings → Shortcuts; key map built from the registry |
+| PNG export with a completely opaque background, margins included | Done | pixel-buffer test in light and dark |
+| Shared links: keep and list active, expired and revoked; copy and revoke; history | Done | server + flows |
+| Archive and restore standalone notes, keeping text and identity | Done | server + flows |
+| Private YAML with share history, notes (active and archived) and authorised S3 references | Done | `GET /api/plan/yaml?private=1` |
+| Re-import without duplicates, lost links or reactivated revoked/expired links | Done (an attachment deleted after the export is reported, not recreated) | `mergePrivateSections` + server tests |
+| One DOCX per operation written section by section, base YAML complete on edits | Done | same as above; D.1 equals `GET /api/plan/yaml` (test) |
+| Only Part C (incl. its structure section) authorises changes; the base YAML is data | Done | random per-document markers; injection QA against the real API |
+| Schema v5 → v8 | Done | `format: 8`, `data/schema/tasks.schema.json`, `data/README.md` |
+| Delivery layout: `compose.yml`, `.env`, `src/<container>` with its Dockerfile, `s3`, `template.env` | Done | see the root README |
+
+## Tests run for this delivery
+
+On this machine (macOS, Node 24.13):
+
+- `npm run typecheck` (five workspaces): clean.
+- `npm test`: shared/core 379, shared/i18n 86, backend 496, app 644 (+1 benchmark skipped).
+- The same suite with `TZ=UTC` (the time zone of the images): green.
+
+In Docker (each image runs its tests before it is built; a failing test produces no image):
+
+- `docker compose build backend app gateway s3` of this revision, from the project folder:
+  - **backend** test stage: typecheck; coverage of shared/core 379, shared/i18n 86, backend 488
+    (8 skipped: tests that read files outside the build context, such as `template.env` and
+    `compose.yml`, run on the host); then `npm run test:docker` against two real PostgreSQL 18
+    servers and versitygw started inside the stage: 13 passed. Only then the separate build step.
+  - **app** test stage: typecheck; coverage of shared/core, shared/i18n and app (644 passed).
+  - **gateway**: the template rendered as at start, `worker_connections 768;` and
+    `client_max_body_size 134217728;` asserted, `nginx -t` passed.
+  - **s3**: versitygw started with throw-away folders and answered its health check.
+- Barrier: twice during this integration a test failed only inside the image (see below) and
+  **no image was produced** until it was fixed.
+- Throw-away stack `ap8e2e` (2 API replicas, PostgreSQL, versitygw, the final images):
+  - Playwright 1.65.0, **Chromium and Firefox: 8 of 8 passed** — sign-in and the diagram; the app
+    opening again from the service worker without network; **the plan visible without network**
+    after a connected load (AP2_OFFLINE_ABRIR); `/shr/{token}` opened directly, reloaded and revoked.
+    WebKit was not run (it stopped answering the automation in the infra engineer's runs: recorded
+    as a limitation).
+  - Smoke tests (`src/backend/test-docker/smoke/stack.mjs`): **20 of 20 checks passed** — gateway and
+    API health, the page and its API origin, sign-in, the plan, a change with an identifier, an
+    upload to S3 and its download, a shared link opened directly and reloaded, its public read API,
+    410 when revoked, 404 when unknown, the gateway's 413 at 134,217,729 bytes while exactly
+    134,217,728 pass, and the API's own 413 for a YAML over 67,108,864 bytes.
+  - `nginx -T` of the running gateway: `worker_connections 768`, `client_max_body_size 134217728`,
+    `proxy_read_timeout 13s` (67 s on the Word route); open-file limit of the container 1,048,576.
+  - The stack and its own volumes were removed afterwards.
+
+Two defects were found only by the Docker test stage and fixed: the format manual
+(`data/README.md`) did not enter the build context, and the ZIP entry times of the Word depended on
+the server's time zone (the committed example prompts differed byte for byte in UTC).
+
+## Not verified here (needs real browsers, devices or services)
+
+- The app on real phones, tablets and the installed PWA (iPhone home screen, Android launchers),
+  including touch gestures, the virtual keyboard and safe areas.
+- The home-screen icon switching light/dark on iPhone (protocol in `docs/pwa.md`) and push
+  notifications on devices (`docs/push.md`).
+- Real e-mail through SMTP2Go (the mail panel, its verification and the outbox are tested with a
+  local SMTP sink).
+- AWS S3 / MinIO / R2 (tested with the bundled versitygw and fakes).
+- Multi-host Swarm failover and a redundant entrance (the stack file and the guide are delivered).
+- Visual review of every screen in the five languages, light and dark, 1×/2×.
+- Opening the generated Word documents in Microsoft Word or LibreOffice (they are read back by an
+  independent DOCX reader in the tests).
+
+## Known limitations
+
+- Recurrences, n-of-m goals and retry loops are kept when a step is edited but cannot be edited in
+  the node editor (they come from the YAML).
+- The approval of an assistant's proposal covers its whole manifest (no partial approval).
+- Search scans the texts of the account without a database index (fine for one person's plan;
+  not measured on very large plans).
+- PGlite runs the concurrency tests interleaved on one connection; the real-PostgreSQL suite covers
+  the backup's commit ordering and the write barrier.
+- The landing page shows drawings made from the app's shapes, not screenshots of a demo account.
+
+## Deployment (not done here, owner rule 12)
+
+`AP2_ITER_CREAR` … `AP2_FIN`: creating the LXC 15171 (10.0.15.171/19, gateway 10.0.0.1, 30 GB,
+2 GB RAM, 2 cores), copying and building there, the new PostgreSQL and S3, the reverse proxy for
+`plan.ljg.cl` with `/shr/{token}`, autostart, and removing `shr.plan.ljg.cl` from Cloudflare and its
+certificate are the next phase. `docs/operation.md` describes the commands.

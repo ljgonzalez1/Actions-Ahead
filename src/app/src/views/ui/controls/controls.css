@@ -1,0 +1,222 @@
+/* v8 · editor area: range sliders (dates, windows, money) — AP2_SLIDER_*, AP2_DINERO_CONTROLES */
+
+.range-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-block: 1.6rem 0.2rem;
+  touch-action: pan-y;
+}
+.rs-track {
+  position: relative;
+  height: 0.5rem;
+  margin-inline: 0.75rem;
+  border-radius: 999px;
+  background: var(--md-surface-highest);
+  cursor: pointer;
+}
+.rs-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+.rs-band.is-range {
+  background: var(--md-primary);
+}
+/* A window is hatched: it is not the duration of the step */
+.rs-band.is-window {
+  background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--md-tertiary) 55%, transparent) 0 6px, color-mix(in oklab, var(--md-tertiary) 25%, transparent) 6px 12px);
+  outline: 1px solid var(--md-tertiary);
+}
+.rs-mark {
+  position: absolute;
+  top: -0.45rem;
+  bottom: -0.45rem;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--md-outline);
+  pointer-events: none;
+}
+.rs-mark.is-limit {
+  background: var(--md-error);
+  width: 3px;
+}
+.rs-mark.is-anchor {
+  background: var(--md-tertiary);
+  width: 3px;
+  top: -0.7rem;
+}
+.rs-mark.is-now {
+  background: var(--md-secondary);
+  border-inline: 1px dashed var(--md-secondary);
+}
+.rs-thumb {
+  position: absolute;
+  top: 50%;
+  width: 1.4rem;
+  height: 1.4rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--md-surface-lowest);
+  border: 3px solid var(--md-primary);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--md-scrim) 25%, transparent);
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+/* A 44 px touch target around the visible thumb */
+.rs-thumb::before {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+  border-radius: 50%;
+}
+.rs-thumb:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 3px;
+}
+.rs-thumb.is-dragging {
+  cursor: grabbing;
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.rs-thumb[aria-disabled='true'] {
+  border-color: var(--md-outline);
+  cursor: not-allowed;
+}
+/* An amount above the target: the thumb sits at the end with an arrow */
+.rs-thumb.is-exceeding {
+  border-color: var(--st-done);
+}
+.rs-thumb.is-exceeding::after {
+  content: '›';
+  position: absolute;
+  inset-inline-start: 115%;
+  top: 50%;
+  transform: translateY(-55%);
+  font-weight: 800;
+  color: var(--st-done);
+}
+.rs-thumb-label {
+  position: absolute;
+  bottom: 150%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: calc(0.68rem * var(--tx, 1));
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--md-on-surface-variant);
+  pointer-events: none;
+}
+.rs-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: calc(0.72rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+}
+.rs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  padding: 0;
+  list-style: none;
+  font-size: calc(0.74rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+}
+.rs-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.rs-legend-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--md-outline);
+}
+.rs-legend-dot.is-limit {
+  background: var(--md-error);
+}
+.rs-legend-dot.is-anchor {
+  background: var(--md-tertiary);
+  border-radius: 50%;
+}
+
+/* The control around the slider: the exact fields and the messages */
+.range-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 0.9rem;
+  background: var(--md-surface-lowest);
+}
+.range-control-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.5rem;
+}
+.range-control-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35em;
+  font-size: calc(0.78rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+}
+.range-control-note.is-warn {
+  color: var(--st-warn);
+}
+.range-control-note.is-error {
+  color: var(--md-error);
+}
+.range-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  font-size: calc(0.8rem * var(--tx, 1));
+}
+.range-summary > span {
+  display: inline-flex;
+  gap: 0.3em;
+}
+.range-summary strong {
+  font-weight: 650;
+}
+
+/* Money: required, available, reserved and paid side by side */
+.money-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.money-figure {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.6rem;
+  background: var(--md-surface-container);
+}
+.money-figure > span:first-child {
+  font-size: calc(0.72rem * var(--tx, 1));
+  color: var(--md-on-surface-variant);
+}
+.money-figure > span:last-child {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.money-figure.is-paid {
+  background: var(--st-done-container);
+  color: var(--st-on-done-container);
+}
+.money-figure.is-missing {
+  background: var(--st-warn-container);
+  color: var(--st-on-warn-container);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-thumb.is-dragging {
+    transform: translate(-50%, -50%);
+  }
+}

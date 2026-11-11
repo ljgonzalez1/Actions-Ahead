@@ -1,0 +1,128 @@
+
+{
+  "strictness": 1,
+  "commentTypes": [
+    "logic",
+    "syntax",
+    "style"
+  ],
+  "effort": "apex",
+  "autoReview": [
+    "open",
+    "push",
+    "rebase"
+  ],
+  "statusCheck": true,
+  "statusCommentsEnabled": true,
+  "shouldUpdateDescription": false,
+  "updateSummaryOnly": false,
+  "fixWithAI": true,
+  "hideFooter": false,
+  "autoApprove": {
+    "enabled": false
+  },
+  "summarySection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "issuesTableSection": {
+    "included": true,
+    "collapsible": false,
+    "defaultOpen": true
+  },
+  "confidenceScoreSection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "sequenceDiagramSection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": false
+  },
+  "instructions": "Review this repository with maximum practical rigor. The internal structure, languages, frameworks, dependencies, architecture, and deployment technologies may change completely between versions. Discover the current architecture from the code being reviewed instead of relying on historical paths or technologies. Prioritize security, data integrity, correctness, edge cases, concurrency, synchronization, reliability, performance, Clean Code, appropriate design patterns, maintainability, compatibility, accessibility, and testing. Inspect relevant dependencies, callers, consumers, configuration, tests, and cross-component execution paths regardless of file location. Evaluate implementation-specific risks according to the actual technologies discovered. Do not presume that previous architectures, paths, or components still exist. Do not invent vulnerabilities, assume tests passed, or claim exhaustive repository coverage without evidence. Report actionable findings with precise locations, realistic consequences, verification status, and recommended corrections. Do not modify files automatically.",
+  "rules": [
+    {
+      "id": "SEC-001",
+      "severity": "high",
+      "rule": "Identify exploitable security vulnerabilities using applicable OWASP, CWE, and secure coding guidance. Trace untrusted data through all relevant trust boundaries and verify existing mitigations before reporting findings."
+    },
+    {
+      "id": "SEC-002",
+      "severity": "high",
+      "rule": "Verify authentication, authorization, session security, privilege boundaries, object ownership, user isolation, and protection against unauthorized access wherever applicable."
+    },
+    {
+      "id": "SEC-003",
+      "severity": "high",
+      "rule": "Identify injection vulnerabilities, unsafe parsing, insecure serialization, malicious inputs, secret disclosure, insecure cryptography, supply-chain risks, and resource-exhaustion attacks where relevant."
+    },
+    {
+      "id": "DATA-001",
+      "severity": "high",
+      "rule": "Identify data loss, corruption, non-atomic operations, invalid migrations, broken persistence contracts, unsafe recovery, inconsistent state, and authorization failures affecting stored data."
+    },
+    {
+      "id": "LOGIC-001",
+      "severity": "high",
+      "rule": "Verify business logic, invariants, dependency relationships, preconditions, state machines, transitions, and behavior under unusual but valid combinations of conditions."
+    },
+    {
+      "id": "EDGE-001",
+      "severity": "high",
+      "rule": "Investigate meaningful boundary values, malformed data, missing values, duplicate requests, invalid references, partial failures, unexpected ordering, unusual dates, and other realistic edge cases."
+    },
+    {
+      "id": "CONC-001",
+      "severity": "high",
+      "rule": "Identify race conditions, deadlocks, lost updates, non-idempotent retries, synchronization conflicts, stale state, and inconsistent outcomes under concurrent operations."
+    },
+    {
+      "id": "COMPAT-001",
+      "severity": "high",
+      "rule": "Verify compatibility with existing persistent data, APIs, document formats, clients, deployment configurations, and supported upgrade paths. Report unsafe breaking changes."
+    },
+    {
+      "id": "REL-001",
+      "severity": "high",
+      "rule": "Check error handling, failure isolation, cleanup, retries, cancellation, timeouts, resource leaks, recovery procedures, and reliability during partial outages."
+    },
+    {
+      "id": "PERF-001",
+      "severity": "medium",
+      "rule": "Identify demonstrable performance problems, inefficient algorithms, excessive memory or resource consumption, unbounded work, unnecessary recomputation, and scalability bottlenecks."
+    },
+    {
+      "id": "ARCH-001",
+      "severity": "medium",
+      "rule": "Evaluate cohesion, coupling, dependency direction, modularity, separation of concerns, abstraction boundaries, architectural consistency, and inappropriate responsibility placement."
+    },
+    {
+      "id": "CLEAN-001",
+      "severity": "medium",
+      "rule": "Apply relevant Clean Code principles, including SOLID, DRY, KISS, YAGNI, meaningful naming, readable control flow, clear contracts, appropriate error handling, and maintainability. Avoid arbitrary stylistic demands."
+    },
+    {
+      "id": "DESIGN-001",
+      "severity": "medium",
+      "rule": "Evaluate design patterns and architectural patterns according to the actual problem. Detect incorrect implementations, unjustified complexity, dangerous antipatterns, and missed abstractions only when they cause meaningful consequences."
+    },
+    {
+      "id": "TEST-001",
+      "severity": "high",
+      "rule": "Identify inadequate regression coverage for security-sensitive behavior, business invariants, concurrency, state transitions, malformed inputs, boundaries, recovery, and compatibility. Do not assert that tests ran without evidence."
+    },
+    {
+      "id": "UI-001",
+      "severity": "medium",
+      "rule": "When applicable, evaluate accessibility, responsiveness, interaction correctness, localization, user feedback, browser behavior, and client-side state consistency."
+    },
+    {
+      "id": "REVIEW-001",
+      "severity": "high",
+      "rule": "Review changes in their actual repository-wide context. Trace relevant cross-file and cross-component relationships. Distinguish verified findings from hypotheses, avoid duplicate reports, and explicitly disclose unexamined areas."
+    }
+  ],
+  "disabledRules": []
+}

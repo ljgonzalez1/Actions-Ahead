@@ -1,0 +1,99 @@
+#!/bin/sh
+# Sourced by the entrypoint of nginx before the templates are rendered (/docker-entrypoint.d/).
+# Every value that reaches default.conf.template is checked here first (they come from .env through
+# compose.yml or stack.yml): a wrong value stops the start with a message that names the setting.
+#  · GATEWAY_KEY: the key the gateway sends with every request to the API: GATEWAY_SECRET of
+#    .env, or the file GATEWAY_KEY_FILE (the volume «migrate» writes, or a Docker secret in Swarm).
+#  · TRUSTED_PROXIES: addresses of the proxies in front of the gateway (a CDN, a load balancer)
+#    whose X-Forwarded-For is believed; without them the address of the connection is used.
+#  · GATEWAY_BODY_MAX → GATEWAY_BODY_MAX_BYTES: bytes, or a number with k, m or g (binary, as nginx).
+#  · Timeouts (nginx time: 13s, 19500ms, 1m), rates (30r/s, 20r/m), bursts and upstreams.
+
+gateway_fail() {
+  echo "gateway: $*" >&2
+  exit 1
+}
+
+if [ -n "${GATEWAY_SECRET:-}" ]; then
+  GATEWAY_KEY="$GATEWAY_SECRET"
+elif [ -r "${GATEWAY_KEY_FILE:-/run/gateway/key}" ]; then
+  GATEWAY_KEY="$(tr -d '\r\n' < "${GATEWAY_KEY_FILE:-/run/gateway/key}")"
+else
+  gateway_fail "there is no key: set GATEWAY_SECRET in .env or let the «migrate» service write ${GATEWAY_KEY_FILE:-/run/gateway/key}"
+fi
+case "$GATEWAY_KEY" in
+  "" | *[!A-Za-z0-9_-]*) gateway_fail "the key may only have letters A-Z, digits, «-» and «_»" ;;
+esac
+if [ "${#GATEWAY_KEY}" -lt 32 ]; then
+  gateway_fail "the key needs 32 characters or more"
+fi
+export GATEWAY_KEY
+unset GATEWAY_SECRET
+
+# AP2_LIMITE_NGINX: the body limit in bytes (128 MiB = 134217728 by default)
+body="${GATEWAY_BODY_MAX:-134217728}"
+case "$body" in
+  *[!0-9kKmMgG]* | "" | [kKmMgG]*) gateway_fail "GATEWAY_BODY_MAX=«${body}» must be bytes (134217728) or a number with k, m or g (128m)" ;;
+esac
+num="$(printf '%s' "$body" | tr -d 'kKmMgG')"
+case "$num" in
+  "" | *[!0-9]*) gateway_fail "GATEWAY_BODY_MAX=«${body}» must be bytes (134217728) or a number with k, m or g (128m)" ;;
+esac
+case "$body" in
+  *[kK]) bytes=$((num * 1024)) ;;
+  *[mM]) bytes=$((num * 1024 * 1024)) ;;
+  *[gG]) bytes=$((num * 1024 * 1024 * 1024)) ;;
+  *) bytes=$num ;;
+esac
+if [ "$bytes" -lt 1048576 ]; then
+  gateway_fail "GATEWAY_BODY_MAX=«${body}» is below 1 MiB: plans and files could not be uploaded"
+fi
+GATEWAY_BODY_MAX_BYTES="$bytes"
+export GATEWAY_BODY_MAX_BYTES
+
+for name in GATEWAY_PROXY_TIMEOUT GATEWAY_DOCX_TIMEOUT GATEWAY_CONNECT_TIMEOUT GATEWAY_CLIENT_BODY_TIMEOUT GATEWAY_CLIENT_HEADER_TIMEOUT GATEWAY_SEND_TIMEOUT; do
+  eval "value=\${$name:-}"
+  case "$value" in
+    "" | *[!0-9mshd]* | [!0-9]*) gateway_fail "$name=«${value}» must be an nginx time such as 13s, 19500ms or 1m" ;;
+  esac
+done
+for name in GATEWAY_API_RATE GATEWAY_LOGIN_RATE GATEWAY_SITE_RATE; do
+  eval "value=\${$name:-}"
+  case "$value" in
+    [0-9]*r/s | [0-9]*r/m) ;;
+    *) gateway_fail "$name=«${value}» must be a rate such as 30r/s or 20r/m" ;;
+  esac
+  case "${value%r/*}" in
+    *[!0-9]*) gateway_fail "$name=«${value}» must be a rate such as 30r/s or 20r/m" ;;
+  esac
+done
+for name in GATEWAY_API_BURST GATEWAY_LOGIN_BURST GATEWAY_SITE_BURST GATEWAY_CONN_PER_IP; do
+  eval "value=\${$name:-}"
+  case "$value" in
+    "" | *[!0-9]*) gateway_fail "$name=«${value}» must be a whole number" ;;
+  esac
+done
+# nginx: limit_conn accepts 1 to 65535
+if [ "${#GATEWAY_CONN_PER_IP}" -gt 5 ] || [ "$GATEWAY_CONN_PER_IP" -lt 1 ] || [ "$GATEWAY_CONN_PER_IP" -gt 65535 ]; then
+  gateway_fail "GATEWAY_CONN_PER_IP=«${GATEWAY_CONN_PER_IP}» must be between 1 and 65535"
+fi
+for name in BACKEND_UPSTREAM APP_UPSTREAM; do
+  eval "value=\${$name:-}"
+  case "$value" in
+    *[!A-Za-z0-9._:-]* | "" | :* | *:) gateway_fail "$name=«${value}» must be host:port (for example backend:3001 or tasks.backend:3001)" ;;
+  esac
+done
+
+REAL_IP=/etc/nginx/conf.d/00-real-ip.conf
+: > "$REAL_IP"
+if [ -n "${TRUSTED_PROXIES:-}" ]; then
+  for cidr in $(echo "$TRUSTED_PROXIES" | tr ',' ' '); do
+    case "$cidr" in
+      *[!0-9A-Fa-f:./]*) gateway_fail "TRUSTED_PROXIES has something that is not an address or a range: $cidr" ;;
+    esac
+    echo "set_real_ip_from $cidr;" >> "$REAL_IP"
+  done
+  echo "real_ip_header X-Forwarded-For;" >> "$REAL_IP"
+  echo "real_ip_recursive on;" >> "$REAL_IP"
+fi
+unset body num bytes name value cidr
