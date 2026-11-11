@@ -29,7 +29,7 @@
     "test:acceptance:runtime": "node --experimental-strip-types --test scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-connection-native.mjs scripts/test-quality-gate-native.mjs scripts/test-qa-infrastructure-native.mjs scripts/test-qa-runner-native.mjs scripts/test-final-image-gates-native.mjs",
     "qa:coverage:evidence": "node scripts/coverage-evidence.mjs",
     "qa:api:smoke": "node scripts/http-contract-smoke.mjs",
-    "qa:real": "npm exec -w api -- vitest run test/real-infrastructure.test.ts --maxWorkers=1 --minWorkers=1",
+    "qa:real": "npm exec -w api -- vitest run test/real-infrastructure.test.ts --maxWorkers=1",
     "qa:real:twice": "npm run qa:real && npm run qa:real",
     "qa:docker": "node qa/run.mjs",
     "qa:prove-build-gates": "node qa/prove-build-gates.mjs",

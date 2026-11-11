@@ -59,3 +59,11 @@ test('the testing image cannot see host production secrets', () => {
   assert.match(ignore, /^s3$/m);
   assert.match(ignore, /^data\/\*$/m);
 });
+
+
+test('real infrastructure QA uses a supported single-worker Vitest invocation', () => {
+  const scripts = JSON.parse(read('package.json')).scripts;
+  assert.match(scripts['qa:real'], /vitest run test\/real-infrastructure\.test\.ts/);
+  assert.match(scripts['qa:real'], /--maxWorkers=1/);
+  assert.doesNotMatch(scripts['qa:real'], /--minWorkers(?:=|\s|$)/);
+});

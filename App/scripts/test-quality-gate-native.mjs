@@ -13,7 +13,7 @@ const portableWorkflow = () => {
 for (const service of ['api', 'web']) {
   test(`${service} production image requires full typecheck, tests, measured coverage`, () => {
     const dockerfile = read(`${service}/Dockerfile`);
-    for (const required of ['COPY web web', 'COPY api api', 'COPY shared shared', 'COPY scripts scripts', 'COPY qa qa', 'COPY docs docs', 'COPY gateway gateway']) {
+    for (const required of ['COPY web web', 'COPY api api', 'COPY shared shared', 'COPY scripts scripts', 'COPY qa qa', 'COPY docs docs', 'COPY gateway gateway', 'COPY .dockerignore .dockerignore']) {
       assert.ok(dockerfile.includes(required), `${service} build lacks ${required}`);
     }
     assert.match(dockerfile, /FROM sources AS test\s+[\s\S]*?RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence/);
@@ -23,6 +23,7 @@ for (const service of ['api', 'web']) {
 test('Docker context excludes local secrets, development dependencies and Git history', () => {
   const ignore = read('.dockerignore');
   for (const required of ['**/node_modules', '.env', '.env.*', '.git', '*.pem', '*.key']) assert.ok(ignore.split('\n').includes(required), required);
+  assert.ok(!ignore.split(/\r?\n/).includes('.dockerignore'), 'Public build policy must be copyable into test stages');
 });
 test('Docker keeps its public environment templates without exposing private .env files', () => {
   const rules = read('.dockerignore').split(/\r?\n/).map((r) => r.trim()).filter(Boolean);

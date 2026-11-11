@@ -151,3 +151,5 @@ Run `npm run test:domain:runtime` for the dependency-free domain regressions. Th
 ### Build.16: offline cleanup and QA PostgreSQL permissions
 
 The [build.16 regression fixes](docs/V8_BUILD16_QA_FIXES.md) address stale offline drafts/queues after explicit logout in partially upgraded IndexedDB stores, update the browser test fixtures, correct the ephemeral PostgreSQL 18 QA tmpfs ownership, and stop gateway polling promptly when QA dependencies fail. Full real-Docker retesting is still required.
+
+The [build.17 QA correction](docs/V8_BUILD17_QA_FIXES.md) addresses the frontend function-coverage failure, the unsupported Vitest real-infrastructure option, and missing `.dockerignore` in Docker image-test stages. Verification limits and host commands are documented there.
