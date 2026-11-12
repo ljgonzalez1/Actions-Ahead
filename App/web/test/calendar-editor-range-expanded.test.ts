@@ -51,8 +51,11 @@ describe('12.4 + 13.1: date editor and real calendar algorithms', () => {
     expect(readAgendaSlot(day('2027-06-01'))).toEqual({ date: '2027-06-01', time: '' });
   });
   it('rejects invalid leap days, hours and malformed calendar cells', () => {
-    for (const [d, h] of [['2027-02-29', null], ['2027-02-30', null], ['2027-02-19', '24:00'], ['2027-02-19', '17:30'], ['a', null]]) {
-      expect(readAgendaSlot(day(d, h))).toBeNull();
+    const invalidSlots = [
+      ['2027-02-29', null], ['2027-02-30', null], ['2027-02-19', '24:00'], ['2027-02-19', '17:30'], ['a', null],
+    ] as const;
+    for (const [date, time] of invalidSlots) {
+      expect(readAgendaSlot(day(date, time))).toBeNull();
     }
     expect(readAgendaSlot(day('2028-02-29'))).not.toBeNull();
   });

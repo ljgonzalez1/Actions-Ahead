@@ -5,8 +5,8 @@
 export interface SearchEntry {
   id: string;
   title: string;
-  description?: string;
-  address?: string;
+  description?: string | null;
+  address?: string | null;
   tags: readonly string[];
   lineName?: string;
   tabNames?: readonly string[];

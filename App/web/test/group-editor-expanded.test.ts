@@ -47,10 +47,16 @@ describe('12.3: nested group/editor contracts beyond two levels', () => {
   it('switching from guided to advanced cannot legalize invalid unfinished text', () => {
     const form = toForm(null, null, L);
     form.title = 'Valid name'; form.req = { mode: 'text', text: 'CURRENT or ', items: [] };
-    expect(validateStepDraft(form).length).toBeGreaterThan(0);
-    const state = { busy: false, checking: false, blocking: 0, dirty: true, draftErrors: 1, review: false, mode: 'advanced' as const };
+    const problems = validateStepDraft(form);
+    expect(problems).toEqual([expect.objectContaining({ field: 'requires', section: 'connections' })]);
+    const state = { busy: false, checking: false, blocking: 0, dirty: true, draftErrors: problems.length, review: false, mode: 'advanced' as const };
     expect(canSaveEditor(state)).toBe(false);
     expect(canSaveEditor({ ...state, mode: 'simple', review: true })).toBe(false);
     expect(form.req.text).toBe('CURRENT or ');
+
+    form.req.text = 'CURRENT';
+    const corrected = { ...state, draftErrors: validateStepDraft(form).length };
+    expect(canSaveEditor(corrected)).toBe(true);
+    expect(canSaveEditor({ ...corrected, mode: 'simple', review: true })).toBe(true);
   });
 });

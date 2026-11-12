@@ -1,3 +1,4 @@
+import type { PlanNode } from '@plan/core';
 import { describe, expect, it } from 'vitest';
 import { searchEntries, type SearchEntry } from '../src/views/panel/searchIndex.ts';
 const items: SearchEntry[] = [
@@ -9,6 +10,15 @@ const ids = (q: string, tags: string[] = [], data = items) => searchEntries(data
 describe('13.2: local scoped search and deterministic index', () => {
   it('matches title independently of casing and Unicode accents', () => expect(ids('MATRICULA')).toEqual(['FINANCE']));
   it('matches descriptions without upper/lowercase differences', () => expect(ids('INDUSTRIAL')).toEqual(['FINANCE']));
+  it('keeps the step identity when its description and address are null', () => {
+    const step: Pick<PlanNode, 'id' | 'uid' | 'title' | 'description' | 'address' | 'tags'> = {
+      id: 'FORM', uid: 'f'.repeat(64), title: 'Pedir certificado', description: null, address: null, tags: [],
+    };
+    const [result] = searchEntries([step], 'certificado');
+    expect(result).toBe(step);
+    expect(result?.uid).toBe(step.uid);
+    expect(searchEntries([step], 'null')).toEqual([]);
+  });
   it('matches tags and keeps unfiltered matches in insertion order', () => expect(ids('UNIVERSIDAD')).toEqual(['FINANCE', 'SHARED']));
   it('matches line names', () => expect(ids('tramites')).toEqual(['FINANCE']));
   it('matches tab names', () => expect(ids('vacaciones')).toEqual(['TRIP']));

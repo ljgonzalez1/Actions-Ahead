@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { applyEdits, suggestLineKey, suggestStepKey } from '../shared/core/src/edit/ops.ts';
 import * as config from '../shared/config/src/index.ts';
 import { deriveUid } from '../shared/core/src/uid.ts';
-import { all, any, atom, formatReq } from '../shared/core/src/expr/req.ts';
+import { all, any, atom, formatReq, parseReqString } from '../shared/core/src/expr/req.ts';
 import * as checklist from '../web/src/views/editor/checklistModel.ts';
 import * as sanitize from '../web/src/lib/sanitize.ts';
 
@@ -19,7 +19,7 @@ const compile = (source) => stripTypeScriptTypes(source, { mode: 'transform' });
 const synthetic = (name, exports) => new vm.SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
 }, { identifier: name });
-const core = synthetic('core', { deriveUid, all, any, atom, formatReq });
+const core = synthetic('core', { deriveUid, all, any, atom, formatReq, parseReqString });
 const ops = synthetic('ops', { suggestLineKey, suggestStepKey });
 const configuration = synthetic('config', config);
 const list = synthetic('checklist', checklist);
@@ -168,4 +168,18 @@ test('unfinished requirements, relative offsets and durations stay visible and f
   assert.ok(errors.some((e) => e.field === 'duration' && e.section === 'dates'));
   assert.ok(errors.some((e) => e.field === 'date' && e.section === 'dates'));
   assert.equal(f.req.items[0].step, ''); assert.equal(f.duration.amount, '-5');
+});
+
+test('raw requirements must be complete before the editor can save them', () => {
+  const form = toForm(null, null, LINE);
+  form.title = 'Requirements';
+  for (const text of ['EXISTING or ', 'EXISTING and', 'EXISTING=', '(EXISTING or OTHER']) {
+    form.req = { mode: 'text', text, items: [] };
+    assert.deepEqual(validateStepDraft(form).map(({ field, section }) => [field, section]), [['requires', 'connections']], text);
+    assert.equal(form.req.text, text);
+  }
+  for (const text of ['EXISTING or OTHER=«Yes or no»', 'none', '']) {
+    form.req.text = text;
+    assert.deepEqual(validateStepDraft(form), [], text);
+  }
 });
