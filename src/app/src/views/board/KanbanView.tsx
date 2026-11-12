@@ -45,6 +45,18 @@ interface Notice {
   openDetail: boolean;
 }
 
+/**
+ * The «Kanban» view of the side bar (v0.8.3: a view of its own, no longer a tab of the board): the frame
+ * every board has (the space of the bars, one column at a time on phones) around the Kanban.
+ */
+export function KanbanBoard({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
+  return (
+    <div className={`board ${compact ? 'board-compact' : ''} board-kanban`}>
+      <KanbanView plan={plan} ev={ev} compact={compact} />
+    </div>
+  );
+}
+
 export function KanbanView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
   const { m } = useI18n();
   const k = m.areas.views.kanban;
@@ -79,10 +91,10 @@ export function KanbanView({ plan, ev, compact }: { plan: CompiledPlan; ev: Eval
   const board = useMemo(() => buildKanban(plan, ev, { filters: effective, inTab: (n) => inOpenTab(n, outside) }), [plan, ev, effective, outside]);
 
   // Phones: one column at a time, remembered per plan tab and device
-  const memory = useDevicePref('board')[tabKey];
+  const memory = useDevicePref('kanban')[tabKey];
   const storedColumn = memory?.column;
   const phoneZone: KanbanZone = storedColumn === 'todo' || storedColumn === 'doing' || storedColumn === 'done' || storedColumn === 'closed' ? storedColumn : 'doing';
-  const setPhoneZone = (z: KanbanZone) => void setDevicePrefEntry('board', tab, { ...memory, column: z });
+  const setPhoneZone = (z: KanbanZone) => void setDevicePrefEntry('kanban', tab, { ...memory, column: z });
 
   /* Moves in flight: the card shows where it was dropped (tentative) until the server answers */
   const [tentative, setTentative] = useState<Readonly<Record<string, KanbanColumn>>>({});
@@ -508,9 +520,6 @@ const KanbanCardView = memo(function KanbanCardView({ card, plan, node, ne, ev, 
     </li>
   );
 });
-
-/** The hotkey of the automatic board opens it on this column (views/board/commands.ts) */
-export const KANBAN_FOCUS_COLUMN: KanbanColumn = 'doing';
 
 /** Puts the keyboard focus on the first card of a column (or on its heading when it is empty) */
 export function focusKanbanColumn(zone: KanbanZone): void {

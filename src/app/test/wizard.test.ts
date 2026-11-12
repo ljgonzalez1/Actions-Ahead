@@ -10,7 +10,7 @@ const NOW = new Date(2026, 10, 10, 12, 0);
 const es = localeSync('es_CL').m;
 const en = localeSync('en_US').m;
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   title: Mudanza
 lines:

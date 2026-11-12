@@ -44,8 +44,6 @@ export function safeFileName(value: unknown, fallback = 'tasks.yaml'): string {
   return clean || fallback;
 }
 
-export const isYamlFileName = (name: string): boolean => /\.ya?ml$/i.test(name);
-
 /** Content-Disposition with a file name in any language (RFC 6266 / 5987) */
 export function disposition(kind: 'attachment' | 'inline', fileName: string): string {
   const ascii = fileName
@@ -63,11 +61,6 @@ function decodeText(buf: Buffer): string {
     return swapped.toString('utf16le');
   }
   return buf.toString('utf8');
-}
-
-export interface UploadBody {
-  fileName: string;
-  text: string;
 }
 
 /** One file of an upload: its bytes, read as text (UTF-8 with or without BOM, UTF-16, or Latin-1) */
@@ -92,17 +85,6 @@ export function decodeFileBytes(buf: Buffer, maxBytes: number, field: string, na
   // Invalid UTF-8 bytes: probably Latin-1 (Windows): read it that way
   if (text.includes(REPLACEMENT) && !utf16) return { text: buf.toString('latin1'), bytes: buf.length };
   return { text, bytes: buf.length };
-}
-
-/**
- * An uploaded YAML file: `{ fileName, base64 }` (the exact bytes; UTF-8 with or without BOM, or
- * UTF-16) or `{ fileName, text }`. What does not look like text is rejected.
- */
-export function readUpload(body: unknown, maxBytes: number): UploadBody {
-  const b = objectBody(body);
-  const fileName = safeFileName(b['fileName']);
-  if (!isYamlFileName(fileName)) throw invalidBody('fileName');
-  return { fileName, text: readFileText(b, maxBytes, '').text };
 }
 
 export interface UploadFiles {

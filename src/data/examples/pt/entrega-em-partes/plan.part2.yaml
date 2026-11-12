@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8 · parte 2 de 2. A linha FER continua aqui com o mesmo uid; LOG_TOLDOS requer uma etapa
+# Formato 0.8.3 · parte 2 de 2. A linha FER continua aqui com o mesmo uid; LOG_TOLDOS requer uma etapa
 # da parte 1 (as referências entre partes são resolvidas ao juntá-las).
-format: 8
+format: 0.8.3
 part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 2, total: 2 }
 
 plan:

@@ -57,11 +57,6 @@ export function daysUntil(d: ResolvedDate, now: Date): number {
   return Math.round((startOfDay(d.date).getTime() - startOfDay(now).getTime()) / DAY_MS);
 }
 
-/** Compares two resolved dates (a whole day = its start) */
-export function compareResolved(a: ResolvedDate, b: ResolvedDate): number {
-  return a.date.getTime() - b.date.getTime();
-}
-
 /** ISO weekday: 1 = Monday … 7 = Sunday */
 export function isoWeekday(d: Date): number {
   return ((d.getDay() + 6) % 7) + 1;

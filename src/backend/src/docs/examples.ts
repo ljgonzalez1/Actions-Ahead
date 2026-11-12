@@ -3,7 +3,7 @@ import type { CatalogWords } from './text/types.ts';
 
 /**
  * B.23 of the document for assistants (AP2_DOC_EJEMPLOS): a catalog of annotated fixtures, one case per
- * feature of format 8, each with examples that are accepted (✓) and examples that are rejected or warned
+ * feature of format 0.8.3, each with examples that are accepted (✓) and examples that are rejected or warned
  * about (✗) with the code the importer gives and how to fix it. Keys and fixed values are English; the
  * texts come from the words of the person's language. Every example is a COMPLETE delivery (one file, the
  * parts of a delivery, or an update over the base plan shown with it), so the block printed in the Word is
@@ -78,7 +78,7 @@ function plan(title: string, line: { id: string; name: string; goal: string; ext
 const s = (id: string, ...keys: string[]) => step(6, id, keys);
 
 export function exampleCases(w: CatalogWords): ExampleCase[] {
-  const minimal = (format: number) =>
+  const minimal = (format: string | number) =>
     [
       `format: ${format}`,
       'plan:',
@@ -362,7 +362,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
   // A delivery in two parts (AP2_YAML_PARTES_FORMATO): the line FAIR and the group STALLS continue in part 2
   const P = { plan: sampleUid('Pl4nFairExample'), fair: sampleUid('L1neFairExample'), log: sampleUid('L1neLogisticsExample'), stalls: sampleUid('Gr0upStallsExample') };
   const D = 'fair2027example01';
-  const part = (index: number, body: string[], footer: string, format = FORMAT_VERSION) =>
+  const part = (index: number, body: string[], footer: string, format: string | number = FORMAT_VERSION) =>
     [`# plan.part${index}.yaml`, `format: ${format}`, `part: { plan: ${q(P.plan)}, delivery: ${D}, name: plan, index: ${index}, total: 2 }`, 'plan:', `  uid: ${q(P.plan)}`, `  title: ${q(w.fairPlan)}`, ...body, footer].join('\n');
   const part1 = part(
     1,
@@ -382,7 +382,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
     ],
     `end: { delivery: ${D}, index: 1, total: 2, steps: 2, lines: 1 }`,
   );
-  const part2 = (footerSteps: number, format = FORMAT_VERSION) =>
+  const part2 = (footerSteps: number, format: string | number = FORMAT_VERSION) =>
     part(
       2,
       [
@@ -410,10 +410,10 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
     {
       key: 'minimal',
       title: 'A minimal plan (a new plan on an empty account)',
-      text: ['The smallest valid plan: «format: 8», a «plan» with its title and one line with its goal. Without uids, the app generates them when the file is uploaded (B.6.5).'],
+      text: ['The smallest valid plan: «format: 0.8.3», a «plan» with its title and one line with its goal. Without uids, the app generates them when the file is uploaded (B.6.5).'],
       variants: [
         { id: 'a', verdict: { kind: 'accepted' }, files: one(minimal(FORMAT_VERSION)), note: 'Accepted as it is on an empty account.' },
-        { id: 'b', verdict: { kind: 'rejected', code: 'format-unsupported' }, files: one(minimal(7)), note: 'Fix: write «format: 8»; the app reads no other version.' },
+        { id: 'b', verdict: { kind: 'rejected', code: 'format-unsupported' }, files: one(minimal(1)), note: 'Fix: write «format: 0.8.3»; the app reads no other version.' },
       ],
     },
     {
@@ -571,7 +571,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
       variants: [
         { id: 'a', verdict: { kind: 'accepted' }, files: one(priorities('low')), note: 'Write «priority» on a step only when it differs from its line.' },
         { id: 'b', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('urgent')), note: 'Fix: the values are very_high, high, normal and low («urgent» → very_high or high).' },
-        { id: 'c', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('secondary')), note: 'Fix: «secondary» and «optional» do not exist in format 8: write «low».' },
+        { id: 'c', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('secondary')), note: 'Fix: «secondary» and «optional» do not exist in format 0.8.3: write «low».' },
       ],
     },
     {
@@ -634,7 +634,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
           with: ['plan.part1.yaml'],
           note: 'Fix: the footer counts the step entries written in its part (here 2): a wrong count means a cut file.',
         },
-        { id: 'c', verdict: { kind: 'rejected', code: 'part-version-mixed' }, files: [{ name: 'plan.part2.yaml', yaml: part2(2, 7) }], with: ['plan.part1.yaml'], note: 'Fix: every part is «format: 8».' },
+        { id: 'c', verdict: { kind: 'rejected', code: 'part-version-mixed' }, files: [{ name: 'plan.part2.yaml', yaml: part2(2, 1) }], with: ['plan.part1.yaml'], note: 'Fix: every part is «format: 0.8.3».' },
         { id: 'd', verdict: { kind: 'rejected', code: 'part-missing' }, files: [], with: ['plan.part1.yaml'], note: 'Fix: upload every part of the delivery together (here part 2 of 2 is missing).' },
       ],
     },

@@ -149,11 +149,3 @@ export function parseTime(value: string): number | null {
   return h < 24 && mi < 60 ? h * MINUTES_PER_HOUR + mi : null;
 }
 
-/** The zone the device writes local times in (shown in the form; step dates are local to the device) */
-export function deviceTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}

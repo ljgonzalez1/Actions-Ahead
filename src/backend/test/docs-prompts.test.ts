@@ -9,7 +9,7 @@ import { readDocx, xmlProblems } from './docx.reader.ts';
 
 /**
  * The prompt.docx of data/examples/<language> are the documents the app generates for their scenarios
- * (owner: «los ejemplos en data/examples/*, cada uno con su prompt.docx»; v0.8.1: one folder per language,
+ * (owner: «los ejemplos en data/examples/*, cada uno con su prompt.docx»; v0.8.3: one folder per language,
  * es, en and pt). They are reproducible, so a test fails when one is stale: run `npm run docs` after
  * changing the document. «The same document» is the same entries, in the same order, with the same
  * uncompressed bytes: the compressed bytes also depend on the deflate library that wrote them (another

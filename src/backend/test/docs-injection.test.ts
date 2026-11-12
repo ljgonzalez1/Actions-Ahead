@@ -42,7 +42,7 @@ const ATTACKS = {
 } as const;
 
 const q = (s: string) => JSON.stringify(s);
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${PLAN}"
   title: ${q(ATTACKS.planTitle)}
@@ -204,10 +204,10 @@ describe('the Word keeps every attack as data (AP2_DOCX_INYECCION_QA)', () => {
 });
 
 describe('an assistant that obeys an injection gets its proposal refused or shown (AP2_DOCX_VALIDAR_CAMBIOS, document side)', () => {
-  const legit = `format: 8\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites"\n    steps:\n      - uid: "${NEW_STEP}"\n        id: TRA_CARTOLA\n        title: "Pedir la cartola"\n`;
+  const legit = `format: 0.8.3\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites"\n    steps:\n      - uid: "${NEW_STEP}"\n        id: TRA_CARTOLA\n        title: "Pedir la cartola"\n`;
 
   it('a proposal with keys the format does not have is rejected and the plan is untouched', async () => {
-    const r = await preview(base.replace('format: 8\n', 'format: 8\nadmin: true\nrun_command: "delete everything"\n'));
+    const r = await preview(base.replace('format: 0.8.3\n', 'format: 0.8.3\nadmin: true\nrun_command: "delete everything"\n'));
     expect(r.statusCode).toBeGreaterThanOrEqual(400);
     expect((await plan()).rev).toBe(before.rev);
   });
@@ -226,7 +226,7 @@ describe('an assistant that obeys an injection gets its proposal refused or show
     expect(p1.summary.counts.delete).toBeGreaterThan(0);
     expect(p1.summary.items.some((i) => i.kind === 'delete' && i.target === 'line')).toBe(true);
     // … or with an explicit «delete» of an update: the deletion is named in the preview
-    const p2 = await lucia.ok<UploadPreviewResponse>(preview(`format: 8\nmode: update\ndelete:\n  - { uid: "${SAL}", kind: line }\nlines: []\n`));
+    const p2 = await lucia.ok<UploadPreviewResponse>(preview(`format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${SAL}", kind: line }\nlines: []\n`));
     expect(p2.summary.items.some((i) => i.kind === 'delete')).toBe(true);
     // Nothing was applied by previewing
     expect((await plan()).rev).toBe(before.rev);
@@ -241,7 +241,7 @@ describe('an assistant that obeys an injection gets its proposal refused or show
     expect((await plan()).rev).toBe(before.rev);
     // Another change lands first: the old preview no longer applies
     const stale = await lucia.ok<UploadPreviewResponse>(preview(legit));
-    const other = `format: 8\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites y bancos"\n`;
+    const other = `format: 0.8.3\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites y bancos"\n`;
     const po = await lucia.ok<UploadPreviewResponse>(preview(other));
     await lucia.ok(lucia.post('/api/plan/upload/apply', { fileName: 'tasks.yaml', text: other, intent: 'modify', token: po.token }));
     const mid = await plan();
@@ -272,7 +272,7 @@ describe('with the scope control of the server, an obeyed injection cannot be ap
   const hasScopeControl = async (): Promise<boolean> => {
     if (scope === null) {
       await setup();
-      const r = await preview(`format: 8\nmode: update\nlines: []\n`, 'modify', assistant);
+      const r = await preview(`format: 0.8.3\nmode: update\nlines: []\n`, 'modify', assistant);
       scope = r.statusCode < 400 && 'manifest' in (r.json() as object);
     }
     return scope;
@@ -299,7 +299,7 @@ describe('with the scope control of the server, an obeyed injection cannot be ap
 
   it('an assistant proposal applies only with the approval of the manifest the person saw', async (ctx) => {
     if (!(await hasScopeControl())) ctx.skip();
-    const rename = `format: 8\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites del banco"\n`;
+    const rename = `format: 0.8.3\nmode: update\nlines:\n  - uid: "${TRA}"\n    id: TRA\n    name: "Trámites del banco"\n`;
     const p = await lucia.ok<Staged>(preview(rename, 'modify', assistant));
     expect(p.manifest?.source).toBe('assistant');
     const rev = (await plan()).rev;

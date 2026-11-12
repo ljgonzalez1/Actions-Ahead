@@ -56,7 +56,7 @@ describe('settings (.env)', () => {
     expect(fails({ ...BASE, DB_CLIENT: 'oracle' })).toMatch(/DB_CLIENT/);
   });
 
-  it('refuses the engines retired in v0.8.1 before accepting requests, saying what to change (AP2_POSTGRES)', () => {
+  it('refuses the engines retired in v0.8.3 before accepting requests, saying what to change (AP2_POSTGRES)', () => {
     for (const engine of ['mysql', 'mariadb', 'sqlite', 'aurora-mysql']) expect(fails({ ...BASE, DB_CLIENT: engine })).toMatch(/no longer supported: Action Plan v\d+\.\d+\.\d+ only runs on PostgreSQL/);
     expect(fails({ ...BASE, DATABASE_URL: 'mysql://u:p@h/db' })).toMatch(/DATABASE_URL must start with postgres/);
     expect(fails({ ...BASE, DATABASE_URL: 'mariadb://u:p@h/db' })).toMatch(/DATABASE_URL/);
@@ -93,7 +93,7 @@ describe('settings (.env)', () => {
     expect(d.quota.bytes).toBe(10 * 1024 ** 3);
     expect(d.quota.warnBytes).toBe(9 * 1024 ** 3);
     expect(d.registration).toBe(true);
-    // v0.8.1: PASSWORD_RESET_ENABLED and the SMTP_* settings are gone (the mail panel decides, AP2_CORREO_PANEL)
+    // v0.8.3: PASSWORD_RESET_ENABLED and the SMTP_* settings are gone (the mail panel decides, AP2_CORREO_PANEL)
     expect('passwordReset' in d).toBe(false);
     expect('mail' in d).toBe(false);
     expect(d.corsOrigins).toBe('*');

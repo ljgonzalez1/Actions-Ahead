@@ -13,9 +13,6 @@ export type BackupHealth = 'unavailable' | 'disabled' | 'rebuilding' | 'up-to-da
 export type BackupTaskKind = 'enable' | 'restore';
 export type BackupTaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
 
-/** I insert · U update · D delete · T truncate */
-export type BackupOperation = 'I' | 'U' | 'D' | 'T';
-
 export interface BackupFailureInfo {
   kind: 'incompatible' | 'unreachable' | 'failed';
   code: string;
@@ -115,11 +112,6 @@ export interface BackupRestorePreview {
   lost: { transactions: number; rows: number; since: string | null; newestAt: string | null };
   allowed: boolean;
   reason: string | null;
-}
-
-export interface BackupConfirmTargetRequest {
-  /** The name of the backup database, typed by the administrator */
-  confirmTarget: string;
 }
 
 export interface BackupRestoreRequest {

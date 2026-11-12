@@ -7,15 +7,6 @@ import type { ChecklistItemDoc, LineDoc, PlanDocument, RequirementDoc, StepDoc }
  * the server). They never validate: the result is always passed through the loader.
  */
 
-export function getAt(root: unknown, path: SourcePath): unknown {
-  let node: unknown = root;
-  for (const seg of path) {
-    if (node === null || typeof node !== 'object') return undefined;
-    node = (node as Record<string | number, unknown>)[seg];
-  }
-  return node;
-}
-
 export function setAt(root: unknown, path: SourcePath, value: unknown): void {
   if (!path.length) return;
   let node: unknown = root;
@@ -147,7 +138,7 @@ export function renameStepKey(doc: PlanDocument, from: string, to: string): void
         if (s.input.max) s.input.max = renameInText(s.input.max, from, to);
       }
       if (s.options) s.options = s.options.map((o) => (typeof o === 'object' && o.expires ? { ...o, expires: renameInText(o.expires, from, to) } : o));
-      // v0.8.1: retry exits and conditions, blocking targets
+      // v0.8.3: retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit) s.retry.exit = s.retry.exit.map((x) => (x === from ? to : x));
         if (s.retry.until !== undefined) s.retry.until = renameInReq(s.retry.until, from, to);

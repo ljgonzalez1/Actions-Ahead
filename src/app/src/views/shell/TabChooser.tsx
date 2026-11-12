@@ -118,5 +118,3 @@ export function TabChooser({ plan }: { plan: CompiledPlan }) {
   );
 }
 
-/** Tests and the shell: whether a new sign-in waits for its chooser */
-export const chooserWaiting = (): boolean => watcher.waiting;

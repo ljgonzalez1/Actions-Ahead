@@ -1,13 +1,13 @@
-# Installing, operating and rolling back Action Plan v0.8.1
+# Installing, operating and rolling back Action Plan v0.8.3
 
 > **Golden rules.** Keep your own copy of `.env` (it holds the passwords) and let only the owner
-> of the server read it: `chmod 600 .env`; protect copies of `template.env` the same way once
-> they hold real values. **Never run `docker compose down -v`**: it deletes the volumes, i.e. the
+> of the server read it: `chmod 600 .env`; `example.env` holds placeholders only, protect any copy
+> of it the same way once it holds real values. **Never run `docker compose down -v`**: it deletes the volumes, i.e. the
 > database. **Never delete `./s3`**: it holds every photo and document.
 
 ## Installing a new, empty instance (AP2_INSTANCIA_NUEVA)
 
-v0.8.1 starts from a new installation: an empty PostgreSQL and an empty S3 bucket of its own. Nothing
+v0.8.3 starts from a new installation: an empty PostgreSQL and an empty S3 bucket of its own. Nothing
 is migrated from any other installation (its database stays where it is, untouched).
 
 1. Docker with Compose v2.20 or newer; about 6 GB free for the build (the build cache can be
@@ -17,7 +17,7 @@ is migrated from any other installation (its database stays where it is, untouch
 2. Unpack the delivery, then:
 
    ```bash
-   cp template.env .env && chmod 600 .env     # or adapt the .env delivered (placeholders, no credential)
+   cp example.env .env && chmod 600 .env     # every setting documented, with generic values
    ```
 
    Change at least every `change-this…` value (`ADMIN_PASSWORD`, `INITIAL_USER_PASSWORD`,
@@ -42,7 +42,7 @@ is migrated from any other installation (its database stays where it is, untouch
    ```
 
 6. Building elsewhere: `docker compose build` on the build machine, then
-   `docker save action-plan-gateway:0.8.1 action-plan-app:0.8.1 action-plan-backend:0.8.1 action-plan-s3:0.8.1 | gzip > action-plan-images.tar.gz`,
+   `docker save action-plan-gateway:0.8.3 action-plan-app:0.8.3 action-plan-backend:0.8.3 action-plan-s3:0.8.3 | gzip > action-plan-images.tar.gz`,
    copy it (check its SHA-256 before and after: `sha256sum action-plan-images.tar.gz`), and on the server
    `gunzip -c action-plan-images.tar.gz | docker load` and `docker compose up -d --no-build`.
 
@@ -80,13 +80,13 @@ docker compose up -d                      # migrate runs first, then the API, th
 
 Keep the images of the revision in use before updating: they are tagged with `IMAGE_TAG`.
 
-1. Before an update, tag the running images: `for s in gateway app backend s3; do docker tag action-plan-$s:0.8.1 action-plan-$s:0.8.1-previous; done`.
-2. To go back: set `IMAGE_TAG=0.8.1-previous` in `.env` and `docker compose up -d --no-build`.
+1. Before an update, tag the running images: `for s in gateway app backend s3; do docker tag action-plan-$s:0.8.3 action-plan-$s:0.8.3-previous; done`.
+2. To go back: set `IMAGE_TAG=0.8.3-previous` in `.env` and `docker compose up -d --no-build`.
 3. If the new revision migrated the schema, restore the database from the backup taken before the
    update (the backup area's restore, or `db:import` of the dump) **before** starting the previous
    images: an older API refuses a schema it does not know.
 4. Keep a copy of the configuration of the proxy in front (and of the previous LXC, which stays
-   intact until v0.8.1 is verified) so the public address can be switched back.
+   intact until v0.8.3 is verified) so the public address can be switched back.
 
 ## Cache of the tests inside the images
 

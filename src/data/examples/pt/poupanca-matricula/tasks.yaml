@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: dinheiro disponível, reservado e esperado e pagamento confirmado; requisitos parciais.
-format: 8
+# Formato 0.8.3: dinheiro disponível, reservado e esperado e pagamento confirmado; requisitos parciais.
+format: 0.8.3
 
 plan:
   uid: "0zyd2kjF9Y8PvYkkGQ5hps4eccPVsZEbuSg6tfoEZPyWBtMPGaJ4XBomej0BhLld"

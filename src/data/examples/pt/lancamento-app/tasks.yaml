@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-format: 8
+format: 0.8.3
 
 plan:
   uid: "zl0e9fwb945da19x7eaxg29tpbhask0cqqqnjh6yzsvyldzrryxbp0btadkqgg6x"

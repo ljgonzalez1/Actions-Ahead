@@ -113,7 +113,7 @@ Wrap-up: send the satisfaction survey two business days later, publish the video
 
 Split it into tabs: Content (programme and promotion), Operations (venue, logistics and wrap-up) and Finance (sponsorship and wrap-up). The venue and the programme are priorities; the wrap-up is optional.`,
 
-  // v0.8.1 examples of the format (one feature each)
+  // v0.8.3 examples of the format (one feature each)
   'bloqueo-sala': `I coordinate the rehearsal season in the community hall from Monday 2 November 2026. On Monday 9 November, from 9:00 to 18:00, there is electrical maintenance in the hall: while it lasts, neither the theatre group nor the choir can rehearse. The theatre group first hands out the script and then holds the dress rehearsal in the hall. The choir also rehearses in the hall, but the two groups can never use it at the same time. The season opens when both groups have rehearsed. The hall is the priority; the choir rehearsal is low priority.`,
 
   'meta-caminar': `From Monday 2 November 2026 I want to take up walking again: 30 minutes every day at 7:00 until 27 December, and five of the seven days of each week are enough for me. On Thursday 5 November I walk at 19:30 instead of 7:00. I've already walked on 2 and 3 November. I also want to get my driving licence: finish the driving lessons and take the practical test; if I fail it, I take it again, three times at most. The licence is collected five business days after passing the test (8 December is a public holiday). Walking is the most important thing.`,

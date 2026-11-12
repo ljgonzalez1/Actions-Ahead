@@ -7,9 +7,10 @@ import { setDevicePrefsBackend } from '../src/app/devicePrefsAdapter.ts';
 import { FreshLoginWatcher } from '../src/views/shell/freshLogin.ts';
 
 /**
- * AP2_TABS_INICIO (a new sign-in vs a reload or an offline start), AP2_TABLERO_MOVIL_MEMORIA (the inner
- * tab of the board per plan tab and device, with its fallbacks), the owner's hotkey of the automatic
- * board (in the registry: listed, rebindable, no conflict), the Steps panel without the events blocked
+ * AP2_TABS_INICIO (a new sign-in vs a reload or an offline start), AP2_TABLERO_MOVIL_MEMORIA (the filter
+ * and the line of the board, and the column of the Kanban, per plan tab and device, with their fallbacks),
+ * the views of v0.8.3 (the Kanban and the board by line are two views), the owner's hotkey of the
+ * automatic Kanban (in the registry: listed, rebindable, no conflict), the Steps panel without the events blocked
  * for more than three days (and back when they can be done), AP2_BLOQUEO_UI (what blocks a step, told
  * apart), and the shared category helpers.
  */
@@ -92,32 +93,43 @@ describe('tab chooser after a NEW sign-in (AP2_TABS_INICIO)', () => {
 describe('board memory per plan tab and device (AP2_TABLERO_MOVIL_MEMORIA)', () => {
   const L1 = 'a'.repeat(64);
   const L2 = 'b'.repeat(64);
-  it('the Kanban is the default inner tab; a stored choice comes back; what disappeared falls back to a valid one', () => {
-    expect(board.resolveBoardMemory(undefined, [L1, L2])).toEqual({ inner: 'kanban', filter: 'todo', lane: L1 });
-    expect(board.resolveBoardMemory({ inner: 'lines', filter: 'done', lane: L2 }, [L1, L2])).toEqual({ inner: 'lines', filter: 'done', lane: L2 });
-    // A line removed from the tab (or deleted), an unknown inner tab or filter: the first valid choice
-    expect(board.resolveBoardMemory({ inner: 'gantt', filter: 'weird', lane: 'c'.repeat(64) }, [L1, L2])).toEqual({ inner: 'kanban', filter: 'todo', lane: L1 });
-    expect(board.resolveBoardMemory({ lane: L1 }, [])).toEqual({ inner: 'kanban', filter: 'todo', lane: null });
+  it('the board starts on «to do» and the first line; a stored choice comes back; what disappeared falls back to a valid one', () => {
+    expect(board.resolveBoardMemory(undefined, [L1, L2])).toEqual({ filter: 'todo', lane: L1 });
+    expect(board.resolveBoardMemory({ filter: 'done', lane: L2 }, [L1, L2])).toEqual({ filter: 'done', lane: L2 });
+    // A line removed from the tab (or deleted), an unknown filter: the first valid choice
+    expect(board.resolveBoardMemory({ filter: 'weird', lane: 'c'.repeat(64) }, [L1, L2])).toEqual({ filter: 'todo', lane: L1 });
+    expect(board.resolveBoardMemory({ lane: L1 }, [])).toEqual({ filter: 'todo', lane: null });
   });
 
-  it('the device record keeps the inner tab and the phone column per tab; bad values are dropped, never sent', () => {
+  it('the Kanban and the board by line are two views, in the order of the side bar', () => {
+    expect(checkDevicePref('view', 'kanban')).toBe('kanban');
+    expect(checkDevicePref('view', 'board')).toBe('board');
+    expect(checkDevicePref('view', 'lines')).toBeUndefined();
+    expect(sanitizeDevicePrefs({ view: 'kanban' }).view).toBe('kanban');
+  });
+
+  it('the device record keeps the board (filter, line) and the Kanban (phone column) per tab apart; bad values are dropped, never sent', () => {
     const tab = 't'.repeat(64);
-    expect(checkDevicePref('board', { main: { inner: 'kanban', column: 'doing' }, [tab]: { inner: 'lines', filter: 'all', lane: L1 } })).toEqual({ main: { inner: 'kanban', column: 'doing' }, [tab]: { inner: 'lines', filter: 'all', lane: L1 } });
-    expect(checkDevicePref('board', { main: { inner: '<script>', column: 'x y' } })).toEqual({});
+    expect(checkDevicePref('board', { main: { filter: 'todo' }, [tab]: { filter: 'all', lane: L1 } })).toEqual({ main: { filter: 'todo' }, [tab]: { filter: 'all', lane: L1 } });
+    expect(checkDevicePref('kanban', { main: { column: 'doing' }, [tab]: { column: 'done' } })).toEqual({ main: { column: 'doing' }, [tab]: { column: 'done' } });
+    // The inner tab of the board is gone (v0.8.3): an old key is dropped, never kept
+    expect(checkDevicePref('board', { main: { inner: 'lines', filter: 'done' } })).toEqual({ main: { filter: 'done' } });
+    expect(checkDevicePref('board', { main: { filter: '<script>', lane: 'x y' } })).toEqual({});
+    expect(checkDevicePref('kanban', { main: { column: 'x y' } })).toEqual({});
     // The calendar: Completo / Resumido real and the hidden categories of this device
     expect(checkDevicePref('calendar', { summary: 'real', hide: ['done', 'done', 'nope', 7], cursor: '2027-01-05', mode: 'week' })).toEqual({ summary: 'real', hide: ['done'], cursor: '2027-01-05', mode: 'week' });
     expect(sanitizeDevicePrefs({ calendar: { summary: 'everything' } }).calendar).toEqual({});
   });
 });
 
-describe('the hotkey of the automatic board (owner: «Agrega el hotkey correspondiente»)', () => {
-  it('is a command of the registry: listed in the key map group «views», Alt+4 and the numpad twin, rebindable, no conflict with the defaults', () => {
+describe('the hotkey of the automatic Kanban (owner: «Agrega el hotkey correspondiente»)', () => {
+  it('is a command of the registry: listed in the key map group «views», Alt+2 (its place in the side bar) and the numpad twin, rebindable, no conflict with the defaults', () => {
     commands.registerDefaultCommands();
     const off = kanbanCmd.registerKanbanCommand();
     try {
       const cmd = shortcuts.commandById(kanbanCmd.KANBAN_COMMAND_ID)!;
       expect(cmd.group).toBe('views');
-      expect(cmd.keys).toEqual(['Alt+Digit4', 'Alt+Numpad4']);
+      expect(cmd.keys).toEqual(['Alt+Digit2', 'Alt+Numpad2']);
       expect(cmd.rebindable).not.toBe(false);
       expect(shortcuts.listCommands().some((c) => c.id === kanbanCmd.KANBAN_COMMAND_ID)).toBe(true);
       expect(shortcuts.bindingConflicts().filter((c) => c.a === kanbanCmd.KANBAN_COMMAND_ID || c.b === kanbanCmd.KANBAN_COMMAND_ID)).toEqual([]);
@@ -127,13 +139,17 @@ describe('the hotkey of the automatic board (owner: «Agrega el hotkey correspon
       expect(shortcuts.setBinding(kanbanCmd.KANBAN_COMMAND_ID, chord)).toEqual({ ok: true });
       expect(shortcuts.bindingsOf(kanbanCmd.KANBAN_COMMAND_ID).map(shortcuts.chordText)).toEqual(['Alt+KeyK']);
       shortcuts.setBinding(kanbanCmd.KANBAN_COMMAND_ID, null);
-      expect(shortcuts.bindingsOf(kanbanCmd.KANBAN_COMMAND_ID).map(shortcuts.chordText)).toEqual(['Alt+Digit4', 'Alt+Numpad4']);
+      expect(shortcuts.bindingsOf(kanbanCmd.KANBAN_COMMAND_ID).map(shortcuts.chordText)).toEqual(['Alt+Digit2', 'Alt+Numpad2']);
+      // The other views follow the side bar: diagram 1, board by line 3, calendar 4
+      expect(shortcuts.commandById('view.diagram')?.keys).toEqual(['Alt+Digit1', 'Alt+Numpad1']);
+      expect(shortcuts.commandById('view.board')?.keys).toEqual(['Alt+Digit3', 'Alt+Numpad3']);
+      expect(shortcuts.commandById('view.calendar')?.keys).toEqual(['Alt+Digit4', 'Alt+Numpad4']);
     } finally {
       off();
     }
   });
 
-  it('opens the board on its Kanban tab, Doing column, then focuses the first card in progress', () => {
+  it('opens the Kanban view on the Doing column, then focuses the first card in progress', () => {
     const calls: string[] = [];
     const later: Array<() => void> = [];
     store.update({ prefs: { ...store.getState().prefs, tab: 't'.repeat(64) } });
@@ -144,7 +160,7 @@ describe('the hotkey of the automatic board (owner: «Agrega el hotkey correspon
       focusDoing: () => calls.push('focus'),
       later: (fn) => void later.push(fn),
     });
-    expect(calls).toEqual(['close-section', 'remember:tab', 'view:board']);
+    expect(calls).toEqual(['close-section', 'remember:tab', 'view:kanban']);
     later.forEach((fn) => fn());
     expect(calls.at(-1)).toBe('focus');
   });
@@ -166,7 +182,7 @@ describe('the hotkey of the automatic board (owner: «Agrega el hotkey correspon
 });
 
 const NOW = new Date('2026-11-10T12:00:00');
-const STEPS = `format: 8
+const STEPS = `format: 0.8.3
 plan:
   title: Pasos
   start: "2026-11-01"
@@ -262,7 +278,7 @@ describe('what blocks a step, told apart (AP2_BLOQUEO_UI, views part)', () => {
 
   it('a discarded option and a manual block are not «pending requirements»', () => {
     const r = loadPlanText(
-      `format: 8\nplan:\n  title: D\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: DEC, title: Elegir, type: decision, selection: multiple, options: [Uno, Dos] }\n      - { id: UNO, title: Con uno, requires: "DEC=«Uno»" }\n      - { id: MANO, title: Bloqueado, blocked: "Esperando al técnico" }\n`,
+      `format: 0.8.3\nplan:\n  title: D\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: DEC, title: Elegir, type: decision, selection: multiple, options: [Uno, Dos] }\n      - { id: UNO, title: Con uno, requires: "DEC=«Uno»" }\n      - { id: MANO, title: Bloqueado, blocked: "Esperando al técnico" }\n`,
       { now: NOW },
     );
     const plan = r.plan!;

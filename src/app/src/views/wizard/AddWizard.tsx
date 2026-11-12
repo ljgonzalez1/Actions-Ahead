@@ -90,7 +90,7 @@ function StepPicker({ plan, picked, onChange, exclude, label, hint }: { plan: Co
 }
 
 /**
- * v0.8.1 (AP2_EDITOR_SIMPLE): a new step is made with the common node editor (guided by default, or the
+ * v0.8.3 (AP2_EDITOR_SIMPLE): a new step is made with the common node editor (guided by default, or the
  * advanced mode of this device) — the same one the calendar and the menus open; this wizard keeps
  * the creation of a line (with, optionally, its first step).
  */

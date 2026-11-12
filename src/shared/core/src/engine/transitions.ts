@@ -85,11 +85,6 @@ export interface TransitionPreview {
   digest: string;
 }
 
-/** Persisted progress of a step in an evaluation */
-export function getProgressStatus(ne: NodeEval): ProgressStatus {
-  return ne.progress;
-}
-
 function rulesFor(plan: CompiledPlan, ev: Evaluation, id: string, to: ProgressStatus): BrokenRule[] {
   const n = plan.nodes[id];
   const ne = ev.nodes[id];

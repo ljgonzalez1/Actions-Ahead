@@ -181,7 +181,7 @@ export class Proposals {
       intent: row.intent === 'replace' ? 'replace' : 'modify',
       source: row.source === 'assistant' ? 'assistant' : 'upload',
       bytes: Number(row.bytes),
-      payload: parseJson<ProposalPayload>(row.payload, { document: { format: 0, plan: { uid: '', title: '' }, lines: [] } as unknown as PlanDocument, mode: 'full', privateSections: null, deletions: [], files: [], issues: [] }),
+      payload: parseJson<ProposalPayload>(row.payload, { document: { format: '', plan: { uid: '', title: '' }, lines: [] } as unknown as PlanDocument, mode: 'full', privateSections: null, deletions: [], files: [], issues: [] }),
       manifest: parseJson<ManifestItem[]>(row.manifest, []),
       createdAt: row.created_at,
       expiresAt: row.expires_at,

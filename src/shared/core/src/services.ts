@@ -1,7 +1,7 @@
 import { AVATAR } from '@plan/config';
 
 /**
- * HTTP contract of the v0.8.1 services (browser and server): the object catalog of the file storage
+ * HTTP contract of the v0.8.3 services (browser and server): the object catalog of the file storage
  * and its purge (AP2_S3_*), avatars (AP2_AVATAR_*), the mail settings, tests, outbox and messages
  * of the administration (AP2_CORREO_*), the administrator's own profile (AP2_ADMIN_PERFIL) and the
  * password recovery (AP2_RECUPERAR_CONTRASENA).
@@ -178,10 +178,6 @@ export interface AvatarInfo {
   url: string;
 }
 
-export interface AvatarResponse {
-  avatar: AvatarInfo | null;
-}
-
 /** POST /api/auth/register/avatar: a picture for a request for an account, used once by the request */
 export interface RegistrationAvatarResponse {
   token: string;
@@ -355,17 +351,8 @@ export interface AdminProfileRequest {
   email?: string;
 }
 
-export interface PasswordResetRequestBody {
-  email: string;
-}
-
 export interface PasswordResetCheckResponse {
   valid: boolean;
-}
-
-export interface PasswordResetConfirmBody {
-  token: string;
-  password: string;
 }
 
 /** The token of a recovery link in the address of the app («#reset=<token>»): null when there is none */

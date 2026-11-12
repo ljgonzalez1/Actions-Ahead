@@ -18,10 +18,9 @@ export * from './timers.ts';
 export * from './calendar/agenda.ts';
 export * from './notify/schedule.ts';
 export { summarizeChanges } from './diff/summary.ts';
-export { planToMermaid } from './export/mermaid.ts';
 export * from './api.ts';
 export * from './checklist.ts';
-/* v0.8.1 (format 8): states, priorities, classification, diagnosis, transitions, blocking, groups, calendar, scale */
+/* v0.8.3 (format 0.8.3): states, priorities, classification, diagnosis, transitions, blocking, groups, calendar, scale */
 export * from './engine/states.ts';
 export * from './engine/priority.ts';
 export * from './engine/classify.ts';

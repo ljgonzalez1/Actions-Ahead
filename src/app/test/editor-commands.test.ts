@@ -15,7 +15,7 @@ const NOW = new Date(2026, 10, 10, 12, 0);
 const m = localeSync('en_US').m;
 const es = localeSync('es_CL').m;
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   title: Casa
   start: "2026-11-01"

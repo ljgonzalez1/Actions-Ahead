@@ -13,7 +13,7 @@ import { DateRangeControl, type RangeLimit } from '../../ui/controls/DateRangeCo
 import { SelectField, Switch, TextField } from '../../ui/Field.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { ChecklistEditor } from '../ChecklistEditor.tsx';
-import { CHECKLIST_TYPES, canPlaceGroup, type DraftContext, type DraftField, type NodeDraft, type PriorityChoice } from '../draft/draft.ts';
+import { CHECKLIST_TYPES, type DraftContext, type DraftField, type NodeDraft, type PriorityChoice } from '../draft/draft.ts';
 import { DateInput, DurationInput, MarkdownField, MultiPick, RowList, StepSelect } from '../inputs.tsx';
 import { EMPTY_DATE, type DateValue } from '../model.ts';
 import { RequirementBuilder } from '../RequirementBuilder.tsx';
@@ -706,9 +706,6 @@ export function FileFields(p: FieldsProps) {
     </div>
   );
 }
-
-/** A box can go inside another one (used by the box editor; never into itself or a descendant) */
-export const placeGroupAllowed = (ctx: DraftContext, group: string, parent: string): boolean => canPlaceGroup(ctx, group, parent);
 
 /** The chain of boxes of a step, by key (for the sheet's «inside» line) */
 export function listStepBoxes(plan: CompiledPlan, key: string): string[] {

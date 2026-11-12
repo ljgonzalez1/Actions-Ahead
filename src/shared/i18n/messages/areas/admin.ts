@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · admin: Administration panels: e-mail, backup, storage purge, profile.
+ * v0.8.3 messages · admin: Administration panels: e-mail, backup, storage purge, profile.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object. Dates and sizes arrive
  * already formatted (the panels format them with `fmt`).

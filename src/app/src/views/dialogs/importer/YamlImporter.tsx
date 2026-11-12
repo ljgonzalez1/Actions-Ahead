@@ -16,7 +16,7 @@ import { SaveYamlGuide } from './SaveYamlGuide.tsx';
 import { errorSentence } from '../errorSentence.ts';
 
 /** The start of a file (keys are English in every language, so it is not translated) */
-const PASTE_PLACEHOLDER = 'format: 8\nplan:\n  title: …';
+const PASTE_PLACEHOLDER = 'format: 0.8.3\nplan:\n  title: …';
 
 /** The state of an import session, drawn again on every change */
 export function useImportState(session: ImportSession): ImportState {

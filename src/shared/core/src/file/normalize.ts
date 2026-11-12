@@ -284,6 +284,8 @@ export function cleanValue(value: unknown, spec: Spec, path: SourcePath, w: Walk
     case 'string': {
       if (value === null) return undefined;
       if (typeof value === 'object') return drop();
+      // A constant (the format version): never adapted (the builder reports another version, even a number)
+      if (spec.fixed) return typeof value === 'string' ? cleanScalar(value) : value;
       const raw = cleanScalar(String(value));
       if (!spec.enum) return raw;
       const m = enumValue(raw, spec);
@@ -298,8 +300,6 @@ export function cleanValue(value: unknown, spec: Spec, path: SourcePath, w: Walk
       if (value === null) return undefined;
       const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value.trim().replace(',', '.')) : Number.NaN;
       if (!Number.isFinite(n)) return drop();
-      // A constant (the format version): never adapted (the builder reports another version)
-      if (spec.min !== undefined && spec.min === spec.max && n !== spec.min) return n;
       let v = spec.integer ? Math.round(n) : n;
       if (spec.min !== undefined && v < spec.min) v = spec.min;
       if (spec.max !== undefined && v > spec.max) v = spec.max;

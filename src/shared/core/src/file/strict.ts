@@ -99,7 +99,7 @@ export function reqNotCanonical(raw: string, parsed: ReqExpr | null): string | n
       const start = i;
       while (i < n && /[\p{L}\p{N}_\p{M}]/u.test(text[i] ?? '')) i++;
       const word = text.slice(start, i);
-      // v0.8.1: «STEP.available» and «STEP>=60%» / «STEP>=40» (AP2_PARCIAL_MODELO) are canonical
+      // v0.8.3: «STEP.available» and «STEP>=60%» / «STEP>=40» (AP2_PARCIAL_MODELO) are canonical
       if (text.startsWith('.available', i)) {
         i += '.available'.length;
         continue;

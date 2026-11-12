@@ -4,13 +4,16 @@ import { loadPlanDocument, loadPlanText, localizeShareDates, shareDocument, SHAR
 import type { PlanDocument } from '../src/file/document.ts';
 import { local } from './waits.helpers.ts';
 
+/** The texts of a shared document without its uids: a random uid may hold any short word («Sur») */
+const withoutUids = (text: string): string => text.replace(/[A-Za-z0-9]{64}/g, '');
+
 /**
  * APP_COMPARTIR / APP_LECTURA: a shared link sends only the lines of the tabs chosen, and nothing
  * of the rest of the plan, not even through what those lines depend on.
  */
 
 const NOW = local('2026-11-10 12:00');
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   title: Mudanza
 lines:
@@ -49,7 +52,7 @@ describe('shared links', () => {
     const o = owner();
     const out = shareDocument({ document: o.doc, plan: o.plan, ev: o.ev, records: o.records, lanes: new Set(['CASA']), seed: 'abcdefghij012345' });
     const text = JSON.stringify(out);
-    for (const secret of ['EXAMEN_VIH', 'Resultado del examen', 'SALUD', 'Salud privada', 'DECIDIR', 'Clínica', 'Norte', 'Sur', 'SEGUIR', 'Control']) expect(text).not.toContain(secret);
+    for (const secret of ['EXAMEN_VIH', 'Resultado del examen', 'SALUD', 'Salud privada', 'DECIDIR', 'Clínica', 'Norte', 'Sur', 'SEGUIR', 'Control']) expect(withoutUids(text)).not.toContain(secret);
     expect(out.document.lines.map((l) => l.id)).toEqual(['CASA', out.hiddenLine]);
     const hidden = out.document.lines[1];
     expect(hidden?.steps.every((s) => s.title === SHARE_HIDDEN_TITLE)).toBe(true);
@@ -106,7 +109,7 @@ describe('shared links', () => {
  * of hours, and no day moved by an evening check-off.
  */
 describe('shared links across time zones', () => {
-  const ZONED = `format: 8
+  const ZONED = `format: 0.8.3
 plan:
   title: Zonas
 lines:
@@ -183,7 +186,7 @@ lines:
   it('turn instants into local times of the viewer, once', () => {
     at('America/Santiago', () => {
       const doc = localizeShareDates({
-        format: 8,
+        format: '0.8.3',
         plan: { uid: 'p0000000000000000000a', title: 'x' },
         lines: [{ uid: 'l0000000000000000000a', id: 'A', name: 'A', steps: [{ uid: 's0000000000000000000a', id: 'S', title: 'S', date: '2026-11-08T01:30:00.000Z', deadline: '2026-11-20' }] }],
       } as PlanDocument);

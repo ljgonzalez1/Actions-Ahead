@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · flows: AI flow, YAML import and export, shares list, notes archive, appearance, install, landing page, account.
+ * v0.8.3 messages · flows: AI flow, YAML import and export, shares list, notes archive, appearance, install, landing page, account.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */
@@ -313,11 +313,11 @@ const en_US = (f: Fmt) => {
         figure: 'Four steps marked done, doing, to do and waiting, each with its own mark.',
       },
       views: {
-        title: 'Three ways to look at it',
-        text: 'The same plan as a diagram, as a board and as a calendar. Changing something in one view changes it everywhere.',
-        points: ['Board with To do, Doing and Done.', 'Calendar with the dates and reminders.', 'Notes and files next to each step.'],
+        title: 'Four ways to look at it',
+        text: 'The same plan as a diagram, as a Kanban, as a board by line and as a calendar. Changing something in one view changes it everywhere.',
+        points: ['Kanban with To do, Doing and Done.', 'Calendar with the dates and reminders.', 'Notes and files next to each step.'],
         columns: ['To do', 'Doing', 'Done'],
-        figure: 'A board with three columns: to do, doing and done.',
+        figure: 'A Kanban with three columns: to do, doing and done.',
       },
       ai: {
         title: 'With the help of an AI assistant',
@@ -672,11 +672,11 @@ const es_CL = (f: Fmt): Shape => {
         figure: 'Cuatro pasos marcados como hecho, haciendo, por hacer y en espera, cada uno con su marca.',
       },
       views: {
-        title: 'Tres formas de mirarlo',
-        text: 'El mismo plan como diagrama, como tablero y como calendario. Lo que cambias en una vista cambia en todas.',
-        points: ['Tablero con Por hacer, Haciendo y Completado.', 'Calendario con las fechas y los recordatorios.', 'Notas y archivos junto a cada paso.'],
+        title: 'Cuatro formas de mirarlo',
+        text: 'El mismo plan como diagrama, como Kanban, como tablero por línea y como calendario. Lo que cambias en una vista cambia en todas.',
+        points: ['Kanban con Por hacer, Haciendo y Completado.', 'Calendario con las fechas y los recordatorios.', 'Notas y archivos junto a cada paso.'],
         columns: ['Por hacer', 'Haciendo', 'Completado'],
-        figure: 'Un tablero con tres columnas: por hacer, haciendo y completado.',
+        figure: 'Un Kanban con tres columnas: por hacer, haciendo y completado.',
       },
       ai: {
         title: 'Con la ayuda de un asistente de IA',
@@ -1031,11 +1031,11 @@ const fr_CA = (f: Fmt): Shape => {
         figure: 'Quatre étapes marquées fait, en cours, à faire et en attente, chacune avec sa marque.',
       },
       views: {
-        title: 'Trois façons de le voir',
-        text: 'Le même plan en diagramme, en tableau et en calendrier. Ce que vous changez dans une vue change partout.',
-        points: ['Un tableau avec À faire, En cours et Terminé.', 'Un calendrier avec les dates et les rappels.', 'Des notes et des fichiers à côté de chaque étape.'],
+        title: 'Quatre façons de le voir',
+        text: 'Le même plan en diagramme, en Kanban, en tableau par ligne et en calendrier. Ce que vous changez dans une vue change partout.',
+        points: ['Un Kanban avec À faire, En cours et Terminé.', 'Un calendrier avec les dates et les rappels.', 'Des notes et des fichiers à côté de chaque étape.'],
         columns: ['À faire', 'En cours', 'Terminé'],
-        figure: 'Un tableau avec trois colonnes : à faire, en cours et terminé.',
+        figure: 'Un Kanban avec trois colonnes : à faire, en cours et terminé.',
       },
       ai: {
         title: 'Avec l’aide d’un assistant d’IA',
@@ -1379,11 +1379,11 @@ const pt_BR = (f: Fmt): Shape => {
         figure: 'Quatro etapas marcadas como feito, fazendo, a fazer e em espera, cada uma com sua marca.',
       },
       views: {
-        title: 'Três jeitos de ver',
-        text: 'O mesmo plano como diagrama, como quadro e como calendário. O que você muda em uma visão muda em todas.',
-        points: ['Quadro com A fazer, Fazendo e Concluído.', 'Calendário com as datas e os lembretes.', 'Notas e arquivos junto de cada etapa.'],
+        title: 'Quatro jeitos de ver',
+        text: 'O mesmo plano como diagrama, como Kanban, como quadro por linha e como calendário. O que você muda em uma visão muda em todas.',
+        points: ['Kanban com A fazer, Fazendo e Concluído.', 'Calendário com as datas e os lembretes.', 'Notas e arquivos junto de cada etapa.'],
         columns: ['A fazer', 'Fazendo', 'Concluído'],
-        figure: 'Um quadro com três colunas: a fazer, fazendo e concluído.',
+        figure: 'Um Kanban com três colunas: a fazer, fazendo e concluído.',
       },
       ai: {
         title: 'Com a ajuda de um assistente de IA',

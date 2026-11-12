@@ -51,11 +51,11 @@ describe('names of the files of a plan', () => {
 
 const UID = 'plnpartsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'.slice(0, 64);
 const DELIVERY = 'entrega0000000000000001';
-const head = (extra = '') => `format: 8\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
+const head = (extra = '') => `format: 0.8.3\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
 /** AP2_YAML_PARTES_FORMATO: every part gets its header (after format) and its footer (the last key), counting its steps */
 const envelope = (text: string, index: number, total = 3): string => {
   const steps = (text.match(/^ {6}- \{ id:/gm) ?? []).length;
-  return `${text.replace('format: 8\n', `format: 8\npart: { plan: ${UID}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
+  return `${text.replace('format: 0.8.3\n', `format: 0.8.3\npart: { plan: ${UID}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
 };
 
 const PART1 = `${head()}tabs:
@@ -215,14 +215,14 @@ describe('header and footer of every part (AP2_YAML_PARTES_FORMATO, AP2_YAML_PAR
     foreign[1] = { ...foreign[1]!, text: foreign[1]!.text.replaceAll(DELIVERY, 'otraentrega00000000000002') };
     expect(codesOf(loadPlanParts(foreign, null, { now: NOW }))).toEqual(['part-foreign@plan.part2.yaml']);
     const mixed = three();
-    mixed[2] = { ...mixed[2]!, text: mixed[2]!.text.replace('format: 8', 'format: 7') };
+    mixed[2] = { ...mixed[2]!, text: mixed[2]!.text.replace('format: 0.8.3', 'format: 1') };
     expect(codesOf(loadPlanParts(mixed, null, { now: NOW }))).toContain('part-version-mixed@plan.part3.yaml');
     const misnamed = three();
     misnamed[0] = { ...misnamed[0]!, name: 'otro.part1.yaml' };
     expect(codesOf(loadPlanParts(misnamed, null, { now: NOW }))).toContain('part-name-mismatch@otro.part1.yaml');
   });
 
-  it('several files without headers are refused (a v0.8.1 delivery in parts always has them)', () => {
+  it('several files without headers are refused (a v0.8.3 delivery in parts always has them)', () => {
     const r = loadPlanParts(
       [PART1, PART2].map((text, i) => ({ name: `plan.part${i + 1}.yaml`, text })),
       null,

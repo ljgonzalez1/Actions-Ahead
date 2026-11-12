@@ -28,7 +28,7 @@ import {
 } from '../src/app/shortcuts.ts';
 
 /**
- * AP2_ATAJOS_DEFINIR, AP2_ATAJOS_IMPLEMENTAR (and the v0.8.1 request: rebinding from Settings): the
+ * AP2_ATAJOS_DEFINIR, AP2_ATAJOS_IMPLEMENTAR (and the v0.8.3 request: rebinding from Settings): the
  * declarative registry, the chords (Digit and Numpad, letters by their printed key), the dispatcher
  * (repeat, IME composition, text fields, dialogs, availability, preventDefault only when a command
  * runs), conflicts with each other and with the browser and the system, the bindings kept on this
@@ -222,7 +222,7 @@ describe('dispatching (AP2_ATAJOS_IMPLEMENTAR)', () => {
   });
 });
 
-describe('rebinding on this device (v0.8.1 request)', () => {
+describe('rebinding on this device (v0.8.3 request)', () => {
   beforeEach(() => {
     reg({ id: 'test.import', group: 'plan', label: () => 'Import', keys: ['Mod+Shift+KeyE'], run: () => undefined });
     reg({ id: 'test.settings', group: 'general', label: () => 'Settings', keys: ['Mod+Shift+KeyS'], run: () => undefined });

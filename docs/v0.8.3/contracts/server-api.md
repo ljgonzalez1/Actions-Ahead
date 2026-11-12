@@ -1,13 +1,13 @@
 # Contract · server API of wave 2
 
 The server engineer implements these routes; the UI engineers (flows, views, editor, docx) call them.
-Types live in `src/shared/core/src/api.ts` (sections «v0.8.1 · server API contract of wave 2» and «v0.8.1 ·
+Types live in `src/shared/core/src/api.ts` (sections «v0.8.3 · server API contract of wave 2» and «v0.8.3 ·
 forced states and timer actions»); new error codes in `src/shared/core/src/platform.ts`
 (`PLATFORM_ERROR_CODES`, sentences in `m.errors` of the five locales). Every change route keeps the previous version's
 `X-Op-Id` semantics (`OP` config) and the error shape `{ error: { code, message, params?, issues? } }`.
 The full reference of the API (every route, header and code) is `docs/api/README.md` + `src/backend/openapi/openapi.yaml`.
 
-**v0.8.1 rule for `X-Op-Id` (AP2_DB_ESCRITURAS):** a retry is the same request. The server stores a
+**v0.8.3 rule for `X-Op-Id` (AP2_DB_ESCRITURAS):** a retry is the same request. The server stores a
 fingerprint (route + body) with the id: the same id with another body → 409 `op-mismatch`. The answer of
 `POST /api/plan/edit`, `/api/state/intent`, `/api/state/transition` and `/api/plan/upload/apply` is kept
 in the same transaction as the change, so a retry after a lost response gets it (`X-Op-Replay: 1`) and
@@ -26,7 +26,7 @@ in the same transaction as the change, so a retry after a lost response gets it 
 - `POST /api/plan/upload/preview` → `multipart/form-data` (`file` parts, repeated, names normalised with
   `normalizeYamlFileName`; or a pasted `text` field, read as `tasks.yaml` — not both; `route` = `replace` |
   `modify` (`intent` accepted too); optional `source` = `upload` | `assistant`) or JSON `{ files | text,
-  route | intent, source? }`. Answers `UploadPreviewResponse` with the format-8 issues and, new:
+  route | intent, source? }`. Answers `UploadPreviewResponse` with the format 0.8.3 issues and, new:
   - `deletions: DeletionReport[]` — explicit `delete:` entries and elements a whole same-plan file leaves
     out, each with its consequences (empty for `replace`, covered by REPLACE_CONFIRMATIONS);
   - `manifest: { digest, total, items, source }` — the canonical diff by uid: `{ uid, kind, id, title, op:

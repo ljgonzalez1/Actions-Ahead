@@ -29,7 +29,7 @@ beforeAll(async () => {
 const NOW = new Date('2026-11-10T12:00:00');
 const ISO = NOW.toISOString();
 
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Prueba del tablero
   start: "2026-11-01"
@@ -130,7 +130,7 @@ describe('the automatic Kanban: columns from the classification (AP2_KANBAN_VIST
 
   it('no WIP limit: 600 steps in doing are all in the column and counted; the drawing is windowed but every card is reachable', () => {
     const steps = Array.from({ length: 600 }, (_, i) => `      - { id: T${i}, title: Tarea ${i} }`).join('\n');
-    const plan = compile(`format: 8\nplan:\n  title: Muchas\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: Línea\n    steps:\n${steps}\n`);
+    const plan = compile(`format: 0.8.3\nplan:\n  title: Muchas\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: Línea\n    steps:\n${steps}\n`);
     const state = patch(
       {},
       plan.topo.filter((id) => id.startsWith('T')).map((id): [string, NodePatch] => [id, { phase: 'doing' }]),
@@ -150,7 +150,7 @@ describe('the automatic Kanban: columns from the classification (AP2_KANBAN_VIST
 
   it('the container path of a card (groups inside groups)', () => {
     const plan = compile(
-      `format: 8\nplan:\n  title: Cajas\n  start: "2026-11-01"\ngroups:\n  - { id: CAJA, name: Mudanza }\n  - { id: SUB, name: Cocina, parent: CAJA }\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: A, title: Uno, group: SUB }\n      - { id: B, title: Dos }\n`,
+      `format: 0.8.3\nplan:\n  title: Cajas\n  start: "2026-11-01"\ngroups:\n  - { id: CAJA, name: Mudanza }\n  - { id: SUB, name: Cocina, parent: CAJA }\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: A, title: Uno, group: SUB }\n      - { id: B, title: Dos }\n`,
     );
     expect(kanban.groupPathOf(plan, 'A').map((g) => plan.groups?.[g]?.name)).toEqual(['Mudanza', 'Cocina']);
     expect(kanban.groupPathOf(plan, 'B')).toEqual([]);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Action Plan v0.8.1 · a client of the API with no code of the web app and no dependencies (Node 18+:
+// Action Plan v0.8.3 · a client of the API with no code of the web app and no dependencies (Node 18+:
 // global fetch). It walks the sequence of docs/api/README.md (at the root of the project): configuration, sign in, device,
 // read the plan with its ETag, a guarded edit with an operation id, its retry (replayed, never applied
 // twice), a stale precondition (412), progress, search, the YAML download and the change channel.
@@ -90,7 +90,7 @@ const found = await call('GET', `/api/search?q=${encodeURIComponent('cliente ext
 step('search', { results: found.data.results.length, first: found.data.results[0]?.uid === stepUid });
 
 const yaml = await call('GET', '/api/plan/yaml?stamp=2026-11-10_09.30');
-step('yaml', { file: /filename="([^"]+)"/.exec(yaml.headers.get('content-disposition') ?? '')?.[1], format8: String(yaml.data).includes('format: 8') });
+step('yaml', { file: /filename="([^"]+)"/.exec(yaml.headers.get('content-disposition') ?? '')?.[1], format: /^format: (\S+)$/m.exec(String(yaml.data))?.[1] ?? null });
 
 const sync = await call('GET', `/api/sync?seq=${plan.data.seq}&hash=${plan.data.seqHash}`);
 step('sync', { reset: sync.data.reset, rev: sync.data.rev });

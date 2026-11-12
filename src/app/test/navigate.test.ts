@@ -14,7 +14,7 @@ let nav: typeof import('../src/app/navigate.ts');
 let store: typeof import('../src/app/store.ts');
 let planMod: typeof import('../src/app/plan.ts');
 
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Prueba
   start: "2026-11-04"

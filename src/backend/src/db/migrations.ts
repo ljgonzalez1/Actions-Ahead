@@ -3,7 +3,7 @@ import { createTable, ensureForeignKey, type AnyDb } from './ddl.ts';
 import { TABLES } from './schema.ts';
 
 /**
- * Migrations (up and down). Version 0.8.1 is a new, empty instance (AP2_INSTANCIA_NUEVA): it starts with
+ * Migrations (up and down). Version 0.8.3 is a new, empty instance (AP2_INSTANCIA_NUEVA): it starts with
  * a single clean initial migration and keeps nothing of earlier versions. Each migration is
  * immutable once published: a future schema change is added as a new migration (0002_…) and
  * reflected in schema.ts too (used by the start-up repair).

@@ -2,7 +2,7 @@ import { FILE_LIMITS, PLAN_LIMITS } from '@plan/config';
 import { isPlainObject } from './normalize.ts';
 
 /**
- * The one node counter of format 8 (AP2_LIMITE_NODOS), used by every validator (browser, API,
+ * The one node counter of format 0.8.3 (AP2_LIMITE_NODOS), used by every validator (browser, API,
  * parts, edits) so the same file is counted the same everywhere.
  *
  * What a node is: every entry under «steps» of every line, and every group (box) of «groups».
@@ -61,12 +61,6 @@ export interface NodeLimitCheck {
   ok: boolean;
   count: number;
   max: number;
-}
-
-/** Per-file admission limit (inclusive): exactly the maximum is accepted, one more is refused */
-export function checkFileNodeLimit(doc: Record<string, unknown>, max: number = FILE_LIMITS.nodesPerFile): NodeLimitCheck {
-  const count = countDeclaredNodes(doc).nodes;
-  return { ok: count <= max, count, max };
 }
 
 /** Combined plan limit (inclusive) */

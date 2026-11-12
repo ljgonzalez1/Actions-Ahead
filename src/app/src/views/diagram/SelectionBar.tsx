@@ -13,7 +13,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * v0.8.1 request: the steps selected with Ctrl-click (⌘-click), desktop only. The bar says how many
+ * v0.8.3 request: the steps selected with Ctrl-click (⌘-click), desktop only. The bar says how many
  * there are and completes them together (Ctrl+Enter too); Escape or «Clear» deselects them. What
  * could not be completed is listed afterwards with the reason of each one, so nothing fails in
  * silence; the steps completed can be unchecked again with «Undo».

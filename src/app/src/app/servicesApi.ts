@@ -27,7 +27,7 @@ import type {
 import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 
 /**
- * HTTP client of the v0.8.1 services (kept apart from api.ts so the areas do not collide): avatars,
+ * HTTP client of the v0.8.3 services (kept apart from api.ts so the areas do not collide): avatars,
  * the password recovery, and the administration of mail, messages, storage and the own profile.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, a confirmation time for
  * changes («X-Ack-Timeout») and an abort for reads that stall.
@@ -164,7 +164,7 @@ export const servicesApi = {
   sendMessage: (body: AdminMessageSendRequest) => json<AdminMessageSendResponse>('POST', '/api/admin/mail/messages', body, { ack: 'minor', timeoutMs: MAIL_WAIT_MS }),
 
   /* Storage (AP2_S3_REFERENCIAS, AP2_S3_RECORTAR) */
-  // v0.8.1 · network settings of the administration (AP2_RED_PANEL)
+  // v0.8.3 · network settings of the administration (AP2_RED_PANEL)
   network: () => json<NetworkSettingsView>('GET', '/api/admin/network'),
   saveNetwork: (body: NetworkSettingsSaveRequest) => json<NetworkSettingsView>('PUT', '/api/admin/network', body, { ack: 'minor' }),
   storage: () => json<StorageSummary>('GET', '/api/admin/storage'),

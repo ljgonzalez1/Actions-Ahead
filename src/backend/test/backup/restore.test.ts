@@ -53,7 +53,7 @@ async function prepare(): Promise<{ point: { generation: number; seq: number } }
   await h.addNote(noteUid(1), 'uno');
   await h.addNote(noteUid(2), 'dos');
   await h.store.put('users/BBBB/file1', Buffer.from('abc'), 'text/plain');
-  // v0.8.1 (AP2_UID_DB): a file belongs to an element of the plan (foreign key by uid)
+  // v0.8.3 (AP2_UID_DB): a file belongs to an element of the plan (foreign key by uid)
   await h.main.kysely.insertInto('plan_elements').values({ user_id: 2, uid: 'S'.repeat(64), kind: 'step', element_key: 'S1', parent_uid: null }).onConflict((oc) => oc.doNothing()).execute();
   await h.main.kysely
     .insertInto('attachments')

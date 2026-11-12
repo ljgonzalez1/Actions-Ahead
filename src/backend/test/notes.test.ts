@@ -71,7 +71,7 @@ describe('notes', () => {
 
   it('stay when the plan is replaced or changed', async () => {
     const before = await list(ana);
-    const yaml = 'format: 8\nplan:\n  title: Otro plan\nlines:\n  - id: X\n    name: X\n    steps:\n      - { id: A, title: A }\n';
+    const yaml = 'format: 0.8.3\nplan:\n  title: Otro plan\nlines:\n  - id: X\n    name: X\n    steps:\n      - { id: A, title: A }\n';
     const p = await ana.ok<UploadPreviewResponse>(ana.post('/api/plan/upload/preview', { text: yaml, intent: 'replace' }));
     await ana.ok<PlanChangeResponse>(ana.post('/api/plan/upload/apply', { text: yaml, token: p.token, intent: 'replace', confirm: true }));
     expect(await list(ana)).toEqual(before);

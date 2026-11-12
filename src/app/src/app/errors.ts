@@ -1,6 +1,5 @@
 import { ERRORS } from '@plan/config';
 import { t } from '../i18n/index.ts';
-import { getState, update } from './store.ts';
 import { showSnack } from './ui.ts';
 
 /**
@@ -78,15 +77,3 @@ export function installErrorHandlers(): void {
   });
 }
 
-/**
- * The start never waits forever: when the site has not finished starting after a while (a server
- * that does not answer, a stalled connection), the splash leaves and the screen offers to try again.
- */
-export function startBootWatchdog(): void {
-  window.setTimeout(() => {
-    if (getState().boot === 'ready') return;
-    console.warn('[plan] The start took too long: showing the screen to try again');
-    update({ boot: 'ready', session: null, conn: 'offline' });
-    window.__splash?.done();
-  }, ERRORS.bootWatchdogMs);
-}

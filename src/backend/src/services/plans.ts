@@ -571,7 +571,7 @@ export class Plans implements OwnerLookup {
   }
 
   /**
-   * The plan as ONE format 8 file of any admitted size (owner's request «Descargar un solo YAML
+   * The plan as ONE format 0.8.3 file of any admitted size (owner's request «Descargar un solo YAML
    * completo»): tabs, priorities and every progress field included; never the files themselves. With
    * `privateSections` (the owner's private export) the share history, the notes (active and archived)
    * and the authorised S3 references are added under `private:`.
@@ -913,7 +913,7 @@ export class Plans implements OwnerLookup {
       'devices',
       'device_prefs',
       'sync_anchors',
-      // v0.8.1 · server area
+      // v0.8.3 · server area
       'occurrence_results',
       'goal_periods',
       'state_audit',

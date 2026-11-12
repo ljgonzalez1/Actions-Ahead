@@ -11,7 +11,7 @@ import type { Plugin, ResolvedConfig } from 'vite';
  *
  * Service worker:
  *  · Precaches only the core (page, entry code, styles, fonts, icons): the app opens offline.
- *  · v0.8.1: a version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
+ *  · v0.8.3: a version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
  *    the previous version's files are kept; pages open from the installed interface; thumbnails
  *    are kept too (see the comment inside the template).
  *  · Code loaded on demand (languages, editor, viewers) is cached the first time it is used;
@@ -46,7 +46,7 @@ const COMPRESSED = /\.(gz|br)$/;
  */
 const NOT_INSTALLED = /(^|\/)(pdf|webp_|dotlottie|AdminApp|ShareApp)/;
 
-/** Entry chunks and everything they import statically, plus the views needed offline (v0.8.1) */
+/** Entry chunks and everything they import statically, plus the views needed offline (v0.8.3) */
 function coreFiles(bundle: OutputBundle): string[] {
   const chunks = Object.values(bundle).filter((c): c is OutputChunk => c.type === 'chunk');
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
@@ -62,7 +62,7 @@ function coreFiles(bundle: OutputBundle): string[] {
     }
   };
   for (const c of chunks) if (c.isEntry) visit(c);
-  // v0.8.1 · AP2_OFFLINE_ABRIR: the diagram, the board and the calendar (and the editors) open offline
+  // v0.8.3 · AP2_OFFLINE_ABRIR: the diagram, the board and the calendar (and the editors) open offline
   for (const c of chunks) if (c.isDynamicEntry && !NOT_INSTALLED.test(c.fileName) && !NOT_INSTALLED.test(c.name)) visit(c);
   for (const f of Object.keys(bundle)) if (f.endsWith('.css') || f.endsWith('.woff2')) out.add(f);
   return [...out];
@@ -88,7 +88,7 @@ const NAV_TIMEOUT = ${OFFLINE.navigationTimeoutMs};
 const KEEP_VERSIONS = 2;
 
 /*
- * v0.8.1 (AP2_OFFLINE_ABRIR, AP2_PWA_MANIFEST): the interface of each version is installed whole or
+ * v0.8.3 (AP2_OFFLINE_ABRIR, AP2_PWA_MANIFEST): the interface of each version is installed whole or
  * not at all (a build with a missing file never installs: the previous version keeps working, so
  * the interface and the data kept on the device stay a compatible pair). A new version waits until
  * the page says nothing would be interrupted (app/pwa.ts sends SKIP_WAITING): the update of the

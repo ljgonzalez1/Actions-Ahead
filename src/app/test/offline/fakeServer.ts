@@ -24,7 +24,7 @@ export const STEP_A = 'S'.repeat(63) + 'a';
 export const STEP_B = 'S'.repeat(63) + 'b';
 export const STEP_C = 'S'.repeat(63) + 'c';
 
-export const PLAN_YAML = `format: 8
+export const PLAN_YAML = `format: 0.8.3
 plan:
   uid: "${PLAN_UID}"
   title: Plan de prueba
@@ -233,7 +233,7 @@ export class FakeServer {
         account: this.user.uid,
         plan: { uid: PLAN_UID, rev: this.rev, ...this.head() },
         device: { uuid: device },
-        compatible: { commandVersions: [1], formatVersion: 8, ready: true },
+        compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: true },
         anchor,
         next: { token: this.token(device, PLAN_UID, this.now), serverTime: new Date(this.now).toISOString(), rev: this.rev, epoch: this.epoch },
       };

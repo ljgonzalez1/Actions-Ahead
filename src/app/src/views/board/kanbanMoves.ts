@@ -79,7 +79,6 @@ const defaultDeps: MoveDeps = { getState, runIntent: (i) => runIntent(i), forced
 
 /** Uids of the cards being moved (a second gesture on the same card waits for the first) */
 const moving = new Set<string>();
-export const isMoving = (uid: string): boolean => moving.has(uid);
 
 /** The sentence of a refusal: the engine's message plus the rules that would be broken */
 export function describeRefusal(msg: IntentMessage, rules: readonly BrokenRule[]): string {

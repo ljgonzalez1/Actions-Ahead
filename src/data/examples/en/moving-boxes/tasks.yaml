@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Format 8: groups inside groups (boxes and sub-boxes). Belonging to a group is not a requirement.
-format: 8
+# Format 0.8.3: groups inside groups (boxes and sub-boxes). Belonging to a group is not a requirement.
+format: 0.8.3
 
 plan:
   uid: "68yI786XLqglhdnyTUlxRRRHVdHUnM6O2FTfNcKHI6mLy7pjtJOTbfTCWDg8rt4m"

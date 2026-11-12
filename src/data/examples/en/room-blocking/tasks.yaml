@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Format 8: a blocking event (the maintenance blocks the hall during its window [from, to))
+# Format 0.8.3: a blocking event (the maintenance blocks the hall during its window [from, to))
 # and an exclusive group (XOR): both rehearsals use the same hall, never at the same time.
-format: 8
+format: 0.8.3
 
 plan:
   uid: "2bhZphHhZczFebBEdX91E8bcWfd2HPquYoVQOOhBaHdLS7sHf9u36cI2AzCmfRRE"

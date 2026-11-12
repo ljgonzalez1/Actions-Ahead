@@ -76,7 +76,7 @@ describe('SECRETS_KEY · the key of the stored secrets lives outside the databas
     expect(loadConfig({ ...base, SECRETS_KEY: 'k'.repeat(32) } as NodeJS.ProcessEnv).secrets.key).toBe('k'.repeat(32));
     expect(() => loadConfig({ ...base, SECRETS_KEY: 'k'.repeat(31) } as NodeJS.ProcessEnv)).toThrow(ConfigError);
     expect(() => loadConfig({ ...base, SECRETS_KEY: `${'k'.repeat(20)} ${'k'.repeat(20)}` } as NodeJS.ProcessEnv)).toThrow(/spaces/);
-    // v0.8.1 has no mail settings in .env: SMTP_* and MAIL_FROM are ignored (the panel configures e-mail)
+    // v0.8.3 has no mail settings in .env: SMTP_* and MAIL_FROM are ignored (the panel configures e-mail)
     expect('mail' in loadConfig({ ...base, SMTP_USERNAME: 'x', SMTP_PASSWORD: 'y', MAIL_FROM: 'a@b.c' } as NodeJS.ProcessEnv)).toBe(false);
     const dir = mkdtempSync(join(tmpdir(), 'plan-secrets-'));
     try {

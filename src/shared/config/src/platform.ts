@@ -2,7 +2,7 @@ import { ASSISTANT_FLOW } from './flows.ts';
 import { DAY_MS, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * Tunables of the v0.8.1 API platform (server area): timer and reminder jobs, staged proposals of
+ * Tunables of the v0.8.3 API platform (server area): timer and reminder jobs, staged proposals of
  * uploads, search, drafts of the assistant document and idempotency.
  */
 export const PLATFORM = {
@@ -45,7 +45,6 @@ export const PLATFORM = {
   search: {
     /** Results per page (AP2_BUSCADOR_INDICE) */
     pageSize: 50,
-    pageMax: 200,
     /** Characters of a query (and of a tag filter) */
     queryMax: 200,
     /** Characters of the matched text returned with a result */

@@ -41,7 +41,7 @@ export function bigPlan(n: number): PlanDocument {
     }
     lines.push({ uid: newUid(), id: `L${l}`, name: `Línea ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
   }
-  return { format: 8, plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
+  return { format: '0.8.3', plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
 }
 
 describe('the YAML of an edit is rendered one line at a time, and is the same text as the download', () => {
@@ -63,7 +63,7 @@ describe('the YAML of an edit is rendered one line at a time, and is the same te
     const chunks = [...renderYamlChunks(doc)];
     expect(chunks.join('')).toBe(renderYaml(doc));
     expect(chunks.length).toBe(doc.lines.length + 2);
-    const empty = { format: 8, plan: { uid: newUid(), title: 'Vacío' }, lines: [] } as unknown as PlanDocument;
+    const empty = { format: '0.8.3', plan: { uid: newUid(), title: 'Vacío' }, lines: [] } as unknown as PlanDocument;
     expect([...renderYamlChunks(empty)].join('')).toBe(renderYaml(empty));
   });
 
@@ -173,7 +173,7 @@ describe('the time limit of the generation (DOCX_GENERATION.timeoutMs)', () => {
   });
 
   it('within the limit the same service answers one document; a client that left stops it without a time-out error', async () => {
-    const small = () => ['format: 8\n', 'plan:\n  title: "Plan"\n', 'lines: []\n'];
+    const small = () => ['format: 0.8.3\n', 'plan:\n  title: "Plan"\n', 'lines: []\n'];
     const docs = new Docs(fakePlans(small), { maxSteps: 1_048_576, maxUploadBytes: 67_108_864 });
     const r = await docs.assistant(user, { mode: 'update', request: 'Hola', locale: 'fr_CA' });
     expect(r.fileName).toMatch(/^assistant-update-\d{4}-\d{2}-\d{2}\.docx$/);

@@ -179,7 +179,7 @@ describe('documents', () => {
     expect(rows.length).toBeGreaterThan(5);
     for (const r of rows) {
       expect(r.compression).toBe('zip');
-      // v0.8.1 (AP2_S3_CLAVES_USUARIO): «users/{uid}/documents/{sha256 of the object}-{UTC timestamp}.zip»
+      // v0.8.3 (AP2_S3_CLAVES_USUARIO): «users/{uid}/documents/{sha256 of the object}-{UTC timestamp}.zip»
       const o = t.store.objects.get(r.object_key);
       expect(r.object_key).toMatch(new RegExp(`^users/${anaUid}/documents/[0-9a-f]{64}-\\d{8}T\\d{9}Z\\.zip$`));
       expect(r.object_key).toContain(`/${createHash('sha256').update(o?.data ?? Buffer.alloc(0)).digest('hex')}-`);

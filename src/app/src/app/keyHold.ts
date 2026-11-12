@@ -4,7 +4,7 @@
  * when: Ctrl is released, another key joins it (a shortcut), the pointer moves or clicks, the wheel
  * turns (Ctrl+wheel zooms), the window loses the focus or the page is hidden (no keyup may ever come),
  * the presentation is the phone one (even with an external keyboard), or a node is selected (the
- * person is Ctrl-clicking nodes: v0.8.1 request). Holding Ctrl only shows the help: it never runs anything.
+ * person is Ctrl-clicking nodes: v0.8.3 request). Holding Ctrl only shows the help: it never runs anything.
  *
  * Independent of the DOM: the page feeds it events (installKeyHold in the shell), a test feeds it
  * objects and fake timers.

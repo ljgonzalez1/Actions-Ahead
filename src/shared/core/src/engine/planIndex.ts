@@ -81,15 +81,7 @@ export function renameIndexKey(index: PlanIndex, from: string, to: string): void
   }
 }
 
-/** Adds a node (without edges) or removes one with its edges, in place */
-export function addIndexNode(index: PlanIndex, node: PlanNode): void {
-  index.nodeByUid.set(node.uid, node);
-  index.uidById.set(node.id, node.uid);
-  index.idByUid.set(node.uid, node.id);
-  if (!index.incoming.has(node.id)) index.incoming.set(node.id, new Set());
-  if (!index.outgoing.has(node.id)) index.outgoing.set(node.id, new Set());
-}
-
+/** Removes a node with its edges, in place */
 export function removeIndexNode(index: PlanIndex, id: string): void {
   const uid = index.uidById.get(id);
   for (const p of index.incoming.get(id) ?? []) index.outgoing.get(p)?.delete(id);

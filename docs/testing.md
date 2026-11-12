@@ -1,4 +1,4 @@
-# Tests of Action Plan v0.8.1
+# Tests of Action Plan v0.8.3
 
 AP2_TEST_ENTORNO, AP2_TEST_CI, AP2_TEST_E2E, AP2_QA_COBERTURA and section 10 of the spec.
 
@@ -38,7 +38,7 @@ A test that fails stops `docker compose build` with a non-zero exit code and **n
 produced**: BuildKit cannot skip the `test` stage, because the build stage copies its marker.
 Building each target on its own (`docker build -f backend/Dockerfile .`, `docker build -f
 app/Dockerfile .`) keeps the same barrier. The proof (a throw-away copy with a deliberately failing
-test, no image produced) is recorded in `docs/v0.8.1/reports/infra.md`.
+test, no image produced) is recorded in `docs/v0.8.3/reports/infra.md`.
 
 **Resources.** Each backend test file starts its own in-process PostgreSQL (PGlite), so memory grows
 with the test workers: the images run them with `--maxWorkers=2` (`TEST_MAX_WORKERS`, a build

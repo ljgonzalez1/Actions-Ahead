@@ -31,7 +31,7 @@ export interface NotesState {
   saving: Readonly<Record<string, boolean>>;
   /** A note just created (its text gets the focus) */
   fresh: string | null;
-  /** v0.8.1 · archived notes (null: not read yet); they keep their text and uid, read only until restored */
+  /** v0.8.3 · archived notes (null: not read yet); they keep their text and uid, read only until restored */
   archived: NoteInfo[] | null;
   archivedLoading: boolean;
   archivedFailed: boolean;
@@ -85,10 +85,10 @@ export async function loadNotes(): Promise<void> {
     const known = new Set(r.notes.map((n) => n.uid));
     const drafts = Object.fromEntries(Object.entries(state.drafts).filter(([uid]) => known.has(uid)));
     set({ list: r.notes, loading: false, drafts });
-    // v0.8.1: kept with the offline copy of the plan
+    // v0.8.3: kept with the offline copy of the plan
     keepNotes(r.notes);
   } catch {
-    // v0.8.1 offline: the notes kept on this device (read only until the connection is back)
+    // v0.8.3 offline: the notes kept on this device (read only until the connection is back)
     const kept = cachedNotes();
     if (kept && state.owner === owner) set({ list: kept, loading: false, failed: false });
     else set({ loading: false, failed: true });
@@ -163,7 +163,7 @@ export async function removeNote(uid: string): Promise<void> {
   showSnack(t().notes.deleted);
 }
 
-/* ───────────── v0.8.1 · archive and restore (the same uid, the same text) ───────────── */
+/* ───────────── v0.8.3 · archive and restore (the same uid, the same text) ───────────── */
 
 const byNewest = (a: NoteInfo, b: NoteInfo): number => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
 

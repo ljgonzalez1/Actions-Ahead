@@ -14,14 +14,14 @@ import { redoLast, undoLast, type UndoOutcome } from './undo.ts';
 import { isCompactNow } from '../views/shell/useCompact.ts';
 
 /**
- * The commands of v0.8.1 (AP2_ATAJOS_DEFINIR, section 7 of the spec) and the global wiring: the
+ * The commands of v0.8.3 (AP2_ATAJOS_DEFINIR, section 7 of the spec) and the global wiring: the
  * keyboard dispatcher, the key map gesture (AP2_ATAJOS_CTRL) and the effects of the navigation
  * controller. `installAppCommands` is called once by the shell of a signed-in person.
  *
  * | Keys                 | Command                                               |
  * | -------------------- | ----------------------------------------------------- |
  * | Ctrl+Shift+E         | Import YAML (the normal flow: preview, confirmation)  |
- * | Alt+1 / Alt+2 / Alt+3| Diagram / Board / Calendar (top row and numpad)       |
+ * | Alt+1 … Alt+4        | Diagram / Kanban / Board / Calendar (row and numpad)  |
  * | Ctrl+Shift+S         | Settings in the side bar                              |
  * | Ctrl+S               | Save the note, event or step being edited             |
  * | Shift+F10, Menu key  | Context menu of the focused element                   |
@@ -71,7 +71,6 @@ const setKeyMap = (v: boolean) => {
   keyMapShown = v;
   for (const l of keyMapListeners) l();
 };
-export const isKeyMapShown = (): boolean => keyMapShown;
 export function useKeyMapShown(): boolean {
   return useSyncExternalStore(
     (fn) => {
@@ -90,7 +89,7 @@ export const setRecordingKeys = (on: boolean): void => {
   if (on) setKeyMap(false);
 };
 
-/** The map never shows on the phone presentation, nor while a step is selected (v0.8.1: Ctrl-click on steps) */
+/** The map never shows on the phone presentation, nor while a step is selected (v0.8.3: Ctrl-click on steps) */
 export const keyMapSuppressed = (): boolean => {
   const s = getState();
   return recording || isCompactNow() || s.selected !== null || multiSelection().size > 0 || modalOpen();
@@ -128,7 +127,7 @@ function tabCycle(): Array<string | null> {
 
 let defaultsRegistered = false;
 
-/** The v0.8.1 commands (once): other areas add theirs with registerCommand */
+/** The v0.8.3 commands (once): other areas add theirs with registerCommand */
 export function registerDefaultCommands(): void {
   if (defaultsRegistered) return;
   defaultsRegistered = true;
@@ -146,10 +145,12 @@ export function registerDefaultCommands(): void {
     available: editable,
     run: () => openDialog({ kind: 'yamlImport' }),
   });
+  // The views in the order of the side bar: Alt+1 diagram, Alt+3 board by line, Alt+4 calendar
+  // (Alt+2, the Kanban, is views/board/commands.ts: it also opens on the «Doing» column)
   const views = [
     ['view.diagram', 'diagram', 1],
-    ['view.board', 'board', 2],
-    ['view.calendar', 'calendar', 3],
+    ['view.board', 'board', 3],
+    ['view.calendar', 'calendar', 4],
   ] as const;
   for (const [id, view, n] of views)
     registerCommand({

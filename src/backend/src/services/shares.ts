@@ -66,7 +66,7 @@ const info = (r: Row, publicAppUrl: string | null = null): ShareInfo => ({
   revokedAt: r.revoked_at,
   lastSeenAt: r.last_seen_at,
   url: buildShareUrl(publicAppUrl, r.token),
-  // v0.8.1: every link keeps its place in the history with its status (active, expired, revoked)
+  // v0.8.3: every link keeps its place in the history with its status (active, expired, revoked)
   status: describeShareStatus({ expiresAt: r.expires_at, revokedAt: r.revoked_at }, Date.now()),
 });
 
@@ -93,7 +93,7 @@ export class Shares {
     if (!checked.ok) throw badRequest('share-invalid', `Invalid shared link (${checked.field})`, { params: { field: checked.field } });
     const req = checked.value;
     const created = await withAccount(this.db, user.id, null, async (trx) => {
-      // v0.8.1: only active links count (revoked and expired ones stay as history)
+      // v0.8.3: only active links count (revoked and expired ones stay as history)
       const nowText = nowIso();
       const count = await trx
         .selectFrom('shares')

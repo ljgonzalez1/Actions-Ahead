@@ -63,7 +63,7 @@ export function TopBar({ compact, onMenu, menuOpen = false }: { compact: boolean
               <span className="topbar-add-label">{m.nav.add}</span>
             </button>
           )}
-          {/* v0.8.1 views (AP2_BUSCADOR_UI): the search of the plan (also Ctrl+Shift+F) */}
+          {/* v0.8.3 views (AP2_BUSCADOR_UI): the search of the plan (also Ctrl+Shift+F) */}
           <IconButton icon="search" label={m.areas.views.search.open} onClick={openSearch} />
           {updateReady && <IconButton icon="refresh" label={`${m.pwa.updateReady} ${m.pwa.updateNow}`} tone="tonal" onClick={() => void updateSite()} />}
           {compact && <IconButton icon="refresh" label={m.nav.reload} onClick={softReload} />}

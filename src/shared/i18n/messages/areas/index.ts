@@ -13,8 +13,8 @@ import { admin } from './admin.ts';
 import { backup } from './backup.ts';
 
 /**
- * Messages added by v0.8.1, one file per area (so areas can be written in parallel without touching the
- * large messages file of each locale). Every locale file spreads them as `v0.8.1`.
+ * Messages added by v0.8.3, one file per area (so areas can be written in parallel without touching the
+ * large messages file of each locale). Every locale file spreads them as `v0.8.3`.
  */
 export function areaMessages(locale: LocaleCode, f: Fmt) {
   return {

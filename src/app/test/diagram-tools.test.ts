@@ -381,7 +381,7 @@ describe('AP2_GRAFO_VECINOS · requirements and successors of a step', () => {
   });
 
   it('says where a neighbour is when the open tab does not show its line, and handles loops and options', () => {
-    const plan = compile(`format: 8
+    const plan = compile(`format: 0.8.3
 plan:
   title: Prueba
   start: "2026-11-04"

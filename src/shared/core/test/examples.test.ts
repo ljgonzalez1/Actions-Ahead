@@ -6,7 +6,7 @@ import { loadPlanParts, loadPlanText, loadPlanUpload } from '../src/file/index.t
 import { classifyNode, evaluatePlan, type CompiledPlan } from '../src/index.ts';
 import { dataDir, describeIssues } from './helpers.ts';
 
-/** The v0.8.1 examples of data/examples/<language>: every feature has an importable example (AP2_DOC_SCHEMA) */
+/** The v0.8.3 examples of data/examples/<language>: every feature has an importable example (AP2_DOC_SCHEMA) */
 const NOW = new Date('2026-11-09T12:00:00-03:00');
 const dir = dataDir();
 const read = (folder: string, file = 'tasks.yaml', lang: ExampleLanguage = 'es') => readFileSync(join(dir ?? '', 'examples', lang, folder, file), 'utf8');

@@ -34,7 +34,6 @@ export const conflict = (code: ApiErrorCode, message: string, extra?: Extra) => 
 export const tooLarge = (code: ApiErrorCode, max: number) => new AppError(413, code, `Too large (at most ${max} bytes)`, { params: { max } });
 export const unprocessable = (code: ApiErrorCode, message: string, extra?: Extra) => new AppError(422, code, message, extra);
 export const tooMany = (retryAfterS: number) => new AppError(429, 'rate-limited', 'Too many attempts', { params: { retryMs: retryAfterS * 1000 }, retryAfterS });
-export const unavailable = (code: ApiErrorCode, message: string, extra?: Extra) => new AppError(503, code, message, extra);
 
 export const GENERIC_ERROR: ApiErrorBody = {
   error: { code: 'server-error', message: 'Something went wrong on the server. Try again; if it happens again, check the server log.' },

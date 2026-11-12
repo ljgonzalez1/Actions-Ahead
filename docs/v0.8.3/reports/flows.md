@@ -1,4 +1,4 @@
-# v0.8.1 report · flows (AI flow, YAML, shares, notes, appearance, install, landing)
+# v0.8.3 report · flows (AI flow, YAML, shares, notes, appearance, install, landing)
 
 Branch `area/flows`. State at the end: `npm run typecheck` clean; `npm test` green — core 376, i18n 86,
 backend 365, app 464 (baseline 357: +107 in `app/test/flows/`). `npm audit` and `npm audit --omit=dev`:

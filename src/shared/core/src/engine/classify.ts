@@ -1,7 +1,7 @@
 import { BLOCKED_LONG_MS, type EventCategory } from '@plan/config';
 import { endOfDay, startOfDay, type ResolvedDate } from '../dates.ts';
 import type { CompiledPlan, ReqExpr } from '../model.ts';
-import type { Evaluation, NodeEval } from './evaluate.ts';
+import type { Evaluation } from './evaluate.ts';
 
 /**
  * Classification of every event and node into exactly ONE category (owner's request «Eventos y
@@ -123,7 +123,3 @@ export function isBlockedBeyond(plan: CompiledPlan, ev: Evaluation, nodeId: stri
   return estimateEarliestAvailability(plan, ev, nodeId) > ev.now.getTime() + limitMs;
 }
 
-/** The node of an evaluation, for callers that only have the evaluation */
-export function getNodeEval(ev: Evaluation, nodeId: string): NodeEval | null {
-  return ev.nodes[nodeId] ?? null;
-}

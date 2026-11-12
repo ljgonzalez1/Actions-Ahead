@@ -70,7 +70,7 @@ export function DateInput({
   self: string | null;
   error?: string | null;
   modes?: DateMode[];
-  /** v0.8.1 AP2_FECHAS_HABILES_EDITOR: offer «N business days after completing a step» */
+  /** v0.8.3 AP2_FECHAS_HABILES_EDITOR: offer «N business days after completing a step» */
   businessDays?: { ev: Evaluation | null };
   id?: string;
 }) {

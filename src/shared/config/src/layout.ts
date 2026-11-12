@@ -120,12 +120,9 @@ export const DIAGRAM_TEXT = {
 /** Proportions of small diagram marks, relative to the rem size */
 export const MARKS = {
   stubCap: 0.32,
-  join: 0.42,
-  joinDot: 0.16,
   edgeLabelMaxRem: 9,
   edgeLabelPad: 0.9,
   bandOverlap: 0.7,
-  laneHeadButtonRem: 1.9,
 } as const;
 
 /** Drawing of the stations (rem, unless stated) */
@@ -133,8 +130,6 @@ export const STATION_DRAW = {
   /** A station is drawn as a dot when its line is collapsed beyond this factor, or narrower than dotMinW */
   dotCollapse: 0.6,
   dotMinW: 2.2,
-  /** Ring of a dot (px) */
-  dotRing: 1.5,
   /** Inner mark of a failed dot (share of its radius) */
   failedDot: 0.45,
   decisionCorner: 0.8,
@@ -201,15 +196,6 @@ export const LANE_BOX = { radius: 1.25, glowRadius: 1.35, glowOffset: 3, glowRep
 /** Step numbers shown at the left of the diagram (rem) */
 export const STEP_RULER = { size: 1.6, inset: 0.35 } as const;
 
-/** Class styles of the Mermaid export (fill, text and border colors of each kind of step) */
-export const MERMAID_STYLE = {
-  decision: 'fill:#fef3c7,color:#92400e,stroke:#d97706',
-  waiting: 'fill:#dbeafe,color:#1e40af,stroke:#2563eb',
-  done: 'fill:#dcfce7,color:#166534,stroke:#16a34a',
-  junction: 'fill:#334155,color:#ffffff,stroke:#334155',
-  deadline: 'fill:#fee2e2,color:#991b1b,stroke:#dc2626',
-} as const;
-
 /**
  * Fine tuning of the diagram layout. Factors are fractions (0–1) unless stated; lengths are rem.
  * «Collapsed» scales are what a measure becomes when its line is fully collapsed.
@@ -252,9 +238,6 @@ export const LAYOUT_TUNING = {
   /** Height of a label pill, to separate labels that would overlap (rem), and how many heights one may move */
   labelH: 1.15,
   labelMaxShift: 3,
-  /** Where a loop return enters its head station: inset from the edge and maximum offset (rem) */
-  loopHeadInset: 0.9,
-  loopHeadMax: 2.2,
   /** Length (rem) of the stub drawn for an edge that comes from an archived line */
   stubLength: 1.4,
   /** Lane boxes: inset above the header band, padding below the last row, header offset (rem) */

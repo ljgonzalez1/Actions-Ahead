@@ -16,7 +16,7 @@ import { NOW } from './edge.harness.ts';
 
 /**
  * AP2_DOC_WORD_VALIDAR and AP2_DOC_EJEMPLOS: the YAML blocks are EXTRACTED from the generated .docx (as a
- * text extractor reads them) and run through the real importer of v0.8.1. A ✓ block must load without errors
+ * text extractor reads them) and run through the real importer of v0.8.3. A ✓ block must load without errors
  * or warnings, a ✗ block must be refused with the code its label names, a ⚠ block accepted with that
  * warning; an update runs over its BASE block, a part over the other parts of its delivery. The build
  * fails if the Word documents a field or a value the app rejects.
@@ -25,7 +25,7 @@ import { NOW } from './edge.harness.ts';
 const PLAN_UID = 'Pl4nCatalogTestPl4nCatalogTestPl4nCatalogTestPl4nCatalogTestPl4n';
 
 async function docOf(locale: string, mode: 'create' | 'update' = 'create') {
-  const out = await buildAssistantDocx({ mode, locale, request: 'x', yaml: `format: 8\nplan:\n  uid: "${PLAN_UID}"\n  title: "T"\nlines: []\n`, planUid: PLAN_UID, today: '2026-11-07', planTitle: 'T', appName: 'Action Plan' });
+  const out = await buildAssistantDocx({ mode, locale, request: 'x', yaml: `format: 0.8.3\nplan:\n  uid: "${PLAN_UID}"\n  title: "T"\nlines: []\n`, planUid: PLAN_UID, today: '2026-11-07', planTitle: 'T', appName: 'Action Plan' });
   return readDocx(concatChunks(out));
 }
 
@@ -173,7 +173,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
   it('every pair of B.1 is what the app does: the left side is rejected, the right side accepted', () => {
     const plan = (opts: { root?: string; line?: string; x?: string; xName?: boolean }) =>
       [
-        'format: 8',
+        'format: 0.8.3',
         ...(opts.root ? [opts.root] : []),
         'plan:',
         '  title: "T"',
@@ -215,7 +215,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
       base: 'plan',
       language: 'Spanish',
       l: {
-        format: 8,
+        format: '0.8.3',
         uid: 64,
         stepKeyMax: 48,
         lineKeyMin: 2,
@@ -326,7 +326,7 @@ describe('the uid generator of B.6 (AP2_UID_GENERAR)', () => {
     try {
       writeFileSync(join(dir, 'uids.py'), code);
       const occupied = 'Pl4nOccupiedPl4nOccupiedPl4nOccupiedPl4nOccupiedPl4nOccupiedPl4n';
-      writeFileSync(join(dir, 'current.yaml'), `format: 8\nplan:\n  uid: "${occupied}"\n`);
+      writeFileSync(join(dir, 'current.yaml'), `format: 0.8.3\nplan:\n  uid: "${occupied}"\n`);
       const out = execFileSync('python3', ['-I', 'uids.py'], { cwd: dir, encoding: 'utf8' }).trim().split('\n');
       expect(out[0]).toBe('1 occupied uids');
       expect(out[1]).toBe('collision: trying again');

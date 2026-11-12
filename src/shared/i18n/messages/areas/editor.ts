@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · editor: Node editor: simple and advanced modes, sliders, money, decisions, priorities, blocking rules, groups.
+ * v0.8.3 messages · editor: Node editor: simple and advanced modes, sliders, money, decisions, priorities, blocking rules, groups.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */

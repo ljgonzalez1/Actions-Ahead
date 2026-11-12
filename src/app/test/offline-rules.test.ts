@@ -28,7 +28,7 @@ const hello = (over: Partial<SyncHelloResponse> = {}, anchor: Partial<SyncHelloR
   account: ACC,
   plan: { uid: PLAN, rev: 4, seq: 9, hash: 'h9' },
   device: { uuid: DEV },
-  compatible: { commandVersions: [1], formatVersion: 8, ready: true },
+  compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: true },
   anchor: { verdict: 'fresh', elapsedMs: 1000, confirmedAt: '2026-11-09T12:00:00.000Z', ...anchor },
   next: { token: 't', serverTime: '', rev: 4, epoch: EPOCH },
   ...over,
@@ -112,7 +112,7 @@ describe('decideReplay: every check of the hello', () => {
   });
 
   it('the deployment has not finished its migrations: wait (no write, no review)', () => {
-    expect(decideReplay(hello({ compatible: { commandVersions: [1], formatVersion: 8, ready: false } }), [entry()], ctx)).toEqual({ ok: false, wait: true });
+    expect(decideReplay(hello({ compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: false } }), [entry()], ctx)).toEqual({ ok: false, wait: true });
   });
 });
 

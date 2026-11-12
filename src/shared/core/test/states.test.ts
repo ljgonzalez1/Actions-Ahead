@@ -234,7 +234,7 @@ describe('timers (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR)', () => {
 });
 
 describe('declared progress of a file → the record of the database (applyDeclaredState)', () => {
-  it('keeps what the file does not declare and records the v0.8.1 fields', async () => {
+  it('keeps what the file does not declare and records the v0.8.3 fields', async () => {
     const { applyDeclaredState } = await import('../src/index.ts');
     const prev: NodeRecord = { checked: false, choice: null, value: '2026-11-01', iteration: 2, doneAt: null, failedAck: null, updatedAt: null, checklist: ['c1'] };
     const rec = applyDeclaredState(prev, { phase: 'doing', startedAt: '2026-11-09T11:00:00.000Z' }, NOW.toISOString());

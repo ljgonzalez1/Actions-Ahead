@@ -12,8 +12,8 @@ import { applyBodyFor, createImportSession, sourceExcerpt, type ImportApi } from
  */
 
 const part = (name: string, text: string) => new File([text], name);
-const P1 = 'format: 8\npart:\n  index: 1\nplan:\n  title: Mudanza\n';
-const P2 = 'format: 8\npart:\n  index: 2\nlines:\n  - id: CASA\n    steps:\n      - id: X\n        requires: NADA\nend: {}\n';
+const P1 = 'format: 0.8.3\npart:\n  index: 1\nplan:\n  title: Mudanza\n';
+const P2 = 'format: 0.8.3\npart:\n  index: 2\nlines:\n  - id: CASA\n    steps:\n      - id: X\n        requires: NADA\nend: {}\n';
 
 const preview = (patch: Partial<UploadPreview> = {}): UploadPreview => ({
   token: 'tok-1',
@@ -104,7 +104,7 @@ describe('one import, from the files to the applied plan', () => {
     s.setText('  \n');
     await s.check();
     expect(calls.preview).toHaveLength(0);
-    s.setText('```yaml\nformat: 8\n```');
+    s.setText('```yaml\nformat: 0.8.3\n```');
     await s.check();
     expect(calls.preview[0]).toMatchObject({ route: 'replace', textName: 'tasks.yaml' });
     expect(calls.preview[0]?.text).not.toContain('```');

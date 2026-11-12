@@ -7,7 +7,7 @@ import { servicesApi } from './servicesApi.ts';
 import { applyTextSize, applyTheme, mergePrefs, savePrefsLocally } from './prefs.ts';
 import { getState, update } from './store.ts';
 import { advanceHead } from './sync.ts';
-import { changeFailed, closeDialog, errorText, showSnack } from './ui.ts';
+import { changeFailed, errorText, showSnack } from './ui.ts';
 import type { Prefs } from './types.ts';
 
 /**
@@ -62,7 +62,7 @@ export function toggleFolder(folder: SettingsFolder): void {
 }
 
 /**
- * Opens a tab (null = the main tab, with every line). v0.8.1: a preference of THIS device for this plan
+ * Opens a tab (null = the main tab, with every line). v0.8.3: a preference of THIS device for this plan
  * (AP2_VISTA_DISPOSITIVO): it never moves the other devices of the account.
  */
 export const openTab = (tab: string | null): void => void setDevicePref('tab', tab);
@@ -107,18 +107,6 @@ export async function saveProfile(profile: Record<string, string>): Promise<bool
     return true;
   } catch (e) {
     changeFailed(e, t().profile.title);
-    return false;
-  }
-}
-
-export async function changePassword(current: string, next: string): Promise<boolean> {
-  try {
-    await api.changePassword(current, next);
-    closeDialog();
-    showSnack(t().password.changed);
-    return true;
-  } catch (e) {
-    changeFailed(e, t().password.change);
     return false;
   }
 }

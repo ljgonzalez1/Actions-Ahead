@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.1 · browser tests (image «action-plan-e2e»), AP2_TEST_E2E
+#  Action Plan v0.8.3 · browser tests (image «action-plan-e2e»), AP2_TEST_E2E
 #  Build context: src/. The pinned Playwright image carries Chromium, Firefox and WebKit with
 #  their system libraries: nothing is downloaded at run time (no CDN). Its version must be the
 #  one of @playwright/test in package.json (1.65.0). It is only a test image: never deployed.

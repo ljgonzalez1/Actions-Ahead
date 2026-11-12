@@ -91,7 +91,7 @@ function conform(route: string, method: string, res: LightMyRequestResponse): vo
 let t: TestApp;
 let ana: Client;
 const U = { plan: uid('planopenapi'), line: uid('lineaopenapi'), a: uid('pasoopena'), b: uid('pasoopenb') };
-const YAML = `format: 8\nplan:\n  uid: "${U.plan}"\n  title: Contrato\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.a}", id: A, title: Comprar pasajes, deadline: 2026-11-02 }\n      - { uid: "${U.b}", id: B, title: Viajar, requires: A }\n`;
+const YAML = `format: 0.8.3\nplan:\n  uid: "${U.plan}"\n  title: Contrato\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.a}", id: A, title: Comprar pasajes, deadline: 2026-11-02 }\n      - { uid: "${U.b}", id: B, title: Viajar, requires: A }\n`;
 
 beforeAll(async () => {
   t = await startApp({ ALLOWED_HOSTS: '*' });
@@ -122,7 +122,7 @@ describe('openapi.yaml', () => {
     conform('/api/plan/upload/changes', 'GET', await ana.get(`/api/plan/upload/changes?token=${encodeURIComponent(token)}&limit=10`));
     conform('/api/plan/upload/apply', 'POST', await ana.post('/api/plan/upload/apply', { token, confirmations: ['replace-plan', 'lose-content'] }));
     conform('/api/plan/upload/apply', 'POST', await ana.post('/api/plan/upload/apply', { token }));
-    conform('/api/plan/upload/preview', 'POST', await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: 'format: 8\nplan: [' }], route: 'modify' }));
+    conform('/api/plan/upload/preview', 'POST', await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: 'format: 0.8.3\nplan: [' }], route: 'modify' }));
     const plan = await ana.get('/api/plan');
     conform('/api/plan', 'GET', plan);
     const p = plan.json() as { rev: number; seq: number; seqHash: string };
@@ -181,7 +181,7 @@ describe('openapi.yaml', () => {
     expect(steps.find((s) => s.step === 'retry')).toMatchObject({ replay: '1', sameRev: true });
     expect(steps.find((s) => s.step === 'stale')).toMatchObject({ status: 412, code: 'precondition-failed' });
     expect(steps.find((s) => s.step === 'search')).toMatchObject({ first: true });
-    expect(steps.find((s) => s.step === 'yaml')).toMatchObject({ file: 'plan.2026-11-10_09.30.yaml', format8: true });
+    expect(steps.find((s) => s.step === 'yaml')).toMatchObject({ file: 'plan.2026-11-10_09.30.yaml', format: '0.8.3' });
     // The password and the session cookie are never printed
     expect(out.stdout).not.toContain(ANA.password);
     expect(out.stdout).not.toMatch(/ap_session=/);

@@ -16,7 +16,7 @@ import '../../styles/services.css';
 
 /**
  * The mail server of the app (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR): the administration is the
- * only place where it is set in v0.8.1. «Save» stores the settings (the password is never shown again);
+ * only place where it is set in v0.8.3. «Save» stores the settings (the password is never shown again);
  * «Send test» sends a code with the saved settings to an address, and entering that code verifies
  * them. Any change of the server or of the sender needs a new verification; until then nothing
  * reaches people (tests excepted). What was typed is kept when something fails.

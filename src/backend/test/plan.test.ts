@@ -30,7 +30,7 @@ const U = {
 };
 
 /** A plan with two tabs, priorities, progress and a step that is late (its date passed 4 days ago) */
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Plan de prueba
@@ -81,7 +81,7 @@ describe('YAML files', () => {
     expect(p.stats).toEqual({ lines: 2, steps: 4, tabs: 2 });
     const codes = p.summary.items.map((i) => i.code);
     expect(codes).toEqual(expect.arrayContaining(['tab-new', 'line-new']));
-    // v0.8.1: the token names a staged proposal (id + HMAC), bound to account, plan, revision and digest
+    // v0.8.3: the token names a staged proposal (id + HMAC), bound to account, plan, revision and digest
     expect(p.token).toMatch(/^[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]+$/);
     expect(p.filesLost).toBe(0);
   });
@@ -103,10 +103,10 @@ describe('YAML files', () => {
   it('downloads it back with tabs, priorities, tags and progress, in English keys', async () => {
     const r = await ana.get('/api/plan/yaml');
     expect(r.headers['content-type']).toMatch(/application\/yaml/);
-    // v0.8.1 (owner's request): one complete file named plan.YYYY-MM-DD_HH.MM.yaml
+    // v0.8.3 (owner's request): one complete file named plan.YYYY-MM-DD_HH.MM.yaml
     expect(String(r.headers['content-disposition'])).toMatch(/attachment; filename="plan\.\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.yaml"/);
     const text = r.body;
-    expect(text).toMatch(/^format: 8$/m);
+    expect(text).toMatch(/^format: 0\.8\.3$/m);
     expect(text).toMatch(/^tabs:$/m);
     expect(text).toMatch(/name: Salud/);
     expect(text).toMatch(/priority: high/);
@@ -343,7 +343,7 @@ describe('the document for assistants', () => {
     expect(String(r.headers['content-disposition'])).toMatch(/assistant-update-\d{4}-\d{2}-\d{2}\.docx/);
     const files = unzipSync(new Uint8Array(r.rawPayload));
     const xml = strFromU8(files['word/document.xml'] ?? new Uint8Array());
-    // v0.8.1: Part 0 in the language of the person, Part C delimited in English (only it authorizes changes)
+    // v0.8.3: Part 0 in the language of the person, Part C delimited in English (only it authorizes changes)
     expect(xml).toMatch(/PARTE 0 · PARA TI/);
     expect(xml).toMatch(/PART C · THE REQUEST/);
     expect(xml).toMatch(/Agregar una línea para el gimnasio/);
@@ -351,7 +351,7 @@ describe('the document for assistants', () => {
     expect(xml).toMatch(/plan\.2026-11-07_09\.45\.yaml/);
     expect(codeOf(await lucia.post('/api/docs/assistant', { mode: 'update', request: 'x', structure: 'y'.repeat(ASSISTANT_FLOW.structureMax + 1) }))).toBe('invalid-body');
     expect(xml).toMatch(/Documentos/);
-    expect(xml).toMatch(/format: 8/);
+    expect(xml).toMatch(/format: 0\.8\.3/);
     const en = await ana.post('/api/docs/assistant', { mode: 'create', request: 'A plan to move to another city.' });
     const enXml = strFromU8(unzipSync(new Uint8Array(en.rawPayload))['word/document.xml'] ?? new Uint8Array());
     expect(enXml).toMatch(/PART 0/);

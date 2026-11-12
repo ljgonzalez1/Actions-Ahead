@@ -38,7 +38,7 @@ import type {
   UserPrefs,
 } from '@plan/core';
 import { fileNameFrom } from '../lib/files.ts';
-import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, GATEWAY_ERRORS, mediaUrl, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, mediaUrl, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 export { ApiError, setAckTimes, setUnauthorizedHandler, type AckSize } from './http.ts';
@@ -193,9 +193,6 @@ function uploadFile(path: string, file: Blob, name: string, onProgress?: (fracti
   const headers = { 'X-Requested-With': 'plan', 'X-File-Name': encodeURIComponent(name), 'X-Ack-Timeout': String(ackTime('major')), 'X-Op-Id': id, 'Content-Type': file.type || 'application/octet-stream' };
   return runOp<AttachmentUploadResponse>(id, 'major', () => xhrAttempt(path, headers, file, onProgress), false);
 }
-
-/** Answers of the gateway when the API is down (kept for the screens that tell it apart) */
-export const isGatewayError = (status: number): boolean => GATEWAY_ERRORS.includes(status);
 
 const enc = encodeURIComponent;
 

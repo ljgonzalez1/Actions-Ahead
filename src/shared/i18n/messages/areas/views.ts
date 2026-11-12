@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · views: Board (Kanban), calendar, steps panel, search, tab chooser, boxes of the diagram.
+ * v0.8.3 messages · views: Kanban, board by line, calendar, steps panel, search, tab chooser, boxes of the diagram.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */
@@ -13,9 +13,8 @@ type T = { title: string };
 const en_US = (f: Fmt) => {
   const cards = (n: number) => f.plural(n, { one: '# card', other: '# cards' });
   return {
-    board: { innerLabel: 'Board view', kanban: 'Kanban', lines: 'By line' },
     kanban: {
-      title: 'Automatic board',
+      title: 'Kanban',
       columnsLabel: 'Column',
       columns: { todo: 'To do', doing: 'Doing', done: 'Done', closed: 'Closed' },
       hints: {
@@ -55,14 +54,14 @@ const en_US = (f: Fmt) => {
       keysHint: 'Shift+Left or Shift+Right moves it to the next column. The ⋮ button has every action.',
       showClosed: (p: N) => `Show closed (${f.number(p.n)})`,
       hideClosed: 'Hide closed',
-      emptyPlan: 'The plan has no steps to show on the board yet.',
+      emptyPlan: 'The plan has no steps to show in the Kanban yet.',
       allHidden: 'The filters hide every card.',
       clearFilters: 'Clear filters',
       filterText: 'Filter cards',
       filterLine: 'Line',
       allLines: 'All lines',
       filterCategories: 'Show categories',
-      openedDoing: 'Board open on Doing.',
+      openedDoing: 'Kanban open on Doing.',
     },
     categoryHints: {
       done: 'Completed',
@@ -93,9 +92,9 @@ const en_US = (f: Fmt) => {
       goTo: (p: T) => `Go to «${p.title}»`,
     },
     commands: {
-      kanban: 'Automatic board: what I am doing now',
-      kanbanWhere: 'Opens the board on the Doing column',
-      kanbanAlt: 'the Board button, then the Kanban tab',
+      kanban: 'Kanban: what I am doing now',
+      kanbanWhere: 'Opens the Kanban on the Doing column',
+      kanbanAlt: 'the Kanban button of the side bar',
       search: 'Search the plan',
       searchAlt: 'the search button of the top bar',
     },
@@ -106,7 +105,7 @@ const en_US = (f: Fmt) => {
     },
     legend: {
       categories: 'Categories of the events',
-      categoriesNote: 'Every view uses these same categories and colors: the board, the calendar, the lists and the diagram.',
+      categoriesNote: 'Every view uses these same categories and colors: the Kanban, the board, the calendar, the lists and the diagram.',
     },
     calendar: {
       openEvent: 'Open in the diagram',
@@ -220,7 +219,7 @@ const en_GB = (f: Fmt): Shape => {
     },
     legend: {
       categories: 'Categories of the events',
-      categoriesNote: 'Every view uses these same categories and colours: the board, the calendar, the lists and the diagram.',
+      categoriesNote: 'Every view uses these same categories and colours: the Kanban, the board, the calendar, the lists and the diagram.',
     },
     search: {
       ...base.search,
@@ -232,9 +231,8 @@ const en_GB = (f: Fmt): Shape => {
 const es_CL = (f: Fmt): Shape => {
   const cards = (n: number) => f.plural(n, { one: '# tarjeta', other: '# tarjetas' });
   return {
-    board: { innerLabel: 'Vista del tablero', kanban: 'Kanban', lines: 'Por línea' },
     kanban: {
-      title: 'Tablero automático',
+      title: 'Kanban',
       columnsLabel: 'Columna',
       columns: { todo: 'Por hacer', doing: 'Haciendo', done: 'Completado', closed: 'Cerrados' },
       hints: {
@@ -274,14 +272,14 @@ const es_CL = (f: Fmt): Shape => {
       keysHint: 'Mayús+Izquierda o Mayús+Derecha la mueve a la columna siguiente. El botón ⋮ tiene todas las acciones.',
       showClosed: (p: N) => `Mostrar cerrados (${f.number(p.n)})`,
       hideClosed: 'Ocultar cerrados',
-      emptyPlan: 'El plan todavía no tiene pasos para mostrar en el tablero.',
+      emptyPlan: 'El plan todavía no tiene pasos para mostrar en el Kanban.',
       allHidden: 'Los filtros ocultan todas las tarjetas.',
       clearFilters: 'Quitar filtros',
       filterText: 'Filtrar tarjetas',
       filterLine: 'Línea',
       allLines: 'Todas las líneas',
       filterCategories: 'Categorías visibles',
-      openedDoing: 'Tablero abierto en Haciendo.',
+      openedDoing: 'Kanban abierto en Haciendo.',
     },
     categoryHints: {
       done: 'Completado',
@@ -312,9 +310,9 @@ const es_CL = (f: Fmt): Shape => {
       goTo: (p: T) => `Ir a «${p.title}»`,
     },
     commands: {
-      kanban: 'Tablero automático: lo que estoy haciendo ahora',
-      kanbanWhere: 'Abre el tablero en la columna Haciendo',
-      kanbanAlt: 'el botón Tablero y luego la pestaña Kanban',
+      kanban: 'Kanban: lo que estoy haciendo ahora',
+      kanbanWhere: 'Abre el Kanban en la columna Haciendo',
+      kanbanAlt: 'el botón Kanban de la barra lateral',
       search: 'Buscar en el plan',
       searchAlt: 'el botón de búsqueda de la barra superior',
     },
@@ -325,7 +323,7 @@ const es_CL = (f: Fmt): Shape => {
     },
     legend: {
       categories: 'Categorías de los eventos',
-      categoriesNote: 'Todas las vistas usan estas mismas categorías y colores: el tablero, el calendario, las listas y el diagrama.',
+      categoriesNote: 'Todas las vistas usan estas mismas categorías y colores: el Kanban, el tablero, el calendario, las listas y el diagrama.',
     },
     calendar: {
       openEvent: 'Abrir en el diagrama',
@@ -429,9 +427,8 @@ const q = (s: string) => `«${NB}${s}${NB}»`;
 const fr_CA = (f: Fmt): Shape => {
   const cards = (n: number) => f.plural(n, { one: '# carte', other: '# cartes' });
   return {
-    board: { innerLabel: 'Vue du tableau', kanban: 'Kanban', lines: 'Par ligne' },
     kanban: {
-      title: 'Tableau automatique',
+      title: 'Kanban',
       columnsLabel: 'Colonne',
       columns: { todo: 'À faire', doing: 'En cours', done: 'Terminé', closed: 'Fermés' },
       hints: {
@@ -471,14 +468,14 @@ const fr_CA = (f: Fmt): Shape => {
       keysHint: 'Maj+Gauche ou Maj+Droite la déplace vers la colonne voisine. Le bouton ⋮ contient toutes les actions.',
       showClosed: (p: N) => `Afficher les fermés (${f.number(p.n)})`,
       hideClosed: 'Masquer les fermés',
-      emptyPlan: 'Le plan n’a pas encore d’étapes à afficher dans le tableau.',
+      emptyPlan: 'Le plan n’a pas encore d’étapes à afficher dans le Kanban.',
       allHidden: 'Les filtres masquent toutes les cartes.',
       clearFilters: 'Retirer les filtres',
       filterText: 'Filtrer les cartes',
       filterLine: 'Ligne',
       allLines: 'Toutes les lignes',
       filterCategories: 'Catégories affichées',
-      openedDoing: 'Tableau ouvert sur En cours.',
+      openedDoing: 'Kanban ouvert sur En cours.',
     },
     categoryHints: {
       done: 'Terminé',
@@ -509,9 +506,9 @@ const fr_CA = (f: Fmt): Shape => {
       goTo: (p: T) => `Aller à ${q(p.title)}`,
     },
     commands: {
-      kanban: `Tableau automatique${NB}: ce que je fais maintenant`,
-      kanbanWhere: 'Ouvre le tableau sur la colonne En cours',
-      kanbanAlt: 'le bouton Tableau, puis l’onglet Kanban',
+      kanban: `Kanban${NB}: ce que je fais maintenant`,
+      kanbanWhere: 'Ouvre le Kanban sur la colonne En cours',
+      kanbanAlt: 'le bouton Kanban de la barre latérale',
       search: 'Rechercher dans le plan',
       searchAlt: 'le bouton de recherche de la barre du haut',
     },
@@ -522,7 +519,7 @@ const fr_CA = (f: Fmt): Shape => {
     },
     legend: {
       categories: 'Catégories des événements',
-      categoriesNote: `Toutes les vues utilisent ces mêmes catégories et couleurs${NB}: le tableau, le calendrier, les listes et le diagramme.`,
+      categoriesNote: `Toutes les vues utilisent ces mêmes catégories et couleurs${NB}: le Kanban, le tableau, le calendrier, les listes et le diagramme.`,
     },
     calendar: {
       openEvent: 'Ouvrir dans le diagramme',
@@ -622,9 +619,8 @@ const fr_CA = (f: Fmt): Shape => {
 const pt_BR = (f: Fmt): Shape => {
   const cards = (n: number) => f.plural(n, { one: '# cartão', other: '# cartões' });
   return {
-    board: { innerLabel: 'Visualização do quadro', kanban: 'Kanban', lines: 'Por linha' },
     kanban: {
-      title: 'Quadro automático',
+      title: 'Kanban',
       columnsLabel: 'Coluna',
       columns: { todo: 'A fazer', doing: 'Fazendo', done: 'Concluído', closed: 'Encerrados' },
       hints: {
@@ -664,14 +660,14 @@ const pt_BR = (f: Fmt): Shape => {
       keysHint: 'Shift+Esquerda ou Shift+Direita move para a coluna vizinha. O botão ⋮ tem todas as ações.',
       showClosed: (p: N) => `Mostrar encerrados (${f.number(p.n)})`,
       hideClosed: 'Ocultar encerrados',
-      emptyPlan: 'O plano ainda não tem etapas para mostrar no quadro.',
+      emptyPlan: 'O plano ainda não tem etapas para mostrar no Kanban.',
       allHidden: 'Os filtros ocultam todos os cartões.',
       clearFilters: 'Limpar filtros',
       filterText: 'Filtrar cartões',
       filterLine: 'Linha',
       allLines: 'Todas as linhas',
       filterCategories: 'Categorias visíveis',
-      openedDoing: 'Quadro aberto em Fazendo.',
+      openedDoing: 'Kanban aberto em Fazendo.',
     },
     categoryHints: {
       done: 'Concluída',
@@ -702,9 +698,9 @@ const pt_BR = (f: Fmt): Shape => {
       goTo: (p: T) => `Ir para «${p.title}»`,
     },
     commands: {
-      kanban: 'Quadro automático: o que estou fazendo agora',
-      kanbanWhere: 'Abre o quadro na coluna Fazendo',
-      kanbanAlt: 'o botão Quadro e depois a aba Kanban',
+      kanban: 'Kanban: o que estou fazendo agora',
+      kanbanWhere: 'Abre o Kanban na coluna Fazendo',
+      kanbanAlt: 'o botão Kanban da barra lateral',
       search: 'Pesquisar no plano',
       searchAlt: 'o botão de pesquisa da barra superior',
     },
@@ -715,7 +711,7 @@ const pt_BR = (f: Fmt): Shape => {
     },
     legend: {
       categories: 'Categorias dos eventos',
-      categoriesNote: 'Todas as visualizações usam estas mesmas categorias e cores: o quadro, o calendário, as listas e o diagrama.',
+      categoriesNote: 'Todas as visualizações usam estas mesmas categorias e cores: o Kanban, o quadro, o calendário, as listas e o diagrama.',
     },
     calendar: {
       openEvent: 'Abrir no diagrama',

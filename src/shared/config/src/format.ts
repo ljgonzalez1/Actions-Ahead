@@ -1,5 +1,5 @@
 /**
- * Format 8 (tasks.yaml) contract values shared by the parser, the exporter, the JSON Schema, the
+ * Format 0.8.3 (tasks.yaml) contract values shared by the parser, the exporter, the JSON Schema, the
  * engine and every client: file and delivery limits, parts, priorities, highlight windows, states,
  * recurrences, quantities and the optional private sections. Every value here is part of the file
  * contract documented in data/README.md (AP2_DOC_SCHEMA): change both together.
@@ -37,8 +37,6 @@ export const ASSISTANT_NODES_PER_FILE = 10_000;
 
 /** Delivery identifier written in the header and footer of every part: 16 to 64 ASCII letters and digits */
 export const DELIVERY_ID_PATTERN = /^[A-Za-z0-9]{16,64}$/;
-/** Base name of a part file («<base>.part<index>.yaml») */
-export const PART_FILE_PATTERN = /^(.+)\.part0*([1-9]\d{0,5})\.ya?ml$/i;
 
 /* ───────────── Priorities (AP2_PRIORIDAD_EDITAR, AP2_PRIORIDAD_DESTACAR) ───────────── */
 

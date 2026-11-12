@@ -10,7 +10,7 @@ const UID_B = 'b'.repeat(64);
 const NOW = new Date('2026-11-04T10:00');
 const codes = (r: { issues: { code: string }[] }) => r.issues.map((i) => i.code);
 
-describe('format 8: basic reading', () => {
+describe('format 0.8.3: basic reading', () => {
   it('the synthetic plan loads without blocking problems', () => {
     const r = loadFixture('engine.yaml', NOW);
     expect(blockingIssues(r.issues)).toEqual([]);
@@ -84,7 +84,7 @@ describe('format 8: basic reading', () => {
   });
 
   it('keys in other languages, synonyms and typos are rejected, naming the English key', () => {
-    const r = loadYaml('format: 8\nplan: { titulo: Mudanza, start: "2026-11-04" }\nlines:\n  - id: C\n    nombre: Casa\n    goal: C1\n    steps: [{ id: C1, Title: Pintar, fecha: "2026-11-10", tittle: x }]\n');
+    const r = loadYaml('format: 0.8.3\nplan: { titulo: Mudanza, start: "2026-11-04" }\nlines:\n  - id: C\n    nombre: Casa\n    goal: C1\n    steps: [{ id: C1, Title: Pintar, fecha: "2026-11-10", tittle: x }]\n');
     expect(r.ok).toBe(false);
     const wrong = r.issues.filter((i) => i.code === 'key-not-canonical').map((i) => [i.params['key'], i.params['expected']]);
     expect(wrong).toEqual(expect.arrayContaining([['titulo', 'title'], ['nombre', 'name'], ['Title', 'title'], ['fecha', 'date']]));
@@ -170,7 +170,7 @@ describe('format 8: basic reading', () => {
   it('an empty file (or only comments) is «empty»; the minimal document is valid', () => {
     expect(loadPlanText('').empty).toBe(true);
     // a list of dates is read as «the first of these that exists»
-    const firstOf = loadPlanText(`format: 8\nplan: { title: P, start: 2026-11-02 }\nlines:\n  - id: L\n    name: L\n    goal: B\n    steps:\n      - { id: A, title: A, date: 2026-11-10 }\n      - { id: B, title: B, not_before: [A.auto, A + 1 d] }\n`);
+    const firstOf = loadPlanText(`format: 0.8.3\nplan: { title: P, start: 2026-11-02 }\nlines:\n  - id: L\n    name: L\n    goal: B\n    steps:\n      - { id: A, title: A, date: 2026-11-10 }\n      - { id: B, title: B, not_before: [A.auto, A + 1 d] }\n`);
     expect(firstOf.issues.filter((i) => i.code === 'value-dropped')).toEqual([]);
     expect(firstOf.document?.lines[0]?.steps[1]?.not_before).toBe('A.auto | A + 1 d');
     expect(loadPlanText('\n# nothing\n   \n').empty).toBe(true);
@@ -182,10 +182,10 @@ describe('format 8: basic reading', () => {
   });
 
   it('control characters and custom YAML tags do not get through', () => {
-    const r = loadPlanText(`format: 8\nplan: { title: "Hello\u0007" }\nlines: []\n`);
+    const r = loadPlanText(`format: 0.8.3\nplan: { title: "Hello\u0007" }\nlines: []\n`);
     expect(r.ok).toBe(true);
     expect(r.definition!.title).toBe('Hello');
-    const evil = loadPlanText('format: 8\nplan: !!js/function "function(){}"\nlines: []\n');
+    const evil = loadPlanText('format: 0.8.3\nplan: !!js/function "function(){}"\nlines: []\n');
     // An unknown tag never creates functions or objects: at most it stays as text
     expect(typeof (evil.definition?.title ?? '')).toBe('string');
   });
@@ -206,7 +206,7 @@ describe('format 8: basic reading', () => {
   });
 });
 
-describe('format 8: contradictions are errors, unmet deadlines are warnings', () => {
+describe('format 0.8.3: contradictions are errors, unmet deadlines are warnings', () => {
   const steps = (s: string) => loadYaml(planWith(`  - id: A\n    name: A\n    goal: Z\n    steps:\n${s}      - { id: Z, type: milestone, title: End }\n`), NOW);
 
   it('a step scheduled after its own hard deadline', () => {
@@ -254,7 +254,7 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
   );
 
   it('changes what the file names, adds what is new and keeps everything absent (absence never deletes)', () => {
-    const text = 'format: 8\nmode: update\nlines:\n  - { id: A, name: A renamed, goal: A2, steps: [{ id: A2, title: Two, requires: A1 }] }\n  - { id: C, name: C, goal: C1, steps: [{ id: C1, title: Three }] }\n';
+    const text = 'format: 0.8.3\nmode: update\nlines:\n  - { id: A, name: A renamed, goal: A2, steps: [{ id: A2, title: Two, requires: A1 }] }\n  - { id: C, name: C, goal: C1, steps: [{ id: C1, title: Three }] }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(true);
     expect(r.mode).toBe('update');
@@ -272,7 +272,7 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
   it('deletes only what «delete» names by uid, and lists the consequences', () => {
     const b1 = current.document!.lines[1]!.steps[0]!.uid;
     const a1 = current.document!.lines[0]!.steps[0]!.uid;
-    const text = `format: 8\nmode: update\ndelete:\n  - { uid: "${a1}", kind: step, id: A1 }\nlines: []\n`;
+    const text = `format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${a1}", kind: step, id: A1 }\nlines: []\n`;
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok, describeIssues(r)).toBe(true);
     expect(r.document!.lines.flatMap((l) => l.steps.map((s) => s.id))).toEqual(['B1']);
@@ -283,11 +283,11 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
 
   it('refuses an unknown uid, a uid that is also written, the wrong kind, and «delete» without «mode: update»', () => {
     const a1 = current.document!.lines[0]!.steps[0]!.uid;
-    const missing = loadPlanUpload(`format: 8\nmode: update\ndelete:\n  - { uid: "${'Z'.repeat(64)}", kind: step }\nlines: []\n`, current.document, { now: NOW });
+    const missing = loadPlanUpload(`format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${'Z'.repeat(64)}", kind: step }\nlines: []\n`, current.document, { now: NOW });
     expect(missing.issues.find((i) => i.code === 'delete-unknown')).toMatchObject({ severity: 'error', line: 4 });
-    const both = loadPlanUpload(`format: 8\nmode: update\ndelete:\n  - { uid: "${a1}", kind: step }\nlines:\n  - { id: A, uid: "${UID_A}", name: A, steps: [{ id: A1, uid: "${a1}", title: Uno }] }\n`, current.document, { now: NOW });
+    const both = loadPlanUpload(`format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${a1}", kind: step }\nlines:\n  - { id: A, uid: "${UID_A}", name: A, steps: [{ id: A1, uid: "${a1}", title: Uno }] }\n`, current.document, { now: NOW });
     expect(both.issues.map((i) => i.code)).toContain('delete-kept');
-    const kind = loadPlanUpload(`format: 8\nmode: update\ndelete:\n  - { uid: "${UID_A}", kind: step }\nlines: []\n`, current.document, { now: NOW });
+    const kind = loadPlanUpload(`format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${UID_A}", kind: step }\nlines: []\n`, current.document, { now: NOW });
     expect(kind.issues.find((i) => i.code === 'delete-unknown')?.params).toMatchObject({ found: 'line', kind: 'step' });
     const full = loadPlanUpload(planWith('  - { id: C, name: C, goal: C1, steps: [{ id: C1, title: Tres }] }\n').replace('lines:', `delete:\n  - { uid: "${a1}", kind: step }\nlines:`), current.document, { now: NOW });
     expect(full.issues.map((i) => i.code)).toContain('delete-mode');
@@ -295,7 +295,7 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
 
   it('a step written under another line moves with its uid; a renamed key keeps the identity', () => {
     const a1 = current.document!.lines[0]!.steps[0]!.uid;
-    const text = `format: 8\nmode: update\nlines:\n  - { id: B, uid: "${UID_B}", name: B, steps: [{ id: A1_NEW, uid: "${a1}", title: Uno movido }] }\n`;
+    const text = `format: 0.8.3\nmode: update\nlines:\n  - { id: B, uid: "${UID_B}", name: B, steps: [{ id: A1_NEW, uid: "${a1}", title: Uno movido }] }\n`;
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.update?.moved).toEqual([{ uid: a1, id: 'A1_NEW', from: 'A', to: 'B' }]);
     // B1 still requires A1 by its old key: the file must rename the references too, so it is reported
@@ -303,7 +303,7 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
   });
 
   it('problems point at the line of the file; problems elsewhere are marked «existing»', () => {
-    const text = 'format: 8\nmode: update\nlines:\n  - id: A\n    name: A\n    goal: A9X\n    steps:\n      - { id: A9, title: Other }\n';
+    const text = 'format: 0.8.3\nmode: update\nlines:\n  - id: A\n    name: A\n    goal: A9X\n    steps:\n      - { id: A9, title: Other }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(false);
     const goal = r.issues.find((i) => i.code === 'goal-invalid' || (i.code === 'ref-unknown' && i.path?.[2] === 'goal'));
@@ -333,8 +333,8 @@ describe('project files', () => {
       const r = loadPlanText(text, { now: NOW });
       expect(blockingIssues(r.issues), f).toEqual([]);
       expect(r.fixes, f).toEqual([]);
-      // canonical format 8: English keys, nothing for the tolerant reader to translate
-      expect(text, f).toMatch(/^format: 8$/m);
+      // canonical format 0.8.3: English keys, nothing for the tolerant reader to translate
+      expect(text, f).toMatch(/^format: 0\.8\.3$/m);
       expect(r.issues.filter((i) => i.severity !== 'info').map((i) => i.code), f).toEqual([]);
     }
   });

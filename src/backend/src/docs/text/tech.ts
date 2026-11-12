@@ -1,13 +1,14 @@
 /**
  * Document for an assistant · the technical text (Parts A, B, D, E, F and the delimiters of Part C).
  * Always English (AP2_DOC_IDIOMAS): assistants follow English best and the rules never change between
- * languages. American spelling like the base locale, EXCEPT the fixed value «cancelled» of format 8,
+ * languages. American spelling like the base locale, EXCEPT the fixed value «cancelled» of format 0.8.3,
  * which is written with its double «l» everywhere (also in prose) so it is never copied wrongly into a
  * file. Every value quoted here is checked against the importer by test/docs-contract.test.ts.
  */
+import { FORMAT_VERSION } from '@plan/config';
 
 export interface DocLimits {
-  format: number;
+  format: string;
   uid: number;
   stepKeyMax: number;
   lineKeyMin: number;
@@ -94,7 +95,7 @@ export const TECH = {
   },
 
   partB: {
-    heading: 'PART B · SPECIFICATION OF FORMAT 8',
+    heading: `PART B · SPECIFICATION OF FORMAT ${FORMAT_VERSION}`,
     english: {
       heading: 'B.1 The golden rule: keys and fixed values always in English',
       rule: 'Every KEY of the file (title, requires, date, priority…) and every FIXED VALUE (task, decision, very_high, done, doing, bd, and, or…) is written in English, in lowercase, exactly as in this document, whatever the language of the request. Only the TEXTS are written in the person’s language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected: the app does not adapt it.',
@@ -313,7 +314,7 @@ export const TECH = {
     goodLabel: '✓ RIGHT',
     badLabel: '✗ WRONG',
     referenceHeading: 'B.25 Field reference (generated from the specification the importer runs)',
-    referenceIntro: 'Every key of format 8, by kind of object, as the importer reads it: «key (type; required; values or limits): description». Only these keys exist; defaults and units are in the descriptions. A key that is not here is rejected.',
+    referenceIntro: 'Every key of format 0.8.3, by kind of object, as the importer reads it: «key (type; required; values or limits): description». Only these keys exist; defaults and units are in the descriptions. A key that is not here is rejected.',
     checklistHeading: 'B.26 Checklist (go through it before answering)',
     checklist: (c: TechContext) => [
       `V1. After the comment with its name, the first line of every file is «format: ${c.l.format}».`,

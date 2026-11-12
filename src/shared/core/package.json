@@ -1,7 +1,7 @@
 {
   "name": "@plan/core",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.8.3",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -17,7 +17,7 @@
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@plan/config": "0.8.1",
+    "@plan/config": "0.8.3",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

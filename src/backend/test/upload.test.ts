@@ -19,7 +19,7 @@ afterAll(async () => t.close());
 // Real uids are random: two plans never differ in a few characters (those would be taken as a typo)
 const PLAN_A = 'Ak3v9QpL2xZr7TmW4nBc8YdE1sFh6GjU0oIiKlMnOpQrStUvWxYz0123456789ab';
 const PLAN_B = 'zZ9yY8xX7wW6vV5uU4tT3sS2rR1qQ0pPoOnNmMlLkKjJiIhHgGfFeEdDcCbBaA98';
-const head = (plan: string, title: string) => `format: 8\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
+const head = (plan: string, title: string) => `format: 0.8.3\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
 
 const part1 = (plan = PLAN_A) => `${head(plan, 'Mudanza')}lines:
   - id: CAJ
@@ -46,11 +46,11 @@ const other = `${head(PLAN_B, 'Otro plan')}lines:
       - { id: VIA1, title: Comprar pasajes }
 `;
 const files = (...list: Array<[string, string]>) => list.map(([name, text]) => ({ name, text }));
-/** v0.8.1 (AP2_YAML_PARTES_FORMATO): every part of a delivery has its header and its footer (the last key) */
+/** v0.8.3 (AP2_YAML_PARTES_FORMATO): every part of a delivery has its header and its footer (the last key) */
 const DELIVERY = 'entregadeprueba000001';
 const envelope = (text: string, index: number, total: number, plan = PLAN_A): string => {
   const steps = (text.match(/^ {6}- \{ id:/gm) ?? []).length;
-  return `${text.replace('format: 8\n', `format: 8\npart: { plan: ${plan}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
+  return `${text.replace('format: 0.8.3\n', `format: 0.8.3\npart: { plan: ${plan}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
 };
 
 const preview = (body: Record<string, unknown>) => ana.post('/api/plan/upload/preview', body);
@@ -133,7 +133,7 @@ describe('replacing and modifying', () => {
     const r = await preview({ files: files(['plan.yaml', part1() + part2().split('lines:\n')[1]]), intent: 'modify' });
     expect(codeOf(r)).toBe('upload-intent');
     expect((r.json() as { error: { params: Record<string, string> } }).error.params).toEqual({ expected: 'replace' });
-    const lines = `format: 8\nmode: update\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
+    const lines = `format: 0.8.3\nmode: update\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
     const r2 = await preview({ files: files(['cambios.yaml', lines]), intent: 'replace' });
     expect(codeOf(r2)).toBe('upload-intent');
     // The same file modifies the plan

@@ -150,7 +150,7 @@ describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
     expect(rec?.data).toMatchObject({ view: 'calendar', board: { main: { filter: 'done' } } });
   });
 
-  it('AP2_TABLERO_MOVIL_MEMORIA: the inner tab of the board per plan tab', async () => {
+  it('AP2_TABLERO_MOVIL_MEMORIA: the board and the Kanban remember their choices per plan tab', async () => {
     await device.activateDevicePrefs(ACCOUNT.uid, PLAN_UID, 'd1', { online: false });
     device.setDevicePrefEntry('board', TAB_1, { filter: 'done' });
     device.setDevicePrefEntry('board', null, { filter: 'all', lane: STEP_A });
@@ -158,6 +158,8 @@ describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
     expect(device.tabKeyOf(null)).toBe('main');
     device.setDevicePrefEntry('board', TAB_1, undefined);
     expect(device.getDevicePref('board')).toEqual({ main: { filter: 'all', lane: STEP_A } });
+    device.setDevicePrefEntry('kanban', TAB_1, { column: 'done' });
+    expect(device.getDevicePref('kanban')).toEqual({ [TAB_1]: { column: 'done' } });
   });
 
   it('the open tab disappears (deleted on another device): this device falls back to the main tab', async () => {

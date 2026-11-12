@@ -12,7 +12,7 @@ import { decodedMail, sinkTransport, startSmtpSink, type SmtpSink } from './smtp
 
 /**
  * AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR, AP2_CORREO_CUENTAS, AP2_CORREO_MENSAJES, AP2_ADMIN_PERFIL
- * (alerts): e-mail is configured from the administration (v0.8.1 has no SMTP settings in .env). Every
+ * (alerts): e-mail is configured from the administration (v0.8.3 has no SMTP settings in .env). Every
  * e-mail goes to a small SMTP server on this machine (no e-mail leaves the tests); a real SMTP2Go
  * account is NOT exercised here (not verified).
  */

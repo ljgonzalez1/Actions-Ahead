@@ -275,8 +275,6 @@ export function createPagedList<T>(opts: { total: number; first: readonly T[]; p
   };
 }
 
-export type PagedList<T> = ReturnType<typeof createPagedList<T>>;
-
 /* ───────────── Leaving a create/update flow before it is sent (AP2_SUBIDA_SALIR) ───────────── */
 
 /** Every way a dialog can be closed */

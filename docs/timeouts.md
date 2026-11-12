@@ -1,4 +1,4 @@
-# Timeouts of Action Plan v0.8.1
+# Timeouts of Action Plan v0.8.3
 
 AP2_TIMEOUT_AUMENTAR and the owner's items «Aumentar 30 % los timeouts predeterminados» and
 «Ampliar el límite de generación del Word».
@@ -39,7 +39,7 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Browser (`src/app`)
 
-| Operation | Reference | v0.8.1 | Unit | Where (variable / constant) | First limit with v0.8.1 defaults |
+| Operation | Reference | v0.8.3 | Unit | Where (variable / constant) | First limit with v0.8.3 defaults |
 |---|---|---|---|---|---|
 | Ordinary request that reads (`send()` without ack) | 20 s | **26 s** | ms | `UI_TIMING.requestTimeoutMs` | the gateway's 13 s idle read (504), then this |
 | Confirmation of a small change | 2 s | **2.6 s** (`.env`: 4 s kept) | ms | `ACK_MINOR_MS` → `ACK.minorMs` | this, then the window of asking |
@@ -62,7 +62,7 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### API (`src/backend`)
 
-| Operation | Reference | v0.8.1 | Unit | Where | First limit |
+| Operation | Reference | v0.8.3 | Unit | Where | First limit |
 |---|---|---|---|---|---|
 | «In progress» (202) answer of a change still running | 8 s | **10.4 s** | ms | `OPS_EARLY_REPLY_MS` → `OPS.earlyReplyMs` | this (below the gateway's 13 s; checked at start) |
 | Extra time of a change with an identifier | 10 s | **13 s** | ms | `OPS_FLEX_MS` → `OPS.flexMs` | ACK + this − 0.4 s margin |
@@ -80,11 +80,11 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Gateway (`src/gateway`, nginx)
 
-| Directive | Reference | v0.8.1 | Variable (default) | Notes |
+| Directive | Reference | v0.8.3 | Variable (default) | Notes |
 |---|---|---|---|---|
 | `proxy_read_timeout`, `proxy_send_timeout` | 10 s | **13 s** | `GATEWAY_PROXY_TIMEOUT` (`13s`) | idle time between two reads or writes, not the whole request |
 | idem on `/api/docs/`, `/api/plan/yaml` and `/api/admin/users/{id}/plan/yaml` | 10 s | **67 s** | `GATEWAY_DOCX_TIMEOUT` (`67s`) | = 65 s of generation + 2 s |
-| idem on `/api/admin/mail/` | 10 s | **27 s** | `GATEWAY_MAIL_TIMEOUT` (`27s`) | = 25 s of waiting for the mail server + 2 s |
+| idem on `/api/admin/mail` and everything below it | 10 s | **27 s** | `GATEWAY_MAIL_TIMEOUT` (`27s`) | = 25 s of waiting for the mail server + 2 s (a regular expression: a prefix location ending in `/` would answer `/api/admin/mail` itself with a redirect) |
 | `proxy_connect_timeout` | 5 s | **6.5 s** | `GATEWAY_CONNECT_TIMEOUT` (`6500ms`) | |
 | `client_body_timeout` | 30 s | **39 s** | `GATEWAY_CLIENT_BODY_TIMEOUT` (`39s`) | between two reads of an upload |
 | `client_header_timeout` | 15 s | **19.5 s** | `GATEWAY_CLIENT_HEADER_TIMEOUT` (`19500ms`) | |
@@ -94,14 +94,14 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Containers
 
-| Check | Reference | v0.8.1 | Where |
+| Check | Reference | v0.8.3 | Where |
 |---|---|---|---|
 | `HEALTHCHECK --timeout` of every image, `healthcheck.timeout` of compose.yml and stack.yml | 5 s | **6.5 s** | Dockerfiles, `compose.yml`, `stack.yml` (`HEALTHCHECK_TIMEOUT`) |
 | Intervals, start periods, retries | unchanged | unchanged | idem |
 
 ## What the tests prove
 
-- `src/backend/test/timeouts.test.ts`: every v0.8.1 value is the reference × 1.3 (13 s, 26 s, 39 s…); the DOCX
+- `src/backend/test/timeouts.test.ts`: every v0.8.3 value is the reference × 1.3 (13 s, 26 s, 39 s…); the DOCX
   limit is 65 s = 2.5 × 26 s = 3.25 × 20 s; the layers are ordered; the defaults of the gateway's
   Dockerfile, its template, compose.yml and stack.yml are the ones of shared/config; values set in
   `.env` are kept; an S3 answer after 31 s now arrives and one after 40 s is aborted at 39 s (fake
@@ -110,5 +110,5 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
   is given up at 26 s with a recoverable error; a DOCX generated in 66 s arrives and one that takes
   longer than 69 s is given up.
 - `src/app/test/ops.test.ts` keeps covering late, «in progress», lost and retried changes.
-- Through the deployed gateway (docs/v0.8.1/reports/infra.md): the DOCX route answers through
+- Through the deployed gateway (docs/v0.8.3/reports/infra.md): the DOCX route answers through
   `/api/docs/assistant`, and `nginx -T` shows every value above.

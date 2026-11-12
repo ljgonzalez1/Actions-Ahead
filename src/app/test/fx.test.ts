@@ -11,7 +11,7 @@ import { stageCovers, stagePadOf, stageTransform } from '../src/views/diagram/us
 /**
  * APP_RUTAS_RENDIMIENTO, APP_DIAGRAMA_RENDIMIENTO: the canvas of effects (the halos), its loop, the
  * stages moved by the compositor, and culling. Covers the canvas being there and not being there
- * (the SVG draws the halos then). v0.8.1: the triangles that moved along the routes are gone (static
+ * (the SVG draws the halos then). v0.8.3: the triangles that moved along the routes are gone (static
  * tracks, owner's request); these tests check that nothing of them is drawn any more.
  */
 
@@ -298,7 +298,7 @@ describe('stages moved by the compositor', () => {
 });
 
 describe('the plan as effects, halos and culling', () => {
-  const text = `format: 8
+  const text = `format: 0.8.3
 plan:
   title: Prueba
   start: "2026-11-04"
@@ -321,7 +321,7 @@ lines:
   const ev = evaluatePlan(plan, { A1: doneRec }, now);
   const layout = layoutDiagram(plan, { rem: R, measure: (t: string) => t.length * 7 });
 
-  it('the scene has halos only: routes taken and in progress have no moving marks (v0.8.1, static tracks)', () => {
+  it('the scene has halos only: routes taken and in progress have no moving marks (v0.8.3, static tracks)', () => {
     const scene = buildScene(layout, plan, ev);
     expect(Object.keys(scene).sort()).toEqual(['halos', 'rem']);
     // There are routes in progress and taken in this plan: still nothing moves along them

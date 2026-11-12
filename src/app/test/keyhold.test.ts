@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyHold, type HoldKeyEvent } from '../src/app/keyHold.ts';
 
 /**
- * AP2_ATAJOS_CTRL (and the v0.8.1 request): the key map shows only while Ctrl is held ALONE, after a
+ * AP2_ATAJOS_CTRL (and the v0.8.3 request): the key map shows only while Ctrl is held ALONE, after a
  * short wait, on the desktop presentation, and never while a step is selected. Fake clock: a short
  * Ctrl, a held Ctrl, Ctrl + another key, the pointer moving, a click, the window losing the focus
  * without a keyup, auto-repeat, and the phone presentation (even with an external keyboard).
@@ -125,7 +125,7 @@ describe('AP2_ATAJOS_CTRL · the key map gesture', () => {
     expect(shown).toEqual([true, false]);
   });
 
-  it('never shows on the phone presentation, nor while a step is selected (v0.8.1 request)', () => {
+  it('never shows on the phone presentation, nor while a step is selected (v0.8.3 request)', () => {
     suppressed = true;
     const h = make();
     h.keydown(ctrlDown);

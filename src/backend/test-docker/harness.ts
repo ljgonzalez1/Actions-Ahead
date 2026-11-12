@@ -15,7 +15,7 @@ import { ADMIN, ANA, Client, GATEWAY, quiet } from '../test/helpers.ts';
  * of TEST_PG_URL (and TEST_PG_BACKUP_URL for the backup area) and the real S3-compatible storage of
  * TEST_S3_*, started by test-docker/run.sh inside the test stage of the image. Every test file
  * starts from an empty database (its schema is dropped and the migrations run again), as a new
- * instance of v0.8.1 does (AP2_INSTANCIA_NUEVA). Without the variables the tests are skipped.
+ * instance of v0.8.3 does (AP2_INSTANCIA_NUEVA). Without the variables the tests are skipped.
  */
 
 export const REAL = {

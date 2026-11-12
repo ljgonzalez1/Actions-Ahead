@@ -287,7 +287,7 @@ function RequestDownloadButton({ busy, empty, onDownload }: { busy: boolean; emp
 }
 
 /**
- * The single AI flow (v0.8.1 request: «one global AI flow from a robot button in the sidebar»): the
+ * The single AI flow (v0.8.3 request: «one global AI flow from a robot button in the sidebar»): the
  * person chooses to edit the current plan or to replace it, writes what they want (kept as a draft,
  * with a suggestion in the empty box), downloads ONE Word document for the assistant and uploads the
  * YAML it answers with — validated and previewed before anything changes. Closing it before the end

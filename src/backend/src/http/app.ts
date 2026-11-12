@@ -210,7 +210,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Routes of changes ({ config: { op: true } }) can be asked about (X-Op-Id): before the routes
   installOps(app, deps);
-  // v0.8.1 · offline: the device of a request belongs to its account; writes of another epoch are refused
+  // v0.8.3 · offline: the device of a request belongs to its account; writes of another epoch are refused
   installSyncGuards(app, deps);
 
   void app.register(async (api) => {

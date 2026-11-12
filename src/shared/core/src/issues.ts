@@ -37,7 +37,7 @@ export const ISSUE_CODES = [
   // reading
   'yaml-syntax', 'yaml-alias', 'documents-merged', 'text-cleaned', 'file-empty', 'file-not-mapping', 'format-missing', 'format-unsupported',
   'key-unknown', 'key-renamed', 'value-dropped', 'value-coerced', 'text-truncated', 'limit-exceeded',
-  // format 8: keys, fixed values and expressions are written in English, exactly as specified
+  // format 0.8.3: keys, fixed values and expressions are written in English, exactly as specified
   'key-not-canonical', 'value-not-canonical', 'value-not-allowed', 'expr-not-canonical', 'format-english',
   // tabs
   'tab-unknown', 'tab-icon-unknown',
@@ -62,12 +62,12 @@ export const ISSUE_CODES = [
   'part-conflict', 'part-duplicate',
   // edits
   'edit-not-found', 'edit-key-taken', 'edit-referenced', 'edit-line-not-empty', 'edit-invalid', 'edit-required', 'edit-field-unknown', 'edit-conflict',
-  // v0.8.1 · files, parts and limits (AP2_LIMITE_NODOS, AP2_LIMITE_YAML, AP2_YAML_PARTES_FORMATO, AP2_YAML_PARTES_IMPORTAR)
+  // v0.8.3 · files, parts and limits (AP2_LIMITE_NODOS, AP2_LIMITE_YAML, AP2_YAML_PARTES_FORMATO, AP2_YAML_PARTES_IMPORTAR)
   'yaml-bytes-exceeded', 'file-nodes-exceeded', 'plan-nodes-exceeded',
   'part-header-missing', 'part-header-invalid', 'part-footer-missing', 'part-footer-mismatch', 'part-foreign', 'part-missing', 'part-repeated', 'part-name-mismatch', 'part-version-mixed', 'part-count-mismatch',
-  // v0.8.1 · updates never delete by absence (AP2_ACTUALIZAR_SIN_BORRAR)
+  // v0.8.3 · updates never delete by absence (AP2_ACTUALIZAR_SIN_BORRAR)
   'delete-unknown', 'delete-kept', 'delete-mode',
-  // v0.8.1 · fields of format 8
+  // v0.8.3 · fields of format 0.8.3
   'zone-invalid', 'state-not-allowed', 'decision-selection-incompatible', 'decision-discard-overlap',
   'quantity-invalid', 'money-invalid', 'money-currency-mismatch', 'requires-threshold-invalid',
   'recurrence-invalid', 'count-goal-invalid',
@@ -78,13 +78,6 @@ export const ISSUE_CODES = [
 ] as const;
 
 export type IssueCode = (typeof ISSUE_CODES)[number];
-
-export function pathToString(path: SourcePath | undefined): string {
-  if (!path?.length) return '';
-  let out = '';
-  for (const p of path) out += typeof p === 'number' ? `[${p}]` : out ? `.${p}` : p;
-  return out;
-}
 
 export const SEVERITY_ORDER: Readonly<Record<IssueSeverity, number>> = { fatal: 0, error: 1, warning: 2, info: 3 };
 

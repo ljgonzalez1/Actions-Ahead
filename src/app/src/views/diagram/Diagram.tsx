@@ -152,7 +152,7 @@ const Lanes = memo(function Lanes({ layout, lanes, reg }: { layout: DiagramLayou
   );
 });
 
-/** The tracks: static lines (v0.8.1 request: no moving marks along the routes), their status in their colour, width and dashes */
+/** The tracks: static lines (v0.8.3 request: no moving marks along the routes), their status in their colour, width and dashes */
 const Tracks = memo(function Tracks({ layout, ev, visible, reg, highlight }: { layout: DiagramLayout; ev: Evaluation; visible: Visible; reg: Registry; highlight: ReadonlySet<number> | null }) {
   const statuses = ev.edges;
   const sorted = useMemo(
@@ -756,13 +756,13 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const el = target?.closest('[data-node]');
     const id = el?.getAttribute('data-node');
     setMenu(null);
-    // v0.8.1: Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
+    // v0.8.3: Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
     const additive = (isApplePlatform() ? e.metaKey : e.ctrlKey) && e.pointerType !== 'touch' && !isCompactNow();
     if (id && additive) {
       toggleInSelection(id, getState().selected);
       return;
     }
-    // v0.8.1: the circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
+    // v0.8.3: the circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
     const check = target?.closest('[data-check]')?.getAttribute('data-check');
     const st = getState();
     const p = planOf(st);
@@ -962,7 +962,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const visible: Visible = exporting ? null : culled;
   const drawPhase = exporting ? LAST_PHASE : phase;
   const detail = stationDetail(drawPhase);
-  // v0.8.1 (views): core's category of each step (class «cat-<category>», the same tokens as every view)
+  // v0.8.3 (views): core's category of each step (class «cat-<category>», the same tokens as every view)
   const categoryOf = useMemo(() => {
     const cache = new Map<string, string | null>();
     return (id: string): string | null => {

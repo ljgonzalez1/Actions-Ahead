@@ -14,7 +14,7 @@ afterAll(async () => t.close());
 
 const U = { plan: uid('planlista'), line: uid('lineamudanza'), pack: uid('pasoembalar'), done: uid('hitolisto') };
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Mudanza

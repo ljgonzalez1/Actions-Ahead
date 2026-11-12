@@ -13,7 +13,6 @@ export * from './server.ts';
 export * from './network.ts';
 export * from './client.ts';
 export * from './layout.ts';
-export * from './seo.ts';
 export * from './sync.ts';
 export * from './admin.ts';
 export * from './diagram.ts';

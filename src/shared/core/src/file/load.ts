@@ -31,7 +31,7 @@ import { mergeUpdate, type UpdateReport } from './update.ts';
  * `ok` is true when there are no errors: uploads and edits are rejected otherwise, with every
  * problem (and its line and column, for YAML text).
  *
- * v0.8.1 delivery pipeline (the same for one file and for a set of parts, browser and API):
+ * v0.8.3 delivery pipeline (the same for one file and for a set of parts, browser and API):
  *   1. YAML bytes of the whole delivery ≤ FILE_LIMITS.yamlBytes (AP2_LIMITE_YAML), measured before
  *      anything is parsed (the API also measures the raw bytes before decoding them);
  *   2. every file read on its own (syntax, keys), names normalized (AP2_YAML_TXT);
@@ -75,7 +75,7 @@ export interface LoadResult {
   deletions: DeleteDoc[];
   /** Fixes applied to the document (to tell the user what changed) */
   fixes: DocFix[];
-  /** v0.8.1: the owner-only private sections of a full export (sanitized), null when the file has none */
+  /** v0.8.3: the owner-only private sections of a full export (sanitized), null when the file has none */
   privateSections: PrivateSections | null;
 }
 
@@ -217,7 +217,7 @@ const FAILED: Base = { ok: false, document: null, definition: null, plan: null, 
 export interface UploadResult extends LoadResult {
   /** With «mode: update»: what the file did to the current plan (by names of lines) */
   merge: { replaced: string[]; added: string[]; removed: string[] } | null;
-  /** v0.8.1: what an update creates, changes, moves and deletes (with the consequences of every deletion) */
+  /** v0.8.3: what an update creates, changes, moves and deletes (with the consequences of every deletion) */
   update: UpdateReport | null;
   /** The mode the file declares (also when there is no plan to merge it into) */
   declaredMode: UploadMode;
@@ -235,7 +235,7 @@ export interface DeliveryResult extends UploadResult {
 const declared = (doc: Record<string, unknown> | null): UploadMode => (doc?.['mode'] === 'update' ? 'update' : 'full');
 
 /**
- * Upload of a plan in one file or in several (AP2_YAML_PARTES_IMPORTAR): the v0.8.1 pipeline described
+ * Upload of a plan in one file or in several (AP2_YAML_PARTES_IMPORTAR): the v0.8.3 pipeline described
  * at the top. Every problem of a delivery in parts names its file, with the line and column inside
  * it; problems in the untouched part of the plan (an update) are marked `existing`. One file without
  * a part header works as one plan, its problems without a file name. The current plan is never
@@ -389,8 +389,3 @@ export function loadPlanDocument(input: unknown, opts: LoadOptions = {}): LoadRe
   return finish(ctx, validate(doc, ctx, opts), false, hash);
 }
 
-/** Paths of problems inside a step (to highlight the fields of the editor) */
-export function issuesOfStep(issues: readonly Issue[], stepPath: SourcePath): Issue[] {
-  const prefix = JSON.stringify(stepPath).slice(0, -1);
-  return issues.filter((i) => i.path && JSON.stringify(i.path).startsWith(prefix));
-}

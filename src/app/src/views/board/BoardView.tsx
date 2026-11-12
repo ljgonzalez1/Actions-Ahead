@@ -19,30 +19,27 @@ import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { groupPathOf } from './kanban.ts';
-import { KanbanView } from './KanbanView.tsx';
 
 type Filter = 'todo' | 'all' | 'done';
-/** Inner tabs of the board: the automatic Kanban (default, the owner's request) and the board by lines */
-export type BoardInner = 'kanban' | 'lines';
 
 const ORDER: Record<string, number> = { available: 0, failed: 1, blocked: 2, locked: 3, done: 4, excluded: 5, cancelled: 6, info: 7 };
 
 /**
- * AP2_TABLERO_MOVIL_MEMORIA: the inner tab of the board (and its filter, and the column in view on a
- * phone) per plan tab and per device; anything stored that is not valid any more falls back to the
- * first valid choice: the Kanban, the «to do» filter, the first line.
+ * AP2_TABLERO_MOVIL_MEMORIA: the filter of the board and the column in view on a phone, per plan tab
+ * and per device; anything stored that is not valid any more falls back to the first valid choice:
+ * the «to do» filter, the first line.
  */
-export function resolveBoardMemory(mem: { inner?: string; filter?: string; lane?: string } | undefined, laneUids: readonly string[]): { inner: BoardInner; filter: Filter; lane: string | null } {
-  const inner: BoardInner = mem?.inner === 'lines' ? 'lines' : 'kanban';
+export function resolveBoardMemory(mem: { filter?: string; lane?: string } | undefined, laneUids: readonly string[]): { filter: Filter; lane: string | null } {
   const filter: Filter = mem?.filter === 'all' || mem?.filter === 'done' || mem?.filter === 'todo' ? mem.filter : 'todo';
   const lane = mem?.lane && laneUids.includes(mem.lane) ? mem.lane : (laneUids[0] ?? null);
-  return { inner, filter, lane };
+  return { filter, lane };
 }
 
 /**
- * The board. Inner tab «Kanban» (default): Por hacer · Haciendo · Completado, kept up to date by the
- * state of the steps (KanbanView). Inner tab «Por línea»: one column per line of the open tab with its
- * steps — the friendliest view on phones (one column per screen, swiped sideways).
+ * The board by line (the «Tablero» view): one column per line of the open tab with its steps — the
+ * friendliest view on phones (one column per screen, swiped sideways). The Kanban (Por hacer ·
+ * Haciendo · Completado) is a view of its own since v0.8.3, next to this one in the side bar
+ * (KanbanView.tsx).
  */
 export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
   const { m } = useI18n();
@@ -51,37 +48,26 @@ export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evalu
   const memory = board[tabKeyOf(tab)];
   const outside = useOutsideTab();
   const lanes = plan.lanes.filter((l) => !l.synthetic && !l.archived && !outside?.has(l.id));
-  const { inner, filter, lane } = resolveBoardMemory(
+  const { filter, lane } = resolveBoardMemory(
     memory,
     lanes.map((l) => l.uid),
   );
-  const remember = (patch: { inner?: BoardInner; filter?: Filter; lane?: string }) => void setDevicePrefEntry('board', tab, { ...memory, ...patch });
+  const remember = (patch: { filter?: Filter; lane?: string }) => void setDevicePrefEntry('board', tab, { ...memory, ...patch });
   return (
-    <div className={`board ${compact ? 'board-compact' : ''} board-${inner}`}>
+    <div className={`board ${compact ? 'board-compact' : ''} board-lines`}>
       <div className="board-toolbar">
         <Segmented
-          label={m.areas.views.board.innerLabel}
-          value={inner}
-          onChange={(v) => remember({ inner: v })}
+          label={m.board.filter}
+          value={filter}
+          onChange={(f) => remember({ filter: f })}
           options={[
-            { value: 'kanban', label: m.areas.views.board.kanban, icon: 'board' },
-            { value: 'lines', label: m.areas.views.board.lines, icon: 'list' },
+            { value: 'todo', label: m.board.todo, icon: 'checklist' },
+            { value: 'all', label: m.common.all, icon: 'list' },
+            { value: 'done', label: m.status.done, icon: 'checkCircle' },
           ]}
         />
-        {inner === 'lines' && (
-          <Segmented
-            label={m.board.filter}
-            value={filter}
-            onChange={(f) => remember({ filter: f })}
-            options={[
-              { value: 'todo', label: m.board.todo, icon: 'checklist' },
-              { value: 'all', label: m.common.all, icon: 'list' },
-              { value: 'done', label: m.status.done, icon: 'checkCircle' },
-            ]}
-          />
-        )}
       </div>
-      {inner === 'kanban' ? <KanbanView plan={plan} ev={ev} compact={compact} /> : <LinesBoard plan={plan} ev={ev} lanes={lanes} filter={filter} compact={compact} lane={lane} onLane={(uid) => remember({ lane: uid })} />}
+      <LinesBoard plan={plan} ev={ev} lanes={lanes} filter={filter} compact={compact} lane={lane} onLane={(uid) => remember({ lane: uid })} />
     </div>
   );
 }

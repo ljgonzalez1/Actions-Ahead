@@ -14,7 +14,7 @@
 .env
 .env.*
 **/*.env
-template.env
+example.env
 *.pem
 *.key
 *.crt

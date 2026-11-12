@@ -37,7 +37,7 @@ import type { ExampleWords, Words } from './text/types.ts';
  * YAML it answers.
  *
  *   Part 0  for the person, in the language of the interface (owner's item «Localizar el paso cero»)
- *   Part A  context and authority     Part B  specification of format 8, examples, field reference
+ *   Part A  context and authority     Part B  specification of format 0.8.3, examples, field reference
  *   Part C  the literal request (the only part that authorizes changes; C.1 and C.2 when editing)
  *   Part D  DATA: the template or the complete current plan, occupied uids, the base of the proposal
  *   Part E  allowed changes           Part F  the expected answer (single file or parts)
@@ -406,7 +406,7 @@ export function assistantDocument(o: AssistantOptions): AssistantDocument {
     rule(t.partA.language(c)),
     ...(create ? [] : [h2(t.partA.sectionsHeading), rule(t.partA.sections)]),
 
-    // Part B: specification of format 8
+    // Part B: specification of format 0.8.3
     h1(b.heading),
     h2(b.english.heading),
     warn(b.english.rule),

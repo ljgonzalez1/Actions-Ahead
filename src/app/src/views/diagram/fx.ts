@@ -8,7 +8,7 @@ import { bodyPath } from './shapes.ts';
  * the only effect of the diagram that moves all the time, drawn on one <canvas> (Canvas 2D) placed
  * between the two SVG layers of the diagram (tracks below it, stations and labels above it).
  *
- * v0.8.1 (owner's request): the small triangles that ran along the routes in progress are gone. They
+ * v0.8.3 (owner's request): the small triangles that ran along the routes in progress are gone. They
  * cost a frame of drawing for every route on screen against a static line that says the same; the
  * tracks are static now (their status is in their colour, width and dashes). The canvas stays for
  * the halos: drawn there, one pass over what is on screen at DIAGRAM_PERF.fxFps, they do not make

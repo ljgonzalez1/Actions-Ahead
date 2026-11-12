@@ -3,7 +3,7 @@ import type { ServicesErrorCode } from '@plan/core';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · services: Storage (S3 catalog, purge, avatars), e-mail configuration and verification, password recovery, backup database.
+ * v0.8.3 messages · services: Storage (S3 catalog, purge, avatars), e-mail configuration and verification, password recovery, backup database.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  *

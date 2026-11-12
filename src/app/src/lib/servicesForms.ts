@@ -4,7 +4,7 @@ import { cleanProfileText, profileProblems, type ProfileProblems } from '@plan/c
 import { cleanLine, cleanPassword, cleanText } from './sanitize.ts';
 
 /**
- * The forms of the v0.8.1 services, without React: what the administrator types becomes the request
+ * The forms of the v0.8.3 services, without React: what the administrator types becomes the request
  * the API receives, cleaned and checked with the same rules the server applies (the server checks
  * again). Pure functions: the panels use them and the tests read them as tables.
  */

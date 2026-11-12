@@ -70,8 +70,8 @@ function drop(files: File[]) {
   });
 }
 
-const P1 = 'format: 8\nplan:\n  title: Mudanza\n';
-const P2 = 'format: 8\npart:\n  index: 2\nlines:\n  - id: CASA\n    steps:\n      - id: X\n        requires: NADA\n';
+const P1 = 'format: 0.8.3\nplan:\n  title: Mudanza\n';
+const P2 = 'format: 0.8.3\npart:\n  index: 2\nlines:\n  - id: CASA\n    steps:\n      - id: X\n        requires: NADA\n';
 
 const preview = (patch: Record<string, unknown> = {}) => ({
   token: 't1',

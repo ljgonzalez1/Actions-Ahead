@@ -1,4 +1,4 @@
-# Action Plan v0.8.1 · report of the infra area
+# Action Plan v0.8.3 · report of the infra area
 
 Branch `area/infra`. Scope: layout and Compose, gateway, Swarm stack, environment template, public
 addresses, shared-link route, timeouts, DOCX time budget, Dockerfiles with a test barrier, real
@@ -18,14 +18,14 @@ Everything marked **verified** below was executed on this machine (macOS, Docker
 | AP2_URL_SERVICIOS | Done (multi-origin browser flow not verified in a real browser) | `PUBLIC_APP_URL` (replaces `PUBLIC_URL`) and `PUBLIC_API_URL` separate from internal hosts; validation at start (format, hosts in `ALLOWED_HOSTS`, `PUBLIC_API_URL` needs `PUBLIC_APP_URL`, `SESSION_COOKIE_SAMESITE=none` needs HTTPS, warning for different sites with Lax, warning when `OPS_EARLY_REPLY_MS ≥ GATEWAY_PROXY_TIMEOUT`); CORS credentials only for exact origins (site + `CORS_ORIGINS` list; `*` stays the default without credentials); CSRF origin check on cookie-authenticated changes (`403 origin-not-allowed`); cookie `SameSite` configurable; the site server writes the API origin into the page and the CSP; the app sends `/api/…` there. Main/backup PostgreSQL: main documented; backup variables belong to the backup area (integration point). |
 | AP2_REPLICAS | Done; single host verified, multi-host **not verified** | `stack.yml` (Swarm): replicated `app`/`backend` spread by node, health checks, rolling updates start-first with rollback, `stop_grace_period`, secrets as `*_FILE` (new generic `NAME_FILE` support in `config/env.ts`), `migrate` as `replicated-job`, two gateways on `tasks.<service>`. Rendered with `docker stack config`. With compose: 2 app + 2 backend replicas, 300/300 requests OK while one API replica was stopped and restarted; two API instances on one real PostgreSQL in `test:docker` (session, op replay, shares, one stopped). |
 | AP2_ENTRADA_REDUNDANTE | Partial (design and docs; failover **not verified**) | Two gateways in `stack.yml`, routing-mesh publication, `/gateway-health`; `docs/swarm.md` says what each environment needs (redundant managed LB, or keepalived VIP; DNS-only is not failover) and the checks before switching traffic. No cluster or second balancer was available. |
-| AP2_ENV_GUIA, AP2_ENV_EJEMPLO, «Completar y documentar el template de entorno» | Done | `template.env` at the root: every variable read by v0.8.1 and its services, base case + variants (same origin, split URLs on same/other site, external PostgreSQL, external S3, TLS, replicas/Swarm, everything external, backup disabled placeholder), example credentials marked `change-this`, internal variables listed; `.env` with the same settings (chmod 600 in the working tree; git cannot keep the mode: set it when packaging); `src/backend/test/env-inventory.test.ts`. |
+| AP2_ENV_GUIA, AP2_ENV_EJEMPLO, «Completar y documentar el template de entorno» | Done | `example.env` at the root: every variable read by v0.8.3 and its services, base case + variants (same origin, split URLs on same/other site, external PostgreSQL, external S3, TLS, replicas/Swarm, everything external, backup disabled placeholder), example credentials marked `change-this`, internal variables listed; `.env` with the same settings (chmod 600 in the working tree; git cannot keep the mode: set it when packaging); `src/backend/test/env-inventory.test.ts`. |
 | AP2_TIMEOUT_AUMENTAR, «Aumentar 30 % los timeouts» | Done, verified | `shared/config/src/timeouts.ts` ; browser, API, gateway, S3, SMTP, push, DB lock, shutdown and health checks updated; `.env` keeps `ACK_MINOR_MS=4000`, `ACK_MAJOR_MS=45000`, `OPS_POLL_MS=1500`; `docs/timeouts.md` (before/after/variable/first limit per operation); tests of the arithmetic, of the layer order and of slow answers inside/outside the new budget. |
 | «Ampliar el límite de generación del Word» | Done (the API-side abort is the Word area's) | `DOCX_GENERATION_TIMEOUT_MS = 65 000` (2.5 × 26 s = 3.25 × 20 s); gateway route `/api/docs/` (and `/api/plan/yaml`) with `GATEWAY_DOCX_TIMEOUT=67s`; browser download 69 s. Verified through the gateway: `POST /api/docs/assistant` → 200 DOCX. |
 | AP2_TEST_ENTORNO | Done | `npm run test:docker`: two throw-away PostgreSQL 18.6 servers + versitygw started inside the `test` stage (health waits, seeded roles/DBs, cleanup on exit, no Docker socket); harness for other areas; UTC; lockfile-pinned. |
 | AP2_TEST_CI | Done, verified | Each Dockerfile: `deps` → `test` (typecheck, coverage, test:docker) → `build` copies `/qa/tests-passed` then runs the build in its own `RUN`; gateway (`nginx -t`) and s3 (health) have their own test stages. Barrier proof with deliberately failing tests (app and backend): build exit 1, no image. Cache policy and `TEST_RUN_ID`. |
 | AP2_TEST_E2E (harness) | Done (harness); results below | Playwright 1.65.0 in its pinned image (Chromium, Firefox, WebKit; no download at run time), `run.sh` with a throw-away stack of the final images; smoke specs: sign-in + diagram, offline reopen after a connected load, `/shr/{token}` direct/reload/revoked/malformed. |
-| AP2_QA_COBERTURA (coverage config) | Done (config) | Coverage (v0.8.1 provider: lines, functions, branches; text-summary, json-summary, html) runs in the `test` stages; summaries exported with `--target reports`. Thresholds not enforced (the 100 % target is reported, not gated). |
-| README and docs | Done | `README.md` (v0.8.1, new empty instance, golden rules incl. protecting `.env`/`template.env`), `docs/operation.md` (install, update, rollback, cache of the tests), `docs/environment.md`, `docs/timeouts.md`, `docs/swarm.md`, `docs/testing.md`. |
+| AP2_QA_COBERTURA (coverage config) | Done (config) | Coverage (v0.8.3 provider: lines, functions, branches; text-summary, json-summary, html) runs in the `test` stages; summaries exported with `--target reports`. Thresholds not enforced (the 100 % target is reported, not gated). |
+| README and docs | Done | `README.md` (v0.8.3, new empty instance, golden rules incl. protecting `.env`/`example.env`), `docs/operation.md` (install, update, rollback, cache of the tests), `docs/environment.md`, `docs/timeouts.md`, `docs/swarm.md`, `docs/testing.md`. |
 
 
 ## Results of what was run
@@ -119,18 +119,18 @@ proved); the specs are `test.fixme` for WebKit until it passes.
 |---|---|---|
 | `src/backend/test/urls.test.ts` | 14 | public URLs and combinations, SameSite, credentialed CORS, CSRF, share URLs (unit + HTTP on PGlite) |
 | `src/backend/test/timeouts.test.ts` | 16 | ×1.3 arithmetic, DOCX 65 s, layer order, gateway/compose/stack/healthcheck defaults, `.env` values kept, slow S3 inside/outside 39 s, early-reply warning |
-| `src/backend/test/env-inventory.test.ts` | 7 | every variable read is in `template.env` and vice versa, `.env` = base case, credentials marked, retired settings gone |
+| `src/backend/test/env-inventory.test.ts` | 8 | every variable read is in `example.env` and vice versa, `.env` (when present) sets only documented settings, credentials marked, retired settings gone |
 | `src/backend/test/env-secrets.test.ts` | 3 | `NAME_FILE` secrets |
 | `src/backend/test/backups-files.test.ts` | 2 | per-replica YAML copies off on a read-only folder |
 | `src/backend/test-docker/postgres.test.ts` | 7 | real PostgreSQL + versitygw: new instance, two instances, op replay, files, shares, one stopped |
-| `src/app/test/share.test.ts` | +4 (5) | `/shr/` routing and link building (earlier cases adapted: v0.8.1 deliberately changes the route) |
+| `src/app/test/share.test.ts` | +4 (5) | `/shr/` routing and link building (earlier cases adapted: v0.8.3 deliberately changes the route) |
 | `src/app/test/serve.test.ts` | 5 | the site server as a process: `/shr/` headers, robots, API origin in page and CSP, injection refused |
 | `src/app/test/api-base.test.ts` | 3 | API origin sanitizing and `apiUrl` |
 | `src/app/test/timeouts.test.ts` | 4 | 21 s ok / 27 s fails; DOCX 66 s ok / >69 s fails |
 | `src/app/e2e/tests/smoke.spec.ts` | 4 × 3 browsers | see above |
 | `src/backend/test-docker/smoke/stack.mjs` | 20 checks | final images |
 
-Adapted earlier tests (deliberate v0.8.1 changes): `config.test.ts` and `accounts.test.ts` (ACK defaults
+Adapted earlier tests (deliberate v0.8.3 changes): `config.test.ts` and `accounts.test.ts` (ACK defaults
 2.6/39 s, S3 39 s, `PUBLIC_APP_URL`, no credentials for `*`).
 
 ## Environment variables and configuration
@@ -170,14 +170,14 @@ Adapted earlier tests (deliberate v0.8.1 changes): `config.test.ts` and `account
   limit is today `MAX_UPLOAD_KB×1000×2 + 4 MiB` = 132194304. With 64 MiB of YAML the API body limit
   must stay ≤ 128 MiB (multipart/binary as the spec suggests). New upload routes outside
   `/api/plan/upload/` and the attachment routes still get 128 MiB (server scope); add them to the
-  explicit upload location for clarity. Rename/remove `MAX_UPLOAD_KB` in `template.env` together with the code.
+  explicit upload location for clarity. Rename/remove `MAX_UPLOAD_KB` in `example.env` together with the code.
 - **Mail settings → admin panel (services)**: delete the «E-mail (old settings)» section of
-  `template.env` and `.env` (`SMTP_*`, `SMTP_PASSWORD_FILE`, `MAIL_FROM*`, `ADMIN_EMAIL`,
+  `example.env` and `.env` (`SMTP_*`, `SMTP_PASSWORD_FILE`, `MAIL_FROM*`, `ADMIN_EMAIL`,
   `PASSWORD_RESET_ENABLED`) when the reads go; `DYNAMIC_READS` of the inventory test lists
-  `SMTP_PASSWORD_FILE` (remove it then). A secrets-encryption key, if added, goes into `template.env`
+  `SMTP_PASSWORD_FILE` (remove it then). A secrets-encryption key, if added, goes into `example.env`
   (and into `SECRET_FILE_VARIABLES` for `_FILE` support).
 - **Backup**: no reply received yet. Needed: the backup service command and health check (to add
-  `backup` and `db-backup` to compose.yml/stack.yml), and the `BACKUP_*` variables in `template.env`
+  `backup` and `db-backup` to compose.yml/stack.yml), and the `BACKUP_*` variables in `example.env`
   (the inventory test lists any missing); `test-docker` already starts a second PostgreSQL
   (`TEST_PG_BACKUP_URL`, `wal_level=logical`). If logical decoding is used in production, the `db`
   service needs `-c wal_level=logical` (not set yet). `BackupFiles` (per-replica YAML) is now off
@@ -185,11 +185,11 @@ Adapted earlier tests (deliberate v0.8.1 changes): `config.test.ts` and `account
 - **Offline/PWA**: the service worker must handle the API on another origin when `PUBLIC_API_URL` is
   set (requests go to `apiUrl(path)`); `OFFLINE.navigationTimeoutMs` is now 5.2 s (render local first).
   The E2E spec `AP2_OFFLINE_ABRIR` is waiting for the offline copy of the plan. WebKit hang above.
-- **Every area**: a new env read must be documented in `template.env` (the test says what is
+- **Every area**: a new env read must be documented in `example.env` (the test says what is
   missing); new API calls must go through `send`/`fetchAttempt`/`xhrAttempt`/`apiUrl` so they work
   with a separate API origin; new E2E journeys go next to `src/app/e2e/tests/smoke.spec.ts`; real-PG
   tests in `src/backend/test-docker/`.
-- **Integrator**: `.env` and `template.env` must be `chmod 600` in the delivered zip (git does not
+- **Integrator**: `.env` must be `chmod 600` on the server and never enters the delivered zip (git does not
   keep the mode). `npm run test:e2e` builds the images and needs ~2.5 GB for the Playwright image.
 
 ## Small edits outside the listed files (all minimal)

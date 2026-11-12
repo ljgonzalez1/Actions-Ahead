@@ -24,7 +24,6 @@ export function full(d: ResolvedDate | Date): string {
 export const cap = (s: string): string => (s ? s.charAt(0).toLocaleUpperCase(fmt().tag) + s.slice(1) : s);
 
 export const monthName = (year: number, month: number): string => cap(fmt().month(year, month));
-export const time = (d: Date): string => fmt().time(d);
 
 export function dayTime(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -54,8 +53,3 @@ export function untilShort(target: Date, now: Date): string {
 const PERCENT = 100;
 export const pct = (done: number, total: number): number => (total ? Math.round((done / total) * PERCENT) : 0);
 
-/** Local «YYYY-MM-DDTHH:MM» (inputs of type datetime-local) */
-export function isoLocal(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}

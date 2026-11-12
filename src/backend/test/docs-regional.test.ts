@@ -5,9 +5,9 @@ import { WORD_SETS, wordsFor } from '../src/docs/text/index.ts';
 import { TECH, type TechContext } from '../src/docs/text/tech.ts';
 
 /**
- * AP2_IDIOMAS_TRES and the v0.8.1 request on regional variants, for the document for assistants. The
+ * AP2_IDIOMAS_TRES and the v0.8.3 request on regional variants, for the document for assistants. The
  * instructions are English with American spelling, like the base locale (except the fixed value
- * «cancelled» of format 8, kept with its double «l» so it is never copied wrongly into a file); the
+ * «cancelled» of format 0.8.3, kept with its double «l» so it is never copied wrongly into a file); the
  * words of the examples follow the region of the person: en-US, en-GB (its own variant), es-CL, fr-CA,
  * pt-BR. Part 0 lives in the interface messages (m.areas.docx) and is checked by shared/i18n.
  */
@@ -19,7 +19,7 @@ const CONTEXT: TechContext = {
   base: 'plan.2027-01-02_09.00',
   language: 'Spanish',
   l: {
-    format: 8,
+    format: '0.8.3',
     uid: 64,
     stepKeyMax: 48,
     lineKeyMin: 2,

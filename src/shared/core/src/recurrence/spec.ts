@@ -5,7 +5,7 @@ import { countRuleOccurrences, findOccurrenceIndex, isFiniteRule, type Recurrenc
 import { addLocalDays, compareLocal, convertLocalToInstant, formatLocalDateTime, getLocalMidnight, isValidTimeZone, readLocalDateTime } from './zone.ts';
 
 /**
- * The `recurrence` field of a step (format 8, AP2_REC_MODELO): its specification (for the reader
+ * The `recurrence` field of a step (format 0.8.3, AP2_REC_MODELO): its specification (for the reader
  * of keys and the JSON Schema) and the reader that turns it into a normalized RecurrenceRule.
  */
 

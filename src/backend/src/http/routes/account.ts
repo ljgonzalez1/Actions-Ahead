@@ -1,5 +1,6 @@
 import { CALENDAR_GROUPS, HOUR_CYCLES, isCalendarGroup, SETTINGS_FOLDERS, SETUP_STEPS, TEXT_SIZE_STEPS, type HourCyclePref, type SettingsFolder, type SetupStep, type TextSize } from '@plan/config';
 import type { ActivityResponse, SessionResponse, UserPrefs } from '@plan/core';
+import { DEVICE_VIEWS } from '@plan/core/offline';
 import type { FastifyInstance } from 'fastify';
 import { toSessionUser } from '../../services/accounts.ts';
 import { appendChange } from '../../services/changes.ts';
@@ -12,7 +13,7 @@ import { sessionKeys, startSession, wantsBearer } from '../session.ts';
 
 const PREF_THEMES = ['system', 'light', 'dark'];
 const PREF_CALENDAR = ['month', 'week', 'list'];
-const PREF_PHONE = ['diagram', 'board', 'calendar'];
+const PREF_PHONE: readonly string[] = DEVICE_VIEWS;
 
 /** Preferences received from the network: only known keys and values */
 export function readPrefs(input: unknown, current: UserPrefs): UserPrefs {
@@ -120,7 +121,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!k) return reply.code(503).send({ error: { code: 'push-disabled', message: 'Notifications are not available' } });
     return k;
   });
-  // v0.8.1 (AP2_PUSH_SUSCRIPCION): the device of the request (X-Device-Id, checked by the sync guards) owns it
+  // v0.8.3 (AP2_PUSH_SUSCRIPCION): the device of the request (X-Device-Id, checked by the sync guards) owns it
   app.post('/api/push/subscribe', async (req, reply) => {
     const device = typeof req.headers['x-device-id'] === 'string' && /^[0-9a-f-]{36}$/.test(req.headers['x-device-id']) ? req.headers['x-device-id'] : null;
     await deps.push.subscribe(userOf(req).id, req.body, device);

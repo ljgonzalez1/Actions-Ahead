@@ -55,19 +55,6 @@ export function pickFiles(accept: string, opts: { multiple?: boolean; capture?: 
   });
 }
 
-export async function pickFile(accept: string): Promise<File | null> {
-  return (await pickFiles(accept))[0] ?? null;
-}
-
-/** Bytes → base64 (to send the exact file to the server) */
-export async function fileToBase64(file: Blob): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let bin = '';
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  return btoa(bin);
-}
-
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

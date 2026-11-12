@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { circleOutcome } from '../src/views/diagram/circle.ts';
 
 /**
- * v0.8.1 request: Ctrl-click selects several steps to complete them at once (desktop only), Escape
+ * v0.8.3 request: Ctrl-click selects several steps to complete them at once (desktop only), Escape
  * deselects them (desktop only), holding Ctrl never shows the key map while a step is selected, and
  * the circle of a step completes it respecting permissions and requirements. Bulk completion goes in
  * the order of the plan, one request each through the normal path, each step checked again right
@@ -27,7 +27,7 @@ beforeAll(async () => {
 });
 
 const NOW = new Date('2026-11-05T12:00:00Z');
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Mudanza
   start: "2026-11-04"
@@ -176,7 +176,7 @@ describe('completing the selected steps', () => {
   });
 });
 
-describe('the circle of a step (v0.8.1 request)', () => {
+describe('the circle of a step (v0.8.3 request)', () => {
   const ev = () => evaluatePlan(plan, { CAMION: done }, NOW);
   it('completes an available task, unchecks a done one, and explains anything else', () => {
     expect(circleOutcome(plan, ev(), 'CAJAS', false)).toEqual({ action: 'check' });

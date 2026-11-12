@@ -8,13 +8,13 @@ import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts'
 /**
  * HTTP client of the flows area (kept apart from api.ts so the areas do not collide): the whole
  * YAML of the plan (download and direct upload, multipart), the drafts of the assistant document,
- * the history of shared links and the archive of notes. Routes: docs/v0.8.1/contracts/server-api.md.
+ * the history of shared links and the archive of notes. Routes: docs/v0.8.3/contracts/server-api.md.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, «X-Ack-Timeout» and an
  * «X-Op-Id» for every change (a lost answer is asked about, never applied twice).
  */
 
 /**
- * v0.8.1 · an element a delivery deletes explicitly (AP2_ACTUALIZAR_SIN_BORRAR): the core's DeletionReport,
+ * v0.8.3 · an element a delivery deletes explicitly (AP2_ACTUALIZAR_SIN_BORRAR): the core's DeletionReport,
  * with its consequences — steps of a deleted line, content moved out of a group, references detached.
  */
 export type DeletionInfo = DeletionReport;
@@ -41,7 +41,7 @@ export interface ManifestInfo {
 }
 
 /**
- * The preview of an upload as v0.8.1 answers it: the basic response plus the explicit deletions, the canonical
+ * The preview of an upload as v0.8.3 answers it: the basic response plus the explicit deletions, the canonical
  * manifest of every change (by uid) and the revision it was made on. All optional, so an older answer
  * still works with the short summary.
  */

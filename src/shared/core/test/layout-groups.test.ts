@@ -5,7 +5,7 @@ import { layoutDiagram, layoutGroupBoxes, listStepContainers } from '../src/inde
 /** AP2_SUBOBJ_VISTA: the boxes of the groups from a finished layout (the diagram draws them in its «groups» stage) */
 
 const plan = (groups: string, steps: string) => {
-  const r = loadPlanText(`format: 8\nplan:\n  title: T\n  start: "2026-11-01"\n${groups}lines:\n  - id: L\n    name: L\n    steps:\n${steps}`);
+  const r = loadPlanText(`format: 0.8.3\nplan:\n  title: T\n  start: "2026-11-01"\n${groups}lines:\n  - id: L\n    name: L\n    steps:\n${steps}`);
   if (!r.plan) throw new Error(r.issues.map((i) => i.code).join(','));
   return r.plan;
 };

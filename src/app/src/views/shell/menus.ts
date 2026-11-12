@@ -18,7 +18,7 @@ export function addItems(): MenuItem[] {
     { icon: 'layers', label: m.wizard.newLine, onSelect: () => openDialog({ kind: 'wizard', mode: 'line', line: null }) },
     { icon: 'folder', label: m.tabs.add, onSelect: () => openDialog({ kind: 'tab', uid: null }) },
     { icon: 'tune', label: m.editor.plan, onSelect: () => openEditor({ kind: 'plan' }) },
-    // v0.8.1: replacing or editing the plan with an assistant is the robot button of the side bar, and
+    // v0.8.3: replacing or editing the plan with an assistant is the robot button of the side bar, and
     // the direct YAML operations live in Options (Settings → Plan); no copies of them here
   ];
 }

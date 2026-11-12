@@ -1,5 +1,5 @@
 import { FIELD_KEYWORD, fold, mapDateRefs, refsOfDate } from '../expr/date.ts';
-import { atomsOf, formatReq, simplify } from '../expr/req.ts';
+import { atomsOf, simplify } from '../expr/req.ts';
 import { levenshtein, suggest } from '../issues.ts';
 import { START_ID, type DateBase, type DateExpr, type DateField, type OptionDef, type PlanDefinition, type ReqAtom, type ReqExpr, type SourcePath, type TaskDef, type Timing } from '../model.ts';
 import type { Ctx } from './ctx.ts';
@@ -617,8 +617,3 @@ function breakDateCycles(tasks: TaskDef[], target: (id: string) => TaskDef | und
   }
 }
 
-/** Readable requirement for messages (keys replaced by titles) */
-export function describeReq(e: ReqExpr | null, def: PlanDefinition): string {
-  const titles = new Map(def.tasks.map((t) => [t.id, t.title]));
-  return formatReq(e, (id) => titles.get(id) ?? id);
-}

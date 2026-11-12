@@ -1,4 +1,5 @@
 import type { CompiledPlan, Evaluation } from '@plan/core';
+import { DEVICE_VIEWS } from '@plan/core/offline';
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
 import { useStore } from '../../app/store.ts';
@@ -24,7 +25,7 @@ const SettingsSection = lazy(() => import('../panel/SettingsSection.tsx'));
 const NotesSection = lazy(() => import('../panel/NotesSection.tsx'));
 
 export const SECTION_ICONS: Record<Section, IconName> = { next: 'checklist', dates: 'calendar', legend: 'info', archive: 'archive', files: 'attachFile', notes: 'note', settings: 'settings' };
-export const VIEW_ICONS: Record<View, IconName> = { diagram: 'route', board: 'board', calendar: 'calendarMonth' };
+export const VIEW_ICONS: Record<View, IconName> = { diagram: 'route', kanban: 'kanban', board: 'board', calendar: 'calendarMonth' };
 
 export function sectionLabel(m: ReturnType<typeof useI18n>['m'], s: Section): string {
   return { next: m.nav.steps, dates: m.nav.dates, legend: m.nav.legend, archive: m.nav.archive, files: m.nav.files, notes: m.nav.notes, settings: m.nav.settings }[s];
@@ -95,7 +96,8 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
   const archived = plan.lanes.filter((l) => !l.synthetic && l.archived).length;
   // What the open tab has to do (every line in the main tab)
   const available = outside ? ev.available.filter((id) => inOpenTab(plan.nodes[id], outside)).length : ev.available.length;
-  const views: View[] = ['diagram', 'board', 'calendar'];
+  // v0.8.3: the Kanban and the board by line are two views of their own (DEVICE_VIEWS keeps this order)
+  const views: readonly View[] = DEVICE_VIEWS;
   const sections: Section[] = ['next', 'dates', 'legend', 'archive', 'files', 'notes'];
   const panel = !compact && sheetOpen ? 'sheet' : section;
 
@@ -131,7 +133,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
           {sections.map((s) => railButton(s, SECTION_ICONS[s], sectionLabel(m, s), panel === s, () => toggleSection(s), s === 'archive' ? archived : s === 'next' ? available : undefined))}
         </ul>
         <ul className="rail-group rail-bottom">
-          {/* v0.8.1: the single AI flow (edit or replace the plan with an assistant) */}
+          {/* v0.8.3: the single AI flow (edit or replace the plan with an assistant) */}
           <li>
             <button
               type="button"

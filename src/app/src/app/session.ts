@@ -1,5 +1,6 @@
 import { DAY_MS, OFFLINE_SYNC, UI_TIMING } from '@plan/config';
 import { isUidLike, type PublicConfig, type SessionUser } from '@plan/core';
+import { DEVICE_VIEWS } from '@plan/core/offline';
 import { i18n, setLocale, t } from '../i18n/index.ts';
 import { asksLanguageFirst, continueSetup } from './setup.ts';
 import { adoptAccountPrefs } from './account.ts';
@@ -24,10 +25,11 @@ import { refreshPushState, startLocalReminders } from './push.ts';
 import { checkSiteVersion, freeOfflineSpace, initPwa, purgeUserCaches } from './pwa.ts';
 import { getState, initialOffline, initialState, update } from './store.ts';
 import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
+import type { View } from './types.ts';
 import { openDialog, showOnDiagram, showSnack } from './ui.ts';
 
 /**
- * Start-up and session (v0.8.1: AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER).
+ * Start-up and session (v0.8.3: AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER).
  *
  * While the loading animation plays, two things run in parallel: the copy kept on this device is
  * read (IndexedDB) and the server is checked with bounded waits (offline/start.ts). The splash
@@ -294,12 +296,12 @@ export async function boot(): Promise<void> {
   void checkSiteVersion();
 }
 
-/** «/?step=<uid>» (from a notification) or «/?view=calendar» (shortcut of the app) */
+/** «/?step=<uid>» (from a notification) or «/?view=calendar» (shortcut of the app; any view: kanban, board…) */
 function openFromUrl(): void {
   const params = new URLSearchParams(location.search);
   const step = params.get('step');
   const view = params.get('view');
-  if (view === 'calendar' || view === 'board') update((s) => ({ device: { ...s.device, view } }));
+  if (view && (DEVICE_VIEWS as readonly string[]).includes(view)) update((s) => ({ device: { ...s.device, view: view as View } }));
   if (step && isUidLike(step)) {
     const key = planOf(getState())?.uidToId[step];
     if (key) setTimeout(() => showOnDiagram(key), UI_TIMING.focusDelayMs);

@@ -78,7 +78,7 @@ const COLOR = {
  * The modification time of the entries. ZIP stores a DOS date and time without a zone, and fflate
  * writes it with the local getters of the Date: the instant is re-expressed so its LOCAL fields are its
  * UTC fields, and the same document gives the same bytes on every server, whatever its TZ (the
- * committed prompt.docx of the examples are compared byte by byte).
+ * committed prompt.docx of the examples are compared entry by entry: test/docs-prompts.test.ts).
  */
 const zipDate = (d: Date): Date => {
   const t = new Date(Math.min(Math.max(d.getTime(), Date.UTC(1980, 0, 1, 12)), Date.UTC(2099, 11, 31)));

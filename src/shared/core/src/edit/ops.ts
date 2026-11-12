@@ -40,7 +40,7 @@ export type EditOp =
   | { op: 'step.move'; uid: string; line: string }
   /** `detach` removes the references other steps make to it (requirements, goals…) */
   | { op: 'step.delete'; uid: string; detach?: boolean }
-  /* ── v0.8.1 groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO) ── */
+  /* ── v0.8.3 groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO) ── */
   | { op: 'group.create'; uid?: string; group: NewGroup }
   /** Changes its fields; a new «parent» moves it (rejected when it would create a containment cycle) */
   | { op: 'group.update'; uid: string; set: GroupPatch }
@@ -280,7 +280,7 @@ export function detachKey(doc: PlanDocument, key: string, record: (c: DetachChan
         });
         record({ owner: s.id, what: 'date', field: 'expires' });
       }
-      // v0.8.1: retry exits and conditions, blocking targets
+      // v0.8.3: retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit?.includes(key)) {
           s.retry.exit = s.retry.exit.filter((x) => x !== key);
@@ -579,9 +579,3 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
   return { document: doc, issues, uidMap, deletedSteps, deletedLines };
 }
 
-/** References to a key that detaching cannot remove (dates computed from it): owners' keys */
-export function remainingReferences(doc: PlanDocument, key: string): string[] {
-  const probe = structuredClone(doc);
-  detachKey(probe, key);
-  return referencesTo(probe, key);
-}

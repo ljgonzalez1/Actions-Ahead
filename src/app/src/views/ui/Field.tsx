@@ -53,7 +53,7 @@ interface TextProps extends Base {
   pattern?: string;
   onBlur?: () => void;
   list?: string;
-  /** v0.8.1: a fixed id for the input (an editor focuses the first field with an error by it) */
+  /** v0.8.3: a fixed id for the input (an editor focuses the first field with an error by it) */
   id?: string;
 }
 

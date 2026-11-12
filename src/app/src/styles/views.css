@@ -1,5 +1,5 @@
 /*
- * v0.8.1 · views area: the categories of core's classification (one set of tokens for every view: the
+ * v0.8.3 · views area: the categories of core's classification (one set of tokens for every view: the
  * board, the calendar, the lists, the legend and the diagram), the automatic Kanban, the calendar's
  * week with hours and «Crear evento», the notes on blocks, the boxes of the groups in the diagram,
  * the search box and the tab chooser after a sign-in. The tokens derive from the theme roles, so they
@@ -165,9 +165,9 @@
   gap: 0.5rem;
 }
 
-/* ───────────── The automatic Kanban ───────────── */
-.board-kanban .board-toolbar {
-  padding-bottom: 0;
+/* ───────────── The automatic Kanban (a view of its own since v0.8.3: no toolbar of the board above it) ───────────── */
+.board-kanban .kanban {
+  padding-top: 0.5rem;
 }
 .kanban {
   flex: 1;

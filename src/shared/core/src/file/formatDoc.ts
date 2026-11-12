@@ -112,7 +112,7 @@ export interface FormatObject {
 }
 
 /**
- * Every kind of object of format 8 with its fields, from the specification the importer uses: the source
+ * Every kind of object of format 0.8.3 with its fields, from the specification the importer uses: the source
  * of the manual's reference (below) and of the field reference of the Word for an assistant (AP2_DOC_SCHEMA).
  * Values are written as in Markdown (`value`).
  */

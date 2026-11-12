@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Server area · the routes of the wave-2 contract (docs/v0.8.1/contracts/server-api.md) through the HTTP
+ * Server area · the routes of the wave-2 contract (docs/v0.8.3/contracts/server-api.md) through the HTTP
  * API: one complete YAML download and the private export with its re-import (owner's request
  * «Compartidos, notas, YAML y Word»), the share history, the notes archive, search
  * (AP2_BUSCADOR_INDICE), drafts (AP2_DOC_BORRADORES), deletions confirmed by uid
@@ -34,7 +34,7 @@ const U = {
   mue: uid('pasomuebles'),
 };
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Plan de rutas
@@ -91,7 +91,7 @@ describe('GET /api/plan/yaml · one complete file, and the private export', () =
     expect(r.statusCode).toBe(200);
     expect(String(r.headers['content-disposition'])).toContain('filename="plan.2026-11-09_21.05.yaml"');
     expect(String(r.headers['content-type'])).toContain('application/yaml');
-    expect(r.body).toContain('format: 8');
+    expect(r.body).toContain('format: 0.8.3');
     expect(r.body).toContain(U.pas);
     expect(r.body).not.toContain('private:');
     // A malformed stamp is ignored (the server names it), never echoed into the header
@@ -261,7 +261,7 @@ describe('AP2_DOC_BORRADORES · drafts per account, flow and plan, never overwri
 describe('AP2_ACTUALIZAR_SIN_BORRAR · deletions are confirmed one by one', () => {
   it('an explicit delete is listed with its consequences and refused until its uid is confirmed', async () => {
     const before = await plan();
-    const text = `format: 8\nmode: update\ndelete:\n  - { uid: "${U.vis}", kind: step, id: VIS }\nlines:\n  - uid: "${U.tra}"\n    id: TRA\n    name: Trámites\n    steps:\n      - { uid: "${U.pas}", id: PAS, title: Renovar el pasaporte vigente }\n`;
+    const text = `format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${U.vis}", kind: step, id: VIS }\nlines:\n  - uid: "${U.tra}"\n    id: TRA\n    name: Trámites\n    steps:\n      - { uid: "${U.pas}", id: PAS, title: Renovar el pasaporte vigente }\n`;
     const p = await preview(ana, { files: [{ name: 'cambios.yaml', text }], route: 'modify' });
     expect(p.deletions?.map((d) => d.uid)).toEqual([U.vis]);
     expect(p.manifest?.items.find((i) => i.uid === U.vis)).toMatchObject({ op: 'delete', kind: 'step', title: 'Pedir la visa' });
@@ -298,7 +298,7 @@ describe('AP2_ACTUALIZAR_SIN_BORRAR · deletions are confirmed one by one', () =
 });
 
 describe('AP2_DOCX_VALIDAR_CAMBIOS · an assistant YAML is a proposal bound to what was approved', () => {
-  const proposal = (title: string) => `format: 8\nmode: update\nlines:\n  - uid: "${U.hog}"\n    id: HOG\n    name: Hogar\n    steps:\n      - { uid: "${U.pin}", id: PIN, title: ${title} }\n`;
+  const proposal = (title: string) => `format: 0.8.3\nmode: update\nlines:\n  - uid: "${U.hog}"\n    id: HOG\n    name: Hogar\n    steps:\n      - { uid: "${U.pin}", id: PIN, title: ${title} }\n`;
 
   it('needs the approval of the exact manifest; a changed byte, another revision or another plan leave the plan intact', async () => {
     const base = await plan();

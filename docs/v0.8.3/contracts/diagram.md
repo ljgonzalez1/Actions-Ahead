@@ -1,4 +1,4 @@
-# Diagram area · contracts for the other areas (v0.8.1)
+# Diagram area · contracts for the other areas (v0.8.3)
 
 What the diagram area offers to the rest of the app, and how to use it. Everything below lives in
 `src/app/src/app/` (controllers, no React needed) unless stated. IDs of the spec are kept for
@@ -39,8 +39,8 @@ Key syntax: `[Mod+][Alt+][Shift+]<KeyboardEvent.code>`; invalid keys throw at re
 `bindingProblems(id, chord)` / `bindingConflicts()` tell conflicts with other commands and with
 combinations kept by the browser or the system (`reservedKind`).
 
-The v0.8.1 table (registered by `registerDefaultCommands` in `commands.ts`): Ctrl+Shift+E import YAML,
-Alt+1/2/3 diagram/board/calendar, Ctrl+Shift+S settings, Ctrl+S save the active form, Shift+F10 and
+The v0.8.3 table (registered by `registerDefaultCommands` in `commands.ts`): Ctrl+Shift+E import YAML,
+Alt+1/3/4 diagram/board/calendar (Alt+2, the Kanban, is registered by `views/board/commands.ts`), Ctrl+Shift+S settings, Ctrl+S save the active form, Shift+F10 and
 the Menu key context menu, Escape close the active panel (fixed), Enter activate (fixed, done by the
 element), Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo/redo, Alt+PageUp/PageDown tabs, Ctrl+Enter complete the
 selected steps (registered by the diagram's selection bar).
@@ -135,7 +135,7 @@ reason): the entry is then refused instead of undoing someone else's later work.
 `readDevicePref(key, parse, fallback)` / `writeDevicePref(key, value)`: shortcut bindings
 (`shortcuts`) and the order of the lines (`laneOrder:<planUid>`) live here, in localStorage for now.
 **Integration point (offline area):** call `setDevicePrefsBackend({ read, write, remove })` once
-the per-device preferences of v0.8.1 exist; nothing else changes for the callers.
+the per-device preferences of v0.8.3 exist; nothing else changes for the callers.
 
 ## 7. Layout option — `columnOrder` (shared/core layout)
 

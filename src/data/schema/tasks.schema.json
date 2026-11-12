@@ -1,15 +1,19 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://action-plan.local/tasks.schema.json",
-  "title": "Action Plan · tasks.yaml (format 8)",
-  "description": "Plan file (format 8)",
+  "title": "Action Plan · tasks.yaml (format 0.8.3)",
+  "description": "Plan file (format 0.8.3)",
   "type": "object",
   "properties": {
     "format": {
-      "description": "Version of the file format (8)",
-      "type": "integer",
-      "minimum": 8,
-      "maximum": 8
+      "description": "Version of the file format (0.8.3, the version of the application)",
+      "type": "string",
+      "enum": [
+        "0.8.3"
+      ],
+      "examples": [
+        "0.8.3"
+      ]
     },
     "part": {
       "description": "Header of one file of a delivery in parts (also allowed in a single file: total 1). Every part is a complete YAML with its own header «part» and its own footer «end» (the LAST key of the file)",

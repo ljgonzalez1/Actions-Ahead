@@ -1,4 +1,4 @@
-# Action Plan v0.8.1 · area report: PostgreSQL backup (`area/backup`)
+# Action Plan v0.8.3 · area report: PostgreSQL backup (`area/backup`)
 
 Scope: `AP2_BACKUP_SYNC`, `AP2_BACKUP_RESTAURAR`, `AP2_BACKUP_RECLONAR`, `AP2_BACKUP_ALERTAS`,
 `AP2_BACKUP_CORREO`, `AP2_BACKUP_TOGGLE`, the backup rows of the acceptance matrix (section 10:
@@ -17,7 +17,7 @@ Of these, 52 backend and 5 app tests are this area's. No new dependency.
 | `AP2_BACKUP_ALERTAS` | Done | A failed batch keeps the checkpoint and records an incident (code, SQLSTATE, checkpoint, failed sequence, table, column, constraint, operation, masked key, start of the stall, last success, diagnostic id). No row values anywhere (PostgreSQL messages are dropped). Panel: pending / blocked / recovered. Retry ("Retry now" or automatic every 5 min) resumes from the same checkpoint. |
 | `AP2_BACKUP_CORREO` | Done (real e-mail not verified) | Durable queue `backup_alerts`, key `<incident>:<interval>`; one e-mail per 6-hour interval counted from the start of the stall; dedup across workers and restarts (claim `pending → sending`, at-most-once); waits while mail is not ready; intervals that ended unsent expire; recovery or disable cancels. Port `AdminAlertSender` + adapter over today's `mailer.ts`. No real SMTP was used. |
 | `AP2_BACKUP_TOGGLE` | Done | States `disabled · rebuilding · available` in `backup_state` (main DB). Disable stops copy (a batch in progress is rolled back at its pre-commit check), alerts and restore, removes the capture and empties the journal. Enable drops and recreates the backup tables with a full consistent clone; restore only after the clone is verified. Enable twice = same task. A failed rebuild stays `rebuilding` with its error; enabling again retries it. |
-| `AP2_BACKUP_RECLONAR` | Changed | v0.8.1: there is no separate «clone again» action. While it is on, the backup copies only the committed transactions; the copy is rebuilt (typed confirmation of the target database name; consistent snapshot + capture position; staging schema, verification with row counts and order-independent checksums, atomic swap with the new checkpoint; writes during the clone replayed afterwards) only when the backup is turned off and on again. A failure only touches the backup DB. |
+| `AP2_BACKUP_RECLONAR` | Changed | v0.8.3: there is no separate «clone again» action. While it is on, the backup copies only the committed transactions; the copy is rebuilt (typed confirmation of the target database name; consistent snapshot + capture position; staging schema, verification with row counts and order-independent checksums, atomic swap with the new checkpoint; writes during the clone replayed afterwards) only when the backup is turned off and on again. A failure only touches the backup DB. |
 | `AP2_BACKUP_RESTAURAR` | Done | Preview of the point and of the changes lost; explicit confirmation (`acknowledgeLoss` + the exact point); candidate schema validated (rows/checksums, schema, 64-char uids, an admin account, sequences, S3 references); write barrier for all replicas (HTTP row + DB advisory lock) with the worker paused; one transaction switches the tables, installs the capture, verifies, empties the discarded journal, rotates the sync epoch and closes the task; return point kept; any failure leaves the main DB exactly as it was. |
 | Retention for `AP2_S3_RECORTAR` | Done (provider only) | `BackupRetention.listObjectKeysNeededByBackup()`; the purge itself belongs to the services area. |
 
@@ -127,7 +127,7 @@ Errors: `backup-unavailable` (409, not configured), `backup-conflict` (409, `par
 
 ## Configuration
 
-New `.env` variables (for `template.env`, infra area). All read at run time by `api` and `backup`:
+New `.env` variables (for `example.env`, infra area). All read at run time by `api` and `backup`:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
@@ -248,7 +248,7 @@ recovered. Screenshots are not committed.
   during a restore (keep the change, retry later); the restore rotates `sync_epoch`
   (`services/epoch.ts`, inside the switch transaction). I messaged the core engineer about the new
   error codes; no answer yet — if core defines its own maintenance code, unify at merge.
-- **Infra:** compose services above, `template.env` variables (sent to the infra engineer with
+- **Infra:** compose services above, `example.env` variables (sent to the infra engineer with
   defaults and units), `BACKUP_DB_PASSWORD` and `BACKUP_DATABASE_URL` in `SECRET_FILE_VARIABLES`
   (not on `main` yet), `test:docker` in the Docker test stage (the test user needs CREATE on both
   databases). `BackupFiles` (tasks.<user>.yaml) is not part of this area.

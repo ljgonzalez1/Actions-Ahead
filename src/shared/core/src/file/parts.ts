@@ -35,9 +35,6 @@ export type PartNameProblem =
 
 const PART_NAME = /^(.*)\.part0*(\d{1,6})\.ya?ml$/i;
 
-/** A YAML file name: .yaml or .yml in any case, also «x.yaml.txt» (AP2_YAML_TXT: only the last .txt is removed) */
-export const isYamlName = (name: string): boolean => normalizeYamlFileName(name).ok;
-
 /** Number of a part («plan.part3.yaml», also «plan.part3.yaml.txt» → 3), or null */
 export function partNumber(name: string): { base: string; n: number } | null {
   const norm = normalizeYamlFileName(name);
@@ -199,7 +196,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   const timelineAt = unite('timeline', 'timeline');
   const groupAt = unite('groups', 'group');
 
-  // Explicit deletions of an update (v0.8.1): all of them, once per uid
+  // Explicit deletions of an update (v0.8.3): all of them, once per uid
   const removeAt: At[] = [];
   const removals: unknown[] = [];
   const removedUids = new Set<string>();
@@ -321,12 +318,12 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   return { doc: out, source, partOf };
 }
 
-/* ───────────── v0.8.1: header and footer of every part (AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ───────────── v0.8.3: header and footer of every part (AP2_YAML_PARTES_FORMATO) ───────────── */
 
 /**
- * A delivery in several files (format 8). Every part is a complete, valid YAML document:
+ * A delivery in several files (format 0.8.3). Every part is a complete, valid YAML document:
  *
- *   format: 8
+ *   format: 0.8.3
  *   part: { plan: <plan uid>, delivery: <id>, name: plan, index: 2, total: 3 }   # header
  *   plan: { uid: <plan uid>, title: … }      # the data of the plan (may be repeated in every part)
  *   lines: [ … whole elements … ]             # a line may continue in another part (same uid)
@@ -338,7 +335,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
  * so there are no canonical bytes to agree on.
  *
  * Checks of a delivery: every part has a header and a footer; same plan uid and delivery id in all
- * of them (part-foreign), same base name and total (part-header-invalid), format 8 in every part
+ * of them (part-foreign), same base name and total (part-header-invalid), format 0.8.3 in every part
  * (part-version-mixed), the file name «<name>.part<index>.yaml» matching the header
  * (part-name-mismatch; «x.part2.yaml.txt» counts as «x.part2.yaml»), every index from 1 to total
  * exactly once (part-missing, part-repeated), and FILE_LIMITS.nodesPerFile per part
@@ -470,7 +467,7 @@ export function stripPartEnvelope(doc: Record<string, unknown>): Record<string, 
   return rest;
 }
 
-/* ───────────── v0.8.1: splitting a plan into parts (exporter, AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ───────────── v0.8.3: splitting a plan into parts (exporter, AP2_YAML_PARTES_FORMATO) ───────────── */
 
 export interface SplitOptions {
   /** Base name of the files («plan» → plan.part1.yaml…) */

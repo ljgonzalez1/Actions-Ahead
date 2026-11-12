@@ -5,7 +5,7 @@
 // The API is not served here: the gateway sends /api/ to the API instances. Only the hosts of
 // ALLOWED_HOSTS are answered. No dependencies: Node modules only.
 //
-// v0.8.1:
+// v0.8.3:
 //  · AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA: PUBLIC_APP_URL is the public address of the
 //    site; PUBLIC_API_URL lists the addresses of the API in the order the app tries them («self»:
 //    the address the page is opened on) and API_BASE_PATH its path. They are written into the page
@@ -68,7 +68,7 @@ const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.descriptio
  * SITE_DESCRIPTION_…); otherwise SITE_NAME / SITE_DESCRIPTION; otherwise the texts of the app in that
  * language.
  */
-// Read by name, one per language (template.env documents each of them)
+// Read by name, one per language (example.env documents each of them)
 const SITE_NAMES = {
   ES: clean(process.env.SITE_NAME_ES, TEXT_MAX.name),
   EN: clean(process.env.SITE_NAME_EN, TEXT_MAX.name),
@@ -484,10 +484,10 @@ Version: ${buildInfo().build || 'unknown'}
 - Push notifications before every important date; several devices of the same user stay in sync.
 - Works offline (installable PWA); light and dark themes that follow the device.
 
-## The tasks.yaml file (format 8, English keys)
+## The tasks.yaml file (format 0.8.3, English keys)
 
 \`\`\`yaml
-format: 8
+format: 0.8.3
 plan:
   title: "Moving house"
   start: 2027-03-01

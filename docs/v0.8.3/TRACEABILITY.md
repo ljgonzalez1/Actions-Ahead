@@ -1,6 +1,6 @@
-# Traceability matrix · Action Plan v0.8.1 (AP2_*)
+# Traceability matrix · Action Plan v0.8.3 (AP2_*)
 
-Generated from the 196 steps of the specification and the area reports in `docs/v0.8.1/reports/`.
+Generated from the 196 steps of the specification and the area reports in `docs/v0.8.3/reports/`.
 Status: **Done** (implemented and covered by automated tests), **Partial** (implemented in part, or
 parts that need a real browser, device or service are not verified), **Not done**, **Deployment**
 (phase after the delivery: never marked as done, owner rule 12), **Owner** (steps of the owner).
@@ -13,7 +13,7 @@ parts that need a real browser, device or service are not verified), **Not done*
 | `AP2_LIMITE_YAML` | Admitir archivos YAML de hasta 64 MiB | core+server | Done | core: Done (core); server: Done |
 | `AP2_LIMITE_NGINX` | Permitir cargas de hasta 128 MiB en Nginx | infra | Done | infra: Done, verified; server: Done |
 | `AP2_INSTANCIA_NUEVA` | Diseñar la versión para una instancia nueva y vacía | core+server | Done | server: Done |
-| `AP2_SCHEMA_VERSION` | Implementar el formato de plan 8 en v0.8.1 | core | Done | core: Done |
+| `AP2_SCHEMA_VERSION` | Implementar el formato de plan 8 en v0.8.3 | core | Done | core: Done |
 | `AP2_POSTGRES` | Dejar PostgreSQL como única base compatible | infra | Done | infra: Done |
 | `AP2_DB_ESCRITURAS` | Proteger las escrituras entre réplicas de la API | core+server | Done | server: Done |
 | `AP2_URL_SERVICIOS` | Configurar URLs independientes para los servicios | infra | Partial | infra: Done (multi-origin browser flow not verified in a real browser) |
@@ -23,7 +23,7 @@ parts that need a real browser, device or service are not verified), **Not done*
 | `AP2_ENTRADA_REDUNDANTE` | Mantener el acceso si falla un balanceador | infra | Partial | infra: Partial (design and docs; failover **not verified**) |
 | `AP2_ENV_GUIA` | Explicar las opciones y valores de configuración de .env | infra | Done | infra: Done |
 | `AP2_ENV_EJEMPLO` | Entregar un example.env prellenado y comentado | infra | Done | infra: Done |
-| `AP2_TIMEOUT_AUMENTAR` | Ampliar los tiempos de espera de v0.8.1 | infra | Done | infra: Done, verified |
+| `AP2_TIMEOUT_AUMENTAR` | Ampliar los tiempos de espera de v0.8.3 | infra | Done | infra: Done, verified |
 | `AP2_COMPARTIR_RUTA` | Servir los tableros compartidos bajo /shr/ | infra | Done | infra: Done, verified |
 | `AP2_S3_CONFIG` | Admitir AWS S3 y otros servidores compatibles | services | Partial | services: Done (not verified against real providers) |
 | `AP2_S3_REFERENCIAS` | Registrar qué objetos S3 siguen en uso | services | Done | services: Done |
@@ -31,7 +31,7 @@ parts that need a real browser, device or service are not verified), **Not done*
 | `AP2_S3_RECUPERAR` | Mantener la app disponible ante fallos de S3 | services | Done | services: Done |
 | `AP2_BACKUP_SYNC` | Copiar cambios confirmados a PostgreSQL de respaldo | backup | Done | backup: Done |
 | `AP2_BACKUP_RESTAURAR` | Restaurar la base principal desde el respaldo | backup | Done | backup: Done |
-| `AP2_BACKUP_RECLONAR` | Vaciar y volver a clonar la base de respaldo | backup | Changed in v0.8.1 | backup: the copy is rebuilt only by turning the backup off and on again (`AP2_BACKUP_TOGGLE`); there is no separate «clone again» action |
+| `AP2_BACKUP_RECLONAR` | Vaciar y volver a clonar la base de respaldo | backup | Changed in v0.8.3 | backup: the copy is rebuilt only by turning the backup off and on again (`AP2_BACKUP_TOGGLE`); there is no separate «clone again» action |
 | `AP2_BACKUP_ALERTAS` | Mostrar incompatibilidades del respaldo al administrador | backup | Done | backup: Done |
 | `AP2_BACKUP_CORREO` | Avisar por correo si el respaldo queda atascado | backup | Partial | backup: Done (real e-mail not verified) |
 | `AP2_BACKUP_TOGGLE` | Desactivar y reactivar el respaldo desde el panel | backup | Done | backup: Done |
@@ -165,8 +165,8 @@ parts that need a real browser, device or service are not verified), **Not done*
 | `AP2_AVATAR_ALTA` | Ofrecer avatar al solicitar una cuenta | services | Partial | services: Done (app part not verified on a phone) |
 | `AP2_AVATAR_AJUSTES` | Cambiar el avatar desde configuraciones | services | Partial | services: Done (UI not verified in a browser) |
 | `AP2_CODIGO_MUERTO` | Eliminar el código muerto comprobado | all | Partial | integration: removed MySQL/MariaDB, flow animations, old AI/YAML dialogs, filesystem YAML mirror, the duplicated calendar form, the old StepEditor and unused imports (typecheck noUnused*); no dependency-graph analyser run over the whole project |
-| `AP2_NOMBRES_CLAROS` | Usar nombres autodescriptivos en el código | all | Partial | integration: applied to the code written or touched in v0.8.1; earlier code not renamed systematically |
-| `AP2_FUNCIONES_VERBOS` | Nombrar las funciones con un verbo | all | Partial | integration: applied to the code written or touched in v0.8.1; earlier code not renamed systematically |
+| `AP2_NOMBRES_CLAROS` | Usar nombres autodescriptivos en el código | all | Partial | integration: applied to the code written or touched in v0.8.3; earlier code not renamed systematically |
+| `AP2_FUNCIONES_VERBOS` | Nombrar las funciones con un verbo | all | Partial | integration: applied to the code written or touched in v0.8.3; earlier code not renamed systematically |
 | `AP2_CORREO_PANEL` | Configurar el servidor SMTP desde administración | services | Partial | services: Done (real SMTP2Go not verified) |
 | `AP2_CORREO_VERIFICAR` | Guardar y probar la configuración de correo | services | Done | services: Done |
 | `AP2_CORREO_CUENTAS` | Enviar avisos de solicitud y aprobación de cuenta | services | Done | services: Done |
@@ -177,32 +177,32 @@ parts that need a real browser, device or service are not verified), **Not done*
 | `AP2_RECUPERAR_CONTRASENA` | Permitir recuperar la contraseña por correo | services | Partial | services: Done (real inbox not verified) |
 | `AP2_BLOQUEO_QA` | Probar eventos bloqueantes y exclusión XOR | core | Done | integration: table tests of blocking events and XOR in shared/core/test/blocking-priority.test.ts; atomic XOR occupancy against PostgreSQL in the server suite (PGlite, interleaved) |
 | `AP2_QA_COBERTURA` | Ampliar las pruebas y medir su cobertura | infra | Done | infra: Done (config) |
-| `AP2_TEST_ENTORNO` | Preparar un entorno reproducible de pruebas v0.8.1 | infra | Done | infra: Done |
+| `AP2_TEST_ENTORNO` | Preparar un entorno reproducible de pruebas v0.8.3 | infra | Done | infra: Done |
 | `AP2_TEST_UNIDAD` | Automatizar las pruebas unitarias de las reglas | core | Done | integration: 379 core tests (format/states/decisions…/*.test.ts: format, states, decisions, measures, series/groups, diagnosis, calendar/scale, requirements; parts, limits, recurrence, goals, money, quantity, private sections) |
 | `AP2_TEST_INTEGRACION` | Probar API, persistencia e intercambio de archivos | core+server | Partial | server: Partial |
-| `AP2_TEST_E2E` | Probar recorridos de v0.8.1 desde navegador y PWA | infra | Done | infra: Done (harness); results below |
+| `AP2_TEST_E2E` | Probar recorridos de v0.8.3 desde navegador y PWA | infra | Done | infra: Done (harness); results below |
 | `AP2_TEST_CI` | Establecer la aprobación de pruebas antes de desplegar | infra | Done | infra: Done, verified |
 | `AP2_QA_AGENDA_GRAFO` | Probar las mejoras de agenda y edición del grafo | core | Partial | integration: rules covered by core (diagnose, calendar-scale) and app suites (calendar, board, editor); system tests in a real browser limited to the E2E smoke specs |
 | `AP2_QA_SERVICIOS` | Probar la interacción entre API y servicios | infra | Partial | server: Partial |
 | `AP2_QA_INTERFAZ` | Probar la interfaz y sus flujos combinados | flows | Partial | integration: logic and component tests (jsdom) + Playwright smoke specs in Chromium and Firefox; no device matrix, no visual review in the five languages |
 | `AP2_VERIFICAR` | Comprobar todas las mejoras de esta iteración | all | Partial | integration: images built with their test stage, real PostgreSQL/S3 suite and smoke tests run on this machine; no staging instance (LXC) and no real devices |
-| `AP2_ITER_REDACTAR` | Redactar el prompt de Plan de acción v0.8.1 | owner | Owner | Request prepared and sent by the owner (this delivery is its result) |
+| `AP2_ITER_REDACTAR` | Redactar el prompt de Plan de acción v0.8.3 | owner | Owner | Request prepared and sent by the owner (this delivery is its result) |
 | `AP2_ITER_CHEQUEAR` | Chequear la solicitud de cambios | owner | Owner | Request prepared and sent by the owner (this delivery is its result) |
 | `AP2_ITER_ENVIAR` | Enviar la solicitud y el proyecto | owner | Owner | Request prepared and sent by the owner (this delivery is its result) |
-| `AP2_ITER_CREAR` | Crear el LXC nuevo de v0.8.1 con CTID 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_CREAR` | Crear el LXC nuevo de v0.8.3 con CTID 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_IP` | Configurar la red del LXC 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_RECURSOS` | Asignar almacenamiento, RAM y CPU al LXC 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_COPIAR` | Copiar el proyecto de v0.8.1 al LXC 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_COPIAR` | Copiar el proyecto de v0.8.3 al LXC 15171 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_DESCOMPRIMIR` | Descomprimir el proyecto en el nuevo LXC | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_COMPILAR` | Compilar la nueva versión de la app | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_POSTGRES` | Preparar una base PostgreSQL nueva para v0.8.1 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_S3` | Preparar un almacenamiento S3 nuevo para v0.8.1 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_LEVANTAR` | Levantar Plan de acción v0.8.1 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_PROXY` | Configurar el reverse proxy de v0.8.1 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_ITER_AUTOARRANQUE` | Activar el arranque de v0.8.1 y desactivar el anterior | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_POSTGRES` | Preparar una base PostgreSQL nueva para v0.8.3 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_S3` | Preparar un almacenamiento S3 nuevo para v0.8.3 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_LEVANTAR` | Levantar Plan de acción v0.8.3 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_PROXY` | Configurar el reverse proxy de v0.8.3 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_ITER_AUTOARRANQUE` | Activar el arranque de v0.8.3 y desactivar el anterior | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_DNS` | Eliminar el subdominio de compartidos en Cloudflare | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 | `AP2_ITER_SSL` | Retirar el certificado de shr.plan.ljg.cl | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
-| `AP2_FIN` | Completar Plan de acción v0.8.1 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
+| `AP2_FIN` | Completar Plan de acción v0.8.3 | deploy | Deployment | Not done here: cloning the LXC, the IP, the proxy, DNS and certificates are the deployment phase |
 
 ## Totals
 

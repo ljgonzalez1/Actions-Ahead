@@ -8,7 +8,7 @@ import { affected, nowIso, withAccount } from '../db/util.ts';
 import { AppError, badRequest, conflict, notFound } from './errors.ts';
 
 /**
- * Notes of an account (APP_NOTAS): plain text, as many active as NOTES.maxPerUser (v0.8.1: archived ones are
+ * Notes of an account (APP_NOTAS): plain text, as many active as NOTES.maxPerUser (v0.8.3: archived ones are
  * kept apart, with their identity and text, and can be restored), each one its own row of the «notes» table. Nothing of the plan points at them nor they at the plan: uploading, replacing
  * or rolling back a plan never touches them. A save says which version it was read from, so two
  * devices never overwrite each other in silence (note-changed: the app keeps its copy apart).
@@ -31,7 +31,7 @@ function bodyOf(v: unknown): string {
 export class Notes {
   constructor(private readonly db: Db) {}
 
-  /** Newest first (the position grows with each new note); active ones, or the archived ones (v0.8.1) */
+  /** Newest first (the position grows with each new note); active ones, or the archived ones (v0.8.3) */
   async list(userId: number, archived = false): Promise<NoteInfo[]> {
     let q = this.db.kysely.selectFrom('notes').selectAll().where('user_id', '=', userId);
     q = archived ? q.where('archived_at', 'is not', null) : q.where('archived_at', 'is', null);
@@ -67,7 +67,7 @@ export class Notes {
         .select((eb) => [eb.fn.count<number>('archived_at').as('archived'), eb.fn.countAll<number>().as('n'), eb.fn.max<number>('position').as('top')])
         .where('user_id', '=', userId)
         .executeTakeFirst();
-      // v0.8.1: archived notes are kept apart and do not count toward the limit of active notes
+      // v0.8.3: archived notes are kept apart and do not count toward the limit of active notes
       if (Number(stats?.n ?? 0) - Number(stats?.archived ?? 0) >= NOTES.maxPerUser) throw conflict('note-limit', 'Too many notes', { params: { max: NOTES.maxPerUser } });
       const now = nowIso();
       const uid = newUid();

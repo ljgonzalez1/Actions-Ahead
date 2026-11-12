@@ -1,4 +1,4 @@
-# Core contract of Action Plan v0.8.1 (`@plan/core`, `@plan/config`)
+# Core contract of Action Plan v0.8.3 (`@plan/core`, `@plan/config`)
 
 What the server, Word, offline, diagram, views and editor areas use from the core after the merge of
 `area/core`. Everything here is pure TypeScript (browser and server), exported from `@plan/core`
@@ -33,7 +33,7 @@ the board, the calendar, the lists, the Word and the API consistent.
 | `GROUP_LIMITS`, `RETRY_LIMITS`, `RECURRENCE_LIMITS`, `QUANTITY_LIMITS`, `MONEY_LIMITS`, `PRIVATE_LIMITS` | see format.ts | |
 
 i18n: `m.areas.core` has `categories`, `states`, `causes`, `resolutions`, `rules`, `decideFor({ title })`
-and `detach.{retry,blocks}` in the five locales; `m.priority.names` now has the four v0.8.1 levels;
+and `detach.{retry,blocks}` in the five locales; `m.priority.names` now has the four v0.8.3 levels;
 `m.issues` and `m.intents` have every new code (§9).
 
 ## 2. Loading a delivery (server + upload UI)
@@ -58,7 +58,7 @@ r.privateSections;           // PrivateSections | null (owner-only, never in r.d
 
 `loadPlanParts` and `loadPlanUpload`/`loadPlanText` are thin wrappers of `loadDelivery`. Pipeline:
 bytes → each file read → part envelopes (header `part`, footer `end` as the **last key**, counts,
-same plan/delivery/name/total, file name = header, every index once, format 8 in every part) →
+same plan/delivery/name/total, file name = header, every index once, format 0.8.3 in every part) →
 16,384 declared nodes per file → join by uid → `mode: update` merge → plan validation (combined node
 limit before building) → private sections.
 
@@ -68,7 +68,7 @@ line | group | tab`) and reports each deletion with its cascade (`steps` of a li
 a group, `detached` references). **Server:** require a specific confirmation when
 `r.update.deleted.length > 0` before applying (the preview must list them).
 
-**Exporter:** `renderYaml(doc, { states, tabs, lineTabs, privateSections? })` writes every v0.8.1 field and
+**Exporter:** `renderYaml(doc, { states, tabs, lineTabs, privateSections? })` writes every v0.8.3 field and
 progress; `privateSections` only for the owner's full private export. Splitting for assistants or
 downloads in parts: `splitPlanIntoParts(doc, { name, delivery, maxNodesPerPart })` +
 `renderYamlPart(part)` (whole steps; a line continues by uid; joined back = same plan). A single
@@ -80,11 +80,11 @@ Issue codes the upload UI must show (all localized): `yaml-bytes-exceeded`, `fil
 `part-version-mixed`, `part-count-mismatch`, `delete-unknown`, `delete-kept`, `delete-mode`. API error
 codes: `upload-name-collision` (new) besides `upload-extension | upload-names | upload-parts`.
 
-Helpers: `countDeclaredNodes(doc)`, `countPlanNodes(doc)`, `checkFileNodeLimit`, `checkPlanNodeLimit`
+Helpers: `countDeclaredNodes(doc)`, `countPlanNodes(doc)`, `checkPlanNodeLimit`
 (one central counter), `measureUtf8Bytes(text)`, `normalizeYamlFileNames(names)`,
 `findYamlNameCollisions(names)`.
 
-## 3. The model of format 8 (types in `model.ts`)
+## 3. The model of format 0.8.3 (types in `model.ts`)
 
 `TaskDef`/`PlanNode` gained (optional): `priority`, `group`, `selection`, `quantity`, `money`,
 `recurrence` (`RecurrenceRule`), `goal` (`CountGoalRule`), `retry` (`RetryRule`), `blocks`
@@ -97,7 +97,7 @@ members). `ReqAtom` gained `min` (`ID>=60%`, `ID>=40`) and `measure` (`ID.availa
 {rules[], at, reason}`. `NodePatch` mirrors them. **Server integration point:** `node_state` stores only
 the basic columns today; persist the new fields (e.g. one JSON column `progress_json`) and map them in
 `upsertState`/`states()`. Use `applyDeclaredState(prev, declared, now)` for the progress declared by a
-file (`applyDeclared` in `services/plans.ts` still ignores the v0.8.1 fields).
+file (`applyDeclared` in `services/plans.ts` still ignores the v0.8.3 fields).
 
 ## 4. Evaluation (`evaluatePlan`) — new fields of `NodeEval`
 
@@ -215,7 +215,7 @@ Synthetic keys: `decide:<decision uid>:<destination uid>`; label with `m.areas.c
 ## 10. Edit operations (`@plan/core/edit`, AP2_EDITOR_BASE)
 
 One pipeline for both editors: `checkEditOps(input)` → `planEdit(doc, ops, { now, previous, maxSteps })`
-(applies, then validates with the same loader as an upload). `step.update { set }` accepts every v0.8.1 step
+(applies, then validates with the same loader as an upload). `step.update { set }` accepts every v0.8.3 step
 field (`priority` (null = inherit), `group`, `selection`, `quantity`, `money`, `recurrence`, `retry`,
 `blocks`, `exclusive`, …). New ops: `group.create { uid?, group }`, `group.update { uid, set }` (a new
 `parent` moves it; containment cycles refused), `group.reorder { parent, order }`, `group.delete { uid }`
@@ -234,6 +234,6 @@ renderYaml(doc, { ..., privateSections: sections });   // only for the owner's p
 ## 12. Scale (AP2_ESCALA_DATOS)
 
 `buildPlanIndex(plan)` (uid → node, key ↔ uid, incoming/outgoing adjacency, one pass),
-`updateIndexEdges`, `renameIndexKey`, `addIndexNode`, `removeIndexNode`, `listAffected(index, ids)`
+`updateIndexEdges`, `renameIndexKey`, `removeIndexNode`, `listAffected(index, ids)`
 (what to re-evaluate after a small edit), `buildIdentityIndex(def)` (key → uid per kind, uid → kind).
 Measured on a 16,384-node file: read ≈ 0.35 s, validate ≈ 0.5 s, evaluate ≈ 0.1 s, index ≈ 0.01 s.

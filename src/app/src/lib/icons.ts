@@ -130,6 +130,7 @@ import {
   faSitemap,
   faSliders,
   faSnowflake,
+  faSquarePollVertical,
   faStar,
   faStopwatch,
   faSun,
@@ -171,6 +172,8 @@ const RAW = {
   block: faBan,
   bolt: faBolt,
   board: faTableColumns,
+  /** v0.8.3: the Kanban, a view of its own (columns of cards of different heights) */
+  kanban: faSquarePollVertical,
   calendarMonth: faCalendarDays,
   calendarWeek: faCalendarWeek,
   calendar: faCalendar,
@@ -278,7 +281,7 @@ const RAW = {
   timer: faStopwatch,
   tune: faSliders,
   undo: faArrowRotateLeft,
-  // v0.8.1 diagram area: shortcuts, ordering, connections, redo
+  // v0.8.3 diagram area: shortcuts, ordering, connections, redo
   redo: faArrowRotateRight,
   keyboard: faKeyboard,
   sort: faArrowDownWideShort,

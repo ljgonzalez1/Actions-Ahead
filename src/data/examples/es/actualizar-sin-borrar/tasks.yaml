@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: el plan de partida. update.yaml lo modifica sin borrar lo que no menciona.
-format: 8
+# Formato 0.8.3: el plan de partida. update.yaml lo modifica sin borrar lo que no menciona.
+format: 0.8.3
 
 plan:
   uid: "qGGO5pSDMWMvs2krzxZZivY6sYfnm3isqayFQ8h6yJNAL35kwtycCDyujMU8oV1s"

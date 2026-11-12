@@ -301,7 +301,7 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
-        {/* v0.8.1 · the direct YAML operations (the AI flow is the robot button of the side bar) */}
+        {/* v0.8.3 · the direct YAML operations (the AI flow is the robot button of the side bar) */}
         <Row icon="download" label={m.areas.flows.options.downloadYaml} hint={m.areas.flows.options.downloadYamlHint} onClick={() => void downloadYaml()} />
         <Row icon="lock" label={m.areas.flows.options.downloadPrivate} hint={m.areas.flows.options.downloadPrivateHint} onClick={() => void downloadYaml({ privateCopy: true })} />
         <Row icon="uploadFile" label={m.areas.flows.options.uploadYaml} hint={m.areas.flows.options.uploadYamlHint} onClick={() => openDialog({ kind: 'yamlImport' })} />
@@ -316,7 +316,7 @@ export default function SettingsSection() {
         />
       </div>
     ),
-    // v0.8.1 request: the keyboard shortcuts of this device, rebound here (AP2_ATAJOS_*)
+    // v0.8.3 request: the keyboard shortcuts of this device, rebound here (AP2_ATAJOS_*)
     shortcuts: <ShortcutSettings compact={compact} />,
     files: storage ? (
       <div className="stack-sm">

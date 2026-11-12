@@ -42,8 +42,6 @@ export const IP_STATS = {
 export const REGISTRATION = {
   /** Requests waiting for approval (more are refused until the administrator answers) */
   pendingMax: 200,
-  /** Requests per IP address and hour */
-  perIpPerHour: 5,
 } as const;
 
 /** Database trimming (administration → Database) */

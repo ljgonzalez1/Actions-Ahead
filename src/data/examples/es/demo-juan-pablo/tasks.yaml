@@ -18,7 +18,7 @@
 #  uid propio: no lo cambies, así el avance guardado sigue asociado.
 # ═══════════════════════════════════════════════════════════════════════════════
 
-format: 8
+format: 0.8.3
 
 plan:
   uid: "3jrxi64j6f2nqaos3hgkwygube93v6sdus7uzd169ph1dqli29c54vej0ikr7bgi"

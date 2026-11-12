@@ -6,7 +6,7 @@ import type { Evaluation } from '../engine/evaluate.ts';
 import type { TimelineEntry } from '../engine/timeline.ts';
 
 /**
- * Calendar data of v0.8.1 (no interface here).
+ * Calendar data of v0.8.3 (no interface here).
  *
  * buildOccurrenceEntries (AP2_REC_CALENDARIO): the occurrences of every recurring step whose
  * EFFECTIVE start is in the half-open interval [from, to), computed in the zone of each series with

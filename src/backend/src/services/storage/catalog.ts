@@ -1,5 +1,5 @@
 import { STORAGE_CATALOG, STORAGE_KEYS } from '@plan/config';
-import type { StorageDeletionEntry, StorageDeletionStatus, StorageObjectKind, StorageObjectState, StorageReconcileResult, StorageSummary } from '@plan/core';
+import type { StorageDeletionEntry, StorageDeletionStatus, StorageObjectState, StorageReconcileResult, StorageSummary } from '@plan/core';
 import { sql, type Transaction } from 'kysely';
 import type { Log } from '../../bootstrap.ts';
 import type { Db } from '../../db/connection.ts';
@@ -596,8 +596,4 @@ export class StorageCatalog {
     };
   }
 
-  /** Kind of an object kept by the catalog */
-  static isKind(v: string): v is StorageObjectKind {
-    return v === 'document' || v === 'thumbnail' || v === 'avatar' || v === 'stray';
-  }
 }

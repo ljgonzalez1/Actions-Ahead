@@ -14,7 +14,7 @@ import { readDocx, xmlProblems } from './docx.reader.ts';
  */
 
 const PLAN_UID = 'Pl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTest';
-const BASE_YAML = `format: 8
+const BASE_YAML = `format: 0.8.3
 plan:
   uid: "${PLAN_UID}"
   title: "Plan X"

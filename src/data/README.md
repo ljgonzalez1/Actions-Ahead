@@ -1,8 +1,8 @@
-# The `tasks.yaml` file (format 8)
+# The `tasks.yaml` file (format 0.8.3)
 
 `tasks.yaml` describes a plan: its **tabs**, **groups**, **lines** and **steps**, what depends on what, dates, deadlines, decisions, priorities, quantities, money, recurrences and blocking events. The **progress** (what is done or in progress, which options were chosen or discarded, contributions, payments, results of occurrences) lives in the database, linked to every element by its `uid`; a downloaded file includes it as `state`, and a file you upload can declare it.
 
-Format 8 is the only format of Action Plan v0.8.1 (`format: 8`): there is no conversion of older formats. It is **strict**: every key (`title`, `requires`, `date`…) and every fixed value (`task`, `high`, `done`, `bd`, `and`…) is written **in English, in lowercase, exactly as in this manual**. Only the texts written for people (titles, names, descriptions, options, notes) are in your language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected, and the app tells you the exact text it expects (`«FORM + 8 días hábiles» → write «FORM + 8 bd»`). The examples in [`examples/`](#complete-examples) come in Spanish (`es/`), English (`en/`) and Portuguese (`pt/`), always with English keys. The [field reference](#field-reference-format-8) at the end lists every field with its type, whether it is required, its values and limits; it is generated from the same specification the importer uses (`npm run schema`), like the JSON Schema in `schema/tasks.schema.json`.
+Format 0.8.3 is the only format of Action Plan v0.8.3 (`format: 0.8.3`): there is no conversion of older formats. It is **strict**: every key (`title`, `requires`, `date`…) and every fixed value (`task`, `high`, `done`, `bd`, `and`…) is written **in English, in lowercase, exactly as in this manual**. Only the texts written for people (titles, names, descriptions, options, notes) are in your language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected, and the app tells you the exact text it expects (`«FORM + 8 días hábiles» → write «FORM + 8 bd»`). The examples in [`examples/`](#complete-examples) come in Spanish (`es/`), English (`en/`) and Portuguese (`pt/`), always with English keys. The [field reference](#field-reference-format-083) at the end lists every field with its type, whether it is required, its values and limits; it is generated from the same specification the importer uses (`npm run schema`), like the JSON Schema in `schema/tasks.schema.json`.
 
 **Contents**
 [Ways to change a plan](#ways-to-change-a-plan) ·
@@ -31,7 +31,7 @@ Format 8 is the only format of Action Plan v0.8.1 (`format: 8`): there is no con
 [Private sections](#private-sections-of-a-full-export) ·
 [What the app checks](#what-the-app-checks) ·
 [Complete examples](#complete-examples) ·
-[Field reference](#field-reference-format-8)
+[Field reference](#field-reference-format-083)
 
 ---
 
@@ -47,7 +47,7 @@ Format 8 is the only format of Action Plan v0.8.1 (`format: 8`): there is no con
 
 ```yaml
 # yaml-language-server: $schema=./schema/tasks.schema.json
-format: 8
+format: 0.8.3
 plan:
   title: "Viaje a la conferencia"
 lines:
@@ -384,7 +384,7 @@ timeline:
 ## Updating a plan without deleting
 
 ```yaml
-format: 8
+format: 0.8.3
 mode: update
 delete:
   - { uid: "…64 characters…", kind: step, id: PAP_VIEJOS }   # step, line, group or tab
@@ -424,7 +424,7 @@ Recurrence occurrences are not nodes. Lines and tabs are containers with their o
 A large plan is delivered as several files. Every part is a complete, valid YAML with its own **header** (`part`, right after `format`) and **footer** (`end`, the **last** key of the file):
 
 ```yaml
-format: 8
+format: 0.8.3
 part: { plan: "<plan uid>", delivery: feriabarrio2026entrega01, name: plan, index: 2, total: 2 }
 plan: { uid: "<plan uid>", title: "Preparar la feria del barrio", start: 2026-11-02 }
 lines:
@@ -476,7 +476,7 @@ One folder per language: `examples/es/` (Spanish), `examples/en/` (English, UK) 
 
 | Spanish (`es/`) | English (`en/`) | Portuguese (`pt/`) | Plan | Shows |
 |---|---|---|---|---|
-| `la-marea-inversa/` | — | — | A complex fictional stage production (1,500 nodes) | The owner's example plan converted to format 8 keeping its uids: tabs, waits, decisions, loops, conditional blocks, inputs, checklists, progress (Spanish only: a scale test) |
+| `la-marea-inversa/` | — | — | A complex fictional stage production (1,500 nodes) | The owner's example plan converted to format 0.8.3 keeping its uids: tabs, waits, decisions, loops, conditional blocks, inputs, checklists, progress (Spanish only: a scale test) |
 | `bloqueo-sala/` | `room-blocking/` | `bloqueio-sala/` | Rehearsals in a shared room | A blocking event with a window and an exclusive (XOR) group |
 | `meta-caminar/` | `walking-goal/` | `meta-caminhada/` | Walking routine and driving licence | A recurrence with a 5-of-7 weekly goal and a moved exception, a retry loop with an exit, business days from a completion |
 | `ahorro-matricula/` | `saving-for-tuition/` | `poupanca-matricula/` | Saving and enrolling | Money available, reserved, expected and paid; partial thresholds on money and on a quantity |
@@ -493,17 +493,17 @@ One folder per language: `examples/es/` (Spanish), `examples/en/` (English, UK) 
 
 <!-- format-reference:begin (generated by npm run schema: do not edit by hand) -->
 
-## Field reference (format 8)
+## Field reference (format 0.8.3)
 
 Generated from the specification the importer uses. «Required» fields must be written; every other field is optional. Defaults and units are given in the descriptions.
 
 ### Plan file
 
-Plan file (format 8)
+Plan file (format 0.8.3)
 
 | Field | Type | Required | Values / limits | Description |
 | --- | --- | --- | --- | --- |
-| `format` | integer | yes | ≥ 8, ≤ 8 | Version of the file format (8) |
+| `format` | text | yes | `0.8.3` | Version of the file format (0.8.3, the version of the application) |
 | `part` | object (Part header) |  |  | Header of one file of a delivery in parts (also allowed in a single file: total 1). Every part is a complete YAML with its own header «part» and its own footer «end» (the LAST key of the file) |
 | `mode` | text |  | `full`, `update` | full (default: the file is the whole plan: create or replace) or update (only what the file names is created or changed; what is absent is kept) |
 | `delete` | list of object (Deletion) |  |  | Only with «mode: update»: elements to delete, each by its uid (absence never deletes) |

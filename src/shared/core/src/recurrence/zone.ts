@@ -1,4 +1,4 @@
-import { DAY_MS, MINUTE_MS, SECOND_MS } from '@plan/config';
+import { DAY_MS, SECOND_MS } from '@plan/config';
 
 /**
  * Time-zone arithmetic for recurrences (AP2_REC_MODELO) with nothing but `Intl.DateTimeFormat`:
@@ -181,5 +181,3 @@ export function compareLocal(a: LocalDateTime, b: LocalDateTime): number {
   return getLocalEpochMs(a) - getLocalEpochMs(b);
 }
 
-/** Minutes as ms (helper for durations) */
-export const minutesToMs = (minutes: number): number => minutes * MINUTE_MS;

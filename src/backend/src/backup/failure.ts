@@ -120,5 +120,3 @@ export function maskKey(keyJson: string | null): string | null {
   return parts.join(', ').slice(0, 250) || null;
 }
 
-/** For JSON columns and answers: a failure without its diagnostic id duplicated in the message */
-export const failureJson = (f: FailureInfo): string => JSON.stringify(f);

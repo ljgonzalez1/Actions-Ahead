@@ -1,4 +1,4 @@
-# Offline, devices and reconciliation — contract (v0.8.1)
+# Offline, devices and reconciliation — contract (v0.8.3)
 
 Area: **offline** (`AP2_OFFLINE_ABRIR`, `AP2_OFFLINE_CONEXION`, `AP2_CARGA_RENDER`, `AP2_OFFLINE_COLA`,
 `AP2_OFFLINE_SINCRONIZAR`, `AP2_OFFLINE_CONFLICTO`, `AP2_DISPOSITIVO_UUID`, `AP2_DISPOSITIVO_AUTH`,
@@ -41,7 +41,7 @@ never in the plan, never in the change log, never broadcast as navigation. Use i
 ```ts
 import { getDevicePref, setDevicePref, setDevicePrefEntry, useDevicePref, tabKeyOf } from '../app/device.ts';
 
-getDevicePref('view');                                   // 'diagram' | 'board' | 'calendar'
+getDevicePref('view');                                   // 'diagram' | 'kanban' | 'board' | 'calendar'
 setDevicePref('calendar', { mode: 'week', cursor: '2026-11-09' });
 const board = useDevicePref('board');                    // React hook (re-renders on change)
 setDevicePrefEntry('board', openTabUid, { filter: 'done', lane: laneUid });   // one entry of a per-tab map
@@ -58,9 +58,10 @@ keys changed here).
 | Key | Type | Notes |
 | --- | --- | --- |
 | `tab` | uid \| null | Open tab of the plan; mirrored into `state.prefs.tab` (the existing views read it). A tab that disappears falls back to the main tab on this device only (`ensureDeviceTab`) |
-| `view` | `'diagram' \| 'board' \| 'calendar'` | Mirrored into `state.device.view` |
+| `view` | `'diagram' \| 'kanban' \| 'board' \| 'calendar'` (`DEVICE_VIEWS`, the order of the side bar) | Mirrored into `state.device.view` |
 | `camera` | `Record<tabKey, { k, x, y }>` | Diagram zoom and position per plan tab (storage contract; the diagram may adopt it) |
-| `board` | `Record<tabKey, { filter?, lane? }>` | Inner tab of the board per plan tab (`BoardView` uses `filter`; `lane`: the column in view on phones) |
+| `board` | `Record<tabKey, { filter?, lane? }>` | The board by line per plan tab (`BoardView` uses `filter`; `lane`: the column in view on phones) |
+| `kanban` | `Record<tabKey, { column? }>` | The Kanban per plan tab: the column in view on phones (`todo`, `doing`, `done`, `closed`) |
 | `calendar` | `{ mode?, cursor?: 'YYYY-MM-DD', rangeDays? }` | Storage contract for the calendar (cursor, range, mode) |
 | `editorMode`, `lineOrder`, `section` | short token \| null | `^[a-z][a-zA-Z0-9-]{0,31}$` |
 | `sidebarOpen` | boolean \| null | Mirrored into `state.device.sidebarOpen` |
@@ -94,7 +95,7 @@ submitEdit(ops, { size })      // { kind: 'sent', value: EditResponse } | { kind
 submitIntent({ version, intent })
 knownOffline()                 // the app knows it is offline (copy on screen, monitor, browser)
 isNeedsConnection(error)       // the change needs the server
-isLocalOnly(uid)               // queue.ts: the step has changes saved only here (or <LocalMark uid>)
+getState().offline.localUids   // the steps with changes saved only here (<LocalMark uid>)
 ```
 
 `editRequest`/`applyEdit` (edits.ts / editing.ts) and `runIntent` (progress.ts) already use them; an
@@ -122,7 +123,7 @@ Headers checked by `installSyncGuards` (root preHandler, after the session):
   **before** the change is registered or run (no op row, no write).
 
 `SyncHelloResponse`: `serverTime`/`serverTimeMs` (UTC, the server's clock), `epoch`, `account`,
-`plan { uid, rev, seq, hash }`, `device`, `compatible { commandVersions: [1], formatVersion: 8, ready }`,
+`plan { uid, rev, seq, hash }`, `device`, `compatible { commandVersions: [1], formatVersion: "0.8.3", ready }`,
 `anchor { verdict, elapsedMs, confirmedAt }` and `next` (a new anchor for now). The client keeps `next`
 only when its queue is empty (reconciled).
 

@@ -1,12 +1,12 @@
 import { AVATAR } from '@plan/config';
-import { newUid, resolveAvatarCrop, type AvatarCrop, type AvatarInfo } from '@plan/core';
+import { newUid, resolveAvatarCrop, type AvatarCrop } from '@plan/core';
 import { randomBytes } from 'node:crypto';
 import type { Transaction } from 'kysely';
 import sharp from 'sharp';
 import type { Log } from '../bootstrap.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
-import { sha256, type Q } from '../db/util.ts';
+import { sha256 } from '../db/util.ts';
 import { storageFailed } from './attachments/service.ts';
 import type { Actor, Audit } from './audit.ts';
 import { AppError } from './errors.ts';
@@ -88,25 +88,6 @@ export class Avatars {
 
   private iso(offsetMs = 0): string {
     return new Date(this.now() + offsetMs).toISOString();
-  }
-
-  /** The avatar of an account for its session or the administration (null: none) */
-  async infoOf(q: Q, userId: number, url: (rev: number) => string): Promise<AvatarInfo | null> {
-    const r = await q.selectFrom('user_avatars').select(['object_id', 'rev']).where('user_id', '=', userId).executeTakeFirst();
-    if (!r || r.object_id === null) return null;
-    return { rev: Number(r.rev), url: url(Number(r.rev)) };
-  }
-
-  /** Every avatar at once (the list of the administration) */
-  async infoOfAll(q: Q): Promise<Map<number, number>> {
-    const rows = await q.selectFrom('user_avatars').select(['user_id', 'rev']).where('object_id', 'is not', null).execute();
-    return new Map(rows.map((r) => [Number(r.user_id), Number(r.rev)]));
-  }
-
-  /** The current revision of the avatar of an account (0: none yet) */
-  async revOf(q: Q, userId: number): Promise<number> {
-    const r = await q.selectFrom('user_avatars').select('rev').where('user_id', '=', userId).executeTakeFirst();
-    return r ? Number(r.rev) : 0;
   }
 
   /** The stored picture of an account (AP2_S3_RECUPERAR: missing, refused and passing failures told apart) */

@@ -14,11 +14,7 @@ export const UID_MAX_ATTEMPTS = 32;
 
 /* ───────────── Readable keys (ids used in references) ───────────── */
 
-/** Step key: starts with a letter; uppercase letters, digits and «_» */
-export const STEP_KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 export const STEP_KEY_MAX = 48;
-/** Line key: uppercase letters and digits */
-export const LINE_KEY_PATTERN = /^[A-Z][A-Z0-9]*$/;
 export const LINE_KEY_MIN = 2;
 export const LINE_KEY_MAX = 6;
 /** Length of a key suggested from a one-word line name («Travel» → TRA) */
@@ -33,8 +29,6 @@ export const USERNAME_POLICY = {
    * maxLength. Usernames never change: they identify the account.
    */
   pattern: /^[A-Za-z0-9._-]+$/,
-  /** Human-readable version of the allowed characters (shown in messages) */
-  allowed: 'A-Z a-z 0-9 . _ -',
   minLength: 2,
   maxLength: 64,
   /** A name made only of dots («.», «..») would be confusing in file names */

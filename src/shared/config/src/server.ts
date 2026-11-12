@@ -25,8 +25,6 @@ export const SERVER = {
   yamlRequestFactor: 2,
   /** Most bytes one character of a long text takes in a JSON body (a «\uXXXX» escape): the request for the assistant and its drafts */
   jsonBytesPerChar: 6,
-  /** A preview token (upload → confirm) is valid this long */
-  uploadTokenTtlMs: 30 * MINUTE_MS,
   /** Header the gateway (nginx) adds to every request it forwards: requests without it are refused */
   gatewayHeader: 'x-gateway-key',
   /** File (shared volume) where the migrate service writes the gateway key when GATEWAY_SECRET is empty */
@@ -35,11 +33,6 @@ export const SERVER = {
   gatewayKeyBytes: 32,
   /** Graceful stop: requests in flight get this long to finish (10 s × 1.3 = 13 s; Swarm's stop_grace_period is longer) */
   shutdownGraceMs: TIMEOUTS_MS.shutdownGrace,
-  /** Activity entries returned per request */
-  activityPageMax: 200,
-  activityPageDefault: 50,
-  /** Activity entries kept per user (older ones are pruned) */
-  activityKeepPerUser: 5000,
 } as const;
 
 /** Throttling (per client IP unless noted) */
@@ -72,7 +65,7 @@ export const RATE_LIMITS = {
 } as const;
 
 export const DATABASE = {
-  /** v0.8.1 runs only on PostgreSQL (AP2_POSTGRES): the bundled main database is the «db» service */
+  /** v0.8.3 runs only on PostgreSQL (AP2_POSTGRES): the bundled main database is the «db» service */
   defaultPorts: { postgres: 5432 },
   defaultHosts: { postgres: 'db' },
   poolMaxDefault: 10,
@@ -142,7 +135,7 @@ export const IP_COUNTRY = {
 export const NOTIFY_TITLE_MAX = 120;
 
 /**
- * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). v0.8.1
+ * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). v0.8.3
  * (AP2_COMPARTIR_RUTA): the link is {PUBLIC_APP_URL}/shr/{token}, on the same host as the site
  * (the gateway sends /shr/ to the site, which opens the read-only view; the data comes from the
  * public read API /api/share/{token}).

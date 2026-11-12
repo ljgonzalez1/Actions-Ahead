@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Format 8 · part 1 of 2. Every part is a valid YAML with its header («part») and its footer («end»),
+# Format 0.8.3 · part 1 of 2. Every part is a valid YAML with its header («part») and its footer («end»),
 # which must be the last key: if the file arrives cut short, the footer is missing and the delivery is refused.
-format: 8
+format: 0.8.3
 part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 1, total: 2 }
 
 plan:

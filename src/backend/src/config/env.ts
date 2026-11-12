@@ -11,7 +11,7 @@ import { isHostAllowed, parseAllowedHosts, type AllowedHosts } from './hosts.ts'
  * operational values the .env may override). An invalid value stops the start with a clear message.
  */
 
-/** v0.8.1 (AP2_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
+/** v0.8.3 (AP2_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
 export type DbClient = 'postgres';
 export type DbSsl = 'off' | 'on' | 'require' | 'aws-rds';
 
@@ -63,7 +63,7 @@ export interface ServerConfig {
   sessionDays: number;
   db: DbConfig;
   logLevel: string;
-  /** Data folder: examples and schema (read only; v0.8.1 writes no plan copies there) */
+  /** Data folder: examples and schema (read only; v0.8.3 writes no plan copies there) */
   dataDir: string;
   /** PUBLIC_APP_URL: the public address of the site (links of e-mails and shared links, AP2_URL_SERVICIOS) */
   publicUrl: string | null;
@@ -127,7 +127,7 @@ export interface ServerConfig {
   share: { baseUrl: string | null };
   /**
    * The key that encrypts the secrets kept in the database (the SMTP password of the mail panel,
-   * AP2_CORREO_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. v0.8.1 has
+   * AP2_CORREO_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. v0.8.3 has
    * no mail settings in .env: the administration panel configures e-mail.
    */
   secrets: { key: string | null; keyFile: string };
@@ -144,7 +144,7 @@ export class ConfigError extends Error {
 /** Largest port number */
 const PORT_MAX = 65_535;
 /**
- * Bounds of MAX_UPLOAD_BYTES (AP2_LIMITE_YAML): from 16 000 bytes to 512 MiB. The default is the v0.8.1 limit
+ * Bounds of MAX_UPLOAD_BYTES (AP2_LIMITE_YAML): from 16 000 bytes to 512 MiB. The default is the v0.8.3 limit
  * of 64 MiB = 67 108 864 bytes (FILE_LIMITS.yamlBytes).
  * Above 64 MiB raise GATEWAY_BODY_MAX too (twice the value, for a JSON upload: SERVER.yamlRequestFactor).
  */
@@ -213,9 +213,6 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
   };
 }
 
-/** Default S3_TIMEOUT_S */
-export const S3_TIMEOUT_DEFAULT_S = 39;
-
 function conditionalFrom(raw: string | undefined): S3Config['conditional'] {
   const v = (raw ?? '').trim().toLowerCase();
   if (!v || v === 'auto') return 'auto';
@@ -238,19 +235,19 @@ function bool(v: string | undefined, def: boolean): boolean {
   return /^(1|true|yes|on)$/i.test(v.trim());
 }
 
-/** Engines offered by earlier versions: v0.8.1 refuses to start with them and says what to change */
+/** Engines offered by earlier versions: v0.8.3 refuses to start with them and says what to change */
 const RETIRED_ENGINES = /^(mysql|aurora-mysql|aurora|mariadb|sqlite|sqlite3)$/;
 
 /**
- * The database engine. v0.8.1 only supports PostgreSQL (AP2_POSTGRES): a retired engine in DB_CLIENT or
+ * The database engine. v0.8.3 only supports PostgreSQL (AP2_POSTGRES): a retired engine in DB_CLIENT or
  * in the scheme of DATABASE_URL stops the start before any request is accepted.
  */
 export function clientFrom(raw: string | undefined, url: string | null, variable = 'DB_CLIENT', urlVariable = 'DATABASE_URL'): DbClient {
   const value = (raw ?? '').trim().toLowerCase();
-  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan v0.8.1 only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
+  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan v0.8.3 only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
   if (value && !/^(postgres|postgresql|pg|aurora-postgresql)$/.test(value)) throw new ConfigError(`${variable}=«${raw}» is not valid: use postgres (or leave it empty)`);
   const scheme = url ? (url.split(':')[0] ?? '').toLowerCase() : '';
-  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// or postgresql:// (Action Plan v0.8.1 only runs on PostgreSQL); «${scheme}://» is not supported`);
+  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// or postgresql:// (Action Plan v0.8.3 only runs on PostgreSQL); «${scheme}://» is not supported`);
   return 'postgres';
 }
 
@@ -280,7 +277,7 @@ function findDataDir(from: string): string | null {
 declare const __APP_VERSION__: string | undefined;
 
 /** The version when neither the bundle nor package.json says it */
-const APP_VERSION_FALLBACK = '0.8.1';
+const APP_VERSION_FALLBACK = '0.8.3';
 
 function readVersion(): string {
   if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__) return __APP_VERSION__;

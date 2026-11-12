@@ -1,10 +1,10 @@
-# Action Plan v0.8.1
+# Action Plan v0.8.3
 
 # The settings of an installation hold passwords and keys: never commit them.
-# template.env is the documented template (placeholders only) and is committed.
+# example.env documents every setting (generic values, placeholders for the credentials) and is committed.
 .env
 .env.*
-!template.env
+!example.env
 
 # The files of the bundled S3 storage (photos and documents of the accounts):
 # keep the folder and its README, never its contents.

@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { GROUP_ORDER, keysText, useCommandsVersion } from '../ui/KeyMapOverlay.tsx';
 
 /**
- * v0.8.1 request: the keyboard shortcuts of this device, from Settings. Each command shows its keys
+ * v0.8.3 request: the keyboard shortcuts of this device, from Settings. Each command shows its keys
  * now; «Change» records new keys (Escape cancels), refused with the reason when they are taken by
  * another command or kept by the browser or the system, or when they would get in the way of
  * typing. Escape and Enter are fixed. The choice is kept on this device only.

@@ -25,7 +25,7 @@ let runner: typeof import('../src/views/sheet/stepCommandRunner.ts');
 let create: typeof import('../src/views/editor/createNode.ts');
 let http: typeof import('../src/app/http.ts');
 
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Casa
   start: "2026-11-01"

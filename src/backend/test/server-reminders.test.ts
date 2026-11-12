@@ -24,7 +24,7 @@ const keyOf = (d: Date) => d.toISOString().slice(0, 16);
 const hourStart = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 3_600_000);
 const occ = (days: number) => new Date(hourStart.getTime() + days * 86_400_000);
 
-const yaml = (exceptions = '') => `format: 8
+const yaml = (exceptions = '') => `format: 0.8.3
 plan:
   uid: "${PLAN}"
   title: Recordatorios

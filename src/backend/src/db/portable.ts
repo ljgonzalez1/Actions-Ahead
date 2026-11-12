@@ -16,7 +16,7 @@ const TABLES = ALL_TABLES.filter((t) => !BACKUP_TABLE_NAMES.has(t.name));
  */
 
 export const DUMP_FORMAT = 'action-plan-db';
-export const DUMP_VERSION = 8;
+export const DUMP_VERSION = '0.8.3';
 const FILES_NOTE = 'The bytes of the attached files are not in this dump: they are in the file storage (S3; the ./s3 folder with the bundled «s3» service). Copy it too, or keep using the same bucket.';
 /** Rows per insert statement */
 const BATCH = 200;
@@ -55,7 +55,7 @@ export async function exportAll(db: Db): Promise<DumpFile> {
 /** Imports a dump into a migrated database (the content of every table is replaced) */
 export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, number>> {
   if (dump.format !== DUMP_FORMAT) throw new Error('The file is not an Action Plan database dump (unknown format)');
-  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan v0.8.1) can be imported`);
+  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan v0.8.3) can be imported`);
   const counts: Record<string, number> = {};
   await db.kysely.transaction().execute(async (trx) => {
     for (const t of TABLES) {

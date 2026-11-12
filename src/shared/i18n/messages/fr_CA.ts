@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `La couleur ${q(p['value'])} de la ligne ${q(p['line'])} est le vert des objectifs, réservé aux objectifs\u00a0: la ligne reçoit une couleur proche.`,
     'checklist-empty': (p) => `Un point de la liste de ${q(p['step'])} n’a pas de texte\u00a0: il est ignoré.`,
     'checklist-ignored': (p) => `${q(p['step'])} se termine d’elle-même ou est une décision ou une note\u00a0: elle ne peut pas avoir de liste (elle est ignorée).`,
-    // v0.8.1 · fichiers, parties et limites
+    // v0.8.3 · fichiers, parties et limites
     'yaml-bytes-exceeded': (p) => `Le YAML de cette livraison compte ${f.number(Number(p['bytes']))} octets, et le maximum est de ${f.number(Number(p['max']))} octets (64 Mio) pour l’ensemble de ses fichiers${p['file'] ? ` (le plus gros est ${q(p['file'])})` : ''}. Retirez le contenu inutile ou livrez un plan plus petit.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} déclare ${f.number(Number(p['count']))} nœuds (étapes et groupes), et un fichier ou une partie peut en avoir au plus ${f.number(Number(p['max']))}. Divisez-le en plus de parties : une ligne peut continuer dans la partie suivante avec le même uid.`,
     'plan-nodes-exceeded': (p) => `Le plan aurait ${f.number(Number(p['count']))} nœuds en comptant chaque répétition de ${q('repeat')}, et le maximum est de ${f.number(Number(p['max']))}. Utilisez moins de répétitions ou divisez le plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} indique être la partie ${s(p['index'])}, donc son nom devrait être ${q(p['expected'])}. Renommez le fichier ou vérifiez son en-tête.`,
     'part-version-mixed': (p) => `${q(p['file'])} est au format ${q(p['found'])}, mais chaque partie doit être au format ${s(p['version'])}. Générez de nouveau les parties avec la même version.`,
     'part-count-mismatch': (p) => `Le pied de ${q(p['file'])} compte ${s(p['declared'])} ${p['what'] === 'lines' ? 'lignes' : 'étapes'}, mais le fichier en contient ${s(p['found'])} : la partie est incomplète ou a été modifiée à la main. Téléversez de nouveau la partie complète.`,
-    // v0.8.1 · une mise à jour ne supprime jamais par absence
+    // v0.8.3 · une mise à jour ne supprime jamais par absence
     'delete-unknown': (p) => (p['found'] ? `L’uid ${q(p['uid'])} à supprimer appartient à ${deleteKind(p['found']).a}, pas à ${deleteKind(p['kind']).a} : corrigez son ${q('kind')}.` : `Il n’y a ${deleteKind(p['kind']).none} avec l’uid ${q(p['uid'])} dans le plan actuel : vérifiez l’uid que vous voulez supprimer.`),
     'delete-kept': (p) => `L’uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) figure dans le fichier et aussi dans ${q('delete')} : gardez-le à un seul de ces deux endroits.`,
     'delete-mode': () => `${q('delete')} ne s’utilise qu’avec ${q('mode: update')}. Un plan complet (${q('mode: full')}) omet simplement ce qu’il ne garde pas.`,
-    // v0.8.1 · champs du format 8
+    // v0.8.3 · champs du format 0.8.3
     'zone-invalid': (p) => `${q(p['value'])} n’est pas un fuseau horaire. Utilisez un nom IANA comme ${q('America/Toronto')} ou ${q('Europe/Paris')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} est de type ${kindLabels[s(p['type'])] ?? s(p['type'])}, elle ne peut donc pas être ${q(p['status'])}. Utilisez un état que son type admet.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} n’admet qu’un seul parcours, mais ${q(p['chosen'])} sont choisies. Gardez-en une seule ou indiquez ${q('selection: multiple')}.`,
@@ -325,7 +325,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} est faite\u00a0: décochez-la avant de changer sa liste`,
     'checklist-saved': (p) => `${s(p['title'])}\u00a0: ${f.number(Number(p['done']))} sur ${f.number(Number(p['total']))} faits`,
     'checklist-unknown': () => 'Ce point de la liste n’existe plus',
-    // v0.8.1
+    // v0.8.3
     started: (p) => `Commencé : ${s(p['title'])}`,
     paused: (p) => `De retour à faire : ${s(p['title'])}`,
     cancelled: (p) => `Annulé : ${s(p['title'])}`,
@@ -409,9 +409,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v0.8.1 services (storage, avatars, mail, password recovery)
+    // v0.8.3 services (storage, avatars, mail, password recovery)
     ...servicesErrors.fr_CA(f),
-    // v0.8.1 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // v0.8.3 API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.fr_CA(f),
     unauthorized: () => 'Votre session a expiré. Reconnectez-vous.',
     forbidden: () => 'Vous n’avez pas accès à ceci.',
@@ -670,6 +670,7 @@ export default function messages(f: Fmt): Messages {
       panel: 'Panneau',
       editPlan: 'Modifier le plan',
       add: 'Ajouter',
+      kanban: 'Kanban',
       board: 'Tableau',
       files: 'Fichiers',
       views: 'Vues',
@@ -2091,8 +2092,8 @@ export default function messages(f: Fmt): Messages {
           body: (p: { main: string }) => `Les onglets regroupent les lignes par sujet. «\u00a0${p.main}\u00a0» montre tout le plan.`,
         },
         views: {
-          title: 'Trois façons de le voir',
-          body: 'Le diagramme montre comment les étapes dépendent les unes des autres; le tableau, ce que chaque ligne a à faire; le calendrier, les dates.',
+          title: 'Quatre façons de le voir',
+          body: 'Le diagramme montre comment les étapes dépendent les unes des autres; le Kanban, ce qui est à faire, en cours et terminé; le tableau, ce que chaque ligne a à faire; le calendrier, les dates.',
         },
         steps: {
           title: 'Étapes',

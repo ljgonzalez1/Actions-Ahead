@@ -1,4 +1,4 @@
-# v0.8.1 report · services (S3 catalog, avatars, mail panel, password recovery)
+# v0.8.3 report · services (S3 catalog, avatars, mail panel, password recovery)
 
 Branch `area/services` (it merged `main` once, to get the regional i18n test). Scope: storage (`backend/src/services/storage/**`,
 `attachments/service.ts`), avatars, mail (`mailer.ts`, `accountMail.ts`, `services/mail/**`), the avatar, profile and recovery
@@ -39,7 +39,7 @@ green; typecheck clean. Concurrency covered: two uploads with the same key, two 
 two password confirmations, two message sends with one op id, two admins saving settings. Faults: S3 404/403/timeout/503,
 failure between file and thumbnail, delete failures, crash after the store delete; SMTP 451/554/connection drop after DATA.
 
-Existing tests adapted because v0.8.1 deliberately changed behaviour: `attachments.test.ts` (new key layout + catalog checks),
+Existing tests adapted because v0.8.3 deliberately changed behaviour: `attachments.test.ts` (new key layout + catalog checks),
 `admin.test.ts` (trimming removes S3 objects only through the catalog; store-only objects belong to the purge),
 `config.test.ts` (S3 timeout 39 s, `conditional`; `passwordReset`/`mail` gone), `helpers.ts` (`SECRETS_KEY`, options for an
 SMTP transport, a clock and a store).
@@ -49,7 +49,7 @@ SMTP transport, a clock and a store).
 - New env: `SECRETS_KEY` (≥ 32 chars, no spaces; empty → `SECRETS_KEY_FILE`), `SECRETS_KEY_FILE` (default
   `/run/plan-secrets/key`, written once by `migrate`, mode 600; must be a volume mounted only by migrate/API/backup),
   `S3_CONDITIONAL_WRITES` (`auto` default · `on` · `off`). Changed default: `S3_TIMEOUT_S` 30 → 39. `PUBLIC_URL` is now
-  required for recovery links. Documentation of `template.env` is the infra engineer's.
+  required for recovery links. Documentation of `example.env` is the infra engineer's.
 - Tunables: `shared/config/src/services.ts` (`STORAGE_KEYS`, `STORAGE_RETRY`, `STORAGE_CATALOG`, `AVATAR`, `MAIL_SETTINGS`,
   `MAIL_OUTBOX`, `ADMIN_MESSAGE`, `PASSWORD_RECOVERY`, `SECRETS`). `MAIL.*` timeouts in `server.ts` untouched (timeouts area).
 - Tables: `storage_objects`, `storage_refs`, `storage_deletions`, `storage_purge_runs`, `user_avatars`, `registration_avatars`,

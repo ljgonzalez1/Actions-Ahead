@@ -1,11 +1,11 @@
-import { BLOCK_ACTIVATIONS, COLOR_ALIASES, DECISION_SELECTIONS, FILE_LIMITS, FORMAT_VERSION, GROUP_LIMITS, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, PRIORITY_LEVELS, PROGRESS_STATUSES, RETRY_LIMITS, TAB_ICONS } from '@plan/config';
+import { BLOCK_ACTIVATIONS, DECISION_SELECTIONS, FILE_LIMITS, FORMAT_VERSION, GROUP_LIMITS, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, PRIORITY_LEVELS, PROGRESS_STATUSES, RETRY_LIMITS, TAB_ICONS } from '@plan/config';
 import { CONTRIBUTION_SPEC, QUANTITY_SPEC } from '../quantity/quantity.ts';
 import { MONEY_ENTRY_SPEC, MONEY_SPEC } from '../quantity/money.ts';
 import { RECURRENCE_SPEC } from '../recurrence/spec.ts';
 import { PRIVATE_SPEC } from './private.ts';
 
 /**
- * Specification of tasks.yaml (format 8). One source for the reader and the JSON Schema.
+ * Specification of tasks.yaml (format 0.8.3). One source for the reader and the JSON Schema.
  *
  * The file is plain, systematic YAML: keys and fixed values (types, priorities, units, operators…)
  * are always written in English, exactly as specified here. Names, descriptions and other texts
@@ -18,7 +18,8 @@ import { PRIVATE_SPEC } from './private.ts';
  */
 
 export type Spec =
-  | { kind: 'string'; desc: string; enum?: readonly string[]; enumAliases?: Readonly<Record<string, string>>; examples?: readonly string[] }
+  /** `fixed`: a constant (the version of the format), kept as written and never adapted: the builder reports any other value */
+  | { kind: 'string'; desc: string; enum?: readonly string[]; enumAliases?: Readonly<Record<string, string>>; examples?: readonly string[]; fixed?: boolean }
   | { kind: 'number'; desc: string; min?: number; max?: number; integer?: boolean }
   | { kind: 'boolean'; desc: string }
   | { kind: 'date'; desc: string; examples?: readonly string[] }
@@ -353,7 +354,7 @@ export const STEP_SPEC: ObjectSpec = {
         },
       ],
     },
-    /* ── v0.8.1 (format 8) ── */
+    /* ── v0.8.3 (format 0.8.3) ── */
     priority: str('Priority of the step (default: the priority of its line). very_high, high, normal or low', { enum: PRIORITY_LEVELS, enumAliases: PRIORITY_ALIASES }),
     group: { kind: 'id', desc: 'Key of the group (box) the step belongs to (see «groups»). Containment only: it is not a requirement' },
     selection: str('Decisions only: single (default: one route) or multiple (several routes can be chosen)', {
@@ -610,7 +611,7 @@ export const ROOT_SPEC: ObjectSpec = {
   desc: `Plan file (format ${FORMAT_VERSION})`,
   required: ['format', 'plan', 'lines'],
   fields: {
-    format: { kind: 'number', desc: `Version of the file format (${FORMAT_VERSION})`, integer: true, min: FORMAT_VERSION, max: FORMAT_VERSION },
+    format: { kind: 'string', desc: `Version of the file format (${FORMAT_VERSION}, the version of the application)`, enum: [FORMAT_VERSION], examples: [FORMAT_VERSION], fixed: true },
     part: PART_HEADER_SPEC,
     mode: str('full (default: the file is the whole plan: create or replace) or update (only what the file names is created or changed; what is absent is kept)', { enum: UPLOAD_MODES, enumAliases: { complete: 'full', whole: 'full', replace: 'full', completo: 'full', lines: 'update', partial: 'update', merge: 'update', parcial: 'update', modify: 'update', modificar: 'update', actualizar: 'update', edit: 'update' } }),
     delete: { kind: 'list', desc: 'Only with «mode: update»: elements to delete, each by its uid (absence never deletes)', of: DELETE_SPEC },
@@ -644,5 +645,3 @@ export function isFreeKey(key: string): boolean {
   return key.startsWith('x-') || key.startsWith('_');
 }
 
-/** Named colors (and their aliases in other languages) accepted in «color:» */
-export const COLOR_NAMES: readonly string[] = [...Object.keys(NAMED_COLORS), ...Object.keys(COLOR_ALIASES)];

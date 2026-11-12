@@ -3,7 +3,7 @@
 Scope: the backend services and routes of the plan, progress, uploads, shares, notes, search, drafts,
 timers and reminders; the identity projection and the new tables; the revision/idempotency contract;
 the OpenAPI file, the API guide and the contract tests. The routes for the UI are in
-`docs/v0.8.1/contracts/server-api.md` (updated to what is implemented, with a section listing every
+`docs/v0.8.3/contracts/server-api.md` (updated to what is implemented, with a section listing every
 difference against the version fixed before the work). The reference for any client is
 `docs/api/README.md` + `src/backend/openapi/openapi.yaml`.
 
@@ -15,7 +15,7 @@ Docker run. Branch not merged with main (the integrator merges).
 
 | ID / item | State | What was done / why not |
 | --- | --- | --- |
-| Integration points of core | Done | v0.8.1 `NodeRecord` fields persisted (`node_state.progress_json` JSON; occurrences one row each in `occurrence_results`); `applyDeclaredState` in `applyDeclared`; `validateTransitionCommit` in the write transaction with audit; timer job; XOR occupancy; reservations; closed goal periods; deletions confirmed; raw bytes measured before decoding; `privateSections` exported and merged. |
+| Integration points of core | Done | v0.8.3 `NodeRecord` fields persisted (`node_state.progress_json` JSON; occurrences one row each in `occurrence_results`); `applyDeclaredState` in `applyDeclared`; `validateTransitionCommit` in the write transaction with audit; timer job; XOR occupancy; reservations; closed goal periods; deletions confirmed; raw bytes measured before decoding; `privateSections` exported and merged. |
 | AP2_UID_DB (DB side), AP2_INSTANCIA_NUEVA | Done | `plan_elements` (account + uid PK, unique account + kind + key) rewritten in the same transaction as every plan write (diff against the previous revision, full rebuild when `plans.elements_rev` lags). Deferred foreign keys by uid from `node_state`, `line_state`, `tab_lines`, `tabs`, `attachments`, `occurrence_results`, `goal_periods`, `state_audit`, `xor_occupancy`, `timer_jobs`, `search_docs` (TableDef DSL `foreignKeys`, created by the single initial migration and by the start-up repair; `NOT VALID` if old rows break one). A duplicate uid/key → 409 `uid-duplicate`. Rename/move/re-import keep progress (tests). |
 | AP2_DB_ESCRITURAS, AP2_API_CONTRATO | Done | Strong `ETag "<rev>-<hash>"`, `If-None-Match` → 304, `If-Match` on edits → 412 `precondition-failed`; `params { rev, base }` in `plan-conflict`, `{ version, base }` in `state-conflict`; `X-Op-Id` + request fingerprint (route + body) → 409 `op-mismatch` for another body; the answer of edit / intent / transition / upload apply is stored **in the same transaction** as the change and replayed after a lost response; conflict, transient (503/504/429) and permission (401/403) distinguished; maintenance (503 + Retry-After of the backup barrier) documented. Tests: two service instances (replicas) over one database editing the same step and different steps; failure before commit; response lost after commit. |
 | AP2_API_GUIA | Done (curl lines not executed) | `docs/api/README.md` (base/version, TLS and origins, cookies vs bearer, renewal, devices, formats, revisions, idempotency, conflicts, maintenance, limits, routes, a curl session, uploads, retries) and `src/backend/openapi/openapi.yaml` (OpenAPI 3.1, 39 paths). `openapi.test.ts` checks that every documented route exists and validates 35+ real answers (errors included) against the schemas; `src/backend/openapi/client.mjs` (no dependencies, no app code) runs the whole sequence against a listening test server. Not run against a deployed instance nor from another origin. |
@@ -44,7 +44,7 @@ Docker run. Branch not merged with main (the integrator merges).
 ## Tests
 
 New files (backend): `server-progress.test.ts` (17), `server-routes.test.ts` (17), `server-limits.test.ts`
-(9), `server-writes.test.ts` (6), `server-reminders.test.ts` (6), `openapi.test.ts` (3). Adapted because v0.8.1
+(9), `server-writes.test.ts` (6), `server-reminders.test.ts` (6), `openapi.test.ts` (3). Adapted because v0.8.3
 deliberately changes behaviour: `admin.test.ts` (orphans are now refused by foreign keys), `backup/restore.test.ts`
 (the seeded attachment needs its plan element), `upload.test.ts` and `config.test.ts` (`MAX_UPLOAD_BYTES`),
 `accounts.test.ts` (64 MiB in `/api/config`; no YAML files in `data/`), `plan.test.ts` (token format, download
@@ -53,7 +53,7 @@ name), `shares.test.ts` (no DELETE, history with status), `ops.test.ts` (a retry
 
 ## Configuration and environment
 
-- **New variable:** `MAX_UPLOAD_BYTES` (bytes, default 67108864, 16000–536870912) in `template.env` and `.env`.
+- **New variable:** `MAX_UPLOAD_BYTES` (bytes, default 67108864, 16000–536870912) in `example.env` and `.env`.
   **Removed:** `MAX_UPLOAD_KB`. `GATEWAY_BODY_MAX` (existing) is now also read by the backend (its copy of the
   transport limit).
 - Tunables: `shared/config/src/platform.ts` (`PLATFORM.timers`, `reminders`, `proposals`, `search`, `drafts`).
@@ -81,11 +81,11 @@ name), `shares.test.ts` (no DELETE, history with status), `ops.test.ts` (a retry
 `http/routes/account.ts` (push), `http/routes/admin.ts` and `cli/commands.ts` (mirror removed),
 `services/devices.ts` (subscriptions removed with a device), `services/notifications.ts` (per-device
 subscriptions, `deliver`), `shared/core/src/{api,platform,index}.ts`, `shared/config/src/{server,platform,index}.ts`,
-the five `messages/<locale>.ts` (one line), `template.env`, `.env`.
+the five `messages/<locale>.ts` (one line), `example.env`, `.env`.
 
 ## Integration points for other areas
 
-- **App (flows/views/editor):** the contract changes listed at the end of `docs/v0.8.1/contracts/server-api.md`
+- **App (flows/views/editor):** the contract changes listed at the end of `docs/v0.8.3/contracts/server-api.md`
   (deletions by uid, `approve`, manifest + paging, transition routes, `stamp`, ETag). The app's current
   `uploadApply` still sends the files: accepted only when byte-identical.
 - **App / offline (service worker):** reminders open `/?step=<uid>&occurrence=<key>`; the app should read

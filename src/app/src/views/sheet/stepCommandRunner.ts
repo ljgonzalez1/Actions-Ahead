@@ -56,7 +56,7 @@ export type StepCommandNote = { kind: 'rejected'; text: string } | { kind: 'queu
 
 /** A forced transition as the server receives it (integration point with the server area) */
 /**
- * The server's routes of a forced transition (server area, `docs/v0.8.1/contracts/server-api.md`):
+ * The server's routes of a forced transition (server area, `docs/v0.8.3/contracts/server-api.md`):
  * `POST /api/state/transition/preview` and `POST /api/state/transition` (an op route). The types
  * are the server's `TransitionPreviewInfo` / `TransitionCommitRequest` / `TransitionCommitResponse` of
  * `shared/core/src/api.ts`.

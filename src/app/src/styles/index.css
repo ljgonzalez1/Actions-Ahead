@@ -7473,7 +7473,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* ───────────── v0.8.1 · diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
+/* ───────────── v0.8.3 · diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
 
 /* AP2_MENU_PULSACION: a long press on the diagram opens its menu, never the system's callout */
 .diagram {
@@ -7538,7 +7538,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.1: the circle of a step completes it */
+/* v0.8.3: the circle of a step completes it */
 .diagram .check-hit {
   fill: transparent;
   cursor: pointer;
@@ -7550,7 +7550,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.1: several steps selected (Ctrl-click) */
+/* v0.8.3: several steps selected (Ctrl-click) */
 .diagram .multi-ring {
   fill: color-mix(in oklab, var(--md-primary) 10%, transparent);
   stroke: var(--md-primary);
@@ -7771,7 +7771,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.1 request: the shortcuts of this device, in Settings */
+/* v0.8.3 request: the shortcuts of this device, in Settings */
 .shortcut-list {
   padding: 0;
 }

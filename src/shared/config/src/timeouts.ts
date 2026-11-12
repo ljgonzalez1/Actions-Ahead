@@ -1,12 +1,12 @@
 import { SECOND_MS } from './units.ts';
 
 /**
- * Timeouts of v0.8.1 (AP2_TIMEOUT_AUMENTAR and the owner's item «Aumentar 30 % los timeouts
+ * Timeouts of v0.8.3 (AP2_TIMEOUT_AUMENTAR and the owner's item «Aumentar 30 % los timeouts
  * predeterminados»). Every reference timeout that covers a request or a transfer is multiplied
  * by TIMEOUT_FACTOR (1.30); intervals, margins, retries and processing limits keep their reference value.
  * Values set explicitly in .env are kept as they are (only the defaults change).
  *
- * The reference starting points are written here once (REFERENCE_TIMEOUTS_MS) and every v0.8.1 default is derived
+ * The reference starting points are written here once (REFERENCE_TIMEOUTS_MS) and every v0.8.3 default is derived
  * from them, so docs/timeouts.md, the tests and the code cannot drift apart. The layers are
  * ordered so that the inner one can answer an error before the outer one closes the connection:
  *   API early reply (10.4 s) < gateway idle read (13 s) < client request watchdog (26 s)
@@ -101,7 +101,7 @@ export const REFERENCE_TIMEOUTS_MS = {
 
 export type TimeoutName = keyof typeof REFERENCE_TIMEOUTS_MS;
 
-/** The v0.8.1 default of every timeout of the inventory (reference × 1.30) */
+/** The v0.8.3 default of every timeout of the inventory (reference × 1.30) */
 export const TIMEOUTS_MS: Readonly<Record<TimeoutName, number>> = Object.fromEntries(Object.entries(REFERENCE_TIMEOUTS_MS).map(([k, v]) => [k, scaleTimeoutMs(v)])) as Record<TimeoutName, number>;
 
 /**

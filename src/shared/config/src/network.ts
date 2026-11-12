@@ -1,5 +1,5 @@
 import { TIMEOUTS_MS } from './timeouts.ts';
-import { HOUR_S, MINUTE_MS, SECOND_MS } from './units.ts';
+import { HOUR_S, SECOND_MS } from './units.ts';
 
 /**
  * Where browsers find the API (AP2_URL_SERVICIOS, AP2_API_CADENA). The deployment values live in
@@ -32,11 +32,6 @@ export const API_ROUTE = {
   instanceLength: 22,
   /** The app waits this long for each address before trying the next one (3 s × 1.3 = 3.9 s) */
   probeTimeoutMs: TIMEOUTS_MS.clientApiProbe,
-  /** The site server asks the API for its addresses and identity this often */
-  siteRefreshMs: MINUTE_MS,
-  /** …and remembers whether a host is allowed this long (at most hostCheckMax hosts) */
-  hostCheckMs: MINUTE_MS,
-  hostCheckMax: 512,
 } as const;
 
 /** The network settings of the administration (AP2_RED_PANEL) */

@@ -20,8 +20,6 @@ export const UI_TIMING = {
   focusDelayMs: 300,
   /** After an update, the page reloads at most this long after the splash shows */
   updateReloadMs: 4000,
-  /** Writes to the browser database are grouped (at most one every…) */
-  persistDebounceMs: 400,
   /** Debounce of the conflict check while editing a step */
   editorValidateDebounceMs: 250,
   /** Version check of the site (new build available) */
@@ -87,8 +85,6 @@ export const ZOOM = {
   /** Pixels per wheel «line» and «page» */
   wheelLinePx: 16,
   wheelPagePx: 400,
-  /** Keyboard pan step (fraction of the viewport) */
-  keyboardPan: 0.18,
   /** Below this zoom the diagram uses a lighter drawing (no small labels) */
   farLevel: 0.42,
   /** Below this zoom the row numbers are hidden */
@@ -103,7 +99,6 @@ export const ZOOM = {
 export const BREAKPOINTS = {
   /** Up to this width the phone layout is used (bottom navigation, sheets) */
   phoneMaxPx: 767,
-  tabletMaxPx: 1023,
 } as const;
 
 /* ───────────── Text size and interface size ───────────── */
@@ -111,8 +106,6 @@ export const BREAKPOINTS = {
 /** Steps of the text size a person can choose (Settings → Appearance), from smallest to largest */
 export const TEXT_SIZE_STEPS = ['xs', 's', 'm', 'l', 'xl'] as const;
 export type TextSize = (typeof TEXT_SIZE_STEPS)[number];
-/** The interface size has five steps too, with the same names (APP_UI_MOVIL_CINCO, APP_UI_PC_CINCO) */
-export const UI_SIZE_STEPS = TEXT_SIZE_STEPS;
 export type UiSize = TextSize;
 /** Phones (and short landscape screens: the compact layout) or computers and tablets */
 export type InterfaceKind = 'phone' | 'desktop';
@@ -182,9 +175,6 @@ export type SetupStep = (typeof SETUP_STEPS)[number];
 
 export const LOGIN_CAROUSEL = {
   intervalMs: 6500,
-  transitionMs: 1200,
-  /** Slow zoom of the active photo («Ken Burns»), as a scale factor */
-  kenBurnsScale: 1.08,
   /** Photos in public/login/: «<name>-l.webp» (landscape) and «<name>-p.webp» (portrait, phones) */
   photoDir: '/login/',
   photos: ['lines', 'fork', 'stars', 'dawn'],
@@ -201,8 +191,6 @@ export const CONFETTI = {
   /** Initial speed range (px per frame) */
   speedMin: 7,
   speedMax: 15,
-  /** Streamer length in px */
-  streamerLength: 90,
   /** Paper sizes (px) */
   pieceMin: 6,
   pieceMax: 11,
@@ -212,8 +200,6 @@ export const CONFETTI = {
 
 /** Offline storage (IndexedDB) and caches of the service worker */
 export const OFFLINE = {
-  idbName: 'action-plan',
-  idbStore: 'kv',
   settingsKey: 'ap:settings',
   /** Same-origin assets cached on demand (code split chunks, fonts, viewers) */
   runtimeCacheMaxEntries: 120,
@@ -269,12 +255,8 @@ export const CLIENT_FILES = {
 /** Assistant-friendly copy of rejected uploads: most problems listed */
 export const ISSUE_LIST_MAX = 40;
 
-/** Space taken by the floating parts of the screen (rem): the diagram keeps them clear */
+/** The layout of the screen (the compact one: phones and short screens) */
 export const SHELL = {
-  topBar: 4.25,
-  bottomNav: 4.25,
-  sidePanel: 25,
-  nodeSheet: 23,
   /** Laptops in landscape with little height use the compact layout too */
   compactMaxHeightPx: 520,
 } as const;
@@ -321,8 +303,6 @@ export const isCalendarGroup = (v: unknown): v is CalendarGroup => typeof v === 
 export const PANEL_UI = {
   /** Items of each group before «show more» */
   groupItems: 6,
-  /** Activity entries loaded in the history */
-  historyItems: 60,
 } as const;
 
 /** Admin screen */

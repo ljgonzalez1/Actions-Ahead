@@ -1,5 +1,5 @@
 import type { LinePriority } from '@plan/config';
-import { newUid, type EditResponse, type TabsResponse } from '@plan/core';
+import type { EditResponse, TabsResponse } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { t } from '../i18n/index.ts';
 import { api, ApiError, type AckSize } from './api.ts';
@@ -31,7 +31,7 @@ export interface EditOutcome {
 
 /**
  * Sends a batch of operations; throws when the server refuses it or does not confirm it in time.
- * Offline, a change of the fields of a step is saved on the device instead (v0.8.1 offline queue) and
+ * Offline, a change of the fields of a step is saved on the device instead (v0.8.3 offline queue) and
  * shown as a local change. The same batch sent again after a failure is never applied twice: the
  * server is asked first what happened to the earlier attempt (see offline/commands.ts).
  */
@@ -155,22 +155,6 @@ export async function setPriority(lineUid: string, priority: LinePriority): Prom
   return (await sendEdit([lineUpdate(lineUid, { priority })], { busy: lineUid })).ok;
 }
 
-/** Deletes a line with its steps (archived lines are deleted from the archive) */
-export async function deleteLine(lineUid: string): Promise<boolean> {
-  const r = await sendEdit([{ op: 'line.delete', uid: lineUid, steps: 'delete', detach: true }], { busy: lineUid });
-  if (r.ok) showSnack(t().editor.deleted);
-  return r.ok;
-}
-
-export async function deleteStep(stepUid: string): Promise<boolean> {
-  const r = await sendEdit([{ op: 'step.delete', uid: stepUid, detach: true }], { busy: stepUid });
-  if (r.ok) {
-    showSnack(t().editor.deleted);
-    update((st) => ({ selected: st.selected && planOf(st)?.nodes[st.selected]?.uid === stepUid ? null : st.selected, sheetOpen: false }));
-  }
-  return r.ok;
-}
-
 /** Moves a line one place to the left or to the right (among the lines that are not archived) */
 export async function moveLine(lineUid: string, dir: -1 | 1): Promise<boolean> {
   const s = getState();
@@ -189,8 +173,6 @@ export async function moveLine(lineUid: string, dir: -1 | 1): Promise<boolean> {
   [order[a], order[b]] = [order[b] as string, order[a] as string];
   return (await sendEdit([{ op: 'line.reorder', order }], { busy: lineUid })).ok;
 }
-
-export const newLineUid = (): string => newUid();
 
 /* ───────────── Tabs ───────────── */
 

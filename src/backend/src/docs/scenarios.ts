@@ -122,7 +122,7 @@ Cierre: enviar la encuesta de satisfacción a los dos días hábiles, publicar l
 
 Separa en pestañas: Contenido (programa y difusión), Operación (sede, logística y cierre) y Finanzas (patrocinios y cierre). La sede y el programa son prioritarios; el cierre es opcional.`,
 
-  // v0.8.1 examples of the format (one feature each)
+  // v0.8.3 examples of the format (one feature each)
   'bloqueo-sala': `Coordino la temporada de ensayos en la sala comunal desde el lunes 2 de noviembre de 2026. El lunes 9 de noviembre, de 9:00 a 18:00, hay una mantención eléctrica de la sala: mientras dure, ni el grupo de teatro ni el coro pueden ensayar. El grupo de teatro primero reparte el libreto y después hace el ensayo general en la sala. El coro también ensaya en la sala, pero los dos grupos nunca pueden usarla a la vez. El estreno de la temporada es cuando los dos grupos hayan ensayado. La sala es lo prioritario; el ensayo del coro es de baja prioridad.`,
 
   'meta-caminar': `Desde el lunes 2 de noviembre de 2026 quiero retomar la caminata: 30 minutos todos los días a las 7:00 hasta el 27 de diciembre, y me basta con cumplir cinco de los siete días de cada semana. El jueves 5 de noviembre camino a las 19:30 en vez de las 7:00. Ya caminé el 2 y el 3 de noviembre. También quiero sacar la licencia de conducir: terminar las clases de manejo y dar el examen práctico; si lo repruebo, lo vuelvo a dar, como máximo tres veces. La licencia se retira cinco días hábiles después de aprobar el examen (el 8 de diciembre es feriado). La caminata es lo más importante.`,

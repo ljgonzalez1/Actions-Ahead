@@ -1,23 +1,25 @@
-# Environment and addresses of Action Plan v0.8.1
+# Environment and addresses of Action Plan v0.8.3
 
 AP2_ENV_GUIA, AP2_ENV_EJEMPLO, AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA, AP2_RED_PANEL and the
 owner's item «Completar y documentar el template de entorno».
 
-- **`template.env`** (root of the delivery) documents every variable read by v0.8.1 and its deployment
-  services: purpose, default, allowed values and units, when it is required, when to fill it or
-  leave it empty, at least two example values for every setting (every value when there are only
-  a few), and the example credentials to replace (they all start with `change-this`). Its base
-  case is a working installation on one host; commented variants follow.
-- **`.env`** is the file of the installation: every setting of the base case of `template.env`, and
-  any optional setting it turns on. The delivered copy holds **no credential** (placeholders that
-  start with `change-this`, or empty values generated at the first start). Keep it `chmod 600`, keep
-  your own copy somewhere safe, and protect copies of either file once they hold real values.
-  `.gitignore` keeps it out of the repository.
+- **`example.env`** (root of the delivery) documents every variable read by v0.8.3 and its deployment
+  services, one block per variable: what it does, who reads it and when (`Read by:`), its default or
+  `REQUIRED`, at least two examples (`## Examples:`, or every value under `## Values:` when there are
+  only a few), and the line of the setting. Its credentials are placeholders that start with
+  `change-this`; the secrets generated at the first start are empty. Variants and the internal
+  variables (never set in `.env`) close the file.
+- **Conventions** (the same in `example.env` and in `.env`): `NAME=value` a setting; `# NAME=value`
+  an optional setting that is off, showing its default; `## …` documentation (the indented
+  `##     NAME=value` lines are examples, never read); `### …` titles.
+- **`.env`** is the file of the installation, made from `example.env` (`cp example.env .env`) and
+  never part of the delivery: the same structure with the values of the installation. Keep it
+  `chmod 600`, keep your own copy somewhere safe. `.gitignore` keeps it out of the repository.
 - `src/backend/test/env-inventory.test.ts` scans the code, `compose.yml`, `stack.yml`, the gateway's
   template, the entrypoints and the Dockerfiles, and fails when a variable that is read is missing
-  from `template.env`, when `template.env` documents a variable nobody reads, when an example
-  credential of `template.env` could be a real one, or when `.env` misses a setting of the base case
-  or sets one that `template.env` does not document.
+  from `example.env`, when `example.env` documents a variable nobody reads, when an example
+  credential of `example.env` could be a real one, or when `.env` (when there is one next to it)
+  sets one that `example.env` does not document.
 
 ## Who reads what, and when
 
@@ -36,7 +38,7 @@ owner's item «Completar y documentar el template de entorno».
 `docker compose` wins over `.env`, and `.env` wins over the default written after `:-` in
 `compose.yml`. Inside `backend`/`migrate`, the `environment:` of compose.yml wins over `env_file`.
 In the API, an empty value means «not set» (the default applies) unless the comment of
-`template.env` says otherwise (`IP_COUNTRY_FILE`); out-of-range numbers are kept inside their
+`example.env` says otherwise (`IP_COUNTRY_FILE`); out-of-range numbers are kept inside their
 bounds; a value that cannot work stops the start with a message that names the setting.
 `NAME_FILE` (Docker secrets) replaces `NAME`; setting both stops the start.
 
@@ -47,7 +49,7 @@ without touching `.env`: the allowed hosts (`ALLOWED_HOSTS`), the addresses of t
 learns it from the API. `API_BASE_PATH`, the trusted proxies of the gateway and the cookie stay in
 `.env` only: the API belongs to its database.
 
-The complete list with defaults is `template.env`; the timeouts are explained in
+The complete list with defaults is `example.env`; the timeouts are explained in
 [timeouts.md](timeouts.md).
 
 ## Public addresses and internal hosts (AP2_URL_SERVICIOS)

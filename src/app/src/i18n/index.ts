@@ -1,6 +1,6 @@
 import { FALLBACK_LOCALE, localeLayout, LOCALES, UI_TIMING, type HourCyclePref, type LocaleCode, type LocaleInfo } from '@plan/config';
 import type { LocaleHintResponse } from '@plan/core';
-import { detectLocale, isLocale, loadLocale, type HourCycle, type LoadedLocale, type LocaleSource } from '@plan/i18n';
+import { detectLocale, isLocale, loadLocale, type HourCycle, type LoadedLocale } from '@plan/i18n';
 import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '@plan/i18n/browser';
 import { useSyncExternalStore } from 'react';
 import { apiFetch } from '../app/http.ts';
@@ -15,7 +15,6 @@ import { apiFetch } from '../app/http.ts';
 const HINT_TIMEOUT_MS = UI_TIMING.localeHintTimeoutMs;
 
 let current: LoadedLocale | null = null;
-let source: LocaleSource = 'fallback';
 /** 12 or 24 hours of the times (APP_RELOJ): the person's choice, or this device's format */
 let hourPref: HourCyclePref = 'auto';
 const hourCycle = (): HourCycle => (hourPref === 'auto' ? deviceHourCycle() : hourPref);
@@ -72,7 +71,6 @@ export async function initLocale(): Promise<LoadedLocale> {
     const h = await hint();
     if (h) picked = detectLocale({ saved, ...signals, country: h.country });
   }
-  source = picked.source;
   const loaded = await loadLocale(picked.locale, { hourCycle: hourCycle() });
   apply(loaded);
   return loaded;
@@ -82,7 +80,6 @@ export async function initLocale(): Promise<LoadedLocale> {
 export async function setLocale(code: LocaleCode): Promise<void> {
   if (!isLocale(code)) return;
   storeLocale(code);
-  source = 'saved';
   if (current?.locale === code) return;
   apply(await loadLocale(code, { hourCycle: hourCycle() }));
 }
@@ -99,8 +96,6 @@ export function hourExample(pref: HourCyclePref): string {
   const tag = current?.fmt.tag;
   return new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hourCycle: hc }).format(new Date(2026, 0, 1, 19, 30));
 }
-
-export const localeSource = (): LocaleSource => source;
 
 /** Messages and formatters of the current language (for controllers) */
 export function i18n(): LoadedLocale {

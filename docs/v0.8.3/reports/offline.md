@@ -1,6 +1,6 @@
-# Report · offline area (v0.8.1)
+# Report · offline area (v0.8.3)
 
-Branch `area/offline`. Contract for other areas and external clients: `docs/v0.8.1/contracts/offline.md`.
+Branch `area/offline`. Contract for other areas and external clients: `docs/v0.8.3/contracts/offline.md`.
 State at the end: `npm run typecheck` clean; `npm test` green — core 166, i18n 24, backend 177
 (+29), app 171 (+93); baseline was 416. `npm audit` and `npm audit --omit=dev`: 0 vulnerabilities.
 
@@ -17,7 +17,7 @@ State at the end: `npm run typecheck` clean; `npm test` green — core 166, i18n
 | AP2_DISPOSITIVO_UUID | Done | Installation UUID made once (IndexedDB + localStorage mirror); one device UUID v4 per account per installation; idempotent registration (`POST /api/devices`, PK uuid, concurrent registrations make one row); cleared storage = new device; list and removal. |
 | AP2_DISPOSITIVO_AUTH | Done | The server resolves `X-Device-Id` on every request that carries it (403 another account, 409 unknown); renewed JWT keeps the UUID; authorization stays with the session. A UUID found to belong to another account (copied storage) is replaced once. |
 | AP2_VISTA_DISPOSITIVO | Partial | Versioned per account + plan + device record (`device_prefs`, optimistic versions, merge between tabs), typed client API `getDevicePref` / `setDevicePref` / `setDevicePrefEntry` / `useDevicePref`; open tab, main view and side bar now per device (the tab was an account preference in the previous version); fallback to the main tab when the open one disappears (locally, on sync and on delete). Not wired by me: diagram camera (`camera`) and the calendar's mode/cursor (`calendarMode` is still an account preference) — storage contract ready for their owners. |
-| AP2_TABLERO_MOVIL_MEMORIA | Partial | Storage contract (`board[tabKey] = { filter, lane }`) and the board's inner tab (filter) remembered per plan tab and device; restoring the column in view on phones (`lane`) is left to the views owner. |
+| AP2_TABLERO_MOVIL_MEMORIA | Partial | Storage contract (`board[tabKey] = { filter, lane }`, `kanban[tabKey] = { column }`) and the board's filter remembered per plan tab and device; restoring the column in view on phones (`lane`) is left to the views owner. |
 | AP2_SYNC_CONTENIDO | Done | Content keeps flowing through the existing change log (monotonic `seq`); view preferences never enter it (tested: saving them does not move `seq`/`rev`); a tab deleted elsewhere triggers this device's fallback only. Confirmed changes are applied to the confirmed copy, never mixed with local ones. |
 | AP2_DISPOSITIVOS_QA | Partial | Automated with PGlite and the fake browser: two devices with different views, renewal of the session with the same UUID, foreign UUID refused, account isolation, offline changes and conflicts. Not run in real browsers: the Playwright scenario is described in the contract (§9) for the infra engineer. |
 | AP2_PWA_MANIFEST (SW side) | Done | Manifest `id`/`start_url`/`scope` stay `/`; the SW serves `/`, `/?view=…` and `/shr/…` offline from the installed interface. |
@@ -44,7 +44,7 @@ State at the end: `npm run typecheck` clean; `npm test` green — core 166, i18n
 
 - Backend: `http/app.ts` (CORS headers, `installSyncGuards`, routes), `http/context.ts`, `wiring.ts`, `db/schema.ts`, `services/plans.ts` (account deletion removes the three new tables).
 - Core: `api.ts` (error codes), `package.json` export `@plan/core/offline`, new `src/offline/*`. i18n: the five locale files (error texts), `messages/areas/offline.ts`.
-- App: `account.ts` (`openTab` → device preference), `ui.ts` (`setView`/`setSidebar`), `progress.ts` (`submitIntent` + retry), `notes.ts` (copy fallback), `types.ts` (`OfflineState`), `views/board/BoardView.tsx`, `views/sheet/NodeSheet.tsx` (`LocalMark`), `views/attachments/AttachmentList.tsx` (`FileAvailability`). `errors.ts` `startBootWatchdog` is no longer called (the start has its own).
+- App: `account.ts` (`openTab` → device preference), `ui.ts` (`setView`/`setSidebar`), `progress.ts` (`submitIntent` + retry), `notes.ts` (copy fallback), `types.ts` (`OfflineState`), `views/board/BoardView.tsx`, `views/sheet/NodeSheet.tsx` (`LocalMark`), `views/attachments/AttachmentList.tsx` (`FileAvailability`). `errors.ts` `startBootWatchdog` was no longer called (the start has its own) and was removed with the dead code.
 - Backup engineer: `rotateSyncEpoch` inside the restore makes every older anchor and queued command go to review; writes with the old epoch get 409 before running.
 - Infra: Playwright scenario and DOM markers in the contract §9.
 - Core/API: a reused op id with a different body is only refused when the route differs (body hash not checked) — `AP2_API_CONTRATO` owner.

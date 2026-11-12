@@ -114,12 +114,12 @@ describe('database trimming', () => {
     const old = new Date(Date.now() - 400 * DAY_MS).toISOString();
     const now = nowIso();
     const ghost = uid('fantasma');
-    // v0.8.1 (AP2_UID_DB): progress, line state and tab links of elements that do not exist are refused by
+    // v0.8.3 (AP2_UID_DB): progress, line state and tab links of elements that do not exist are refused by
     // the database itself (foreign keys by uid), so such orphans cannot appear
     await expect(q.insertInto('node_state').values({ user_id: anaId, node_uid: ghost, checked: true, iteration: 0, late: false, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('line_state').values({ user_id: anaId, line_uid: ghost, collapsed: true, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('tab_lines').values({ user_id: anaId, tab_uid: ghost, line_uid: LINE }).execute()).rejects.toThrow(/foreign key/);
-    // The file storage (v0.8.1: through the catalog, AP2_S3_RECORTAR): two old objects of the catalog nothing
+    // The file storage (v0.8.3: through the catalog, AP2_S3_RECORTAR): two old objects of the catalog nothing
     // refers to (a crash left them: removed), an object only in the store (left to the purge of the
     // Storage panel: kept here) and a file of the real step whose object is gone (its row is removed)
     const anaUid = (await t.deps.accounts.byUsername(ANA.username))?.uid ?? '';

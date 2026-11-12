@@ -114,7 +114,7 @@ describe('calendar date math: months, years and daylight saving (section 4)', ()
 
 /* ───────────── Occurrences, categories, highlight ───────────── */
 
-const SERIES = `format: 8
+const SERIES = `format: 0.8.3
 plan:
   title: Rutina
   start: "2026-11-01"
@@ -208,7 +208,7 @@ describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
 
 /* ───────────── Resumido real ───────────── */
 
-const CONVERGE = (decisionDate = '') => `format: 8
+const CONVERGE = (decisionDate = '') => `format: 0.8.3
 plan:
   title: Proveedor
   start: "2026-11-01"

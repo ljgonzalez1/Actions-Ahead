@@ -8,7 +8,7 @@ import { objectBody, RateLimiter } from '../input.ts';
 
 /**
  * The administrator: accounts and requests, activity log, IP addresses and database trimming; and in
- * v0.8.1 its own profile (AP2_ADMIN_PERFIL), the mail settings with their test and verification, the
+ * v0.8.3 its own profile (AP2_ADMIN_PERFIL), the mail settings with their test and verification, the
  * outbox and messages to users (AP2_CORREO_*), and the storage: inventory, purge, reconciliation and
  * the deletion log (AP2_S3_RECORTAR, AP2_S3_REFERENCIAS).
  */

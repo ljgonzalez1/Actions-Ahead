@@ -1,7 +1,7 @@
 import type { LocaleCode } from '@plan/config';
 
 /**
- * Regional usage of every locale (v0.8.1 request: «each region (CA, GB, US and BR) has its own variations
+ * Regional usage of every locale (v0.8.3 request: «each region (CA, GB, US and BR) has its own variations
  * with respect to fr-FR, es-ES and pt-PT», and en-US and en-GB differ in spelling and words).
  *
  * Each rule is a form that never belongs in the prose of that locale: the forms of the sister region

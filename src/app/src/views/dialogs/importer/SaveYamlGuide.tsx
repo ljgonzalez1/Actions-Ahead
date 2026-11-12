@@ -2,7 +2,7 @@ import { useI18n } from '../../../i18n/index.ts';
 import { Icon } from '../../ui/Icon.tsx';
 
 /** A small valid file, as the guide shows it (keys in English, texts in the person's language) */
-const EXAMPLE = (title: string) => `format: 8\nplan:\n  title: ${title}\n`;
+const EXAMPLE = (title: string) => `format: 0.8.3\nplan:\n  title: ${title}\n`;
 
 /**
  * AP2_DOC_GUARDAR_YAML: next to the files and the pasted text, how to save an assistant's answer as

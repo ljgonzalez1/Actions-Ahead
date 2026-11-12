@@ -1,5 +1,5 @@
 /**
- * v0.8.1 tunables of the views area: the Kanban board (AP2_KANBAN_*), the calendar navigation and
+ * v0.8.3 tunables of the views area: the Kanban board (AP2_KANBAN_*), the calendar navigation and
  * «Crear evento» (section 4, AP2_REC_CALENDARIO, AP2_CALENDARIO_*), the search box (AP2_BUSCADOR_UI),
  * the tab chooser after a new sign-in (AP2_TABS_INICIO) and the boxes of the groups drawn in the
  * diagram (AP2_SUBOBJ_VISTA).
@@ -27,16 +27,12 @@ export const KANBAN = {
    * the drawing is windowed: the counters always count every card the filters keep.
    */
   windowCards: 60,
-  /** A card moved by keyboard or menu waits this long for the server before the board says it is still working (ms) */
-  slowMoveMs: 2600,
   /** Characters of the text filter of the board */
   filterMaxChars: 120,
 } as const;
 
 /** Section 4: navigation of the calendar */
 export const CALENDAR_NAV = {
-  /** Years offered by the «jump to a month» control around today (the field also accepts any date in range) */
-  jumpYears: 30,
   /** Hour the week view scrolls to when it opens without a saved position */
   firstHour: 7,
   /** Default length of an event created on an hour slot (minutes) */

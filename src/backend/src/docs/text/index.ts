@@ -6,7 +6,7 @@ import { pt } from './pt.ts';
 import type { Words } from './types.ts';
 
 /**
- * Words of the examples by locale of v0.8.1 (es-CL, en-GB, en-US, fr-CA, pt-BR). The exact locale wins (en-GB
+ * Words of the examples by locale of v0.8.3 (es-CL, en-GB, en-US, fr-CA, pt-BR). The exact locale wins (en-GB
  * people get the British words), then the language; an unknown language falls back to American English.
  * The instructions themselves are always English (tech.ts).
  */

@@ -27,6 +27,8 @@ const ANCHOR_MAX = 1024;
 const COUNT_MAX = 1_000_000;
 
 const intIn = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+/** A version of the file format as the app writes it («0.8.3»): digits separated by dots */
+const isVersion = (v: unknown): v is string => typeof v === 'string' && v.length <= 32 && /^\d+(\.\d+){0,3}$/.test(v);
 
 export function syncRoutes(app: FastifyInstance, deps: AppDeps): void {
   const hellos = new RateLimiter(RATE_LIMITS.syncChecks.windowMs, RATE_LIMITS.syncChecks.max);
@@ -41,7 +43,7 @@ export function syncRoutes(app: FastifyInstance, deps: AppDeps): void {
     const anchor = b['anchor'];
     if (anchor !== null && anchor !== undefined && (typeof anchor !== 'string' || anchor.length > ANCHOR_MAX)) throw invalidBody('anchor');
     if (b['commandVersion'] !== undefined && !intIn(b['commandVersion'], 1, COUNT_MAX)) throw invalidBody('commandVersion');
-    if (b['formatVersion'] !== undefined && !intIn(b['formatVersion'], 1, COUNT_MAX)) throw invalidBody('formatVersion');
+    if (b['formatVersion'] !== undefined && !isVersion(b['formatVersion'])) throw invalidBody('formatVersion');
     if (b['pending'] !== undefined && !intIn(b['pending'], 0, COUNT_MAX)) throw invalidBody('pending');
     return deps.anchors.hello(me, { device, plan, anchor: typeof anchor === 'string' ? anchor : null });
   });

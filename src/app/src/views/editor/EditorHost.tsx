@@ -7,7 +7,7 @@ import { NodeEditor } from './node/NodeEditor.tsx';
 import { PlanEditor } from './PlanEditor.tsx';
 
 /**
- * The editors (downloaded the first time one is opened). v0.8.1: steps are created and edited with the
+ * The editors (downloaded the first time one is opened). v0.8.3: steps are created and edited with the
  * one node editor (simple or advanced mode, per device), from any context (`openCreateNode`); boxes
  * have their own small editor; lines and the plan keep theirs.
  */

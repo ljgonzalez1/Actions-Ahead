@@ -199,15 +199,6 @@ export async function saveEntries(changedEntries: QueueEntry[]): Promise<void> {
   publish();
 }
 
-/** Replaces one entry by another at the same place (a new identifier, a correction) */
-export async function replaceEntry(oldOpId: string, next: QueueEntry): Promise<void> {
-  const v = await vault();
-  await v.commit({ remove: [oldOpId], put: [next] });
-  entries = entries.map((e) => (e.opId === oldOpId ? next : e));
-  broadcast();
-  publish();
-}
-
 /** Removes entries from the mirror after their removal was committed in the vault (replay.ts) */
 export function dropFromMirror(opIds: readonly string[]): void {
   const gone = new Set(opIds);
@@ -277,9 +268,6 @@ export const projectPending: Projector = (c: ConfirmedPlan, nowMs: number) => {
   }
   return { data, nodes, localUids };
 };
-
-/** Whether a step has changes saved only on this device */
-export const isLocalOnly = (uid: string): boolean => getState().offline.localUids[uid] === true;
 
 /** Tests: start again */
 export function resetQueueForTests(): void {

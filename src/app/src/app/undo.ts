@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react';
-
 /**
  * AP2_HERRAMIENTAS: undo and redo of the changes that can be reverted (checking steps, inserting or
  * duplicating a node…). Each entry keeps how to revert itself and how to tell whether the plan is
@@ -28,19 +26,12 @@ export const UNDO_LIMIT = 30;
 
 const done: UndoEntry[] = [];
 const undone: UndoEntry[] = [];
-const listeners = new Set<() => void>();
-let snapshot = { canUndo: false, canRedo: false, undoLabel: null as string | null, redoLabel: null as string | null };
-const emit = () => {
-  snapshot = { canUndo: done.length > 0, canRedo: undone.length > 0, undoLabel: done[done.length - 1]?.label ?? null, redoLabel: undone[undone.length - 1]?.label ?? null };
-  for (const l of listeners) l();
-};
 
 /** A change that can be undone was confirmed by the server */
 export function pushUndo(e: UndoEntry): void {
   done.push(e);
   if (done.length > UNDO_LIMIT) done.shift();
   undone.length = 0;
-  emit();
 }
 
 export type UndoOutcome = { ok: true; label: string } | { ok: false; reason: 'empty' | 'conflict' | 'failed'; label?: string; detail?: string };
@@ -57,7 +48,6 @@ export async function undoLast(step?: string): Promise<UndoOutcome> {
   if (conflict) {
     // It cannot come back: forgotten, so the next undo does not hit it again
     done.splice(i, 1);
-    emit();
     return { ok: false, reason: 'conflict', label: e.label, detail: conflict };
   }
   running = true;
@@ -66,7 +56,6 @@ export async function undoLast(step?: string): Promise<UndoOutcome> {
     if (!ok) return { ok: false, reason: 'failed', label: e.label };
     done.splice(i, 1);
     if (e.redo) undone.push(e);
-    emit();
     return { ok: true, label: e.label };
   } finally {
     running = false;
@@ -80,7 +69,6 @@ export async function redoLast(): Promise<UndoOutcome> {
   const conflict = e.redoConflict?.() ?? null;
   if (conflict) {
     undone.pop();
-    emit();
     return { ok: false, reason: 'conflict', label: e.label, detail: conflict };
   }
   running = true;
@@ -89,7 +77,6 @@ export async function redoLast(): Promise<UndoOutcome> {
     if (!ok) return { ok: false, reason: 'failed', label: e.label };
     undone.pop();
     done.push(e);
-    emit();
     return { ok: true, label: e.label };
   } finally {
     running = false;
@@ -102,18 +89,6 @@ export const canUndoStep = (step: string): boolean => done.some((e) => e.steps.i
 export function clearUndo(): void {
   done.length = 0;
   undone.length = 0;
-  emit();
-}
-
-export function useUndoState(): typeof snapshot {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    () => snapshot,
-    () => snapshot,
-  );
 }
 
 function findLast<T>(list: readonly T[], pred: (x: T) => boolean): number {

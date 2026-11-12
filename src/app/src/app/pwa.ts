@@ -17,7 +17,7 @@ import { openDialog, showSnack } from './ui.ts';
  *    the device on iOS); nothing is asked.
  *  · Update: when the published site is another version, the new one is installed and the page
  *    reloads.
- *  · v0.8.1 · the update cycle of the site is apart from the changes of the plan: a new version never
+ *  · v0.8.3 · the update cycle of the site is apart from the changes of the plan: a new version never
  *    reloads the page while a change, the offline queue or an editor is in progress, nor while the
  *    server cannot be reached (the installed version keeps working offline with its own files, and
  *    the service worker keeps the files of the previous version, so a page of the old version can
@@ -315,7 +315,7 @@ export async function hardReload(): Promise<void> {
   } catch {
     /* no service worker */
   }
-  // v0.8.1: the offline database keeps the changes not sent yet and the identity of this device; only
+  // v0.8.3: the offline database keeps the changes not sent yet and the identity of this device; only
   // its copies of the plan are erased (they download again). Every other database goes.
   try {
     await (await vault()).deleteSnapshots(null);

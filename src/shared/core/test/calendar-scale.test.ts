@@ -127,7 +127,7 @@ describe('dates counted in business days from a completion (AP2_FECHAS_HABILES)'
 `;
   const holidays = 'plan:\n  title: Test\n  start: "2026-11-04"\n  holidays: ["2026-11-16"]\n';
   const plan = (() => {
-    const r = loadPlanText(`format: 8\n${holidays}lines:\n${lines}`, { now: NOW });
+    const r = loadPlanText(`format: 0.8.3\n${holidays}lines:\n${lines}`, { now: NOW });
     if (!r.plan) throw new Error(describeIssues(r));
     return r.plan;
   })();

@@ -14,7 +14,7 @@ import { showSnack } from './ui.ts';
  * app brings itself up to date: the changes whose answer was lost are settled (reconcileOps) and the
  * changes made elsewhere are fetched, so what the screen shows stays true.
  *
- * v0.8.1: the ping is only a reason to check (a portal or a proxy may answer instead of the API): the
+ * v0.8.3: the ping is only a reason to check (a portal or a proxy may answer instead of the API): the
  * reconnection handler confirms the session with the API before anything is sent, and a lost
  * connection starts the offline episode (the anchor of the six-hour rule is frozen). With several
  * addresses of the API (AP2_API_CADENA), a ping without answer walks the chain again: another
@@ -33,12 +33,12 @@ let hideTimer: number | null = null;
 const lostAfter = (): number => getState().config?.connection?.lostAfterMs ?? CONNECTION.lostAfterMs;
 const every = (): number => (document.visibilityState === 'hidden' ? CONNECTION.hiddenPingMs : (getState().config?.connection?.pingMs ?? CONNECTION.pingMs));
 
-/** v0.8.1: what the app does once the server is reached again (session.ts: refreshAfterReconnect) */
+/** v0.8.3: what the app does once the server is reached again (session.ts: refreshAfterReconnect) */
 let onReconnect: () => void = () => undefined;
 export const setReconnectHandler = (h: () => void): void => {
   onReconnect = h;
 };
-/** v0.8.1: what the app does when the connection is lost (the offline episode starts) */
+/** v0.8.3: what the app does when the connection is lost (the offline episode starts) */
 let onLost: () => void = () => undefined;
 export const setLostHandler = (h: () => void): void => {
   onLost = h;
@@ -63,7 +63,7 @@ function recovered(): void {
   void reconcileOps().then((made) => {
     if (made) showSnack(t().connection.madeAfterAll({ n: made }));
   });
-  // v0.8.1: the recent version of the page and its data, then the changes saved offline
+  // v0.8.3: the recent version of the page and its data, then the changes saved offline
   onReconnect();
 }
 

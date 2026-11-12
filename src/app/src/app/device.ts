@@ -40,7 +40,7 @@ import { getState, update } from './store.ts';
  *     useDevicePref('calendar')              → the same, as a React hook
  *     setDevicePrefEntry('board', tabKey, { filter: 'done' })   → one entry of a per-tab map
  *
- * See docs/v0.8.1/contracts/offline.md.
+ * See docs/v0.8.3/contracts/offline.md.
  */
 
 const INSTALLATION_META = 'installation';
@@ -247,9 +247,6 @@ export function getDevicePref<K extends DevicePrefKey>(key: K): DevicePrefs[K] {
   return (prefs?.record.data ?? DEVICE_PREFS_DEFAULT)[key];
 }
 
-/** Every preference of this device for the open plan */
-export const getDevicePrefs = (): Readonly<DevicePrefs> => prefs?.record.data ?? DEVICE_PREFS_DEFAULT;
-
 /** Changes a preference of this device (checked; saved here at once and on the server soon) */
 export function setDevicePref<K extends DevicePrefKey>(key: K, value: DevicePrefs[K]): boolean {
   const ok = checkDevicePref(key, value);
@@ -268,8 +265,8 @@ export function setDevicePref<K extends DevicePrefKey>(key: K, value: DevicePref
   return true;
 }
 
-/** One entry of a per-tab map (camera, board): undefined removes it */
-export function setDevicePrefEntry<K extends 'camera' | 'board'>(key: K, tabKey: string | null, value: DevicePrefs[K][string] | undefined): boolean {
+/** One entry of a per-tab map (camera, board, kanban): undefined removes it */
+export function setDevicePrefEntry<K extends 'camera' | 'board' | 'kanban'>(key: K, tabKey: string | null, value: DevicePrefs[K][string] | undefined): boolean {
   const map = { ...(getDevicePref(key) as Record<string, unknown>) };
   const k = tabKey ?? MAIN_TAB_KEY;
   if (value === undefined) delete map[k];

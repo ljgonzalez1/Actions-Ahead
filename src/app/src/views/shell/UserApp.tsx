@@ -7,6 +7,7 @@ import { closeSection, closeSheet, openDialog } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { laneStyleSheet } from '../../lib/colors.ts';
 import { BoardView } from '../board/BoardView.tsx';
+import { KanbanBoard } from '../board/KanbanView.tsx';
 import { Diagram } from '../diagram/Diagram.tsx';
 import type { Insets } from '../diagram/usePanZoom.ts';
 import { NodeSheet } from '../sheet/NodeSheet.tsx';
@@ -136,7 +137,7 @@ export function UserApp() {
   // The keyboard commands (AP2_ATAJOS_*): Escape closes the innermost panel (the selection of
   // several steps, the sheet of a step, then the open section); the key map while Ctrl is held
   useEffect(() => installAppCommands(), []);
-  // v0.8.1 views: the automatic Kanban (Alt+4) and the search (Ctrl+Shift+F) in the same registry; the
+  // v0.8.3 views: the automatic Kanban (Alt+2) and the search (Ctrl+Shift+F) in the same registry; the
   // navigation by uid opens the collapsed boxes (groups) of a step
   useEffect(() => {
     // The board's drops that need a forced state use the editor's confirmation (same dialog as the step's menu)
@@ -192,6 +193,8 @@ export function UserApp() {
               <Suspense fallback={<Busy className="busy-lg" />}>
                 <AgendaView plan={plan} ev={ev} compact={compact} />
               </Suspense>
+            ) : view === 'kanban' ? (
+              <KanbanBoard plan={plan} ev={ev} compact={compact} />
             ) : view === 'board' ? (
               <BoardView plan={plan} ev={ev} compact={compact} />
             ) : (
@@ -227,7 +230,7 @@ export function UserApp() {
       )}
       {/* Desktop only: never mounted in the phone presentation, even with an external keyboard */}
       {keyMap && !compact && <KeyMapOverlay />}
-      {/* v0.8.1 editor area: the state commands of every step (menu items) and their confirmation dialog */}
+      {/* v0.8.3 editor area: the state commands of every step (menu items) and their confirmation dialog */}
       <ErrorBoundary scope="window" onClose={() => undefined}>
         <StepCommandHost />
       </ErrorBoundary>

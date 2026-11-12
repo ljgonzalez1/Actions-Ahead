@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: uma decisão de várias rotas (selection: multiple) com uma opção descartada que não
+# Formato 0.8.3: uma decisão de várias rotas (selection: multiple) com uma opção descartada que não
 # fecha a decisão, e um destino comum às rotas escolhidas.
-format: 8
+format: 0.8.3
 
 plan:
   uid: "YTfI35qmaZAUtogeNEHDosxbxrRvdphOGjLSnQdSRbVz4xzCSBXEVKjaFZhqot22"

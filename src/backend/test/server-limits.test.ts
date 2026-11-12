@@ -30,13 +30,13 @@ const multipart = (files: Array<{ name: string; data: Buffer | string }>, fields
 /** A plan of `n` steps in one line */
 const planOf = (n: number, title = 'Límites'): string => {
   const steps = Array.from({ length: n }, (_, i) => `      - { id: S${i}, title: Paso ${i} }`).join('\n');
-  return `format: 8\nplan:\n  uid: "${PLAN}"\n  title: ${title}\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\n`;
+  return `format: 0.8.3\nplan:\n  uid: "${PLAN}"\n  title: ${title}\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\n`;
 };
 
 /** One part of a delivery: header, steps of the line and the footer as the last key */
 const partOf = (index: number, total: number, from: number, count: number, delivery = DELIVERY): string => {
   const steps = Array.from({ length: count }, (_, i) => `      - { id: S${from + i}, title: Paso ${from + i} }`).join('\n');
-  return `format: 8\npart: { plan: ${PLAN}, delivery: ${delivery}, name: plan, index: ${index}, total: ${total} }\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\nend: { delivery: ${delivery}, index: ${index}, total: ${total}, steps: ${count} }\n`;
+  return `format: 0.8.3\npart: { plan: ${PLAN}, delivery: ${delivery}, name: plan, index: ${index}, total: ${total} }\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\nend: { delivery: ${delivery}, index: ${index}, total: ${total}, steps: ${count} }\n`;
 };
 
 describe('readMultipart · bytes counted as they arrive (no decoding, no parsing)', () => {
@@ -178,7 +178,7 @@ describe('the import matrix through the HTTP API', () => {
 
   it('bytes over HTTP: exactly MAX_UPLOAD_BYTES passes (multibyte), one more is refused; the transport limit has its own code', async () => {
     const c = await fresh(small);
-    const head = `format: 8\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines: []\n`;
+    const head = `format: 0.8.3\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines: []\n`;
     // Pad with «ñ» (two bytes each) up to exactly 20,000 bytes
     const room = 20_000 - Buffer.byteLength(head) - 3;
     const exact = `${head}# ${'ñ'.repeat(Math.floor(room / 2))}${room % 2 ? 'x' : ''}\n`;

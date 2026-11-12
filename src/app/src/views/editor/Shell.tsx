@@ -34,13 +34,13 @@ interface Props {
   saveLabel?: string;
   extraActions?: ReactNode;
   children: ReactNode;
-  /** v0.8.1: replaces the section tabs (the stages of the guided mode) */
+  /** v0.8.3: replaces the section tabs (the stages of the guided mode) */
   header?: ReactNode;
-  /** v0.8.1: a bar above the content (the mode switch) */
+  /** v0.8.3: a bar above the content (the mode switch) */
   toolbar?: ReactNode;
-  /** v0.8.1: how to close (default: the editor of the store) */
+  /** v0.8.3: how to close (default: the editor of the store) */
   onClose?: () => void;
-  /** v0.8.1: «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
+  /** v0.8.3: «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
   saveLeadsToErrors?: boolean;
 }
 

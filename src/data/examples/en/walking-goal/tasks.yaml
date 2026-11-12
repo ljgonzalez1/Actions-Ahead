@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Format 8: a recurring routine with a goal «5 of 7 days a week», a moved exception,
+# Format 0.8.3: a recurring routine with a goal «5 of 7 days a week», a moved exception,
 # a retry loop with an exit and a date in business days from completion.
-format: 8
+format: 0.8.3
 
 plan:
   uid: "rLYqOaoD4RtNVnh58fW2m7ROvG7zPO2nEkbsDi7oHWxn6V5yTuIiZDjb7af8xuJH"

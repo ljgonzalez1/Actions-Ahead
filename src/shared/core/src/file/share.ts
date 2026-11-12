@@ -21,7 +21,7 @@ import type { LineDoc, PlanDocument, RequirementDoc, StepDoc, TimelineDoc } from
  *  · «suggested», «restarts», «annotates» and «shared_with» pointing outside are left out, and so are
  *    archived lines, the context dates of the plan that belong to no shared step, and the progress
  *    of everything else.
- *  · v0.8.1 fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
+ *  · v0.8.3 fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
  *    its exits and its exit condition) name outside are left out or stand in anonymously, so the
  *    viewer's copy never names them and still loads; a shared step that a blocking event outside
  *    holds now is sent as blocked (without saying by what). Only the groups (boxes) that hold shared
@@ -250,7 +250,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     }
     if (s.restarts && outside.has(s.restarts)) delete out.restarts;
     if (s.annotates && outside.has(s.annotates)) delete out.annotates;
-    // v0.8.1: what a blocking event blocks, outside: left out (the viewer has nothing to block there)
+    // v0.8.3: what a blocking event blocks, outside: left out (the viewer has nothing to block there)
     if (s.blocks) {
       const targets = (s.blocks.targets ?? []).filter((k) => shownLaneKeys.has(k) || inside.has(k));
       if (targets.length) out.blocks = { ...s.blocks, targets };
@@ -258,7 +258,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     }
     // A blocking event outside that holds this step now: blocked for the viewer too, anonymously
     if (s.blocked === undefined && node && (ev.nodes[node.id]?.blockedBy ?? []).some((b) => outside.has(b.controller))) out.blocked = true;
-    // v0.8.1: a retry loop keeps its exits inside, and its exit condition counts on anonymous steps
+    // v0.8.3: a retry loop keeps its exits inside, and its exit condition counts on anonymous steps
     if (s.retry) {
       const r = s.retry;
       const exits = (Array.isArray(r.exit) ? r.exit : r.exit !== undefined && r.exit !== null ? [String(r.exit)] : []).filter((k) => !outside.has(k));
@@ -331,7 +331,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     return out;
   };
 
-  /* v0.8.1: the groups that hold shared steps, and their parents (no other group of the plan) */
+  /* v0.8.3: the groups that hold shared steps, and their parents (no other group of the plan) */
   const groupsSent = new Set<string>();
   {
     const byId = new Map((doc.groups ?? []).map((g) => [g.id, g]));

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: uma rotina recorrente com uma meta «5 de 7 dias por semana», uma exceção remarcada,
+# Formato 0.8.3: uma rotina recorrente com uma meta «5 de 7 dias por semana», uma exceção remarcada,
 # um ciclo de nova tentativa com saída e uma data em dias úteis a partir da conclusão.
-format: 8
+format: 0.8.3
 
 plan:
   uid: "rLYqOaoD4RtNVnh58fW2m7ROvG7zPO2nEkbsDi7oHWxn6V5yTuIiZDjb7af8xuJH"

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { opaqueColor, parseCssColor, rasterizeOpaque, rgbText, type RasterContext, type Rgb } from '../src/lib/exportPng.ts';
 
 /**
- * v0.8.1 request: the PNG of the diagram is completely opaque, margins included. The background is
+ * v0.8.3 request: the PNG of the diagram is completely opaque, margins included. The background is
  * made opaque whatever the theme gives (translucent, transparent, an unreadable syntax), the
  * canvas is filled with it first and the drawing goes on top. Checked on a pixel buffer with a
  * software canvas that composes like Canvas 2D (source-over, antialiased edges as partial alpha).

@@ -3,7 +3,7 @@ import type { PlatformErrorCode } from '@plan/core';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.1 messages · server: API platform: devices, revisions, conflicts, shares history, notes archive, private YAML, search, drafts, timers.
+ * v0.8.3 messages · server: API platform: devices, revisions, conflicts, shares history, notes archive, private YAML, search, drafts, timers.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  *

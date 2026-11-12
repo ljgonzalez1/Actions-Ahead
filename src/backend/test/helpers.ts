@@ -103,7 +103,7 @@ export const SECRETS_KEY = 'test-secrets-key-0123456789-abcdefghijklmnopqrstuv';
 export interface StartOptions {
   /** SMTP transport (a local sink) for the e-mails of the outbox */
   transport?: TransportFactory;
-  /** The clock of the v0.8.1 services (catalog, mail, recovery) */
+  /** The clock of the v0.8.3 services (catalog, mail, recovery) */
   now?: () => number;
   /** The file storage (default: a fresh MemoryStore) */
   store?: MemoryStore;

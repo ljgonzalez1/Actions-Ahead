@@ -69,7 +69,7 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   setBusy(node.uid, 'check');
   try {
     const before = evaluationOf(getState());
-    // v0.8.1: sent at once, or saved on this device while offline (it is drawn as a local change)
+    // v0.8.3: sent at once, or saved on this device while offline (it is drawn as a local change)
     const sent = await submitIntent({ version, intent: wire });
     if (sent.kind === 'queued') {
       if (!opts.silent) showSnack(m.areas.offline.savedLocally, undefined, 'warn');
@@ -151,7 +151,6 @@ export const nextArchiveOffer = (): void => offerArchive();
 
 export const toggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId });
 export const confirmLateToggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId }, { confirmLate: true });
-export const choose = (nodeId: string, option: string | null): Promise<void> => runIntent({ type: 'choose', nodeId, option });
 export const setValue = (nodeId: string, value: string | null): Promise<void> => runIntent({ type: 'value', nodeId, value });
 export const checkWithValue = (nodeId: string, value: string): Promise<void> => runIntent({ type: 'check', nodeId, value });
 export const acknowledgeFailure = (nodeId: string, value: boolean): Promise<void> => runIntent({ type: 'ack', nodeId, value });

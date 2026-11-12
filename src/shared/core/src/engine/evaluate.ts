@@ -35,7 +35,7 @@ export type EdgeStatus = 'taken' | 'active' | 'pending' | 'suspended' | 'exclude
 export type EdgeMark = 'roadblock' | 'impossible' | 'risk';
 
 /**
- * Why a step is blocked: a manual block (with its reason, maybe empty), its «blocked_if», and in v0.8.1
+ * Why a step is blocked: a manual block (with its reason, maybe empty), its «blocked_if», and in v0.8.3
  * an active blocking event (AP2_BLOQUEO_EVAL) or an occupied XOR group (with the occupant, or the
  * conflicting candidates when imported windows overlap without a legitimate occupant).
  */
@@ -45,7 +45,7 @@ export type BlockReason =
   | { kind: 'event'; sources: string[]; until: Date | null; reason: string | null }
   | { kind: 'exclusive'; group: string; occupant: string | null; conflict: string[] };
 
-/** v0.8.1: decision state (AP2_DEC_RUTAS_MODELO, AP2_DEC_DESCARTAR_MODELO) */
+/** v0.8.3: decision state (AP2_DEC_RUTAS_MODELO, AP2_DEC_DESCARTAR_MODELO) */
 export interface DecisionEval {
   selection: DecisionSelection;
   /** Chosen (confirmed) options */
@@ -58,7 +58,7 @@ export interface DecisionEval {
   closed: boolean;
 }
 
-/** v0.8.1: a recurring step (AP2_REC_MODELO, AP2_REC_CUMPLIMIENTO, AP2_MATH_CUENTAS) */
+/** v0.8.3: a recurring step (AP2_REC_MODELO, AP2_REC_CUMPLIMIENTO, AP2_MATH_CUENTAS) */
 export interface SeriesEval {
   summary: OccurrenceSummary;
   /** The goal in its current period (or the whole series), when it has one */
@@ -67,7 +67,7 @@ export interface SeriesEval {
   ended: boolean;
 }
 
-/** v0.8.1: a retry loop (AP2_BUCLE_SALIDA) */
+/** v0.8.3: a retry loop (AP2_BUCLE_SALIDA) */
 export interface RetryEval {
   /** Number of the current attempt (1 = first) */
   attempt: number;
@@ -115,9 +115,9 @@ export interface NodeEval {
   softWaitingOn: string[];
   /** Manual or conditional block */
   blockReason: BlockReason | null;
-  /** route: a branch not taken · discard: its option was discarded (v0.8.1) · prune · cancel */
+  /** route: a branch not taken · discard: its option was discarded (v0.8.3) · prune · cancel */
   excludedBy: 'route' | 'discard' | 'prune' | 'cancel' | null;
-  /** v0.8.1: forced (marked as failed), attempts (a retry loop ran out), goal (a count goal became impossible) */
+  /** v0.8.3: forced (marked as failed), attempts (a retry loop ran out), goal (a count goal became impossible) */
   failedBy: 'deadline' | 'late' | 'upstream' | 'downstream' | 'forced' | 'attempts' | 'goal' | null;
   /** Root steps whose failure explains this failure */
   failRoots: string[];
@@ -134,7 +134,7 @@ export interface NodeEval {
   /** Other steps that put this one at risk */
   atRiskBy: string[];
   impossible: ImpossibleInfo | null;
-  /* ── v0.8.1 ── */
+  /* ── v0.8.3 ── */
   /** Persisted progress (AP2_HACIENDO_MODELO): pending, doing, done, cancelled or failed; the availability is `status` */
   progress: ProgressStatus;
   /** Started and not done yet */
@@ -161,7 +161,7 @@ export interface OptionEval {
   label: string;
   exception: boolean;
   selected: boolean;
-  /** v0.8.1: discarded (never chosen; restorable) */
+  /** v0.8.3: discarded (never chosen; restorable) */
   discarded: boolean;
   disabled: boolean;
   expired: boolean;
@@ -194,9 +194,9 @@ export interface Evaluation {
   edges: EdgeStatus[];
   edgeMarks: Record<number, EdgeMark>;
   options: Record<string, OptionEval[]>;
-  /** v0.8.1: state of every decision */
+  /** v0.8.3: state of every decision */
   decisions: Record<string, DecisionEval>;
-  /** v0.8.1: XOR groups (occupant and conflicts) by key */
+  /** v0.8.3: XOR groups (occupant and conflicts) by key */
   exclusives: Record<string, ExclusiveState>;
   lanes: Record<string, LaneEval>;
   available: string[];
@@ -239,7 +239,7 @@ const endMs = (d: ResolvedDate): number => (d.dateOnly ? endOfDay(d.date) : d.da
 export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lineStates: LineStateMap = {}): Evaluation {
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
   const nodes: Record<string, NodeEval> = {};
-  /** Effective chosen options of every decision (v0.8.1: a set; single decisions have at most one) */
+  /** Effective chosen options of every decision (v0.8.3: a set; single decisions have at most one) */
   const effChosen = new Map<string, string[]>();
   const decisionsEval: Record<string, DecisionEval> = {};
   const dates = createDateResolver(plan, state, now, { evaluated: true });
@@ -257,7 +257,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   };
 
   /**
-   * State of the branch of an option (v0.8.1, AP2_DEC_RUTAS_MODELO): evaluated by membership of the
+   * State of the branch of an option (v0.8.3, AP2_DEC_RUTAS_MODELO): evaluated by membership of the
    * chosen set. A discarded option is dead; discarding never closes the decision, so the others stay
    * open. Single: once one is chosen the others die (or wait, after a detour). Multiple: the others
    * stay open until the selection is closed.
@@ -311,7 +311,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       }
       const dead = ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled';
       if (dead) return { sat: false, dead: true, ...deadInfo(a.id), suspended: false, waiting: [] };
-      // v0.8.1: a partial threshold or the money measure; otherwise the step must be done (doing is not done)
+      // v0.8.3: a partial threshold or the money measure; otherwise the step must be done (doing is not done)
       const sat = a.min || a.measure ? thresholdMet(a, ne) : ne.done;
       return { sat, ...NOT_DEAD, suspended: false, waiting: sat ? [] : [a.id] };
     }
@@ -451,10 +451,10 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     /** A confirmed exception (AP2_FORZAR_ESTADO) keeps a forced «done» even when its rules are not met */
     const exception = r.exception?.rules.length ? [...r.exception.rules] : null;
 
-    // v0.8.1 measures of the step (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO)
+    // v0.8.3 measures of the step (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO)
     const quantity = n.quantity ? evaluateQuantity(n.quantity, r.contributions ?? []) : null;
     const money = n.money ? evaluateMoney(n.money, r.money ?? []) : null;
-    // v0.8.1 recurrence (AP2_REC_MODELO, AP2_MATH_CUENTAS)
+    // v0.8.3 recurrence (AP2_REC_MODELO, AP2_MATH_CUENTAS)
     let series: SeriesEval | null = null;
     if (n.recurrence) {
       const rule = n.recurrence;
@@ -468,7 +468,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       }
       series = { summary, goal, ended };
     }
-    // v0.8.1 retry loop (AP2_BUCLE_SALIDA)
+    // v0.8.3 retry loop (AP2_BUCLE_SALIDA)
     let retry: RetryEval | null = null;
     if (n.retry) {
       const failures = (r.attempts ?? []).filter((a) => a.outcome === 'failed').length;
@@ -672,7 +672,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     }
   }
 
-  /* ── v0.8.1: blocking events and XOR groups (AP2_BLOQUEO_EVAL) ── */
+  /* ── v0.8.3: blocking events and XOR groups (AP2_BLOQUEO_EVAL) ── */
   const exclusives = applyEventBlocks(plan, nodes, now);
 
   /* ── Risk (uncertain windows) and impossible steps (dates that do not fit) ── */

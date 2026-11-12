@@ -6,7 +6,7 @@ import type { OccurrenceResults } from './recurrence/results.ts';
 import type { RecurrenceRule } from './recurrence/series.ts';
 
 /**
- * Plan model (format 8).
+ * Plan model (format 0.8.3).
  *
  *   PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
  *      ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
@@ -48,11 +48,11 @@ export interface ReqAtom {
   /** Critical edge (thicker) */
   strong: boolean;
   /**
-   * v0.8.1 (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO): partial requirement «ID>=40» (units of its quantity
+   * v0.8.3 (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO): partial requirement «ID>=40» (units of its quantity
    * or money) or «ID>=40%» (of the required amount), inclusive. Absent: the step must be done.
    */
   min?: ReqThreshold | null;
-  /** v0.8.1: «ID.available»: the free money of a money step covers its amount (without paying it) */
+  /** v0.8.3: «ID.available»: the free money of a money step covers its amount (without paying it) */
   measure?: 'available' | null;
 }
 
@@ -147,28 +147,28 @@ export interface DeclaredState {
   doneAt?: string;
   /** Items of its checklist marked done in the file (ids of the items without sub-items) */
   checklist?: string[];
-  /** v0.8.1 (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): persisted phase besides done */
+  /** v0.8.3 (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): persisted phase besides done */
   phase?: ProgressPhase | null;
-  /** v0.8.1: when it entered «doing» (ISO) */
+  /** v0.8.3: when it entered «doing» (ISO) */
   startedAt?: string;
-  /** v0.8.1: decisions with several routes: the chosen options (AP2_DEC_RUTAS_MODELO) */
+  /** v0.8.3: decisions with several routes: the chosen options (AP2_DEC_RUTAS_MODELO) */
   chosen?: string[];
-  /** v0.8.1: discarded options, apart from the chosen ones (AP2_DEC_DESCARTAR_MODELO) */
+  /** v0.8.3: discarded options, apart from the chosen ones (AP2_DEC_DESCARTAR_MODELO) */
   discarded?: string[];
-  /** v0.8.1: a decision with several routes whose selection is confirmed as complete */
+  /** v0.8.3: a decision with several routes whose selection is confirmed as complete */
   closed?: boolean;
-  /** v0.8.1: contributions of a quantity (AP2_PARCIAL_MODELO) */
+  /** v0.8.3: contributions of a quantity (AP2_PARCIAL_MODELO) */
   contributions?: Contribution[];
-  /** v0.8.1: money ledger of the step (AP2_DINERO_MODELO) */
+  /** v0.8.3: money ledger of the step (AP2_DINERO_MODELO) */
   money?: MoneyEntry[];
-  /** v0.8.1: results of the occurrences of a recurring step, by occurrence key (AP2_REC_CUMPLIMIENTO) */
+  /** v0.8.3: results of the occurrences of a recurring step, by occurrence key (AP2_REC_CUMPLIMIENTO) */
   occurrences?: OccurrenceResults;
-  /** v0.8.1: attempts of a retry loop (AP2_BUCLE_SALIDA) */
+  /** v0.8.3: attempts of a retry loop (AP2_BUCLE_SALIDA) */
   attempts?: AttemptRecord[];
 }
 
 /**
- * v0.8.1: the persisted phase of a step that is not simply pending or done (`checked`):
+ * v0.8.3: the persisted phase of a step that is not simply pending or done (`checked`):
  *   doing     → started (AP2_HACIENDO_MODELO): a requirement that needs it done stays pending
  *   cancelled → cancelled by the user (AP2_CANCELAR_NODO): different from failed and from done
  *   failed    → marked as failed by the user (forced, AP2_FORZAR_ESTADO)
@@ -194,7 +194,7 @@ export interface StateException {
   reason?: string | null;
 }
 
-/** v0.8.1 retry loop on the same step with a reachable exit (AP2_BUCLE_SALIDA) */
+/** v0.8.3 retry loop on the same step with a reachable exit (AP2_BUCLE_SALIDA) */
 export interface RetryRule {
   /** Steps it continues to when it succeeds (they require it) */
   exits: string[];
@@ -210,7 +210,7 @@ export interface BlockTarget {
   id: string;
 }
 
-/** v0.8.1 blocking event (AP2_BLOQUEO_MODELO): while active it blocks the actions of its targets */
+/** v0.8.3 blocking event (AP2_BLOQUEO_MODELO): while active it blocks the actions of its targets */
 export interface BlockRule {
   targets: BlockTarget[];
   reason: string | null;
@@ -218,7 +218,7 @@ export interface BlockRule {
   activation: BlockActivation;
 }
 
-/** v0.8.1 group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO): containment, not a requirement */
+/** v0.8.3 group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO): containment, not a requirement */
 export interface GroupDef {
   uid: string;
   id: string;
@@ -281,7 +281,7 @@ export interface TaskDef {
   declared: DeclaredState | null;
   series: { of: string; n: number; total: number } | null;
   src: SourcePath | null;
-  /* ── v0.8.1 (format 8): optional so that older literals keep compiling; absent = null ── */
+  /* ── v0.8.3 (format 0.8.3): optional so that older literals keep compiling; absent = null ── */
   /** Own priority (AP2_PRIORIDAD_EDITAR); null = inherits the priority of its line */
   priority?: Priority | null;
   /** Key of the group (box) it belongs to (AP2_SUBOBJ_MODELO) */
@@ -353,7 +353,7 @@ export interface TimelineDef {
 }
 
 export interface PlanDefinition {
-  format: number;
+  format: string;
   uid: string;
   title: string;
   subtitle: string | null;
@@ -368,9 +368,9 @@ export interface PlanDefinition {
   lanes: LaneDef[];
   tasks: TaskDef[];
   timeline: TimelineDef[];
-  /** v0.8.1: IANA zone of the plan (recurrences without a zone use it); null = UTC */
+  /** v0.8.3: IANA zone of the plan (recurrences without a zone use it); null = UTC */
   zone?: string | null;
-  /** v0.8.1: groups (boxes) of steps (AP2_SUBOBJ_MODELO) */
+  /** v0.8.3: groups (boxes) of steps (AP2_SUBOBJ_MODELO) */
   groups?: GroupDef[];
 }
 
@@ -466,11 +466,11 @@ export interface CompiledPlan {
   maxRank: number;
   workdays: number[];
   holidays: string[];
-  /** v0.8.1: IANA zone of the plan (null = UTC) */
+  /** v0.8.3: IANA zone of the plan (null = UTC) */
   zone?: string | null;
-  /** v0.8.1: groups (boxes), by key, in their order (AP2_SUBOBJ_MODELO) */
+  /** v0.8.3: groups (boxes), by key, in their order (AP2_SUBOBJ_MODELO) */
   groups?: Record<string, GroupDef>;
-  /** v0.8.1: XOR groups: key → member steps (AP2_BLOQUEO_MODELO) */
+  /** v0.8.3: XOR groups: key → member steps (AP2_BLOQUEO_MODELO) */
   exclusives?: Record<string, string[]>;
 }
 
@@ -532,7 +532,7 @@ export interface NodePatch {
   doneAt?: string;
   /** The done items of the checklist (all of them, replacing the previous list) */
   checklist?: string[];
-  /* ── v0.8.1 ── */
+  /* ── v0.8.3 ── */
   /** null = back to pending/done without phase */
   phase?: ProgressPhase | null;
   chosen?: string[];
@@ -556,7 +556,7 @@ export type OpAction =
   | 'undo'
   | 'ack'
   | 'checklist'
-  // v0.8.1
+  // v0.8.3
   | 'start'
   | 'pause'
   | 'cancel'
@@ -585,11 +585,6 @@ export const EMPTY_RECORD: NodeRecord = Object.freeze({
   iteration: 0,
   doneAt: null,
   failedAck: null,
-  updatedAt: null,
-});
-
-export const EMPTY_LINE_STATE: LineState = Object.freeze({
-  collapsed: false,
   updatedAt: null,
 });
 

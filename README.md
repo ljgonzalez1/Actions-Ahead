@@ -1,4 +1,4 @@
-# Action Plan v0.8.1
+# Action Plan v0.8.3
 
 A self-hosted web application to follow personal or team plans as a **diagram of lines and steps**,
 like a metro map. Each *line* is an area of the plan (Documents, Health, Trip…) with its own colour,
@@ -9,9 +9,9 @@ It runs with Docker Compose (one host) or Docker Swarm (several hosts): an nginx
 PWA, a Fastify API, PostgreSQL 18 and an S3-compatible storage. Every image runs its own tests while
 it is built: a failing test produces no image.
 
-**Contents:** [Features](#features) · [Quick start](#quick-start) · [What is new in 0.8.1](#what-is-new-in-081) ·
+**Contents:** [Features](#features) · [Quick start](#quick-start) · [What is new in 0.8.3](#what-is-new-in-083) ·
 [Repository layout](#repository-layout) · [How it fits together](#how-it-fits-together) ·
-[Settings](#settings-env-and-templateenv) · [Addresses, proxies and HTTPS](#addresses-proxies-and-https) ·
+[Settings](#settings-env-and-exampleenv) · [Addresses, proxies and HTTPS](#addresses-proxies-and-https) ·
 [Accounts](#accounts-and-passwords) · [Plans and examples](#plans-and-examples) · [Files](#files-attached-to-steps-and-lines) ·
 [Large plans](#large-plans) · [Shared links](#shared-links) · [Backup](#backup) · [Activity log](#activity-log) ·
 [Timeouts](#timeouts) · [Security](#security) · [Development](#development) · [Documentation](#documentation)
@@ -24,9 +24,9 @@ it is built: a failing test produces no image.
 - **States of a step.** Pending, **doing** (not the same as done), done, cancelled and failed, with their history; forcing a state shows the rule that would break and asks for a confirmation that the server checks again (audit: who, when, why). Every event is classified the same way in every view: *failed, cancelled, off route, time conflict, doing, done, to do, waiting*.
 - **Edit in the app.** One node editor for creating and editing, in a **guided mode** (default) or an **advanced mode** (a checkbox in Settings, per device), with the same rules: dates, ranges and windows with **sliders** synced with exact fields (`17:30 ± 1 h` = 16:30–18:30), money and partial amounts, **single or multiple decisions** with *Discard / Restore* per option, priorities **very high / high / normal / low** inherited from the line, blocking events and **exclusive (XOR) groups**, boxes inside boxes, and «N business days after completing». Every change is checked by the server and must be **confirmed by it in time** (see [Timeouts](#timeouts)); a late or lost answer is asked about instead of guessed, nothing is applied twice, and a failed edit can be **sent again** without retyping it.
 - **Diagram.** A metro map of lines and steps with **static tracks**, titles readable much further out, right-click / long-press / Shift+F10 menus on steps, lines, connections and the background (insert a step between two, order the lines, highlight connections, undo/redo), **Ctrl/⌘-click to select several steps and complete them at once** (desktop; Escape clears the selection), a click on a step's **circle** completes it when it can be done, nested boxes, and a **PNG** export with an opaque background. Large plans are laid out in slices so the page always stays responsive (see [Large plans](#large-plans)).
-- **Board, calendar and lists.** An **automatic Kanban** (To do · Doing · Done, drag and drop or keyboard, **Alt+4**); a calendar that goes to any future month, creates an event with a **right click on a day or an hour**, shows series and their exceptions, and has *Full* and *Real summary* views; the Steps panel leaves out events blocked for more than three days; a **search** box (Ctrl+Shift+F) over titles, lines, tags, tabs, descriptions and attachment names.
-- **Shortcuts.** Ctrl+Shift+E import YAML, Alt+1/2/3 diagram / board / calendar (top row and numpad), Ctrl+Shift+S settings, Ctrl+S save, Shift+F10 menu, Escape, Enter; holding Ctrl alone on a computer shows the key map; every shortcut can be **reassigned in Settings** (conflicts are refused with the reason).
-- **AI assistant and YAML.** One **robot button** in the sidebar: replace the plan or edit it, with the request kept as a draft and an example suggestion; it downloads **one Word document per operation**, whatever the size of the plan (the whole YAML is embedded, up to 20 MiB; its part 0 is in your language, only Part C authorises changes, the base YAML is data). In **Options**: download the whole plan as **one YAML file** (also a private copy with the share history, the notes and the file references) and **upload a YAML** directly (preview of every change, deletions confirmed one by one, `.yaml.txt` accepted). The file is `format: 8` with English keys; large deliveries come in parts with a header and a footer.
+- **Kanban, board, calendar and lists.** Four views in the side bar: **Diagram**, **Kanban** (an automatic Kanban: To do · Doing · Done, drag and drop or keyboard), **Board** (one column per line, swiped sideways on phones) and **Calendar**; a calendar that goes to any future month, creates an event with a **right click on a day or an hour**, shows series and their exceptions, and has *Full* and *Real summary* views; the Steps panel leaves out events blocked for more than three days; a **search** box (Ctrl+Shift+F) over titles, lines, tags, tabs, descriptions and attachment names.
+- **Shortcuts.** Ctrl+Shift+E import YAML, Alt+1/2/3/4 diagram / Kanban (on its «Doing» column) / board / calendar (top row and numpad), Ctrl+Shift+S settings, Ctrl+S save, Shift+F10 menu, Escape, Enter; holding Ctrl alone on a computer shows the key map; every shortcut can be **reassigned in Settings** (conflicts are refused with the reason).
+- **AI assistant and YAML.** One **robot button** in the sidebar: replace the plan or edit it, with the request kept as a draft and an example suggestion; it downloads **one Word document per operation**, whatever the size of the plan (the whole YAML is embedded, up to 20 MiB; its part 0 is in your language, only Part C authorises changes, the base YAML is data). In **Options**: download the whole plan as **one YAML file** (also a private copy with the share history, the notes and the file references) and **upload a YAML** directly (preview of every change, deletions confirmed one by one, `.yaml.txt` accepted). The file is `format: 0.8.3` with English keys; large deliveries come in parts with a header and a footer.
 - **Without connection.** The interface and a complete copy of what the account can read (plan, views, progress, notes) stay on the device: the app opens, reloads and navigates without network on phones and computers, in the browser and installed. Changes made offline are kept in order and sent when the server is back **if no more than six hours passed** (counted by the server's clock); otherwise they wait for a review.
 - **Files.** Photos and PDF, Markdown or text documents on any step and line, with square thumbnails and read-only viewers, kept in an **S3-compatible storage** (the bundled server writes plain files to the `s3/` folder, or your own S3).
 - **Tabs, shared links and notes.** Tabs group lines by topic; a read-only link `https://<your site>/shr/<token>` shows some tabs and updates live; the list keeps **active, expired and revoked** links. Plain-text **notes** apart from the plan can be **archived and restored**.
@@ -45,7 +45,7 @@ it is built: a failing test produces no image.
 2. Create the settings and fill them in:
 
    ```bash
-   cp template.env .env && chmod 600 .env
+   cp example.env .env && chmod 600 .env
    ```
 
    Replace every `change-this…` value (`ADMIN_PASSWORD`, `INITIAL_USER_PASSWORD`, `DB_PASSWORD`,
@@ -68,10 +68,24 @@ it is built: a failing test produces no image.
 To stop: `docker compose down` (**never** with `-v`). Updating, rollback, backups and the cache of the
 tests: [docs/operation.md](docs/operation.md). Several hosts: [docs/swarm.md](docs/swarm.md).
 
-## What is new in 0.8.1
+## What is new in 0.8.3
 
-A new deployment: v0.8.1 is installed from scratch with its own PostgreSQL and S3 bucket; nothing is
+A new deployment: v0.8.3 is installed from scratch with its own PostgreSQL and S3 bucket; nothing is
 migrated from earlier installations ([docs/operation.md](docs/operation.md)).
+
+- **Kanban and Board are two views of their own**, next to each other in the side bar (they were two
+  tabs inside the board): *Kanban* is the automatic To do · Doing · Done, *Board* has one column per
+  line. Each remembers its own choices per plan tab and device. The view shortcuts follow the side bar:
+  Alt+1 diagram, **Alt+2 Kanban** (it opens on «Doing»), Alt+3 board, Alt+4 calendar. On phones the
+  bottom bar holds the four views around «+»; the Steps panel is in the menu.
+- **One version everywhere: 0.8.3.** Packages, images (`action-plan-<service>:0.8.3`), documents and the
+  plan files: every `tasks.yaml` starts with **`format: 0.8.3`** (the JSON Schema and the documents
+  for assistants say so too). Files of another format are refused with a message that names both
+  versions.
+- **`example.env`** replaces the old template: one documented block per variable (what it does, who
+  reads it, its default, at least two examples), in the same shape as your `.env`.
+- **The mail settings of the administration** load and save behind a proxy (the gateway no longer
+  redirects `/api/admin/mail`).
 
 - **The API at several verified addresses** (AP2_API_CADENA): `PUBLIC_API_URL` lists them in order
   (`self` is the site's own address). The app asks each one who it is, uses the first that answers as
@@ -99,18 +113,16 @@ migrated from earlier installations ([docs/operation.md](docs/operation.md)).
   control back, so it never asks to wait or close the tab.
 - **Assistant documents** accept requests of up to 1,000,000 characters (500,000 for the structure)
   and embed the whole YAML up to 20 MiB.
-- **`template.env`** documents every variable with at least two examples each, and a test keeps it
-  complete. PostgreSQL is the only engine; every image is `action-plan-<service>:0.8.1`.
+- A test keeps `example.env` complete. PostgreSQL is the only engine.
 
 ## Repository layout
 
 ```
-Action-Plan-v0.8.1/
+Action-Plan-v0.8.3/
 ├── README.md            this file
 ├── compose.yml          services of one host: gateway, app, backend, migrate, s3, db, backup, db-backup
 ├── stack.yml            the same for Docker Swarm (several hosts, secrets, two gateways)
-├── template.env         every setting explained, with examples: base case, variants, internal variables
-├── .env                 the settings of this installation (placeholders only; chmod 600; not in git)
+├── example.env          every setting explained, with examples: copy it to .env (variants, internal variables)
 ├── .gitignore           .env, s3/ contents, node_modules, coverage, dist…
 ├── docs/                operation, environment, timeouts, Swarm, PWA, push, tests, API guide, reports
 ├── s3/                  your files (written at run time by the s3 service)        ← back it up
@@ -121,7 +133,7 @@ Action-Plan-v0.8.1/
     ├── s3/              the bundled S3-compatible storage, versitygw  (Dockerfile)
     ├── shared/config    every tunable value (limits, sizes, timings…)
     ├── shared/i18n      the messages of the five locales
-    ├── shared/core      format 8, engine, layout, sanitizers (browser and server)
+    ├── shared/core      format 0.8.3, engine, layout, sanitizers (browser and server)
     └── data/            examples per language (es, en, pt) with their prompt.docx, schema, format manual
 ```
 
@@ -148,13 +160,23 @@ browser ──► (your TLS proxy / balancer) ──► gateway ×1–2 (nginx, 
   results of changes and shared links live in PostgreSQL, files in S3. Any instance answers any request;
   losing one loses nothing.
 
-## Settings (`.env` and `template.env`)
+## Settings (`.env` and `example.env`)
 
-`template.env` explains every variable (purpose, default, values and units, when it is required, when
-to leave it empty, at least two examples, the example credentials to replace) with a base case and
-commented variants: the API at several addresses, the API under another path, external PostgreSQL,
-external S3, TLS, replicas, Swarm, backup not available. `.env` is your installation: the delivered copy
-holds **no credential** (every password is a `change-this…` placeholder, every generated key is empty).
+`example.env` explains every variable in one block each: what it does, who reads it and when, its
+default (or `REQUIRED`), at least two examples (or every value), and the setting line. It ends with
+commented variants (the API at several addresses, the API under another path, external PostgreSQL,
+external S3, TLS, replicas, Swarm, backup not available) and the internal variables that are never set
+by hand. Its credentials are `change-this…` placeholders and the generated keys are empty. Your `.env`
+is made from it (`cp example.env .env`) and keeps the same shape with your values; it is never part of
+the delivery and never enters git.
+
+| In both files | Means |
+| --- | --- |
+| `NAME=value` | a setting of this installation |
+| `# NAME=value` | an optional setting that is off; the line shows its default (remove `# ` to change it) |
+| `## …` | documentation, never read; `##     NAME=value` lines are examples |
+| `### …` | the titles of the sections |
+
 Everything that does not depend on the installation (sizes, limits, rules, colours, timings…) lives in
 `src/shared/config/src/`: change it there and rebuild. Details: [docs/environment.md](docs/environment.md).
 
@@ -204,7 +226,7 @@ These rules are values in `src/shared/config/src/identity.ts`: change them there
   own priority inherits the line's).
 - **Dates** may be relative and anchored to when a step was really completed (`TRAMITE.done + 5 bd`
   counts business days from the next day, with the plan's working days and holidays).
-- **The file is `format: 8`** (described in [`src/data/README.md`](src/data/README.md), with its JSON
+- **The file is `format: 0.8.3`** (described in [`src/data/README.md`](src/data/README.md), with its JSON
   Schema in `src/data/schema/`): `mode: full` replaces the plan, `mode: update` changes only what the file
   brings — **leaving something out never deletes it**; a deletion is an explicit `delete:` by uid and is
   confirmed one by one.
@@ -280,7 +302,7 @@ account. The three numbers are `ACTIVITY_LOG_USER_MAX`, `ACTIVITY_LOG_ADMIN_MAX`
 
 ## Timeouts
 
-Every reference timeout that covers a request or a transfer is 30 % longer in v0.8.1 (the gateway's
+Every reference timeout that covers a request or a transfer is 30 % longer in v0.8.3 (the gateway's
 idle read 10 → 13 s, a request of the browser 20 → 26 s, an S3 request 30 → 39 s…), and the Word
 documents get 65 s of generation. Values set in your `.env` are kept. The full inventory, the order of
 the layers and what each variable does: [docs/timeouts.md](docs/timeouts.md).
@@ -298,7 +320,7 @@ the layers and what each variable does: [docs/timeouts.md](docs/timeouts.md).
   request with its key. An address of the API is used only after it proves it is this installation.
 - The site sends a strict Content Security Policy, everything is served from the server itself (no
   CDNs), and only the allowed hosts are answered.
-- `.env` and `template.env` never enter an image (see `src/.dockerignore`), and `.env` never enters the
+- `.env` and `example.env` never enter an image (see `src/.dockerignore`), and `.env` never enters the
   repository (`.gitignore`); the site and the gateway receive none of its passwords. In Swarm the
   passwords are Docker secrets (`NAME_FILE`).
 - The production images contain no source code and no development tools. Packages with critical
@@ -341,5 +363,5 @@ npm run dev:app         # site with Vite (DEV_API_URL and DEV_GATEWAY_KEY point 
 | [docs/pwa.md](docs/pwa.md), [docs/push.md](docs/push.md) | the installed app and the reminders |
 | [docs/testing.md](docs/testing.md) | the tests and the barrier of the images |
 | [docs/s3-folder.md](docs/s3-folder.md) | the `s3/` folder of the bundled storage |
-| [src/data/README.md](src/data/README.md) | the YAML format (`format: 8`) and the examples |
-| [docs/v0.8.1/](docs/v0.8.1/REPORT.md) | the report and the traceability of this version |
+| [src/data/README.md](src/data/README.md) | the YAML format (`format: 0.8.3`) and the examples |
+| [docs/v0.8.3/](docs/v0.8.3/REPORT.md) | the report and the traceability of this version |

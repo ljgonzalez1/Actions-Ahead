@@ -13,7 +13,6 @@ export type AttachmentKind = 'image' | 'pdf' | 'markdown' | 'text';
 
 /** What a file can be attached to: a step or a whole line (same limits for both) */
 export type AttachmentOwnerKind = 'step' | 'line';
-export const ATTACHMENT_OWNER_KINDS: readonly AttachmentOwnerKind[] = ['step', 'line'];
 
 export interface AttachmentKindSpec {
   kind: AttachmentKind;
@@ -103,8 +102,6 @@ export const USER_QUOTA_WARN_BYTES = 9 * GIB;
 export const ATTACHMENT_NAMES = {
   /** Longest name kept for display (the extension is always preserved)  */
   displayMax: 200,
-  /** Stored names (used for downloads) only contain these characters */
-  storedPattern: /^[A-Za-z0-9., _-]+$/,
   /** Replacement for characters that cannot be transliterated */
   storedReplacement: '_',
   /** Lists shorten longer names in the middle («nombr….pdf») */
@@ -152,7 +149,6 @@ export const PDF = {
 export const THUMBNAIL = {
   /** Side of the square in px (2× the largest size it is shown at, for sharp screens) */
   sizePx: 160,
-  mime: 'image/webp',
   /** WebP quality (1–100) */
   quality: 80,
   /** Side (rem) of the square a thumbnail takes inside a step or a line of the diagram */

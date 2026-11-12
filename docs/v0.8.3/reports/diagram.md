@@ -1,9 +1,9 @@
-# v0.8.1 report · diagram area
+# v0.8.3 report · diagram area
 
 Branch `area/diagram`. Scope: the diagram (menus, selection, rendering at scale, labels zoomed out,
 PNG), the keyboard command registry and key map, navigation by uid, neighbours in the sheet of a
 step, the shortcut settings, and the pure insert-on-edge of `@plan/core/edit`. The contracts other
-areas use are in [`docs/v0.8.1/contracts/diagram.md`](../contracts/diagram.md).
+areas use are in [`docs/v0.8.3/contracts/diagram.md`](../contracts/diagram.md).
 
 `npm run typecheck`: clean. `npm test`: green (see «Tests» for the counts and one flaky backend
 suite under load).
@@ -35,7 +35,7 @@ suite under load).
 | AP2_ORDEN_FLECHAS | Done | Move left/right among the lines shown (filtered tab), hidden lines keep their place, ends disabled with a reason, announced to screen readers, keyboard via the menu. |
 | AP2_GRAFO_VECINOS | Done | `neighbours.ts` + `views/sheet/Neighbours.tsx` in the sheet: requirements and next steps with title, option, line, the tab that shows it (or «main tab»), critical/suggested/loop, a filter from 8 neighbours (accents and case folded), bounded height, one click = `navigateToUid` (tab, collapsed line, zoom, sheet); gone neighbours disabled with «No longer available». 100 requirements + 50 successors tested (also inside a 5 001-step plan). |
 | AP2_NAVEGAR_AL_CREAR | Done | `navigate.ts` (API in the contract). Used by the menus, QuickCreate, duplicate and the neighbours. The diagram follows the step while the layout moves and gives it the keyboard focus. Other creation flows (wizard, editor, calendar, search) should call it: integration point. Offline-pending steps: not handled here (offline area). |
-| AP2_ATAJOS_DEFINIR | Done | Declarative registry (`shortcuts.ts`), the v0.8.1 table in `commands.ts`. |
+| AP2_ATAJOS_DEFINIR | Done | Declarative registry (`shortcuts.ts`), the v0.8.3 table in `commands.ts`. |
 | AP2_ATAJOS_IMPLEMENTAR | Done | Dispatcher: Digit/Numpad, printed letter + physical key, repeat and IME ignored, text fields and dialogs respected, `preventDefault` only when a command runs, one action per gesture, Ctrl+S through `registerSaveTarget` (editors and QuickCreate; notes keep their own handler) without double submission. Ctrl+S outside any form says so (it is handled, so the browser's «Save page» never opens). |
 | AP2_ATAJOS_CTRL | Done | `keyHold.ts` (650 ms; cancelled by release, another key, pointer movement > 4 px, click/wheel, blur, hidden page, a lost keyup) + `KeyMapOverlay.tsx`, mounted only when shown and not in the phone presentation; it takes no focus nor pointer. |
 | AP2_ESCALA_MEDIR_NODOS | Done (Node) | Stages instrumented with User Timing (`perf.ts`, render stages). Measured in Node 24 (below); no browser was available, so composition/paint/frames are **not measured**. |
@@ -57,7 +57,7 @@ suite under load).
 | `app/test/navigate.test.ts` | 6 | tab/line/group opening, back stack, missing/archived/not shared |
 | `app/test/png.test.ts` | 5 | colour parsing, opaque background, pixel buffer alpha = 255 (light/dark, scaled) |
 | `app/test/scale.test.ts` | 2 (+1 bench) | 5 001 steps stages and culling; hub neighbours; `AP_BENCH=1` prints the table |
-| `app/test/fx.test.ts` | 15 (was 19) | adapted: v0.8.1 removes the moving marks deliberately (4 tests of the triangles removed, drawing/scene tests rewritten) |
+| `app/test/fx.test.ts` | 15 (was 19) | adapted: v0.8.3 removes the moving marks deliberately (4 tests of the triangles removed, drawing/scene tests rewritten) |
 | `shared/core/test/features.test.ts` | 1 adapted | the layout no longer has `flowStart` |
 
 Counts after the change (last full `npm test`, all green): core 197 (was 166), app 157 + 1 skipped
@@ -96,7 +96,7 @@ browser drawing itself (React render, style, paint) was not measured.
 the key map; its own Escape handler moved to the registry), `lib/icons.ts` (5 icons),
 `views/panel/SettingsSection.tsx` (shortcuts folder only), `views/sheet/NodeSheet.tsx` (neighbours
 section and the ⋮ menu button), `shared/core/src/edit/index.ts` (export), `shared/core/src/layout`
-(`columnOrder`, `flowStart` removed), `styles/index.css` (flow rules removed, a v0.8.1 section appended at
+(`columnOrder`, `flowStart` removed), `styles/index.css` (flow rules removed, a v0.8.3 section appended at
 the end), `shared/i18n/messages/areas/diagram.ts` (all strings, five locales).
 
 ## Integration points

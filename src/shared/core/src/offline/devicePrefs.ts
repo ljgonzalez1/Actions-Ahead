@@ -14,7 +14,8 @@ import { DEVICES, EVENT_CATEGORIES, OFFLINE_SYNC, TAB_LIMITS, UID_PATTERN } from
  * check to `CHECKS`; the client API (app/device.ts: getDevicePref / setDevicePref) picks it up.
  */
 
-export const DEVICE_VIEWS = ['diagram', 'board', 'calendar'] as const;
+/** The views of a plan, in the order of the side bar: the Kanban and the board by line are two views (v0.8.3) */
+export const DEVICE_VIEWS = ['diagram', 'kanban', 'board', 'calendar'] as const;
 export type DeviceView = (typeof DEVICE_VIEWS)[number];
 export const CALENDAR_MODES = ['month', 'week', 'list'] as const;
 export type DeviceCalendarMode = (typeof CALENDAR_MODES)[number];
@@ -34,14 +35,17 @@ export interface DiagramCamera {
   y: number;
 }
 
+/** The board by line (the «Tablero» view) */
 export interface BoardMemory {
   /** Filter of the board by lines: «todo», «all», «done»… */
   filter?: string;
   /** Uid of the line (column) in view on phones */
   lane?: string;
-  /** v0.8.1 views: inner tab of the board («kanban», the automatic board, or «lines»); absent = kanban */
-  inner?: string;
-  /** v0.8.1 views: column of the Kanban in view on phones («todo», «doing», «done», «closed») */
+}
+
+/** The Kanban (its own view since v0.8.3) */
+export interface KanbanMemory {
+  /** Column of the Kanban in view on phones («todo», «doing», «done», «closed») */
   column?: string;
 }
 
@@ -51,9 +55,9 @@ export interface CalendarMemory {
   cursor?: string;
   /** Days of a custom range (list mode) */
   rangeDays?: number;
-  /** v0.8.1 views (AP2_CALENDARIO_REAL): «full» (Completo) or «real» (Resumido real) */
+  /** v0.8.3 views (AP2_CALENDARIO_REAL): «full» (Completo) or «real» (Resumido real) */
   summary?: CalendarSummary;
-  /** v0.8.1 views: categories of the classification the calendar hides on this device */
+  /** v0.8.3 views: categories of the classification the calendar hides on this device */
   hide?: string[];
 }
 
@@ -64,8 +68,10 @@ export interface DevicePrefs {
   view: DeviceView;
   /** Camera of the diagram per plan tab (key: MAIN_TAB_KEY or the tab uid) */
   camera: Record<string, DiagramCamera>;
-  /** Inner selection of the board per plan tab */
+  /** Filter and line in view of the board by line, per plan tab */
   board: Record<string, BoardMemory>;
+  /** Column of the Kanban in view on phones, per plan tab */
+  kanban: Record<string, KanbanMemory>;
   calendar: CalendarMemory;
   /** Mode of the editors («simple», «advanced»…: a short token chosen by the editor) */
   editorMode: string | null;
@@ -84,6 +90,7 @@ export const DEVICE_PREFS_DEFAULT: Readonly<DevicePrefs> = Object.freeze({
   view: 'diagram',
   camera: {},
   board: {},
+  kanban: {},
   calendar: {},
   editorMode: null,
   lineOrder: null,
@@ -118,11 +125,13 @@ function checkBoard(v: unknown): BoardMemory | undefined {
   const filter = token(v['filter']);
   if (filter) out.filter = filter;
   if (typeof v['lane'] === 'string' && UID_PATTERN.test(v['lane'])) out.lane = v['lane'];
-  const inner = token(v['inner']);
-  if (inner) out.inner = inner;
+  return out.filter || out.lane ? out : undefined;
+}
+
+function checkKanban(v: unknown): KanbanMemory | undefined {
+  if (!isRecord(v)) return undefined;
   const column = token(v['column']);
-  if (column) out.column = column;
-  return out.filter || out.lane || out.inner || out.column ? out : undefined;
+  return column ? { column } : undefined;
 }
 
 /** A map keyed by plan tab, each value checked (bad entries are dropped) */
@@ -161,6 +170,7 @@ const CHECKS: Checks = {
   view: (v) => (typeof v === 'string' && (DEVICE_VIEWS as readonly string[]).includes(v) ? (v as DeviceView) : undefined),
   camera: (v) => checkTabMap(v, checkCamera),
   board: (v) => checkTabMap(v, checkBoard),
+  kanban: (v) => checkTabMap(v, checkKanban),
   calendar: (v) => checkCalendar(v),
   editorMode: (v) => (v === null ? null : (token(v) ?? undefined)),
   lineOrder: (v) => (v === null ? null : (token(v) ?? undefined)),
@@ -177,7 +187,7 @@ export function checkDevicePref<K extends DevicePrefKey>(key: K, value: unknown)
 
 /** Any input → valid preferences (every field present; unknown or bad values → their default) */
 export function sanitizeDevicePrefs(raw: unknown, base: Readonly<DevicePrefs> = DEVICE_PREFS_DEFAULT): DevicePrefs {
-  const out: DevicePrefs = { ...base, camera: { ...base.camera }, board: { ...base.board }, calendar: { ...base.calendar } };
+  const out: DevicePrefs = { ...base, camera: { ...base.camera }, board: { ...base.board }, kanban: { ...base.kanban }, calendar: { ...base.calendar } };
   if (!isRecord(raw)) return out;
   for (const key of DEVICE_PREF_KEYS) {
     if (!(key in raw)) continue;

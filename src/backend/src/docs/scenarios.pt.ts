@@ -113,7 +113,7 @@ Encerramento: enviar a pesquisa de satisfação dois dias úteis depois, publica
 
 Separe em abas: Conteúdo (programação e divulgação), Operação (local, logística e encerramento) e Finanças (patrocínios e encerramento). O local e a programação são prioritários; o encerramento é opcional.`,
 
-  // v0.8.1 examples of the format (one feature each)
+  // v0.8.3 examples of the format (one feature each)
   'bloqueo-sala': `Coordeno a temporada de ensaios no salão comunitário a partir da segunda, 2 de novembro de 2026. Na segunda, 9 de novembro, das 9:00 às 18:00, há uma manutenção elétrica do salão: enquanto durar, nem o grupo de teatro nem o coral podem ensaiar. O grupo de teatro primeiro distribui o roteiro e depois faz o ensaio geral no salão. O coral também ensaia no salão, mas os dois grupos nunca podem usá-lo ao mesmo tempo. A estreia da temporada é quando os dois grupos tiverem ensaiado. O salão é o prioritário; o ensaio do coral é de baixa prioridade.`,
 
   'meta-caminar': `A partir da segunda, 2 de novembro de 2026, quero voltar a caminhar: 30 minutos todos os dias às 7:00 até 27 de dezembro, e me basta cumprir cinco dos sete dias de cada semana. Na quinta, 5 de novembro, caminho às 19:30 em vez das 7:00. Já caminhei nos dias 2 e 3 de novembro. Também quero tirar a carteira de motorista: terminar as aulas de direção e fazer o exame prático; se for reprovado, faço de novo, no máximo três vezes. A carteira é retirada cinco dias úteis depois de passar no exame (8 de dezembro é feriado). A caminhada é o mais importante.`,

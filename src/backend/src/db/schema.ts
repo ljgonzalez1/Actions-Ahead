@@ -69,7 +69,7 @@ export const OPS_NOTES_SHARES_TABLES: readonly TableDef[] = [
       opt('result', 'longtext'),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v0.8.1 (AP2_DB_ESCRITURAS): SHA-256 of the method, route and body; the same id with another body is refused */
+      /** v0.8.3 (AP2_DB_ESCRITURAS): SHA-256 of the method, route and body; the same id with another body is refused */
       opt('fingerprint', 'key'),
     ],
     primaryKey: ['user_id', 'op_id'],
@@ -136,7 +136,7 @@ export const OFFLINE_TABLES: readonly TableDef[] = [
 ];
 
 /**
- * v0.8.1 backup subsystem (AP2_BACKUP_*, see backend/src/backup). These tables are never copied to the
+ * v0.8.3 backup subsystem (AP2_BACKUP_*, see backend/src/backup). These tables are never copied to the
  * backup nor replaced by a restore: they describe the copy itself.
  *  · backup_txn / backup_journal: the change capture. Triggers on every other table write one
  *    journal row per changed row and one marker per transaction; a deferred constraint trigger
@@ -727,7 +727,7 @@ export const TABLES: readonly TableDef[] = [
       c('seq', 'bigint', { default: 0 }),
       c('seq_hash', 'key', { default: '' }),
       c('updated_at', 'ts'),
-      /** v0.8.1 (AP2_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
+      /** v0.8.3 (AP2_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
       c('elements_rev', 'bigint', { default: -1 }),
     ],
     primaryKey: ['user_id'],
@@ -753,7 +753,7 @@ export const TABLES: readonly TableDef[] = [
       c('version', 'int', { default: 1 }),
       c('updated_at', 'ts'),
       opt('checklist', 'longtext'),
-      /** v0.8.1 progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
+      /** v0.8.3 progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
       opt('progress_json', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
@@ -848,7 +848,7 @@ export const TABLES: readonly TableDef[] = [
       c('failures', 'int', { default: 0 }),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v0.8.1 (AP2_PUSH_SUSCRIPCION): the device the subscription belongs to (one per account + device) */
+      /** v0.8.3 (AP2_PUSH_SUSCRIPCION): the device the subscription belongs to (one per account + device) */
       opt('device_uuid', 'key'),
     ],
     primaryKey: ['id'],
@@ -1001,7 +1001,7 @@ export interface Database {
   devices: { uuid: string; user_id: number; label: string | null; platform: string | null; created_at: Ts; last_seen_at: Ts | null };
   device_prefs: { user_id: number; device_uuid: string; plan_uid: string; version: ColumnType<number, number | undefined, number>; data: string; updated_at: Ts };
   sync_anchors: { user_id: number; device_uuid: string; plan_uid: string; server_time: Ts; rev: Big; epoch: string; updated_at: Ts };
-  /* v0.8.1 backup subsystem (AP2_BACKUP_*) */
+  /* v0.8.3 backup subsystem (AP2_BACKUP_*) */
   backup_txn: { txid: number; commit_seq: number | null; created_at: Ts; committed_at: Ts | null };
   backup_journal: { id: Generated<number>; txid: number; tbl: string; op: string; old_key: string | null; new_key: string | null; image: string | null };
   backup_state: {
@@ -1150,7 +1150,7 @@ export interface Database {
     updated_at: Ts;
     sent_at: Ts | null;
   };
-  /* v0.8.1 · API platform (server area) */
+  /* v0.8.3 · API platform (server area) */
   plan_elements: { user_id: number; uid: string; kind: string; element_key: string; parent_uid: string | null };
   occurrence_results: { user_id: number; node_uid: string; occ_key: string; status: string; at: Ts | null; updated_at: Ts };
   goal_periods: { user_id: number; node_uid: string; period_key: string; status: string; successes: number; opportunities: number; closed_at: Ts; created_at: Ts };

@@ -97,7 +97,7 @@ async function writeNow(): Promise<void> {
 }
 
 /**
- * Marks on <html> for the browser tests (docs/v0.8.1/contracts/offline.md, «Playwright»): when the copy
+ * Marks on <html> for the browser tests (docs/v0.8.3/contracts/offline.md, «Playwright»): when the copy
  * was last written, where the plan on the screen comes from, how many changes wait. No data of the
  * plan is ever put there.
  */

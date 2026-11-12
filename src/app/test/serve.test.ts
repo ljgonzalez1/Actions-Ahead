@@ -192,7 +192,7 @@ describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
         return;
       }
       if (req.url === '/api/v2/ping') res.writeHead(204).end();
-      else if (req.url === '/api/v2/instance') res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ instance: 'Inst_0123456789abcdefgh', version: '0.8.1', path: '/api/v2/', addresses: ['https://api.example.com', 'self'] }));
+      else if (req.url === '/api/v2/instance') res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ instance: 'Inst_0123456789abcdefgh', version: '0.8.3', path: '/api/v2/', addresses: ['https://api.example.com', 'self'] }));
       else res.writeHead(404).end();
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', () => r()));

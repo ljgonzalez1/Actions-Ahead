@@ -16,7 +16,7 @@ let a: Client;
 let b: Client;
 let closeSecond: () => Promise<void>;
 const U = { plan: uid('planreplicas'), line: uid('lineareplicas'), s1: uid('pasouno'), s2: uid('pasodos') };
-const YAML = `format: 8\nplan:\n  uid: "${U.plan}"\n  title: Réplicas\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.s1}", id: S1, title: Uno }\n      - { uid: "${U.s2}", id: S2, title: Dos }\n`;
+const YAML = `format: 0.8.3\nplan:\n  uid: "${U.plan}"\n  title: Réplicas\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.s1}", id: S1, title: Uno }\n      - { uid: "${U.s2}", id: S2, title: Dos }\n`;
 const op = (id: string) => ({ 'x-op-id': id });
 
 beforeAll(async () => {

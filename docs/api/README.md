@@ -1,4 +1,4 @@
-# Action Plan v0.8.1 · connecting to the API
+# Action Plan v0.8.3 · connecting to the API
 
 The one guide for any client of the API: other web frameworks, Electron and desktop packages (Linux,
 Windows, macOS), Flutter, Swift, Objective-C, React Native, scripts. The web app is just one more
@@ -17,7 +17,7 @@ tokens with yours. Nothing here is a real credential, domain or address.
 | Base | `https://plan.example.com` (site and API on one origin; the API lives under `/api/`), or an address of `PUBLIC_API_URL` (e.g. `https://api.example.com`) when the API has its own origin. An installation may list several addresses, tried in order by the app (AP2_API_CADENA) |
 | Path | `API_BASE_PATH` (only in `.env`): `/api/` by default, or a path below it such as `/api/beta/v1/`. Every route of this guide then lives below that path (`/api/beta/v1/plan`) and `/api/` alone answers 404. This guide writes the default `/api/` |
 | Identity | `GET /api/instance` → `{ instance, version, path, addresses }`: the same `instance` on every address and replica of one installation, a different one anywhere else. With `?nonce=<16–64 of [A-Za-z0-9_-]>&user=<account id>` it adds `proof`, an HMAC only this installation can make for that account |
-| Version | `GET /api/config` → `version` (`0.8.x`). Plan files are `format: 8`; the commands of the offline queue are version 1 (`POST /api/sync/hello`) |
+| Version | `GET /api/config` → `version` (`0.8.3`). Plan files are `format: 0.8.3` (the same version, written as text); the commands of the offline queue are version 1 (`POST /api/sync/hello`) |
 | TLS | Always HTTPS in production (terminated by the external proxy in front of the gateway). Plain HTTP only on a local network for development |
 | Hosts | Only hosts of `ALLOWED_HOSTS` are answered (421 `host-not-allowed` otherwise) |
 | CORS | `CORS_ORIGINS` (default `*`): any origin may call the API. Credentials (the session cookie) only from exact origins: the site's (`PUBLIC_APP_URL`) and those listed in `CORS_ORIGINS`. Exposed headers: `Content-Disposition, Retry-After, X-Op-Replay, ETag, X-Plan-Rev` |
@@ -55,14 +55,14 @@ Send `X-Device-Id: <uuid>` on every request after it (403 `device-forbidden` for
 UUID, 409 `device-unknown` when never registered). View preferences per device:
 `GET|PUT /api/devices/:uuid/prefs/:planUid` (versioned; never broadcast as navigation). The
 reconciliation of an offline queue (`POST /api/sync/hello`, six-hour rule) is described in
-`docs/v0.8.1/contracts/offline.md` §4–§6.
+`docs/v0.8.3/contracts/offline.md` §4–§6.
 
 ## 4. Formats
 
 - JSON in and out (`Content-Type: application/json`, UTF-8). Instants are ISO 8601 in UTC
   (`2026-11-10T12:30:00.000Z`). Identifiers of the plan are uids of 64 `[A-Za-z0-9]`; readable keys
   (`id` in YAML) are only for references inside a file.
-- Plan files are YAML `format: 8` (manual: `src/data/README.md`; schema: `src/data/schema/tasks.schema.json`).
+- Plan files are YAML `format: 0.8.3` (manual: `src/data/README.md`; schema: `src/data/schema/tasks.schema.json`).
 - Uploads of YAML: `multipart/form-data` (recommended: the bytes travel as they are) or JSON (the YAML
   escaped inside: needs up to twice the room). Attachments: the raw body with `X-File-Name` (URI-encoded).
 - Every error: `{ "error": { "code", "message", "params"?, "issues"?, "llm"? } }` — show the localized

@@ -39,7 +39,7 @@ function bigPlan(n: number): PlanDocument {
     }
     lines.push({ uid: newUid(), id: `L${l}`, name: `Línea ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
   }
-  return { format: 8, plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
+  return { format: '0.8.3', plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
 }
 
 const MB = 1e6;

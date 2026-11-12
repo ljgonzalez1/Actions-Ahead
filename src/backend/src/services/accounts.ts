@@ -78,7 +78,7 @@ export interface UserRow {
   frozen_at: string | null;
   last_login_at: string | null;
   last_seen_at: string | null;
-  /** v0.8.1: revision of the active avatar (null: none), AP2_AVATAR_AJUSTES */
+  /** v0.8.3: revision of the active avatar (null: none), AP2_AVATAR_AJUSTES */
   avatar_rev: number | null;
 }
 

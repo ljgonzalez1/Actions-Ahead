@@ -15,7 +15,7 @@ const nodesIssue = (text: string, maxSteps?: number) => loadPlanText(text, { now
 
 /** A document (already as JS) with `plain` steps and `repeated` steps of «repeat: times» */
 const doc = (plain: number, repeated: number, times: number) => ({
-  format: 8,
+  format: '0.8.3',
   plan: { title: 'x' },
   lines: [{ id: 'A', name: 'A', steps: [...Array.from({ length: plain }, (_, i) => ({ id: `P${i}`, title: 'p' })), ...Array.from({ length: repeated }, (_, i) => ({ id: `R${i}`, title: 'r', repeat: { times } }))] }],
 });

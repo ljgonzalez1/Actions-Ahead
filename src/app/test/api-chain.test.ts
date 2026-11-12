@@ -72,7 +72,7 @@ describe('the configuration written by the site', () => {
 });
 
 describe('AP2_API_CADENA · the chain of addresses', () => {
-  const ok = (instance = INSTANCE): Answer => ({ body: { instance, version: '0.8.1', path: '/api/', addresses: [] } });
+  const ok = (instance = INSTANCE): Answer => ({ body: { instance, version: '0.8.3', path: '/api/', addresses: [] } });
 
   it('the first address that answers as this API is used; one that does not answer passes to the next', async () => {
     setApiConfig({ addresses: ['https://a.example.com', 'https://b.example2.com', 'self'], instance: INSTANCE });

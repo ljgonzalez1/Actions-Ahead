@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANA, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Section 1 of the v0.8.1 spec («S3, objetos y avatares», last point): the pictures of the plan keep
+ * Section 1 of the v0.8.3 spec («S3, objetos y avatares», last point): the pictures of the plan keep
  * The rule — inside a 2,048 × 2,048 box without enlarging, WebP quality 95, never a lower quality
  * in silence — and keep their orientation, their transparency, small files and their names when
  * they are opened from their step. The box, small files and names are also covered by

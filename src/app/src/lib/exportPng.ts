@@ -5,7 +5,7 @@ import { THEME_COLORS } from '@plan/config';
  * the theme and of the lines, the fonts and the photos are put inside it), drawn on a canvas and
  * turned into PNG. The texts, the tracks and the look are the same as on the screen.
  *
- * v0.8.1 request: the picture is completely opaque, margins included. The canvas is filled with the
+ * v0.8.3 request: the picture is completely opaque, margins included. The canvas is filled with the
  * background of the theme first (made opaque: a translucent or unreadable colour is composed over
  * the solid colour of the theme), and the drawing goes on top: drawing over an opaque pixel always
  * gives an opaque pixel, so no pixel of the PNG — edge, margin or antialiased border — is transparent.

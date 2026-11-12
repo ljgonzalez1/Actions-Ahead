@@ -93,7 +93,7 @@ const CUT = 'connection-cut';
 /**
  * The connection failed while sending a change and the caller asked not to wait (`failFast`): the
  * change may or may not have arrived. Its identifier is kept by the caller, which asks the server
- * for its receipt later (GET /api/ops/:id) and never applies it twice (v0.8.1 offline queue).
+ * for its receipt later (GET /api/ops/:id) and never applies it twice (v0.8.3 offline queue).
  */
 export const connectionCut = () => new ApiError(0, 'unavailable', 'The connection was cut while sending the change', { detail: CUT }, true);
 export const isConnectionCut = (e: unknown): boolean => e instanceof ApiError && e.extra.detail === CUT;

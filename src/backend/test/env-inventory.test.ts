@@ -6,9 +6,9 @@ import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
 
 /**
  * AP2_ENV_GUIA, AP2_ENV_EJEMPLO and the owner's item «Completar y documentar el template de
- * entorno»: every environment variable really read by v0.8.1 and its deployment services is
- * documented in template.env, and template.env documents nothing that nobody reads. .env (the file of
- * an installation, when there is one) sets only settings template.env documents.
+ * entorno»: every environment variable really read by v0.8.3 and its deployment services is
+ * documented in example.env, and example.env documents nothing that nobody reads. .env (the file of
+ * an installation, when there is one) sets only settings example.env documents.
  *
  * What counts as «read» (scanned from the files below):
  *   · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
@@ -18,17 +18,18 @@ import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
  *   · the gateway's template: every ${X} (rendered from the container's environment);
  *   · shell entrypoints: every $X / ${X} not assigned in the same script;
  *   · Dockerfiles: ARG and ENV names.
- * What counts as «documented» in template.env: a line «X=…» or «# X=…» (a setting), or
- * «#   internal: X» (set by compose.yml, stack.yml, an image or a tool).
+ * What counts as «documented» in example.env: a line «X=…» or «# X=…» (a setting), or
+ * «##   internal: X» (set by compose.yml, stack.yml, an image or a tool). Lines starting with «##»
+ * are documentation: «##     X=…» is an example, never a setting.
  *
  * TO EXTEND (other areas): read a new variable with a literal name (env['BACKUP_X']) and add it to
- * template.env with its comment; the test then passes. A name built at run time must be added to
- * DYNAMIC_READS below. Removing a read means removing its lines from template.env and .env.
+ * example.env with its comment; the test then passes. A name built at run time must be added to
+ * DYNAMIC_READS below. Removing a read means removing its lines from example.env and .env.
  */
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-const TEMPLATE = join(ROOT, 'template.env');
+const TEMPLATE = join(ROOT, 'example.env');
 const DOTENV = join(ROOT, '.env');
 const HAS_ROOT = existsSync(TEMPLATE) && existsSync(join(ROOT, 'compose.yml'));
 
@@ -145,7 +146,7 @@ function parseTemplate(t: string): Documented {
       settings.add(m[1] as string);
       continue;
     }
-    m = new RegExp(`^#\\s+internal:\\s+(${NAME})\\b`).exec(line);
+    m = new RegExp(`^#+\\s+internal:\\s+(${NAME})\\b`).exec(line);
     if (m) internal.add(m[1] as string);
   }
   return { settings, active, internal };
@@ -158,18 +159,18 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
     expect(sites, 'a new env[`…${…}…`] read in env.ts needs its names in DYNAMIC_READS (and DYNAMIC_SITES updated)').toBe(DYNAMIC_SITES);
   });
 
-  it.skipIf(!HAS_ROOT)('template.env documents every variable read by v0.8.1 and its deployment services', () => {
+  it.skipIf(!HAS_ROOT)('example.env documents every variable read by v0.8.3 and its deployment services', () => {
     const reads = scanReads();
     const doc = parseTemplate(text(TEMPLATE));
     const missing = [...reads.keys()].filter((n) => !doc.settings.has(n) && !doc.internal.has(n)).map((n) => `${n} (read by ${[...(reads.get(n) ?? [])].join(', ')})`);
-    expect(missing, 'variables read but not documented in template.env').toEqual([]);
+    expect(missing, 'variables read but not documented in example.env').toEqual([]);
   });
 
-  it.skipIf(!HAS_ROOT)('template.env documents nothing that nobody reads', () => {
+  it.skipIf(!HAS_ROOT)('example.env documents nothing that nobody reads', () => {
     const reads = scanReads();
     const doc = parseTemplate(text(TEMPLATE));
     const unknown = [...doc.settings, ...doc.internal].filter((n) => !reads.has(n));
-    expect(unknown, 'documented in template.env but read by nothing (remove them, or the reading code is missing)').toEqual([]);
+    expect(unknown, 'documented in example.env but read by nothing (remove them, or the reading code is missing)').toEqual([]);
   });
 
   it.skipIf(!HAS_ROOT)('a variable is either a setting or internal, never both', () => {
@@ -177,16 +178,16 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
     expect([...doc.internal].filter((n) => doc.settings.has(n))).toEqual([]);
   });
 
-  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env sets only settings template.env documents (a misspelt name is never silently ignored)', () => {
+  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env sets only settings example.env documents (a misspelt name is never silently ignored)', () => {
     const tpl = parseTemplate(text(TEMPLATE));
     const env = parseTemplate(text(DOTENV));
     // .env is the file of an installation: it may leave out a setting (its default applies; the start
     // refuses a missing required one, such as ADMIN_PASSWORD) or turn on optional ones (S3_TIMEOUT_S,
     // SITE_NAME_EN…), but a name nobody reads is a mistake
-    expect([...env.active].filter((n) => !tpl.settings.has(n)), 'set in .env but not documented in template.env').toEqual([]);
+    expect([...env.active].filter((n) => !tpl.settings.has(n)), 'set in .env but not documented in example.env').toEqual([]);
   });
 
-  it.skipIf(!HAS_ROOT)('every example credential of template.env is marked to be replaced', () => {
+  it.skipIf(!HAS_ROOT)('every example credential of example.env is marked to be replaced', () => {
     const lines = text(TEMPLATE).split('\n');
     for (const name of ['ADMIN_PASSWORD', 'INITIAL_USER_PASSWORD', 'DB_PASSWORD', 'S3_SECRET_KEY', 'BACKUP_DB_PASSWORD']) {
       const line = lines.find((l) => l.startsWith(`${name}=`)) ?? '';
@@ -201,8 +202,8 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
   });
 
   it.skipIf(!HAS_ROOT)('the examples of credentials are placeholders too (never a value that could be real)', () => {
-    const secret = /^#\s{2,}(ADMIN_PASSWORD|INITIAL_USER_PASSWORD|DB_PASSWORD|S3_SECRET_KEY|BACKUP_DB_PASSWORD|JWT_SECRET|GATEWAY_SECRET|SECRETS_KEY|VAPID_PRIVATE_KEY)=(.*)$/;
-    const url = /^#\s{2,}(DATABASE_URL|BACKUP_DATABASE_URL)=\w+:\/\/[^:/]+:([^@]*)@/;
+    const secret = /^#+\s{2,}(ADMIN_PASSWORD|INITIAL_USER_PASSWORD|DB_PASSWORD|S3_SECRET_KEY|BACKUP_DB_PASSWORD|JWT_SECRET|GATEWAY_SECRET|SECRETS_KEY|VAPID_PRIVATE_KEY)=(.*)$/;
+    const url = /^#+\s{2,}(DATABASE_URL|BACKUP_DATABASE_URL)=\w+:\/\/[^:/]+:([^@]*)@/;
     let seen = 0;
     for (const line of text(TEMPLATE).split('\n')) {
       const m = secret.exec(line) ?? url.exec(line);

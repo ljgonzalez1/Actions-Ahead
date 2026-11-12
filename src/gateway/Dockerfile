@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.1 · gateway (image «action-plan-gateway»: the «gateway» service)
+#  Action Plan v0.8.3 · gateway (image «action-plan-gateway»: the «gateway» service)
 #  Build context: src/ (the root of the npm workspace).
 #
 #  nginx in front of everything: balances the instances of «app» and «backend», adds

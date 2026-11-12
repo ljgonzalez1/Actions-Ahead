@@ -52,6 +52,11 @@ server {
   listen 8080 default_server;
   server_name _;
 
+  # Behind a proxy the browser reaches this gateway by another scheme, name and port: a redirect
+  # nginx makes by itself (an address without its final «/») keeps the browser's own («Location»
+  # without scheme and host), never «http://<host>:8080/…», which a page on https cannot follow
+  absolute_redirect off;
+
   # AP2_LIMITE_NGINX: largest request body, GATEWAY_BODY_MAX = 134217728 bytes (128 MiB) by default,
   # rendered in bytes (12-gateway-key.envsh turns «128m» into 134217728, as nginx itself reads it).
   # It carries a YAML of up to 64 MiB (67108864 bytes, checked by the API) and the request around it.
@@ -150,18 +155,22 @@ server {
     proxy_pass http://backend_pool;
   }
 
-  # AP2_CORREO_PANEL: a test e-mail or a message waits for its result (25 s) before answering, so the
-  # mail routes of the administration get GATEWAY_MAIL_TIMEOUT (27 s); the browser waits 29 s
-  location ^~ /api/admin/mail/ {
-    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
-    proxy_read_timeout ${GATEWAY_MAIL_TIMEOUT};
-    proxy_send_timeout ${GATEWAY_MAIL_TIMEOUT};
-    proxy_pass http://backend_pool;
-  }
-
   location ^~ /api/ {
     limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
     proxy_pass http://backend_pool;
+
+    # AP2_CORREO_PANEL: a test e-mail or a message waits for its result (25 s) before answering, so the
+    # mail routes of the administration (/api/admin/mail and everything below it) get
+    # GATEWAY_MAIL_TIMEOUT (27 s); the browser waits 29 s. A regular expression on purpose: under a
+    # prefix location ending in «/» (/api/admin/mail/) nginx answers the address without that «/»
+    # (/api/admin/mail, which reads and saves the settings) with a 301 to the address with it, a
+    # route the API does not have (backend/test/gateway.test.ts checks every prefix location).
+    location ~ ^/api/admin/mail(/|$) {
+      limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+      proxy_read_timeout ${GATEWAY_MAIL_TIMEOUT};
+      proxy_send_timeout ${GATEWAY_MAIL_TIMEOUT};
+      proxy_pass http://backend_pool;
+    }
 
     # AP2_LIMITE_NGINX: the upload routes (plans in YAML, files of steps and lines). The limit is
     # the same as the server's (the whole gateway accepts GATEWAY_BODY_MAX), declared here to make

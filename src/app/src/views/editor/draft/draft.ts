@@ -23,7 +23,6 @@ import { readAmount } from '../../ui/controls/moneyModel.ts';
  */
 
 export type EditorMode = 'simple' | 'advanced';
-export const EDITOR_MODES: readonly EditorMode[] = ['simple', 'advanced'];
 /** The device preference value (offline area: `editorMode`, a short token; absent = simple) */
 export const readEditorMode = (v: string | null | undefined): EditorMode => (v === 'advanced' ? 'advanced' : 'simple');
 

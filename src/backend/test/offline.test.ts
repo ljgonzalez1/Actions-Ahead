@@ -12,7 +12,7 @@ import { SyncAnchors } from '../src/services/syncAnchor.ts';
 import { ADMIN, ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * v0.8.1 · offline, server side: devices (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH), their own view
+ * v0.8.3 · offline, server side: devices (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH), their own view
  * preferences (AP2_VISTA_DISPOSITIVO), the anchor of the six-hour rule and the hello
  * (AP2_OFFLINE_SINCRONIZAR), the epoch guard of a restore, receipts of commands whose answer was
  * lost, conflicts (AP2_OFFLINE_CONFLICTO) and the isolation between accounts (AP2_DISPOSITIVOS_QA).
@@ -26,7 +26,7 @@ let anaUid = '';
 let clockMs = Date.parse('2026-11-09T12:00:00Z');
 
 const U = { plan: uid('planoffline'), line: uid('lineaoffline'), a: uid('pasoaoffline'), b: uid('pasoboffline') };
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Plan sin conexión
@@ -45,7 +45,7 @@ async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
 }
 
 const register = (c: Client, uuid: string, extra: Record<string, unknown> = {}) => c.post('/api/devices', { uuid, ...extra });
-const hello = (c: Client, device: string, anchor: string | null, plan = U.plan) => c.post('/api/sync/hello', { device, plan, anchor, commandVersion: 1, formatVersion: 8, pending: 1 });
+const hello = (c: Client, device: string, anchor: string | null, plan = U.plan) => c.post('/api/sync/hello', { device, plan, anchor, commandVersion: 1, formatVersion: '0.8.3', pending: 1 });
 const planOf = (c: Client) => c.ok<PlanResponse>(c.get('/api/plan'));
 const epochNow = async () => (await t.db.kysely.selectFrom('app_settings').select('value').where('key', '=', 'sync_epoch').executeTakeFirst())?.value ?? '';
 
@@ -215,7 +215,7 @@ describe('AP2_VISTA_DISPOSITIVO · view preferences per account, plan and device
       calendar: { mode: 'week', cursor: '2026-13-01', rangeDays: 7 },
     };
     const r = await ana.ok<DevicePrefsResponse>(ana.put(`/api/devices/${uuid}/prefs/${U.plan}`, { version: 0, data }));
-    expect(r.prefs.data).toEqual({ tab: null, view: 'diagram', camera: { [U.line]: { k: 2, x: 1, y: 2 } }, board: {}, calendar: { mode: 'week', rangeDays: 7 }, editorMode: null, lineOrder: null, sidebarOpen: null, section: null });
+    expect(r.prefs.data).toEqual({ tab: null, view: 'diagram', camera: { [U.line]: { k: 2, x: 1, y: 2 } }, board: {}, kanban: {}, calendar: { mode: 'week', rangeDays: 7 }, editorMode: null, lineOrder: null, sidebarOpen: null, section: null });
     expect(JSON.stringify(r.prefs.data)).not.toMatch(/evil|admin|script/);
     expect(codeOf(await ana.put(`/api/devices/${uuid}/prefs/${U.plan}`, { version: -1, data: {} }))).toBe('invalid-body');
     expect(codeOf(await ana.put(`/api/devices/${uuid}/prefs/not-a-plan`, { version: 1, data: {} }))).toBe('invalid-body');
@@ -241,7 +241,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
     expect(h.epoch).toBe(await epochNow());
     expect(h.plan).toMatchObject({ uid: U.plan });
     expect(h.account).toBe(anaUid);
-    expect(h.compatible).toEqual({ commandVersions: [1], formatVersion: 8, ready: true });
+    expect(h.compatible).toEqual({ commandVersions: [1], formatVersion: '0.8.3', ready: true });
     expect(h.next).toMatchObject({ serverTime: h.serverTime, epoch: h.epoch, rev: h.plan.rev });
     const row = await t.db.kysely.selectFrom('sync_anchors').selectAll().where('device_uuid', '=', device).executeTakeFirstOrThrow();
     expect(row).toMatchObject({ plan_uid: U.plan, server_time: h.serverTime, epoch: h.epoch });
@@ -272,7 +272,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
   it('the phone clock, its time zone and its sleep never take part: only the server time of both ends', async () => {
     // The same anchor with a client that claims other times gives the same verdict (nothing of the client is read)
     clockMs = Date.parse('2026-11-09T12:00:00Z') + 2 * 3_600_000;
-    const r = await ana.ok<SyncHelloResponse>(ana.post('/api/sync/hello', { device, plan: U.plan, anchor, commandVersion: 1, formatVersion: 8, pending: 3, clientTime: '1999-01-01T00:00:00-12:00' }));
+    const r = await ana.ok<SyncHelloResponse>(ana.post('/api/sync/hello', { device, plan: U.plan, anchor, commandVersion: 1, formatVersion: '0.8.3', pending: 3, clientTime: '1999-01-01T00:00:00-12:00' }));
     expect(r.anchor).toMatchObject({ verdict: 'fresh', elapsedMs: 7_200_000 });
   });
 

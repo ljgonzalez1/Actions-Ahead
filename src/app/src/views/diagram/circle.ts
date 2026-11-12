@@ -1,7 +1,7 @@
 import { planIntent, type CompiledPlan, type Evaluation, type IntentCode } from '@plan/core';
 
 /**
- * v0.8.1 request: «mark an available task as done from the circle of its node, respecting permissions
+ * v0.8.3 request: «mark an available task as done from the circle of its node, respecting permissions
  * and requirements». What a tap on the circle of a step does: complete it when it can be completed
  * now, uncheck it when it is done (the notice offers to undo), and otherwise nothing is sent and the
  * person is told why (its requirement, its block, its checklist…) — never a silent no. A step

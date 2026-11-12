@@ -22,7 +22,7 @@ import {
  * importer dialogs draw, without a browser.
  */
 
-const yaml = (name: string, text = 'format: 8\n') => new File([text], name, { type: 'application/yaml' });
+const yaml = (name: string, text = 'format: 0.8.3\n') => new File([text], name, { type: 'application/yaml' });
 const sized = (name: string, size: number) => {
   const f = yaml(name, 'x');
   Object.defineProperty(f, 'size', { value: size });
@@ -98,7 +98,7 @@ describe('AP2_YAML_TXT · names chosen in the picker', () => {
 
 describe('AP2_DOC_GUARDAR_YAML · pasted text', () => {
   it('removes the Markdown fences an assistant adds, and says so', () => {
-    const p = preparePastedYaml('```yaml\nformat: 8\nplan:\n  title: Mudanza\n```\n');
+    const p = preparePastedYaml('```yaml\nformat: 0.8.3\nplan:\n  title: Mudanza\n```\n');
     expect(p.text).not.toContain('```');
     expect(p.text).toContain('title: Mudanza');
     expect(p.notes.map((n) => n.kind)).toContain('fence');

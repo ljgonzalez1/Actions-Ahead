@@ -2,7 +2,7 @@ import { MAIL_WAIT } from './timeouts.ts';
 import { DAY_MS, HOUR_MS, MIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * v0.8.1 services: the object catalog of the file storage (S3), avatars, the mail settings of the
+ * v0.8.3 services: the object catalog of the file storage (S3), avatars, the mail settings of the
  * administration panel, the durable mail outbox and the password recovery. Deployment values
  * (the S3 endpoint, the key that encrypts stored secrets) live in .env; the SMTP server is
  * configured from the administration panel (AP2_CORREO_PANEL), never from .env.

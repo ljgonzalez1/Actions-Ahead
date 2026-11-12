@@ -2,7 +2,7 @@ import type { Words } from './types.ts';
 
 /**
  * Words of the examples · English. en-US is the base (American spelling and usage); en-GB changes only
- * what a British reader would write differently (regional variant of the v0.8.1 request).
+ * what a British reader would write differently (regional variant of the v0.8.3 request).
  */
 export const enUS: Words = {
   language: 'en-US',

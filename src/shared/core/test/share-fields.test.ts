@@ -5,6 +5,9 @@ import type { PlanDocument } from '../src/file/document.ts';
 import { describeIssues } from './helpers.ts';
 import { local } from './waits.helpers.ts';
 
+/** The texts of a shared document without its uids: a random uid may hold any short word («Sur») */
+const withoutUids = (text: string): string => text.replace(/[A-Za-z0-9]{64}/g, '');
+
 /**
  * APP_COMPARTIR, APP_CASOS_BORDE: every field of a shared step that can point outside the tabs
  * shared — requirements in all their forms, blocks, suggestions, dates of every kind, date inputs,
@@ -15,7 +18,7 @@ import { local } from './waits.helpers.ts';
 const NOW = local('2026-11-10 12:00');
 const SEED = 'abcdefghij012345';
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   title: Campos
   goal: SECRETO
@@ -85,7 +88,7 @@ describe('every field of a shared step that points outside', () => {
   const text = JSON.stringify(out);
 
   it('leaks no key, title, option or line of the rest of the plan', () => {
-    for (const secret of ['SECRETO', 'Paso secreto', 'ELEGIR', 'Elección secreta', 'Norte', 'FECHA_OCULTA', 'Fecha secreta', 'OCULTA', 'Línea privada', 'Hito secreto']) expect(text).not.toContain(secret);
+    for (const secret of ['SECRETO', 'Paso secreto', 'ELEGIR', 'Elección secreta', 'Norte', 'FECHA_OCULTA', 'Fecha secreta', 'OCULTA', 'Línea privada', 'Hito secreto']) expect(withoutUids(text)).not.toContain(secret);
   });
 
   it('rewrites requirements (all its forms) and blocks with anonymous steps, and drops suggestions outside', () => {
@@ -131,8 +134,8 @@ describe('every field of a shared step that points outside', () => {
   });
 });
 
-/* v0.8.1 fields: blocking events, retry loops and groups (boxes) */
-const YAML8 = `format: 8
+/* v0.8.3 fields: blocking events, retry loops and groups (boxes) */
+const YAML_FIELDS = `format: 0.8.3
 plan:
   title: Bloques
 groups:
@@ -158,8 +161,8 @@ lines:
       - { id: SOLO_FUERA, title: Bloquea solo fuera, date: 2026-11-21 08:00, duration: 1 h, blocks: { targets: [OCULTA], when: window } }
 `;
 
-describe('v0.8.1 fields of a shared step that point outside', () => {
-  const r = loadPlanText(YAML8, { now: NOW });
+describe('v0.8.3 fields of a shared step that point outside', () => {
+  const r = loadPlanText(YAML_FIELDS, { now: NOW });
   if (!r.ok || !r.plan || !r.document) throw new Error(describeIssues(r));
   const plan = r.plan;
   const ev = evaluatePlan(plan, {}, NOW);
@@ -168,7 +171,7 @@ describe('v0.8.1 fields of a shared step that point outside', () => {
   const text = JSON.stringify(out);
 
   it('name nothing outside: blocked steps and lines, retry exits and conditions, groups of other steps', () => {
-    for (const secret of ['REUNION', 'Reunión secreta', 'SALIDA', 'Salida secreta', 'AVISO', 'Aviso secreto', 'OCULTA', 'Línea privada', 'G_PRIVADO', 'Grupo privado']) expect(text).not.toContain(secret);
+    for (const secret of ['REUNION', 'Reunión secreta', 'SALIDA', 'Salida secreta', 'AVISO', 'Aviso secreto', 'OCULTA', 'Línea privada', 'G_PRIVADO', 'Grupo privado']) expect(withoutUids(text)).not.toContain(secret);
     expect(steps['OBRA']?.blocks).toMatchObject({ targets: ['PINTAR'], when: 'window' });
     expect(steps['SOLO_FUERA']?.blocks).toBeUndefined();
     expect(steps['PROBAR']?.retry?.exit).toEqual(['LISTO']);
@@ -176,7 +179,7 @@ describe('v0.8.1 fields of a shared step that point outside', () => {
   });
 
   it('a line whose goal is a step outside keeps no goal (its key never travels)', () => {
-    const r2 = loadPlanText(YAML8.replace('    name: Visible\n', '    name: Visible\n    goal: SALIDA\n'), { now: NOW });
+    const r2 = loadPlanText(YAML_FIELDS.replace('    name: Visible\n', '    name: Visible\n    goal: SALIDA\n'), { now: NOW });
     if (!r2.ok || !r2.plan || !r2.document) throw new Error(describeIssues(r2));
     const o2 = shareDocument({ document: r2.document, plan: r2.plan, ev: evaluatePlan(r2.plan, {}, NOW), records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
     expect(o2.document.lines[0]?.goal).toBeUndefined();
@@ -203,7 +206,7 @@ describe('v0.8.1 fields of a shared step that point outside', () => {
 });
 
 /* Stand-ins: done exactly when the atom they replace is met for the owner */
-const YAML_ATOMS = `format: 8
+const YAML_ATOMS = `format: 0.8.3
 plan:
   title: Umbrales
 lines:
@@ -256,7 +259,7 @@ describe('the viewer’s copy of the dates', () => {
     const instant = '2026-11-07T01:30:00.000Z';
     const localIso = isoOf({ date: new Date(instant), dateOnly: false });
     const doc = {
-      format: 8,
+      format: '0.8.3',
       plan: { title: 'X' },
       lines: [
         {

@@ -30,7 +30,7 @@ beforeAll(async () => {
   planMod = await import('../src/app/plan.ts');
 });
 
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Mudanza
   start: "2026-11-01"

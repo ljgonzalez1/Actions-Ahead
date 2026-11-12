@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `El color ${q(p['value'])} de la línea ${q(p['line'])} es el verde de los objetivos, que solo usan los objetivos: la línea recibe un color cercano.`,
     'checklist-empty': (p) => `Un punto de la lista de ${q(p['step'])} no tiene texto: se omite.`,
     'checklist-ignored': (p) => `${q(p['step'])} se completa solo o es una decisión o una nota: no puede tener lista (se omite).`,
-    // v0.8.1 · archivos, partes y límites
+    // v0.8.3 · archivos, partes y límites
     'yaml-bytes-exceeded': (p) => `El YAML de esta entrega tiene ${f.number(Number(p['bytes']))} bytes y el máximo es ${f.number(Number(p['max']))} bytes (64 MiB) sumando todos sus archivos${p['file'] ? ` (el más grande es ${q(p['file'])})` : ''}. Quita el contenido que no necesites o entrega un plan más pequeño.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} declara ${f.number(Number(p['count']))} nodos (pasos y grupos), y un archivo o parte puede tener como máximo ${f.number(Number(p['max']))}. Divídelo en más partes: una línea puede continuar en la parte siguiente con el mismo uid.`,
     'plan-nodes-exceeded': (p) => `El plan tendría ${f.number(Number(p['count']))} nodos contando cada repetición de ${q('repeat')}, y el máximo es ${f.number(Number(p['max']))}. Usa menos repeticiones o divide el plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} dice que es la parte ${s(p['index'])}, así que su nombre debería ser ${q(p['expected'])}. Cambia el nombre del archivo o revisa su encabezado.`,
     'part-version-mixed': (p) => `${q(p['file'])} es del formato ${q(p['found'])}, pero todas las partes deben ser del formato ${s(p['version'])}. Genera de nuevo las partes con la misma versión.`,
     'part-count-mismatch': (p) => `El pie de ${q(p['file'])} cuenta ${s(p['declared'])} ${p['what'] === 'lines' ? 'líneas' : 'pasos'}, pero el archivo tiene ${s(p['found'])}: la parte está incompleta o se cambió a mano. Vuelve a subir la parte completa.`,
-    // v0.8.1 · una actualización nunca elimina por ausencia
+    // v0.8.3 · una actualización nunca elimina por ausencia
     'delete-unknown': (p) => (p['found'] ? `El uid ${q(p['uid'])} que quieres eliminar pertenece a ${deleteKind(p['found']).a}, no a ${deleteKind(p['kind']).a}: corrige su ${q('kind')}.` : `No hay ${deleteKind(p['kind']).none} con el uid ${q(p['uid'])} en el plan actual: revisa el uid que quieres eliminar.`),
     'delete-kept': (p) => `El uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) aparece en el archivo y también en ${q('delete')}: mantenlo en solo uno de los dos lugares.`,
     'delete-mode': () => `${q('delete')} solo se usa con ${q('mode: update')}. Un plan completo (${q('mode: full')}) simplemente omite lo que no conserva.`,
-    // v0.8.1 · campos del formato 8
+    // v0.8.3 · campos del formato 0.8.3
     'zone-invalid': (p) => `${q(p['value'])} no es una zona horaria. Usa un nombre IANA como ${q('Europe/Madrid')} o ${q('America/Mexico_City')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} es de tipo ${kindLabels[s(p['type'])] ?? s(p['type'])}, así que no puede quedar ${q(p['status'])}. Usa un estado que su tipo admita.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} admite una sola ruta, pero tiene elegidas ${q(p['chosen'])}. Deja solo una o indica ${q('selection: multiple')}.`,
@@ -325,7 +325,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} está hecho: desmárcalo antes de cambiar su lista`,
     'checklist-saved': (p) => `${s(p['title'])}: ${f.number(Number(p['done']))} de ${f.number(Number(p['total']))} hechos`,
     'checklist-unknown': () => 'Ese punto de la lista ya no existe',
-    // v0.8.1
+    // v0.8.3
     started: (p) => `Iniciado: ${s(p['title'])}`,
     paused: (p) => `De vuelta a pendiente: ${s(p['title'])}`,
     cancelled: (p) => `Cancelado: ${s(p['title'])}`,
@@ -409,9 +409,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v0.8.1 services (storage, avatars, mail, password recovery)
+    // v0.8.3 services (storage, avatars, mail, password recovery)
     ...servicesErrors.es_CL(f),
-    // v0.8.1 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // v0.8.3 API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.es_CL(f),
     unauthorized: () => 'Tu sesión terminó. Vuelve a iniciar sesión.',
     forbidden: () => 'No tienes acceso a esto.',
@@ -670,6 +670,7 @@ export default function messages(f: Fmt): Messages {
       panel: 'Panel',
       editPlan: 'Editar el plan',
       add: 'Agregar',
+      kanban: 'Kanban',
       board: 'Tablero',
       files: 'Archivos',
       views: 'Vistas',
@@ -2091,8 +2092,8 @@ export default function messages(f: Fmt): Messages {
           body: (p: { main: string }) => `Las pestañas agrupan líneas por tema. «${p.main}» muestra el plan completo.`,
         },
         views: {
-          title: 'Tres formas de verlo',
-          body: 'El diagrama muestra cómo dependen los pasos unos de otros; el tablero, lo que tiene por hacer cada línea; el calendario, las fechas.',
+          title: 'Cuatro formas de verlo',
+          body: 'El diagrama muestra cómo dependen los pasos unos de otros; el Kanban, lo que está por hacer, en curso y completado; el tablero, lo que tiene por hacer cada línea; el calendario, las fechas.',
         },
         steps: {
           title: 'Pasos',

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.1 · site (image «action-plan-app»: the «app» service)
+#  Action Plan v0.8.3 · site (image «action-plan-app»: the «app» service)
 #  Build context: src/ (the root of the npm workspace).
 #
 #  The automated suite runs BEFORE the product is built, in its own stage, and a failing test

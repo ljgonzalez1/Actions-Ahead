@@ -2,7 +2,7 @@ import { TIMEOUTS_MS } from './timeouts.ts';
 import { HOUR_S, KIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * Working without a connection (v0.8.1, section 3 of the specification): the copy of the plan kept on
+ * Working without a connection (v0.8.3, section 3 of the specification): the copy of the plan kept on
  * the device, the queue of changes made offline, the six-hour rule, the identity of the device and
  * its own view preferences. Every value here is a tunable of the program (not of an installation),
  * except AUTO_REPLAY_MAX_S, which is an explicit condition of the specification.

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: um evento bloqueante (a manutenção bloqueia a sala durante sua janela [de, até))
+# Formato 0.8.3: um evento bloqueante (a manutenção bloqueia a sala durante sua janela [de, até))
 # e um grupo exclusivo (XOR): os dois ensaios usam a mesma sala, nunca ao mesmo tempo.
-format: 8
+format: 0.8.3
 
 plan:
   uid: "2bhZphHhZczFebBEdX91E8bcWfd2HPquYoVQOOhBaHdLS7sHf9u36cI2AzCmfRRE"

@@ -4,11 +4,12 @@
 import { ASSISTANT_NODES_PER_FILE, DEFAULT_PRIORITY, FILE_LIMITS, PRIORITY_LEVELS, type Priority } from './format.ts';
 
 /**
- * Version written in every tasks.yaml («format: 8», AP2_SCHEMA_VERSION): the one contract of the
+ * Version written in every tasks.yaml («format: 0.8.3», AP2_SCHEMA_VERSION): the one contract of the
  * parser, the exporter, the JSON Schema, the examples, the document for assistants and the parts.
- * Other formats are not read (v0.8.1 is a new instance: no conversion of earlier formats).
+ * It is the version of the application, written as text (YAML reads «0.8.3» as a string). Other
+ * formats are not read (v0.8.3 is a new instance: no conversion of earlier formats).
  */
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = '0.8.3';
 
 /** Reserved key and line of the implicit start node the compiler adds to every plan */
 export const START_KEY = 'START';
@@ -18,11 +19,6 @@ export const START_LANE = '__start';
 
 /** A dated step that nobody marks becomes «failed» this many hours after its date (or its end) */
 export const FAIL_GRACE_HOURS = 48;
-/**
- * Checking a step of a line that already failed (more than FAIL_GRACE_HOURS after the latest of
- * its start and end dates) asks for confirmation; confirming reopens the line from that step.
- */
-export const LATE_CHECK_HOURS = FAIL_GRACE_HOURS;
 /** Steps that happen or expire within this many hours pulse in the diagram */
 export const UPCOMING_HOURS = 48;
 /** Reminders are sent this many hours before every relevant date (push and in-app) */
@@ -39,7 +35,7 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
 /* ───────────── Plans delivered in several files ───────────── */
 
 /**
- * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v0.8.1: the assistant splits above
+ * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v0.8.3: the assistant splits above
  * ASSISTANT_NODES_PER_FILE (10 000 nodes per file, format.ts); `splitAt`
  * is kept as its alias for the Word generator. An upload takes at most `max` files (FILE_LIMITS.partsMax);
  * their total bytes count against FILE_LIMITS.yamlBytes, every file against FILE_LIMITS.nodesPerFile,
@@ -53,12 +49,11 @@ export const YAML_PARTS = { splitAt: ASSISTANT_NODES_PER_FILE, max: FILE_LIMITS.
  * attachments will probably be lost. An empty plan (or a new account) needs none.
  */
 export const REPLACE_CONFIRMATIONS = ['replace-plan', 'lose-content'] as const;
-export type ReplaceConfirmation = (typeof REPLACE_CONFIRMATIONS)[number];
 
 /* ───────────── Lines ───────────── */
 
 /**
- * Priority of a line (v0.8.1, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
+ * Priority of a line (v0.8.3, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
  * PRIORITY_LEVELS: very_high, high, normal, low). A step without its own priority inherits its line's.
  */
 export const LINE_PRIORITIES = PRIORITY_LEVELS;
@@ -86,7 +81,6 @@ export const TAB_ICONS = [
   'book', 'car', 'paw', 'seedling', 'palette', 'music', 'utensils', 'screwdriver-wrench', 'baby', 'scale-balanced',
   'file-contract', 'star',
 ] as const;
-export type TabIcon = (typeof TAB_ICONS)[number];
 
 /* ───────────── Size limits (per plan) ───────────── */
 
@@ -144,18 +138,10 @@ export const PLAN_LIMITS = {
 
 /** Progress (checking steps, choosing options) received from the network */
 export const PROGRESS_LIMITS = {
-  /** Progress operations accepted in a single request  */
-  opsPerRequest: 3000,
-  /** Highest loop iteration stored for a step  */
-  maxIteration: 100_000,
   /** Longest value of a step: a date such as «2026-11-04 10:30». Kept: its format has 16 characters */
   value: 25,
-  /** Identifier of a browser tab (to skip its own live updates). Kept: a UUID has 36 characters */
-  clientId: 64,
 } as const;
 
-/** Issues listed in a rejection (the rest are summarized as «and N more») */
-export const MAX_ISSUES_SHOWN = 40;
 /** Items listed per kind in a change summary */
 export const SUMMARY_MAX_PER_KIND = 12;
 /** Suggestions for unknown keys: edit distance allowed according to the key length */

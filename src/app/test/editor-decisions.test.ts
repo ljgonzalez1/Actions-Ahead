@@ -13,7 +13,7 @@ import { analyzeCardinalityChange, buildDecisionView, draftIntent, listBranchSte
 
 const NOW = new Date(2026, 10, 10, 12, 0);
 
-const yaml = (selection: 'single' | 'multiple') => `format: 8
+const yaml = (selection: 'single' | 'multiple') => `format: 0.8.3
 plan:
   title: Viaje
   start: "2026-11-01"

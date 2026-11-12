@@ -13,7 +13,7 @@ import { searchPath, SearchSession, type SearchSource } from '../src/views/searc
  * in the inverse order show the second one).
  */
 
-const TEXT = `format: 8
+const TEXT = `format: 0.8.3
 plan:
   title: Mudanza
   start: "2026-11-01"
@@ -97,7 +97,7 @@ describe('the local index (same interface as GET /api/search)', () => {
 
   it('pages with a cursor until the last result (large plans)', () => {
     const steps = Array.from({ length: 95 }, (_, i) => `      - { id: S${i}, title: Paso común ${i} }`).join('\n');
-    const r = loadPlanText(`format: 8\nplan:\n  title: Grande\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n${steps}\n`);
+    const r = loadPlanText(`format: 0.8.3\nplan:\n  title: Grande\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n${steps}\n`);
     const index = buildLocalIndex({ plan: r.plan!, tabs: [], lineTabs: {}, attachments: [], kindName: (k) => k });
     const seen: string[] = [];
     let cursor: string | null = null;
@@ -120,7 +120,7 @@ describe('the local index (same interface as GET /api/search)', () => {
 });
 
 describe('the local index answers like the server (follow-ups of GET /api/search)', () => {
-  const PLAN = `format: 8
+  const PLAN = `format: 0.8.3
 plan:
   title: Orden
   start: "2026-11-01"

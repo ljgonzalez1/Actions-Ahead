@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8: el mismo plan que plan.part1.yaml + plan.part2.yaml, en un solo archivo.
-format: 8
+# Formato 0.8.3: el mismo plan que plan.part1.yaml + plan.part2.yaml, en un solo archivo.
+format: 0.8.3
 
 plan:
   uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"

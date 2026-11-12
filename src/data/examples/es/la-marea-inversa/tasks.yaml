@@ -1,8 +1,8 @@
-# La Marea Inversa (formato 8; convertido del ejemplo en formato 5 conservando sus uid)
+# La Marea Inversa (formato 0.8.3; convertido del ejemplo en formato 5 conservando sus uid)
 # Plan de demostración ficticio creado desde cero.
 # Cada acto comparte un corredor. La fabricación puede avanzar en paralelo.
 # Las horas de sala se registran al liberar cada figura o acto.
-format: 8
+format: 0.8.3
 mode: full
 plan:
   uid: "8TCZhSUtgCvayFhFzDVLGTAmVVCmI5e2wSovvsIhgoICu8JGQbsB2FzyptWSPmea"

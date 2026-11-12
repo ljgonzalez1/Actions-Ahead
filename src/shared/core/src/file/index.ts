@@ -1,9 +1,8 @@
 /* Reading and writing plan documents (YAML text and canonical JSON). Uses the YAML library. */
-export { loadDelivery, loadPlanText, loadPlanDocument, loadPlanUpload, loadPlanParts, readPlanText, issuesOfStep, type DeliveryResult, type LoadOptions, type LoadResult, type ReadResult, type UploadResult } from './load.ts';
+export { loadDelivery, loadPlanText, loadPlanDocument, loadPlanUpload, loadPlanParts, readPlanText, type DeliveryResult, type LoadOptions, type LoadResult, type ReadResult, type UploadResult } from './load.ts';
 export {
   orderParts,
   partNumber,
-  isYamlName,
   combineParts,
   readPartEnvelope,
   checkPartEnvelopes,

@@ -7,7 +7,7 @@ import { renderPrivateSections, type PrivateSections } from './private.ts';
 import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
- * Canonical document (+ tabs and current progress) → YAML text (format 8), with the keys in a
+ * Canonical document (+ tabs and current progress) → YAML text (format 0.8.3), with the keys in a
  * stable, readable order. Used for downloads, the per-user backups (tasks.<user>.yaml) and the
  * documents for assistants. Attached files are never part of it.
  */
@@ -24,7 +24,7 @@ export interface RenderOptions {
   /** Path of the JSON schema for editors (relative to the file) */
   schemaPath?: string;
   /**
-   * v0.8.1: owner-only private sections of a FULL private export (share history, notes, authorised S3
+   * v0.8.3: owner-only private sections of a FULL private export (share history, notes, authorised S3
    * references). Never given for assistants, shares or partial downloads.
    */
   privateSections?: PrivateSections | null;
@@ -63,7 +63,7 @@ function localStamp(iso: string): string {
 /**
  * «done», «pending», «doing», «cancelled», «failed» or the detailed state (when it was done or
  * started, the options chosen and discarded, the value entered, contributions, money, occurrences,
- * attempts): every progress of format 8 survives an export → import cycle.
+ * attempts): every progress of format 0.8.3 survives an export → import cycle.
  */
 function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   const auto = AUTOMATIC.has(step.type ?? 'task');

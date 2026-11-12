@@ -20,7 +20,7 @@ export function syntheticPlanText(nodes: number, o: SyntheticOptions = {}): stri
   const lines = Math.max(1, o.lines ?? Math.ceil(Math.sqrt(nodes / 2)));
   const cross = o.crossEvery ?? 4;
   const perLine = Math.ceil(nodes / lines);
-  const out: string[] = ['format: 8', 'plan:', '  title: Plan sintético', '  start: "2026-11-04"', 'lines:'];
+  const out: string[] = ['format: 0.8.3', 'plan:', '  title: Plan sintético', '  start: "2026-11-04"', 'lines:'];
   let made = 0;
   for (let l = 0; l < lines && made < nodes; l++) {
     out.push(`  - id: L${l}`, `    name: Línea ${l}`, '    steps:');

@@ -34,13 +34,13 @@ interface Props {
   onRef: (id: string, g: SVGGElement | null, body: SVGPathElement | null) => void;
   /** AP2_RENDER_FASES: what is drawn yet (the box, then the title, the texts, the thumbnail) */
   detail?: StationDetail;
-  /** One of the steps selected with Ctrl-click (v0.8.1) */
+  /** One of the steps selected with Ctrl-click (v0.8.3) */
   multi?: boolean;
   /** Its circle completes it (a step that can be checked, on a plan that can be changed) */
   canCheck?: boolean;
   /** AP2_HERRAMIENTAS: the connections of a step are highlighted (it, its neighbours, the rest dimmed) */
   hl?: 'self' | 'near' | 'dim' | null;
-  /** v0.8.1 (views): core's category of the step, as the class «cat-<category>» shared with every view */
+  /** v0.8.3 (views): core's category of the step, as the class «cat-<category>» shared with every view */
   category?: string | null;
 }
 
@@ -288,7 +288,7 @@ export const Station = memo(function Station({
               </text>
               <SvgIcon className="status-icon" name={goal ? 'goal' : statusIcon(node.kind, ne)} x={w - padX - iconSize} y={padTop} size={iconSize} />
               {canCheck && detail !== 'title' && (
-                // v0.8.1: the circle completes the step (or unchecks it); the same rules as the sheet. Pointer only: Space does it with the keyboard
+                // v0.8.3: the circle completes the step (or unchecks it); the same rules as the sheet. Pointer only: Space does it with the keyboard
                 <circle className="check-hit" data-check={node.id} cx={checkX} cy={checkY} r={checkR} aria-hidden="true">
                   <title>{ne.record.checked ? m.sheet.uncheck : m.areas.diagram.node.checkCircle}</title>
                 </circle>

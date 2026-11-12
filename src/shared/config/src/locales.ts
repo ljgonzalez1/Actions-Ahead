@@ -1,12 +1,12 @@
 import { YEAR_S } from './units.ts';
 
 /**
- * Languages of the interface (v0.8.1). Each locale has its own messages file in shared/i18n/messages/
+ * Languages of the interface (v0.8.3). Each locale has its own messages file in shared/i18n/messages/
  * (same keys in every file, checked by the tests). To add a language: add it here (with its
  * optional presentation adjustments, see LOCALE_LAYOUT), create its messages file and register its
  * loader in shared/i18n/src/index.ts and src/all.ts. No component has branches per language.
  *
- * v0.8.1 ships five regional locales (AP2_IDIOMAS_TRES, extended by the v0.8.1 request with French):
+ * v0.8.3 ships five regional locales (AP2_IDIOMAS_TRES, extended by the v0.8.3 request with French):
  * each one follows its region, not the «original» language of the country of origin
  *   es_CL  Spanish of Chile (not es-ES: «ustedes», celular, computador…)
  *   en_GB  British English (colour, organise, cancelled, day-month dates)
@@ -30,7 +30,7 @@ export type LocaleInfo = (typeof LOCALES)[number];
 
 /**
  * Used when nothing else tells the language, when a preference is not one of ours and when a
- * translation is missing (also the «Other languages» choice). The v0.8.1 request asks for American
+ * translation is missing (also the «Other languages» choice). The v0.8.3 request asks for American
  * English for «others»; the instructions' British fallback (AP2_IDIOMAS_TRES) is superseded by it.
  */
 export const FALLBACK_LOCALE: LocaleCode = 'en_US';
@@ -67,7 +67,7 @@ export function localeLabel(code: LocaleCode): { name: string; flag: FlagCode | 
   return info ? { name: info.name, flag: '' } : { name: code, flag: '' };
 }
 
-/** Other locales offered folded under the selector: none in v0.8.1 (every locale is an entry or the fallback) */
+/** Other locales offered folded under the selector: none in v0.8.3 (every locale is an entry or the fallback) */
 export const MORE_LOCALES: readonly LocaleCode[] = LOCALES.map((l) => l.code).filter((c) => c !== FALLBACK_LOCALE && !LANGUAGE_CHOICES.some((x) => x.code === c));
 
 /** Locale used for a language when the region is unknown (or is not one of ours) */

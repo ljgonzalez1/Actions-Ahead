@@ -45,10 +45,10 @@ async function outcomeOf<T>(p: Promise<T>, advanceMs: number): Promise<{ ok: tru
   return settled;
 }
 
-describe('ordinary requests (20 s → v0.8.1 26 s)', () => {
+describe('ordinary requests (20 s → v0.8.3 26 s)', () => {
   it('an answer after 21 s arrives', async () => {
     vi.useFakeTimers();
-    slowApi(21_000, JSON.stringify({ version: '0.8.1' }), 'application/json');
+    slowApi(21_000, JSON.stringify({ version: '0.8.3' }), 'application/json');
     const r = await outcomeOf(api.config(), 21_000);
     expect(r.ok).toBe(true);
   });

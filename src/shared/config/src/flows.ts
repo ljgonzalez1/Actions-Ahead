@@ -1,7 +1,7 @@
 import { SECOND_MS } from './units.ts';
 
 /**
- * Tunables of the flows area (v0.8.1): the AI flow, the YAML importer and exporter, the drafts of the
+ * Tunables of the flows area (v0.8.3): the AI flow, the YAML importer and exporter, the drafts of the
  * assistant document.
  */
 

@@ -59,8 +59,6 @@ export const BACKUP = {
   alertCheckMs: 15 * SECOND_MS,
   alertMaxAttempts: 5,
   alertSendingStaleMs: 10 * MINUTE_MS,
-  /** The sign-in check of the mail server is reused for this long */
-  mailVerifyCacheMs: 10 * MINUTE_MS,
 
   /** Write barrier of a restore: lease renewed while it runs, Retry-After given to clients, cache of each replica */
   barrierLeaseMs: 30 * SECOND_MS,
@@ -71,12 +69,9 @@ export const BACKUP = {
   captureAttempts: 10,
   /** Lock wait of the switch of a restore (it waits for the queries running on the tables) */
   switchLockTimeoutMs: 30 * SECOND_MS,
-  switchAttempts: 3,
 
   /** Characters of a key value shown in the panel (the rest is hidden) */
   recordPreviewChars: 8,
-  /** Incidents and tasks listed in the panel */
-  historyRows: 10,
 
   /** Schemas: live copy and staging of the backup database; candidate and return point of a restore in the main database */
   schemas: {
@@ -86,11 +81,11 @@ export const BACKUP = {
     returnPoint: 'plan_restore_return',
   },
   /**
-   * Advisory locks (two-key form, first key «PLN8»): `order` serializes the commit sequence of the
+   * Advisory locks (two-key form, first key «PL83», the ASCII of P, L, 8 and 3): `order` serializes the commit sequence of the
    * capture, `barrier` is held exclusively by a restore while every other session needs it shared to
    * commit a write.
    */
-  lockKeys: { space: 0x504c4e38, order: 1, barrier: 2 },
+  lockKeys: { space: 0x504c3833, order: 1, barrier: 2 },
   /** SQLSTATE raised by the capture when a write tries to commit during a restore */
   maintenanceSqlState: 'PM503',
 } as const;

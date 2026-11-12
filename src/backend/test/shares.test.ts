@@ -16,7 +16,7 @@ afterAll(async () => t.close());
 
 const U = { plan: uid('planshare'), casa: uid('tabcasa'), salud: uid('tabsalud'), lc: uid('lineacasa'), ls: uid('lineasalud') };
 
-const YAML = `format: 8
+const YAML = `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Mudanza
@@ -113,7 +113,7 @@ describe('shared links', () => {
     // Unknown or malformed tokens
     expect(codeOf(await anon.send('GET', '/api/share/abcdefghijklmnop'))).toBe('share-not-found');
     expect((await anon.send('GET', '/api/share/ABC')).statusCode).toBe(404);
-    // v0.8.1 (owner's request «Compartidos»): links are never deleted from the history; revoked and expired ones stay listed
+    // v0.8.3 (owner's request «Compartidos»): links are never deleted from the history; revoked and expired ones stay listed
     expect((await ana.send('DELETE', `/api/shares/${soon.share.id}`)).statusCode).toBe(404);
     const list = (await ana.ok<SharesResponse>(ana.get('/api/shares'))).shares;
     expect(list.find((s) => s.id === soon.share.id)?.status).toBe('expired');

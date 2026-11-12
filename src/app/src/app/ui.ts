@@ -127,7 +127,6 @@ export function showOnDiagram(id: string): void {
 
 export const closeSheet = (): void => update({ sheetOpen: false, sheetFrom: null });
 export const clearSelection = (): void => update({ sheetOpen: false, sheetFrom: null, selected: null });
-export const requestFit = (): void => update((s) => ({ fitSeq: s.fitSeq + 1 }));
 
 export function openEditor(target: EditorTarget): void {
   update({ editor: target, section: null });

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Formato 8 · parte 1 de 2. Cada parte es un YAML válido con su encabezado («part») y su pie («end»),
+# Formato 0.8.3 · parte 1 de 2. Cada parte es un YAML válido con su encabezado («part») y su pie («end»),
 # que debe ser la última clave: si el archivo llega cortado, el pie falta y la entrega se rechaza.
-format: 8
+format: 0.8.3
 part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 1, total: 2 }
 
 plan:

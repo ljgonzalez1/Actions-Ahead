@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Server area · progress persistence and atomic rules: the v0.8.1 fields of NodeRecord in PostgreSQL
+ * Server area · progress persistence and atomic rules: the v0.8.3 fields of NodeRecord in PostgreSQL
  * (AP2_HACIENDO_MODELO, AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_REC_CUMPLIMIENTO),
  * forced states with their audit (AP2_FORZAR_ESTADO), XOR occupancy (AP2_BLOQUEO_EVAL), timers
  * completed by the server (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR) and the identity projection by uid
@@ -43,7 +43,7 @@ const U = {
   cam: uid('pasocaminar'),
 };
 
-const yaml = (extra = '') => `format: 8
+const yaml = (extra = '') => `format: 0.8.3
 plan:
   uid: "${U.plan}"
   title: Plan de progreso
@@ -184,7 +184,7 @@ describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other recor
     await ana.ok(intent({ type: 'money', nodeId: U.pago, entry: { id: 'viaje', kind: 'reserved', amountMinor: 150000, currency: 'CLP' } }));
   });
 
-  it('a file that declares v0.8.1 progress applies it with the same merge as the core', async () => {
+  it('a file that declares v0.8.3 progress applies it with the same merge as the core', async () => {
     const p = await plan();
     const text = yaml().replace(`{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA }`, `{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA, state: cancelled }`);
     await upload(text, 'modify');

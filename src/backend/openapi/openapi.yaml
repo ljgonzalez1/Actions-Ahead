@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Action Plan API
-  version: 0.8.1
+  version: 0.8.3
   description: >-
-    HTTP API of Action Plan v0.8.1, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
+    HTTP API of Action Plan v0.8.3, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
     with the protocol (sessions, revisions, idempotency, conflicts, limits, retries, maintenance) is
     docs/api/README.md. Every identifier of a plan element is a uid of 64 characters [A-Za-z0-9]. Every
     error answers the same shape (Error). This file is checked by backend/test/openapi.test.ts against
@@ -181,7 +181,7 @@ components:
           type: object
           required: [format, plan, lines]
           properties:
-            format: { const: 8 }
+            format: { type: string, const: '0.8.3' }
             plan: { type: object, required: [uid, title], properties: { uid: { $ref: '#/components/schemas/Uid' }, title: { type: string } } }
             lines: { type: array, items: { type: object, required: [uid, id, name, steps] } }
         rev: { type: integer }
@@ -640,7 +640,7 @@ paths:
       tags: [sync]
       summary: Reconciliation hello of a device (six-hour rule, server time, epoch)
       responses:
-        '200': { description: 'SyncHelloResponse (docs/v0.8.1/contracts/offline.md)' }
+        '200': { description: 'SyncHelloResponse (docs/v0.8.3/contracts/offline.md)' }
   /api/plan:
     get:
       tags: [plan]
@@ -742,7 +742,7 @@ paths:
   /api/plan/yaml:
     get:
       tags: [yaml]
-      summary: The whole plan as one format-8 file (streamed); private=1 adds the owner's private sections
+      summary: The whole plan as one format 0.8.3 file (streamed); private=1 adds the owner's private sections
       parameters:
         - { name: private, in: query, schema: { type: string, enum: ['1'] } }
         - { name: stamp, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}$' } }
@@ -956,7 +956,7 @@ paths:
   /api/admin/users/{id}/plan/yaml:
     get:
       tags: [admin, yaml]
-      summary: The plan of any account as one format-8 file, without asking the account (AP2_ADMIN_YAML); written in the activity log
+      summary: The plan of any account as one format 0.8.3 file, without asking the account (AP2_ADMIN_YAML); written in the activity log
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
         - { name: private, in: query, schema: { type: string, enum: ['1', 'true'] } }

@@ -22,7 +22,7 @@ type ProgressPart = Pick<NodeRecord, ProgressField>;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const PHASES = new Set(['doing', 'cancelled', 'failed']);
 
-/** The v0.8.1 fields of a record as stored (null when it has none) */
+/** The v0.8.3 fields of a record as stored (null when it has none) */
 export function packProgress(rec: NodeRecord): string | null {
   const out: Record<string, unknown> = {};
   for (const k of PROGRESS_FIELDS) {
@@ -33,7 +33,7 @@ export function packProgress(rec: NodeRecord): string | null {
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
-/** The v0.8.1 fields read back (only well-typed values: a broken column never breaks the plan) */
+/** The v0.8.3 fields read back (only well-typed values: a broken column never breaks the plan) */
 export function unpackProgress(text: string | null | undefined): Partial<ProgressPart> {
   const raw = parseJson<unknown>(text, null);
   if (!isObject(raw)) return {};

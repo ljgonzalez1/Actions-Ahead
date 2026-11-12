@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../schema/tasks.schema.json
-# Format 8: an update. It changes the title of PAP_ARCHIVAR (same uid), adds a step and
+# Format 0.8.3: an update. It changes the title of PAP_ARCHIVAR (same uid), adds a step and
 # deletes PAP_VIEJOS explicitly by its uid. What does not appear (PAP_JUNTAR, PAP_LISTO) is kept.
-format: 8
+format: 0.8.3
 mode: update
 
 delete:

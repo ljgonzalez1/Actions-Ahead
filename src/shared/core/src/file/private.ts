@@ -113,11 +113,6 @@ export interface PrivateMergeReport {
   rejected: Array<PrivateRef & { code: PrivateProblemCode }>;
 }
 
-/** No private data */
-export function createEmptyPrivateSections(): PrivateSections {
-  return { shares: [], notes: [], objects: [] };
-}
-
 /* ───────────── Sanitizing ───────────── */
 
 const problem = (code: PrivateProblemCode, path: Array<string | number>, params: Record<string, string | number> = {}): PrivateProblem => ({ code, path, params });
