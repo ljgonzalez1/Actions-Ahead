@@ -4,6 +4,7 @@ import type { AttachmentUploadResponse, EditResponse, OpResponse, PlanResponse }
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fileKey, thumbKey } from '../src/services/storage/objectStore.ts';
+import { opScope } from '../src/db/opScope.ts';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 let t: TestApp;
@@ -91,15 +92,26 @@ describe('images and data integrity: production upload pipeline', () => {
     const data = Buffer.from('Committed attachment before connection loss\n');
     const path = `/api/steps/${STEP}/attachments`;
     const headers = { 'content-type': 'text/plain', 'x-file-name': 'committed.txt', 'x-op-id': 'qa-attachment-commit-loss' };
-    const transaction = t.db.kysely.transaction();
-    const execute = transaction.execute.bind(transaction);
-    vi.spyOn(transaction, 'execute').mockImplementation(async (callback) => {
-      await execute(callback);
-      throw new Error('injected lost PostgreSQL COMMIT response');
+    // The operation endpoint can perform other transactions before the upload.
+    // Intercept the actual upload transaction, not whichever transaction happens next.
+    // Throw *after* Kysely has committed, simulating an acknowledgement lost in transit.
+    const transaction = t.db.kysely.transaction.bind(t.db.kysely);
+    let injected = 0;
+    const builder = vi.spyOn(t.db.kysely, 'transaction').mockImplementation(() => {
+      const current = transaction();
+      if (opScope.getStore()?.opId === headers['x-op-id']) {
+        const execute = current.execute.bind(current);
+        vi.spyOn(current, 'execute').mockImplementation(async (callback) => {
+          await execute(callback);
+          injected++;
+          throw new Error('injected lost PostgreSQL COMMIT response');
+        });
+      }
+      return current;
     });
-    const builder = vi.spyOn(t.db.kysely, 'transaction').mockReturnValueOnce(transaction);
     try {
       const response = await user.send('POST', path, data, headers);
+      expect(injected).toBe(1);
       expect(response.statusCode).toBe(500);
       expect(response.body).not.toContain('injected lost');
     } finally {

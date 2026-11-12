@@ -81,6 +81,10 @@ test('native runtime regressions remain compatible with Node 26 and Node 22', ()
   assert.match(runner, /major < 26/);
   assert.match(runner, /--experimental-transform-types/);
   assert.match(runner, /process\.execPath/);
+  assert.match(runner, /native-typescript-hook\.mjs/, 'Node 26 must install a TypeScript transformer');
+  const hook = read('scripts/native-typescript-hook.mjs');
+  assert.match(hook, /registerHooks/);
+  assert.match(hook, /transpileModule/);
   for (const name of ['test:avatar:runtime', 'test:groups:runtime', 'test:domain:runtime', 'test:editor:runtime']) {
     assert.match(scripts[name], /node scripts\/native-test-runner\.mjs/, `${name} bypasses the compatibility runner`);
     assert.doesNotMatch(scripts[name], /--experimental-transform-types/, `${name} uses a Node 26-incompatible flag`);

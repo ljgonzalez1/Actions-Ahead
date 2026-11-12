@@ -2,13 +2,13 @@
  * No React runtime, Vite, registry access, or Docker is required. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stripTypeScriptTypes } from 'node:module';
+import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-// Node's built-in transformer is independent of the TypeScript package version.
+// Node 26 removed the native transform mode; use the installed TypeScript compiler.
 const source = readFileSync(new URL('../web/src/app/editorMode.ts', import.meta.url), 'utf8');
-const compiled = stripTypeScriptTypes(source, { mode: 'transform' });
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, verbatimModuleSyntax: true } }).outputText;
 
 function loadPreference(storage = new Map(), failStorage = false) {
   const events = new Map();

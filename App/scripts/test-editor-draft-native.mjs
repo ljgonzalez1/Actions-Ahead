@@ -3,7 +3,7 @@
  * The core edit operations and their mutations are real, not mocked. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stripTypeScriptTypes } from 'node:module';
+import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { applyEdits, suggestLineKey, suggestStepKey } from '../shared/core/src/edit/ops.ts';
@@ -13,9 +13,9 @@ import { all, any, atom, formatReq, parseReqString } from '../shared/core/src/ex
 import * as checklist from '../web/src/views/editor/checklistModel.ts';
 import * as sanitize from '../web/src/lib/sanitize.ts';
 
-// Node's built-in transformer is independent of the TypeScript package version.
+// Node 26 removed the built-in transform mode; use the project's TypeScript compiler.
 const src = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const compile = (source) => stripTypeScriptTypes(source, { mode: 'transform' });
+const compile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, verbatimModuleSyntax: true } }).outputText;
 const synthetic = (name, exports) => new vm.SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
 }, { identifier: name });
