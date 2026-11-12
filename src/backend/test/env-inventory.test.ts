@@ -7,8 +7,8 @@ import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
 /**
  * AP2_ENV_GUIA, AP2_ENV_EJEMPLO and the owner's item «Completar y documentar el template de
  * entorno»: every environment variable really read by v0.8.1 and its deployment services is
- * documented in template.env, and template.env documents nothing that nobody reads. .env sets every
- * setting of the base case of template.env (and may turn on optional ones it documents).
+ * documented in template.env, and template.env documents nothing that nobody reads. .env (the file of
+ * an installation, when there is one) sets only settings template.env documents.
  *
  * What counts as «read» (scanned from the files below):
  *   · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
@@ -177,12 +177,13 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
     expect([...doc.internal].filter((n) => doc.settings.has(n))).toEqual([]);
   });
 
-  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env sets every setting of the base case of template.env, and only settings template.env documents', () => {
+  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env sets only settings template.env documents (a misspelt name is never silently ignored)', () => {
     const tpl = parseTemplate(text(TEMPLATE));
     const env = parseTemplate(text(DOTENV));
-    // An installation may turn on optional settings (S3_TIMEOUT_S, SITE_NAME_EN…), never unknown ones
+    // .env is the file of an installation: it may leave out a setting (its default applies; the start
+    // refuses a missing required one, such as ADMIN_PASSWORD) or turn on optional ones (S3_TIMEOUT_S,
+    // SITE_NAME_EN…), but a name nobody reads is a mistake
     expect([...env.active].filter((n) => !tpl.settings.has(n)), 'set in .env but not documented in template.env').toEqual([]);
-    expect([...tpl.active].filter((n) => !env.active.has(n)), 'settings of the base case missing from .env').toEqual([]);
   });
 
   it.skipIf(!HAS_ROOT)('every example credential of template.env is marked to be replaced', () => {

@@ -48,6 +48,13 @@ Checked for this revision in a Linux sandbox without network and without a Docke
 - **Not run here** (they run in the test stage of each image when it is built, and in the throw-away
   stack): the 26 backend files that need the database and the HTTP server, 12 app files that need
   `vi.mock` or IndexedDB, `nginx -t`, `npm run test:docker`, Playwright.
+- Found by the owner's first run (`npm test`) and fixed: a test still expected «v0.8.0» in the message
+  of a retired engine; two schemas of `openapi.yaml` had been written twice (the activity log reused
+  the names of the audit of a step), now `ActivityEntry` / `AdminActivityResponse`, with a test that
+  refuses duplicate keys and broken `$ref`; the 39 `prompt.docx` were written here by another deflate
+  library, so the test now compares their entries uncompressed (the same document) instead of the
+  compressed bytes; and the check of `.env` only refuses names `template.env` does not document (an
+  installation may leave out a setting with a default, such as `API_BASE_PATH`).
 
 ## Owner's request
 

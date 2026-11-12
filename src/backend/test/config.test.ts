@@ -57,7 +57,7 @@ describe('settings (.env)', () => {
   });
 
   it('refuses the engines retired in v0.8.1 before accepting requests, saying what to change (AP2_POSTGRES)', () => {
-    for (const engine of ['mysql', 'mariadb', 'sqlite', 'aurora-mysql']) expect(fails({ ...BASE, DB_CLIENT: engine })).toMatch(/no longer supported: Action Plan v0\.8\.0 only runs on PostgreSQL/);
+    for (const engine of ['mysql', 'mariadb', 'sqlite', 'aurora-mysql']) expect(fails({ ...BASE, DB_CLIENT: engine })).toMatch(/no longer supported: Action Plan v\d+\.\d+\.\d+ only runs on PostgreSQL/);
     expect(fails({ ...BASE, DATABASE_URL: 'mysql://u:p@h/db' })).toMatch(/DATABASE_URL must start with postgres/);
     expect(fails({ ...BASE, DATABASE_URL: 'mariadb://u:p@h/db' })).toMatch(/DATABASE_URL/);
     expect(fails({ ...BASE, DB_SSL: 'maybe' })).toMatch(/DB_SSL/);

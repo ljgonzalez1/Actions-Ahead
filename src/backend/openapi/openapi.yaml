@@ -495,7 +495,7 @@ components:
         path: { type: string, description: 'API_BASE_PATH: the public path of the API on every address' }
         addresses: { type: array, items: { type: string }, description: 'The addresses in force, in order («self»: the address of the site)' }
         proof: { type: string, description: 'Only with nonce and user: HMAC of «proof:» + nonce with the key the app of that account received with its session' }
-    AuditEntry:
+    ActivityEntry:
       type: object
       required: [id, at, username, action, detail, ip]
       properties:
@@ -509,12 +509,12 @@ components:
       type: object
       required: [entries]
       properties:
-        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
-    AuditResponse:
+        entries: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
+    AdminActivityResponse:
       type: object
       required: [entries, keep]
       properties:
-        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        entries: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
         keep:
           type: object
           required: [userKeep, adminKeep, adminPerUser]
@@ -933,7 +933,7 @@ paths:
       tags: [admin]
       summary: The administration's actions and the latest of every account, together, newest first (AP2_LOG_RODANTE)
       responses:
-        '200': { description: 'The activity log', content: { application/json: { schema: { $ref: '#/components/schemas/AuditResponse' } } } }
+        '200': { description: 'The activity log', content: { application/json: { schema: { $ref: '#/components/schemas/AdminActivityResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /api/admin/network:

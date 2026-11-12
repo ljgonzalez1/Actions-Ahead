@@ -114,6 +114,8 @@ describe('openapi.yaml', () => {
     conform('/api/auth/me', 'GET', await ana.get('/api/auth/me'));
     conform('/api/auth/login', 'POST', await t.client().post('/api/auth/login', { username: 'ana', password: 'mal' }));
     conform('/api/auth/me', 'GET', await t.client().get('/api/auth/me'));
+    conform('/api/instance', 'GET', await t.client().get('/api/instance'));
+    conform('/api/me/activity', 'GET', await ana.get('/api/me/activity'));
     const pre = await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: YAML }], route: 'replace' });
     conform('/api/plan/upload/preview', 'POST', pre);
     const token = (pre.json() as { token: string }).token;

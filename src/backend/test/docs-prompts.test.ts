@@ -11,8 +11,15 @@ import { readDocx, xmlProblems } from './docx.reader.ts';
  * The prompt.docx of data/examples/<language> are the documents the app generates for their scenarios
  * (owner: «los ejemplos en data/examples/*, cada uno con su prompt.docx»; v0.8.1: one folder per language,
  * es, en and pt). They are reproducible, so a test fails when one is stale: run `npm run docs` after
- * changing the document.
+ * changing the document. «The same document» is the same entries, in the same order, with the same
+ * uncompressed bytes: the compressed bytes also depend on the deflate library that wrote them (another
+ * version of it compresses the same XML differently), which says nothing about the document.
  */
+
+/** The entries of a .docx in their order, uncompressed */
+function entriesOf(files: Record<string, Uint8Array>): [string, Buffer][] {
+  return Object.entries(files).map(([name, data]) => [name, Buffer.from(data)]);
+}
 
 const EXAMPLES = join(__dirname, '../../data/examples');
 
@@ -49,6 +56,10 @@ describe('the prompt.docx of every example is up to date, in the language of its
     expect(xmlProblems(d.xml)).toEqual([]);
     expect(d.text).toContain(PART0[lang]);
     expect(d.text).toContain(fresh.mode === 'update' ? TECH.partD.headingUpdate : TECH.partD.headingCreate);
-    expect(Buffer.compare(committed, fresh.data), `${lang}/${name}/prompt.docx is stale: run npm run docs`).toBe(0);
+    const stale = `${lang}/${name}/prompt.docx is stale: run npm run docs`;
+    const want = entriesOf(readDocx(fresh.data).files);
+    const have = entriesOf(d.files);
+    expect(have.map(([n]) => n), stale).toEqual(want.map(([n]) => n));
+    for (const [i, [n, data]] of want.entries()) expect(Buffer.compare(have[i]![1], data), `${stale} (${n})`).toBe(0);
   });
 });
