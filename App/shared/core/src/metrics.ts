@@ -69,7 +69,7 @@ export function validateQuotaSpec(spec: QuotaSpec): void {
     const from = safeDate(p.start), until = safeDate(p.end);
     // A boundary with an arbitrary offset can silently shift a local-day period. Check
     // both instants against the stated IANA zone, including DST transitions.
-    for (const boundary of [p.start, p.end]) {
+    for (const boundary of spec.periods.length ? [p.start, p.end] : []) {
       const label = new Intl.DateTimeFormat('en-US', { timeZone: spec.time_zone, timeZoneName: 'longOffset' })
         .formatToParts(new Date(boundary)).find((part) => part.type === 'timeZoneName')?.value ?? '';
       const digits = /^GMT(?:([+-])(\d{1,2}):(\d{2}))?$/.exec(label);

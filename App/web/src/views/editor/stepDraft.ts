@@ -1,7 +1,7 @@
 /** Canonical typed Step draft. Guided and advanced modes (create and update) use the same
  * form, serialisation, validation and edit operation builder. Never store the mode in this draft. */
 import { PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
-import { deriveUid, type PlanNode, type QuotaSpec, type PartialSpec, type MoneySpec } from '@plan/core';
+import { deriveUid, parseReqString, type PlanNode, type QuotaSpec, type PartialSpec, type MoneySpec } from '@plan/core';
 import { suggestLineKey, suggestStepKey, type EditOp, type StepPatch } from '@plan/core/edit';
 import type { PlanDocument, RequirementDoc, StepDoc, StepFields, StepType } from '@plan/core/file';
 import { cleanLine, cleanList, cleanText, cleanUrl } from '../../lib/sanitize.ts';
@@ -286,10 +286,19 @@ export function validateStepDraft(form: Form, locale = 'es'): DraftProblem[] {
     add('group', 'basics', 'No puedes referenciar grupos de otra línea.', 'You cannot reference groups from another line.');
   if (form.dependents.length !== new Set(form.dependents).size) add('dependents', 'connections', 'No repitas tareas dependientes.', 'Do not duplicate dependent steps.');
   if (form.type === 'note' && form.dependents.length) add('dependents', 'connections', 'Una nota no puede ser requisito de otra tarea.', 'A note cannot be another step’s prerequisite.');
-  if (form.req.mode !== 'text' && form.req.items.some((item) => !item.step.trim()))
+  if (form.req.mode === 'text') {
+    if (form.req.text.length > PLAN_LIMITS.expression) {
+      add('requires', 'connections', 'La expresión supera el largo permitido.', 'The expression exceeds the allowed length.');
+    } else {
+      try {
+        parseReqString(form.req.text);
+      } catch {
+        add('requires', 'connections', 'Completa o corrige la expresión de requisitos.', 'Complete or correct the requirement expression.');
+      }
+    }
+  } else if (form.req.items.some((item) => !item.step.trim())) {
     add('requires', 'connections', 'Selecciona la tarea de cada requisito o elimina la fila vacía.', 'Select a step for every requirement or remove the empty row.');
-  if (form.req.mode === 'text' && form.req.text.length > PLAN_LIMITS.expression)
-    add('requires', 'connections', 'La expresión supera el largo permitido.', 'The expression exceeds the allowed length.');
+  }
   if (form.type === 'decision') {
     if (!form.options.length) add('options', 'options', 'Agrega al menos una opción a la decisión.', 'Add at least one decision option.');
     const names = new Set<string>();

@@ -2,6 +2,7 @@ import { applyEdits } from '@plan/core/edit';
 import type { PlanDocument } from '@plan/core/file';
 import { describe, expect, it } from 'vitest';
 import { canSaveEditor, nextEditorPosition, previousEditorPosition } from '../src/views/editor/editorFlow.ts';
+import { dateFromDoc } from '../src/views/editor/model.ts';
 import { buildStepOperations, toFields, toForm, validateStepDraft } from '../src/views/editor/stepDraft.ts';
 
 const LINE = 'a'.repeat(64);
@@ -47,7 +48,7 @@ describe('AP2_EDITOR_BASE: a single canonical typed draft', () => {
   it('retains all decision and recurrence fields in the shared serializer', () => {
     const draft = toForm(null, null, LINE);
     draft.title = 'Decision'; draft.type = 'decision'; draft.selection = 'multiple';
-    draft.options = [{ uid: NESTED, name: 'Continue', note: 'Why', detour: false, expires: { mode: 'day', day: '2026-11-27' } }];
+    draft.options = [{ uid: NESTED, name: 'Continue', note: 'Why', detour: false, expires: dateFromDoc('2026-11-27') }];
     draft.repeatOn = true; draft.repeatTimes = '3';
     const fields = toFields(draft);
     expect(fields.type).toBe('decision'); expect(fields.options?.[0]).toMatchObject({ uid: NESTED, name: 'Continue' });

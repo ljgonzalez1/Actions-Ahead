@@ -1,5 +1,5 @@
 import { hierarchyChildren, type GroupAggregate } from '@plan/core';
-import type { GroupDoc, LineDoc, PlanDocument } from '@plan/core/file';
+import type { LineDoc, PlanDocument } from '@plan/core/file';
 
 export interface FlatChild { uid: string; name: string; kind: 'group' | 'step'; depth: number; parent: string | null; order: number }
 

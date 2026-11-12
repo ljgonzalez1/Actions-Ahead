@@ -180,7 +180,7 @@ export const en: DocText = {
     ],
     requiresHeading: 'B.10 Requirements',
     requires: [
-      'B.10.1 «requires» takes a key or an expression with and, or, not and parentheses: «A and (B or C)», «A and not B». A list [A, B] also works (= all of them). Never &, |, commas or words in other languages.',
+      'B.10.1 Use keys with and, or and parentheses in «requires» (for example «A and (B or C)»), or a list [A, B] for all requirements. For «A and not B», write «requires: A» and «blocked_if: B». Inside «requires», a not under or is rejected. A list uses commas between entries. Text expressions use the English operators.',
       'B.10.2 To require an option of a decision: KEY="Option", with the exact name of the option between double quotes. E.g.: «requires: TRP_MODE="Plane" and DOC_READY».',
       'B.10.3 «requires: none» (or no requires at all) = no requirements: the step hangs from the start of the plan.',
       'B.10.4 Dependencies cannot form a circle (A requires B and B requires A). To repeat something, use «restarts» (B.12).',

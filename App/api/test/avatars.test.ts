@@ -1,4 +1,5 @@
 import type { AdminUser, SessionResponse } from '@plan/core';
+import { passwordProblems } from '@plan/core/policy';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, profile, startApp, type TestApp } from './helpers.ts';
@@ -10,6 +11,10 @@ let jpg: Buffer;
 let pngUrl: string;
 const headers = (rev: number) => ({ 'content-type': 'image/png', 'x-avatar-revision': String(rev) });
 const owned = (uid: string) => `users/${uid}/avatars/`;
+/** Valid registration password: two nonadjacent digits (p4ss-w0rd), not an administrator bypass. */
+const REQUEST_PASSWORD = 'Avatar-p4ss-w0rd';
+/** Previously used by these tests: invalid because all five digits are adjacent. */
+const INVALID_PASSWORD_FIXTURE = 'Avatar-pass12345';
 
 beforeAll(async () => {
   t = await startApp();
@@ -21,14 +26,33 @@ afterAll(async () => t.close());
 
 async function pending(username: string, n: number, avatarData = pngUrl) {
   const c = t.client(`10.44.1.${n}`);
-  const r = await c.post('/api/auth/register', { ...profile(`avatar${n}`), username, password: 'Avatar-pass12345', avatarData });
-  expect(r.statusCode).toBe(202);
+  const r = await c.post('/api/auth/register', { ...profile(`avatar${n}`), username, password: REQUEST_PASSWORD, avatarData });
+  expect(r.statusCode, r.body).toBe(202);
   const admin = await t.login(ADMIN);
   const found = (await admin.ok<{ users: AdminUser[] }>(admin.get('/api/admin/users'))).users.find((u) => u.username === username)!;
   return { c, admin, found };
 }
 
 describe('account request avatars', () => {
+  it('uses a registration password that meets the shared policy', () => {
+    expect(passwordProblems(REQUEST_PASSWORD)).toEqual([]);
+    expect(passwordProblems(INVALID_PASSWORD_FIXTURE)).toContain('digits');
+  });
+
+  it('rejects a weak password before uploading an avatar or creating a pending account', async () => {
+    const c = t.client('10.44.1.5');
+    const before = (await t.store.list('users/')).map((o) => o.key).sort();
+    const response = await c.post('/api/auth/register', {
+      ...profile('weakavatar'), username: 'weakavatar', password: INVALID_PASSWORD_FIXTURE, avatarData: pngUrl,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(codeOf(response)).toBe('password-policy');
+    expect((await t.store.list('users/')).map((o) => o.key).sort()).toEqual(before);
+    const admin = await t.login(ADMIN);
+    const users = (await admin.ok<{ users: AdminUser[] }>(admin.get('/api/admin/users'))).users;
+    expect(users.some((u) => u.username === 'weakavatar')).toBe(false);
+  });
+
   it('keeps a normalized private avatar on the pending request and through approval', async () => {
     const { c, admin, found } = await pending('avatarrequest', 1);
     expect(found.hasAvatar).toBe(true);
@@ -43,7 +67,7 @@ describe('account request avatars', () => {
     expect(info).toMatchObject({ format: 'webp', width: AVATAR_EDGE, height: AVATAR_EDGE });
     const approved = await admin.ok<{ user: AdminUser }>(admin.post(`/api/admin/users/${found.id}/approve`));
     expect(approved.user.hasAvatar).toBe(true);
-    const account = await t.login({ username: 'avatarrequest', password: 'Avatar-pass12345' });
+    const account = await t.login({ username: 'avatarrequest', password: REQUEST_PASSWORD });
     const current = await account.get('/api/me/avatar');
     expect(current.statusCode).toBe(200);
     expect(current.rawPayload.equals(before.rawPayload)).toBe(true);
@@ -51,7 +75,8 @@ describe('account request avatars', () => {
 
   it('rejects images with unsupported content and does not create a pending user', async () => {
     const c = t.client('10.44.1.2');
-    const bad = await c.post('/api/auth/register', { ...profile('invalidavatar'), username: 'invalidavatar', password: 'Avatar-pass12345', avatarData: 'data:image/svg+xml;base64,PHN2Zz4=' });
+    const bad = await c.post('/api/auth/register', { ...profile('invalidavatar'), username: 'invalidavatar', password: REQUEST_PASSWORD, avatarData: 'data:image/svg+xml;base64,PHN2Zz4=' });
+    expect(bad.statusCode, bad.body).toBe(422);
     expect(codeOf(bad)).toBe('avatar-invalid');
     const admin = await t.login(ADMIN);
     const users = (await admin.ok<{ users: AdminUser[] }>(admin.get('/api/admin/users'))).users;
@@ -140,7 +165,8 @@ describe('profile avatar CAS replacement', () => {
   it('never permits unsigned, missing or fractional avatar revisions', async () => {
     const user = await t.login(ANA);
     for (const revision of [undefined, '', '1.5', '-1', 'abc']) {
-      const h = revision === undefined ? { 'content-type': 'image/png' } : { 'content-type': 'image/png', 'x-avatar-revision': revision };
+      const h: Record<string, string> = { 'content-type': 'image/png' };
+      if (revision !== undefined) h['x-avatar-revision'] = revision;
       const r = await user.put('/api/me/avatar', png, h);
       expect(r.statusCode).toBe(400);
     }

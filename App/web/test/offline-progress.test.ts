@@ -22,10 +22,12 @@ const fake = vi.hoisted(() => ({
 
 vi.mock('../src/app/offline.ts', () => ({
   accessOfflineQueue: async (_uid: string, edit?: (before: OfflineQueue | null) => OfflineQueue | null) => {
+    if (_uid !== 'user-1') return null; // Model IDB's per-account partition.
     if (edit) fake.queue = edit(fake.queue);
     return fake.queue;
   },
   deviceId: () => 'test-device',
+  withOfflineReplayLease: async (_uid: string, run: (owned: () => Promise<boolean>) => Promise<void>) => run(async () => true),
 }));
 vi.mock('../src/app/api.ts', () => {
   class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
@@ -247,6 +249,7 @@ describe('offline replay after a committed operation without an answer', () => {
     fake.queue = queue();
     firstEntry().appliedSince = anchor + 1_000;
     fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    firstEntry().appliedSince = anchor + 1000;
     fake.planFails = true;
     await replay(anchor + 61_000);
     expect(fake.planCalls).toBe(1);
@@ -306,5 +309,46 @@ describe('offline replay after a committed operation without an answer', () => {
     expect(fake.queue?.review).toBe(true);
     expect(fake.snapshots).toBe(0);
     expect(fake.replays).toBe(0);
+  });
+});
+
+describe('AP2_OFFLINE_CONFLICTO: cross-account and server-anchor fencing', () => {
+  it('does not inspect or replay another account queue after a session switch', async () => {
+    fake.state.session = { uid: 'user-2' };
+    const before = structuredClone(fake.queue);
+    await replay(anchor + 1000);
+    expect(fake.queue).toEqual(before);
+    expect(fake.operations).toBe(0);
+    expect(fake.replays).toBe(0);
+    expect(fake.abandons).toBe(0);
+  });
+
+  it('does not treat a different plan UID as a valid replay anchor', async () => {
+    if (!fake.queue) throw new Error('Expected queue');
+    fake.queue.anchor.planUid = 'different-plan';
+    await replay(anchor + 1_000);
+    expect(fake.replays).toBe(0);
+    expect(fake.queue?.entries).toHaveLength(1);
+    expect(fake.queue?.review).toBe(true);
+  });
+
+  it('does not reset a six-hour anchor when the server clock moves backwards', async () => {
+    fake.receipt = { id: 'first', status: 'running', httpStatus: null, result: null };
+    fake.queue = queue(anchor + 1_000);
+    await replay(anchor - 1_000);
+    expect(fake.replays).toBe(0);
+    expect(fake.queue?.anchor.at).toBe(anchor);
+  });
+
+  it('does not automatically send any later FIFO entry while the first receipt is unresolved', async () => {
+    fake.queue = queue(anchor + 1_000);
+    fake.queue.entries.push({ id: 'later', request: { intent: { type: 'check', nodeId: 'step-2' }, version: 0 }, projection: {} });
+    fake.receipt = { id: 'first', status: 'applied', httpStatus: null, result: null };
+    firstEntry().appliedSince = anchor + 1000;
+    fake.planFails = true;
+    await replay(anchor + 90_000);
+    expect(fake.queue?.entries.map((e) => e.id)).toEqual(['first','later']);
+    expect(fake.replays).toBe(0);
+    expect(fake.planCalls).toBe(1);
   });
 });

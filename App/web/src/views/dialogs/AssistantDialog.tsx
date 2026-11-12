@@ -1,4 +1,5 @@
-import { cleanAssistantRequest } from '@plan/core/policy';
+import { ASSISTANT_TEXT_LIMITS } from '@plan/config';
+import { assistantTextFits, cleanAssistantRequest } from '@plan/core/policy';
 import { useMemo, useState } from 'react';
 import { useAssistantDraft } from '../../app/assistantDraft.ts';
 import { selectAssistantSuggestion } from './assistantSuggestions.ts';
@@ -13,9 +14,6 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { ReplaceWarning } from './PlanRoutes.tsx';
 
-/** Longest texts (characters), as the server accepts them */
-const REQUEST_MAX = 20_000;
-const STRUCTURE_MAX = 10_000;
 /** Rows of the boxes: more than the suggestion, so it never fills the whole box */
 const ROWS = 9;
 
@@ -28,7 +26,7 @@ const ROWS = 9;
  * the document to an assistant as it is and uploads the YAML it answers with, on the same route.
  */
 export function AssistantDialog({ route }: { route: PlanRoute }) {
-  const { m, locale } = useI18n();
+  const { m, locale, fmt } = useI18n();
   const d = m.docs;
   const uid = useStore((s) => s.session?.uid ?? null);
   const planUid = useStore((s) => s.data?.document.plan.uid ?? '');
@@ -36,6 +34,12 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
   const modify = route === 'modify';
   const draft = useAssistantDraft(uid, modify ? 'update' : 'create', modify ? planUid : '', online);
   const { request, structure, setRequest, setStructure } = draft;
+  const cleanRequest = useMemo(() => cleanAssistantRequest(request), [request]);
+  const cleanStructure = useMemo(() => cleanAssistantRequest(structure), [structure]);
+  const tooLong = (label: string, text: string, max: number) =>
+    assistantTextFits(text, max) ? null : m.errors['invalid-body']({ field: `${label} · ≤ ${fmt.number(max)}` });
+  const requestError = tooLong(modify ? d.tasksLabel : d.createLabel, cleanRequest, ASSISTANT_TEXT_LIMITS.request);
+  const structureError = modify ? tooLong(d.structureLabel, cleanStructure, ASSISTANT_TEXT_LIMITS.structure) : null;
   const suggestion = useMemo(() => selectAssistantSuggestion(locale, modify ? 'update' : 'create'), [locale, modify]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -45,7 +49,7 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
   const files = useStore((s) => s.attachments.length);
   const run = async () => {
     setBusy(true);
-    const ok = await assistantDoc(modify ? 'update' : 'create', cleanAssistantRequest(request), modify ? cleanAssistantRequest(structure) : '');
+    const ok = await assistantDoc(modify ? 'update' : 'create', cleanRequest, modify ? cleanStructure : '');
     setBusy(false);
     setFailed(!ok);
     if (ok) setDone(true);
@@ -83,7 +87,7 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
             <button type="button" className="btn btn-text" onClick={() => { if (window.confirm(m.leave.unsaved)) openDialog({ kind: 'routes', via: 'ai' }); }} disabled={busy}>
               {m.common.back}
             </button>
-            <button type="button" className="btn btn-filled" disabled={busy || !draft.ready || !request.trim()} onClick={() => void run()}>
+            <button type="button" className="btn btn-filled" disabled={busy || !draft.ready || !cleanRequest.trim() || !!requestError || !!structureError} onClick={() => void run()}>
               {busy ? <Busy /> : <Icon name="download" />}
               {failed ? m.common.retry : d.download}
             </button>
@@ -103,11 +107,11 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
         )}
         {modify ? (
           <>
-            <TextArea label={d.tasksLabel} hint={d.tasksExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS} required maxLength={REQUEST_MAX} placeholder={suggestion} className="field-ideas" />
-            <TextArea label={d.structureLabel} hint={d.structureExplain} value={structure} onChange={setStructure} disabled={!draft.ready} rows={ROWS - 2} maxLength={STRUCTURE_MAX} placeholder={d.structurePlaceholder} className="field-ideas" />
+            <TextArea label={d.tasksLabel} hint={d.tasksExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS} required error={requestError} placeholder={suggestion} className="field-ideas" />
+            <TextArea label={d.structureLabel} hint={d.structureExplain} value={structure} onChange={setStructure} disabled={!draft.ready} rows={ROWS - 2} error={structureError} placeholder={d.structurePlaceholder} className="field-ideas" />
           </>
         ) : (
-          <TextArea label={d.createLabel} hint={d.createExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS + 2} required maxLength={REQUEST_MAX} placeholder={suggestion} className="field-ideas" />
+          <TextArea label={d.createLabel} hint={d.createExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS + 2} required error={requestError} placeholder={suggestion} className="field-ideas" />
         )}
         <ol className="steps-list">
           {d.flow.map((step, i) => (

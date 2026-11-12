@@ -23,7 +23,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { ChecklistEditor } from './ChecklistEditor.tsx';
 import { DateInput, DurationInput, MarkdownField, MultiPick, RowList, StepSelect } from './inputs.tsx';
-import { dateFromDoc, EMPTY_DATE, type ReqItem, type ReqValue } from './model.ts';
+import { dateFromDoc, reqToDoc, EMPTY_DATE, type ReqItem, type ReqValue } from './model.ts';
 import { EditorShell, type EditorTab } from './Shell.tsx';
 import { QuantitativeEditor } from './QuantitativeEditor.tsx';
 import { GroupManager } from './GroupManager.tsx';
@@ -353,8 +353,8 @@ export function StepEditor({ uid, create }: { uid: string; create?: { line: stri
       {tab === 'files' && (create ? <div className="stack-sm">
         <p className="field-hint">{locale.startsWith('es') ? 'Los archivos se subirán una vez creada la tarea. Se conservan al cambiar entre modos.' : 'Files will be uploaded after creating the step. Switching modes keeps the selection.'}</p>
         <div className="chip-row">
-          <button type="button" className="btn btn-tonal" onClick={async () => setPendingFiles((old) => [...old, ...(await pickFiles('image/*', { multiple: true }))])}><Icon name="image" />{m.attachments.library}</button>
-          <button type="button" className="btn btn-outlined" onClick={async () => setPendingFiles((old) => [...old, ...(await pickFiles(DOCUMENT_ACCEPT, { multiple: true }))])}><Icon name="attachFile" />{m.attachments.document}</button>
+          <button type="button" className="btn btn-tonal" onClick={async () => { const files = await pickFiles('image/*', { multiple: true }); setPendingFiles((old) => [...old, ...files]); }}><Icon name="image" />{m.attachments.library}</button>
+          <button type="button" className="btn btn-outlined" onClick={async () => { const files = await pickFiles(DOCUMENT_ACCEPT, { multiple: true }); setPendingFiles((old) => [...old, ...files]); }}><Icon name="attachFile" />{m.attachments.document}</button>
         </div>
         <ul className="files-docs">{pendingFiles.map((file, i) => <li key={`${file.name}-${i}`} className="file-row">
           <span className="file-row-text">{file.name}</span>

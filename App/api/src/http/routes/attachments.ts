@@ -43,7 +43,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
     return sendAvatar(id, reply);
   });
   /** A raw upload is normalized on the server, not trusted because of its MIME header. */
-  app.put('/api/me/avatar', { bodyLimit: AVATAR_MAX_INPUT, config: { roles: 'user' } }, async (req) => {
+  app.put('/api/me/avatar', { bodyLimit: AVATAR_MAX_INPUT, config: { roles: 'any' } }, async (req) => {
     const me = userOf(req);
     uploads.take(`avatar:${me.id}`);
     if (!Buffer.isBuffer(req.body)) throw invalidBody('body');
@@ -54,7 +54,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
     await deps.audit.log(me, 'avatar-update', '', req.ip).catch((e: unknown) => deps.log.warn(`Avatar audit failed after commit: ${String(e)}`));
     return { ...updated, user: toSessionUser((await deps.accounts.byId(me.id, true))!) };
   });
-  app.delete('/api/me/avatar', { config: { roles: 'user' } }, async (req) => {
+  app.delete('/api/me/avatar', { config: { roles: 'any' } }, async (req) => {
     const me = userOf(req);
     const rawRevision = req.headers['x-avatar-revision'];
     const revision = avatarRevision(typeof rawRevision === 'string' && rawRevision.trim() !== '' ? Number(rawRevision) : null);

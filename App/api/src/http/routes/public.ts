@@ -27,7 +27,7 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
       ackMajorMs: deps.cfg.ack.majorMs,
       syncIntervalMs: deps.cfg.syncIntervalMs,
       registration: deps.cfg.registration,
-      passwordReset: deps.accounts.canResetPassword,
+      passwordReset: await deps.accounts.canResetPasswordNow(),
       quotaBytes: deps.cfg.quota.bytes,
       quotaWarnBytes: deps.cfg.quota.warnBytes,
       attachments: ATTACHMENT_KIND_ORDER.map((k) => {

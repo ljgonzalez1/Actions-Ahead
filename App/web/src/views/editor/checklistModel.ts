@@ -8,10 +8,6 @@ export interface CheckRow {
   depth: number;
 }
 
-/** Pixels of one level of indentation, and of a row (for dragging) */
-const INDENT_PX = 28;
-const ROW_FALLBACK_PX = 44;
-
 export function rowsFromDoc(items: ReadonlyArray<string | ChecklistItemDoc> | undefined): CheckRow[] {
   const out: CheckRow[] = [];
   const walk = (list: ReadonlyArray<string | ChecklistItemDoc>, depth: number) => {

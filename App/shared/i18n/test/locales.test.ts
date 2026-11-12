@@ -78,6 +78,16 @@ describe('messages files', () => {
     expect(polish('More...')).toBe('More...');
     expect(localeSync('en_GB').m.sheet.doneAt({ date: '2026-03-15T10:30' }).endsWith('..')).toBe(false);
   });
+
+  it.each(LOCALES.filter((locale) => locale.language !== 'en').map((locale) => locale.code))('%s localizes authentication and access errors', (code) => {
+    const keys = ['unauthorized', 'forbidden', 'login-failed', 'share-gone'] as const;
+    const english = localeSync('en_GB').m.errors;
+    const localized = localeSync(code).m.errors;
+    for (const key of keys) {
+      expect(localized[key]({}).trim()).not.toBe('');
+      expect(localized[key]({})).not.toBe(english[key]({}));
+    }
+  });
 });
 
 /** APP_IDIOMAS: the entries of the selector, and APP_RELOJ: 12 or 24 hours whatever the language */
@@ -110,5 +120,17 @@ describe('languages and clock', () => {
     expect(es24.locale).toBe('es_CL');
     expect(es24.m.sizes.title).toBe(es.m.sizes.title);
     expect(es24.fmt.hourCycle).toBe('h23');
+  });
+
+  it('uses regional grouping, plural selection and every interpolated value', () => {
+    const indian = localeSync('en_IN');
+    expect(indian.fmt.number(1_234_567)).toBe('12,34,567');
+    expect(indian.fmt.plural(0, { zero: 'None', one: '# item', other: '# items' })).toBe('None');
+    expect(indian.fmt.plural(1, { one: '# item', other: '# items' })).toBe('1 item');
+    expect(indian.fmt.plural(100_000, { other: '# items' })).toBe('1,00,000 items');
+    const locale = localeSync('es_CL');
+    const error = locale.m.errors['invalid-body']({ field: 'estructura' });
+    expect(error).toContain('estructura');
+    expect(locale.m.errors['invalid-body']({})).not.toContain('estructura');
   });
 });

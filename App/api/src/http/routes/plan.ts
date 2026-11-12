@@ -7,6 +7,7 @@ import { invalidBody } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { disposition, objectBody, readUploadFiles, RateLimiter } from '../input.ts';
 import { PROGRESS_LIMITS, RATE_LIMITS, UI_TIMING } from '@plan/config';
+import { requestBodyMaximum } from '@plan/core/file';
 
 const UID = /^[A-Za-z0-9]{64}$/;
 /** Changes that can be asked about (X-Op-Id) */
@@ -103,7 +104,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
 
   // A plan of up to MAX_UPLOAD_BYTES arrives inside JSON (every part of a split plan), with room for the escaping
-  const uploadLimit = { bodyLimit: deps.cfg.maxUploadBytes * SERVER.yamlRequestFactor + SERVER.jsonBodyLimitBytes };
+  const uploadLimit = { bodyLimit: requestBodyMaximum(deps.cfg.maxUploadBytes, SERVER.yamlRequestFactor, SERVER.jsonBodyLimitBytes) };
 
   /** «replace» or «modify» (APP_RUTAS_REEMPLAZAR_MODIFICAR); without it (tools, older apps) the API infers it */
   const intentOf = (b: Record<string, unknown>): UploadIntent | null => {

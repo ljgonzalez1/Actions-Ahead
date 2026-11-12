@@ -96,6 +96,3 @@ API intents (`POST /api/state/intent`) are `quota.result`, `quota.close`, `parti
 
 Run `npm ci`, `npm run typecheck`, `npm test`, `npm run coverage`, `npm run build`, `docker compose config --quiet` and finally execute cross-account and two-API-instance database tests. The core tests cover decimal precision, duplicated opportunity results, corrections, quota impossibility, IANA/DST boundaries, threshold rollback, payment/refund journals and tampered imports. The API integration tests use PGlite. Separate web tests verify slider precision and preservation above the target.
 
-For a precise record of executed and pending checks see [Quantitative validation](QUANTITATIVE_VALIDATION.md).
-
-**Validation limitation for this package:** network access to the npm registry and Docker were unavailable during preparation. Dependency-free Node tests, documentation checks and the limited shared-core TypeScript semantic check ran; the full Vitest, frontend build, API integration, PostgreSQL recovery and browser tests still require an environment with dependencies and Docker installed. Do not treat this package as production-certified without those checks.

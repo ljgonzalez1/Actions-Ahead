@@ -2,18 +2,13 @@
  * No React runtime, Vite, registry access, or Docker is required. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
+import { transformSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const require = createRequire(import.meta.url);
-// Use the project's TypeScript dependency when installed; the runner also supports the
-// globally installed compiler in an isolated/offline inspection environment.
-let ts;
-try { ts = require('typescript'); }
-catch { ts = require('/opt/nvm/versions/node/v22.16.0/lib/node_modules/typescript'); }
+// Use the same pinned TypeScript transpiler on Node 22, 24 and 26.
 const source = readFileSync(new URL('../web/src/app/editorMode.ts', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const compiled = transformSync(source, { loader: 'ts', format: 'esm', target: 'esnext' }).code;
 
 function loadPreference(storage = new Map(), failStorage = false) {
   const events = new Map();

@@ -17,6 +17,40 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   };
   const take = (req: { user: { id: number } | null }) => writes.take(String(req.user?.id ?? 0));
 
+  // Config changes, verification, and messages are independent operations with separate audit events.
+  app.get('/api/admin/smtp', admin, async () => ({ smtp: await deps.smtp.status() }));
+  app.put('/api/admin/smtp', admin, async (req) => {
+    take(req);
+    const smtp = await deps.smtp.save(objectBody(req.body) as unknown as import('../../services/adminSmtp.ts').SaveSmtp);
+    await deps.audit.log(userOf(req), 'smtp-config-updated', `revision ${smtp.version}`, req.ip);
+    return { smtp };
+  });
+  app.post('/api/admin/smtp/test', admin, async (req) => {
+    take(req);
+    const { recipient } = objectBody(req.body);
+    if (typeof recipient !== 'string') throw invalidBody('recipient');
+    const result = await deps.smtp.requestTest(recipient);
+    await deps.audit.log(userOf(req), 'smtp-test-requested', 'verification dispatched', req.ip);
+    return result;
+  });
+  app.post('/api/admin/smtp/verify', admin, async (req) => {
+    take(req);
+    const { code, version } = objectBody(req.body);
+    if (typeof code !== 'string' || typeof version !== 'number') throw invalidBody('code/version');
+    const smtp = await deps.smtp.confirmTest(code, version);
+    if (!smtp.verified) throw invalidBody('code');
+    await deps.audit.log(userOf(req), 'smtp-verified', `revision ${smtp.version}`, req.ip);
+    return { smtp };
+  });
+  app.post('/api/admin/smtp/messages', admin, async (req) => {
+    take(req);
+    const { requestId, userId, recipientEmail, subject, text } = objectBody(req.body);
+    if (typeof requestId !== 'string' || typeof userId !== 'number' || typeof recipientEmail !== 'string' || typeof subject !== 'string' || typeof text !== 'string') throw invalidBody('message');
+    const result = await deps.smtp.sendAdminMessage({ requestId, userId, recipientEmail, subject, text }, userOf(req).id);
+    await deps.audit.log(userOf(req), 'smtp-message', result.status, req.ip);
+    return result;
+  });
+
   app.get('/api/admin/backup', admin, async () => ({ backup: await readReplicationBackup(deps.db), emailVerified: await backupMailVerified(deps.db, deps.cfg) }));
   app.post('/api/admin/backup/mail/request', admin, async (req) => {
     take(req);

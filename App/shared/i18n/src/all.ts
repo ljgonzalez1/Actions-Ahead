@@ -1,4 +1,4 @@
-import type { LocaleCode } from '@plan/config';
+import { FALLBACK_LOCALE, type LocaleCode } from '@plan/config';
 import esES from '../messages/es_ES.ts';
 import esMX from '../messages/es_MX.ts';
 import esAR from '../messages/es_AR.ts';
@@ -14,6 +14,7 @@ import frFR from '../messages/fr_FR.ts';
 import itIT from '../messages/it_IT.ts';
 import hiIN from '../messages/hi_IN.ts';
 import { buildMessages } from './build.ts';
+import { isLocale } from './detect.ts';
 import { makeFmt, type FmtOptions, type HourCycle } from './format.ts';
 import type { LoadedLocale, MessagesFactory } from './index.ts';
 
@@ -44,10 +45,11 @@ function build(locale: LocaleCode, opts: FmtOptions): LoadedLocale {
 
 /** A locale, with the 12 or 24 hours of the person when they chose one (absent: the language's own) */
 export function localeSync(locale: LocaleCode, hourCycle: HourCycle | null = null): LoadedLocale {
-  const key = `${locale}|${hourCycle ?? ''}`;
+  const code = isLocale(locale) ? locale : FALLBACK_LOCALE;
+  const key = `${code}|${hourCycle ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const loaded = build(locale, { hourCycle });
+  const loaded = build(code, { hourCycle });
   cache.set(key, loaded);
   return loaded;
 }

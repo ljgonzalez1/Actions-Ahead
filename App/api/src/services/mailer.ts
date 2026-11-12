@@ -58,7 +58,7 @@ export class Mailer {
       // STARTTLS is required: without it nothing is sent (the password would travel in clear)
       requireTLS: cfg.security === 'starttls',
       ignoreTLS: cfg.security === 'none',
-      auth: { user: cfg.username, pass: cfg.password },
+      auth: cfg.username ? { user: cfg.username, pass: cfg.password } : undefined,
       connectionTimeout: MAIL.connectionTimeoutMs,
       greetingTimeout: MAIL.greetingTimeoutMs,
       socketTimeout: MAIL.socketTimeoutMs,
@@ -81,7 +81,7 @@ export class Mailer {
     while (this.pending.size) await Promise.allSettled([...this.pending]);
   }
 
-  async deliver(msg: MailMessage, kind: string): Promise<MailResult> {
+  async deliver(msg: MailMessage, kind: string, maxRetries: number = MAIL.retries): Promise<MailResult> {
     if (!this.cfg || !this.transport) return { ok: false, error: 'mail is not configured' };
     const to = msg.to.trim().toLowerCase();
     if (!this.perRecipient.hit(to)) {
@@ -106,7 +106,7 @@ export class Mailer {
         // 5xx answers do not get better by trying again; connections and 4xx may
         const permanent = typeof err.responseCode === 'number' && err.responseCode >= 500;
         const text = `${err.code ?? ''} ${err.responseCode ?? ''} ${err.message ?? String(e)}`.trim();
-        if (permanent || attempt >= MAIL.retries) {
+        if (permanent || attempt >= maxRetries) {
           this.log.warn(`E-mail «${kind}» not sent: ${text}`);
           return { ok: false, error: text };
         }

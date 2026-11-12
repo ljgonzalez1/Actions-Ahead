@@ -338,6 +338,15 @@ export const TABLES: readonly TableDef[] = [
     primaryKey: ['user_id', 'plan_uid', 'mode'],
     indexes: [{ name: 'assistant_drafts_user_idx', columns: ['user_id'] }],
   },
+  {
+    name: 'admin_mail_deliveries',
+    columns: [
+      c('request_id', 'key'), c('payload_hash', 'key'), c('admin_id', 'bigint'), c('user_id', 'bigint'),
+      c('config_version', 'int'), c('status', 'short'), c('created_at', 'ts'), c('updated_at', 'ts'),
+    ],
+    primaryKey: ['request_id'],
+    indexes: [{ name: 'admin_mail_deliveries_admin_idx', columns: ['admin_id', 'created_at'] }],
+  },
   ...V7_TABLES,
 ];
 
@@ -350,6 +359,7 @@ type Big = ColumnType<number, number | undefined, number>;
 
 export interface Database {
   app_settings: { key: string; value: string; updated_at: Ts };
+  admin_mail_deliveries: { request_id: string; payload_hash: string; admin_id: number; user_id: number; config_version: number; status: string; created_at: Ts; updated_at: Ts };
   users: {
     id: Generated<number>;
     uid: string;

@@ -1,4 +1,4 @@
-import { FORMAT_VERSION, PLAN_LIMITS, YAML_PARTS } from '@plan/config';
+import { FORMAT_VERSION, PLAN_LIMITS } from '@plan/config';
 import { checkConsistency } from '../engine/consistency.ts';
 import { checkDeclaredProgress } from '../engine/progress.ts';
 import { compileDefinition } from '../engine/compile.ts';
@@ -13,10 +13,11 @@ import { isPlainObject, normalizeRoot, type Origin } from './normalize.ts';
 import { reconcileIds } from './reconcile.ts';
 import { repairDefinition } from './repair.ts';
 import { cleanText, isBlankYaml } from './text.ts';
-import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
+import { invalidYamlNul, locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
 import { mergeLines } from './merge.ts';
 import { combineParts, type PartFile } from './parts.ts';
 import { hierarchyIssues } from '../hierarchy.ts';
+import { FILE_STEP_DECLARATIONS_MAX } from './limitGuards.ts';
 
 /**
  * Reads a plan (YAML text or canonical document) → canonical document + definition + compiled
@@ -71,6 +72,12 @@ export interface ReadResult {
 export function readPlanText(input: string): ReadResult {
   const ctx = makeCtx();
   const hash = hashText(input);
+  // Never let the text normalizer erase a literal NUL before YAML validation.
+  const nul = invalidYamlNul(input);
+  if (nul) {
+    ctx.issue('fatal', 'yaml-syntax', { kind: 'reserved-char', detail: 'NUL (U+0000) is not permitted in YAML' }, undefined, nul);
+    return { doc: null, issues: ctx.issues, empty: false, hash, origin: null, parsed: null, ctx };
+  }
   const cleaned = cleanText(input);
   const text = cleaned.text;
   const empty = isBlankYaml(text);
@@ -249,8 +256,8 @@ function checkFileDeclarations(r: ReadResult): void {
   }
   if (!Array.isArray(r.doc.lines)) return;
   const count = r.doc.lines.reduce((total: number, line: unknown) => total + (isPlainObject(line) && Array.isArray(line.steps) ? line.steps.length : 0), 0);
-  if (count > YAML_PARTS.declarationsPerFile) {
-    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: YAML_PARTS.declarationsPerFile }, ['lines']);
+  if (count > FILE_STEP_DECLARATIONS_MAX) {
+    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: FILE_STEP_DECLARATIONS_MAX }, ['lines']);
     locateIssues(r, [issue], (path) => path);
     r.doc = null;
   }
@@ -263,6 +270,21 @@ export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument 
     return { ...result, files: names };
   }
   const reads = parts.map((p) => readPlanText(p.text));
+  // Detect incompatible multipart headers before rejecting individual unsupported formats.
+  // Otherwise the per-file validation discards a document and hides the cross-part conflict.
+  const firstFormatIndex = reads.findIndex((r) => r.doc?.['format'] !== undefined);
+  if (firstFormatIndex >= 0) {
+    const expected = reads[firstFormatIndex]?.doc?.['format'];
+    reads.forEach((r, k) => {
+      const actual = r.doc?.['format'];
+      if (actual === undefined || actual === expected) return;
+      const issue = r.ctx.issue('error', 'part-conflict', {
+        what: 'format', file: names[k] ?? '', other: names[firstFormatIndex] ?? '',
+        value: String(actual), expected: String(expected),
+      }, ['format']);
+      locateIssues(r, [issue], (path) => path);
+    });
+  }
   reads.forEach((read) => {
     checkFileDeclarations(read);
     if (read.doc?.['private_backup'] !== undefined) {

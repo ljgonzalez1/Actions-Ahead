@@ -1,6 +1,7 @@
 import { FALLBACK_LOCALE, LOCALES, type LocaleCode } from '@plan/config';
 import type base from '../messages/en_GB.ts';
 import { buildMessages } from './build.ts';
+import { isLocale } from './detect.ts';
 import { makeFmt, type FmtOptions } from './format.ts';
 import type { Fmt } from './types.ts';
 
@@ -48,7 +49,7 @@ function built(code: LocaleCode, factory: MessagesFactory, opts: FmtOptions): Lo
 }
 
 export async function loadLocale(locale: LocaleCode, opts: FmtOptions = {}): Promise<LoadedLocale> {
-  const code = LOADERS[locale] ? locale : FALLBACK_LOCALE;
+  const code = isLocale(locale) ? locale : FALLBACK_LOCALE;
   const mod = await LOADERS[code]();
   return built(code, mod.default, opts);
 }

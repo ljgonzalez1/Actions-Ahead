@@ -2,7 +2,9 @@ import { FALLBACK_LOCALE, type LocaleCode } from '@plan/config';
 import type { Messages } from '@plan/i18n';
 import { localeSync } from '@plan/i18n/all';
 import { bcp47 } from '@plan/i18n';
-import type { MailMessage, Mailer, MailResult } from './mailer.ts';
+import type { MailMessage, MailResult } from './mailer.ts';
+
+interface MailPort { enabled: boolean; send(message: MailMessage, kind: string): void; deliver(message: MailMessage, kind: string): Promise<MailResult> }
 
 /**
  * The e-mails about accounts (APP_CORREOS), in the language of the person:
@@ -53,7 +55,7 @@ ${url ? `<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-bl
 
 export class AccountMail {
   constructor(
-    private readonly mailer: Mailer,
+    private readonly mailer: MailPort,
     private readonly cfg: AccountMailConfig,
   ) {}
 

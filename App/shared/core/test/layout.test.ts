@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutDiagram, lerpPoints, START_ID, type CompiledPlan, type DiagramLayout } from '../src/index.ts';
+import { loadPlanDocument, minimalDocument } from '../src/file/index.ts';
 import { fixturePlan, loadYaml, planWith } from './helpers.ts';
 
 /** Text measure without a browser: 0.55 em per character */
@@ -79,6 +80,23 @@ function randomPlan(lanes: number, steps: number, seed: number, cross = 0.35): C
 }
 
 describe('diagram layout (v5)', () => {
+  it('returns finite coordinates for a plan with only its implicit start', () => {
+    const plan = loadPlanDocument(minimalDocument('Empty plan')).plan!;
+    const layout = layoutDiagram(plan, { rem: REM, measure: () => 0 });
+    expect(Object.keys(layout.nodes)).toEqual([START_ID]);
+    expect(layout.edges).toEqual([]);
+    expect([layout.width, layout.height, layout.nodes[START_ID]?.x, layout.nodes[START_ID]?.y].every(Number.isFinite)).toBe(true);
+  });
+
+  it('routes a larger cross-line graph deterministically with finite points', () => {
+    const plan = randomPlan(12, 20, 37, 0.7);
+    const first = layoutDiagram(plan, { rem: REM, measure });
+    const next = layoutDiagram(plan, { rem: REM, measure });
+    expect(Object.keys(first.nodes)).toHaveLength(241);
+    expect(first.edges.length).toBeGreaterThan(240);
+    expect(first.edges.every((edge) => edge.pts.length >= 4 && edge.pts.every(Number.isFinite))).toBe(true);
+    expect(next.edges.map((edge) => edge.pts)).toEqual(first.edges.map((edge) => edge.pts));
+  });
   it('puts the start at the top center', () => {
     const plan = fixturePlan('engine.yaml');
     const l = layoutDiagram(plan, { rem: REM, measure });

@@ -3,28 +3,23 @@
  * The core edit operations and their mutations are real, not mocked. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
+import { transformSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { applyEdits, suggestLineKey, suggestStepKey } from '../shared/core/src/edit/ops.ts';
 import * as config from '../shared/config/src/index.ts';
 import { deriveUid } from '../shared/core/src/uid.ts';
-import { all, any, atom, formatReq } from '../shared/core/src/expr/req.ts';
+import { all, any, atom, formatReq, parseReqString } from '../shared/core/src/expr/req.ts';
 import * as checklist from '../web/src/views/editor/checklistModel.ts';
 import * as sanitize from '../web/src/lib/sanitize.ts';
 
-const require = createRequire(import.meta.url);
-// Use the project's TypeScript dependency when installed; the runner also supports the
-// globally installed compiler in an isolated/offline inspection environment.
-let ts;
-try { ts = require('typescript'); }
-catch { ts = require('/opt/nvm/versions/node/v22.16.0/lib/node_modules/typescript'); }
+// Use the same pinned TypeScript transpiler on Node 22, 24 and 26.
 const src = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const compile = (source) => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+const compile = (source) => transformSync(source, { loader: 'ts', format: 'esm', target: 'esnext' }).code;
 const synthetic = (name, exports) => new vm.SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
 }, { identifier: name });
-const core = synthetic('core', { deriveUid, all, any, atom, formatReq });
+const core = synthetic('core', { deriveUid, all, any, atom, formatReq, parseReqString });
 const ops = synthetic('ops', { suggestLineKey, suggestStepKey });
 const configuration = synthetic('config', config);
 const list = synthetic('checklist', checklist);
@@ -173,4 +168,18 @@ test('unfinished requirements, relative offsets and durations stay visible and f
   assert.ok(errors.some((e) => e.field === 'duration' && e.section === 'dates'));
   assert.ok(errors.some((e) => e.field === 'date' && e.section === 'dates'));
   assert.equal(f.req.items[0].step, ''); assert.equal(f.duration.amount, '-5');
+});
+
+test('raw requirements must be complete before the editor can save them', () => {
+  const form = toForm(null, null, LINE);
+  form.title = 'Requirements';
+  for (const text of ['EXISTING or ', 'EXISTING and', 'EXISTING=', '(EXISTING or OTHER']) {
+    form.req = { mode: 'text', text, items: [] };
+    assert.deepEqual(validateStepDraft(form).map(({ field, section }) => [field, section]), [['requires', 'connections']], text);
+    assert.equal(form.req.text, text);
+  }
+  for (const text of ['EXISTING or OTHER=«Yes or no»', 'none', '']) {
+    form.req.text = text;
+    assert.deepEqual(validateStepDraft(form), [], text);
+  }
 });

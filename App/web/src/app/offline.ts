@@ -1,11 +1,13 @@
 import { FORMAT_VERSION } from '@plan/config';
 import { DEVICE_ID, type Head, type IntentRequest, type OfflineAnchor, type PlanResponse, type SessionUser, type VersionedRecord } from '@plan/core';
 import type { DeviceState, Prefs } from './types.ts';
+import { claimLease, leaseOwned, renewLease, REPLAY_RENEW_MS, type ReplayLease } from './replayLease.ts';
 
 const DATABASE = 'action-plan-private-v8';
 const STORE = 'snapshots';
 const QUEUE = 'queue';
 const DRAFTS = 'assistant-drafts';
+const REPLAY_LOCKS = 'replay-locks';
 const DEVICE = 'ap:device-id-v8';
 let temporaryDevice: string | undefined;
 const ACCOUNT = 'ap:authorized-offline-account';
@@ -23,13 +25,18 @@ let opening: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 3);
+    const request = indexedDB.open(DATABASE, 4);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       if (!request.result.objectStoreNames.contains(QUEUE)) request.result.createObjectStore(QUEUE);
       if (!request.result.objectStoreNames.contains(DRAFTS)) request.result.createObjectStore(DRAFTS);
+      if (!request.result.objectStoreNames.contains(REPLAY_LOCKS)) request.result.createObjectStore(REPLAY_LOCKS);
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); opening = undefined; };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error: unknown) => {
     opening = undefined;
@@ -102,22 +109,38 @@ export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void
 async function clearOfflineData(includePending: boolean, queueAccount?: string): Promise<void> {
   try {
     const db = await openDatabase();
-    const transaction = db.transaction(includePending ? [STORE, QUEUE, DRAFTS] : [STORE], 'readwrite');
-    transaction.objectStore(STORE).clear();
+    // A previous or partially upgraded browser database can lack one of the
+    // auxiliary stores. Including a missing store in IDBDatabase.transaction()
+    // throws synchronously and previously prevented *all* remaining cleanup.
+    // Clear each existing store within one transaction, regardless of which
+    // optional stores are available; do not discard unrelated accounts' queues.
+    const names = (includePending ? [STORE, QUEUE, DRAFTS, REPLAY_LOCKS] : [STORE])
+      .filter((name) => db.objectStoreNames.contains(name));
+    if (names.length === 0) return;
+    const transaction = db.transaction(names, 'readwrite');
+    if (names.includes(STORE)) transaction.objectStore(STORE).clear();
     if (includePending) {
-      const pending = transaction.objectStore(QUEUE);
-      if (queueAccount) pending.delete(queueAccount);
-      else pending.clear();
-      const drafts = transaction.objectStore(DRAFTS);
-      if (queueAccount) {
-        const cursor = drafts.openCursor();
-        cursor.onsuccess = () => {
-          const row = cursor.result;
-          if (!row) return;
-          if (typeof row.key === 'string' && row.key.startsWith(`${queueAccount}:`)) row.delete();
-          row.continue();
-        };
-      } else drafts.clear();
+      if (names.includes(REPLAY_LOCKS)) {
+        if (queueAccount) transaction.objectStore(REPLAY_LOCKS).delete(queueAccount);
+        else transaction.objectStore(REPLAY_LOCKS).clear();
+      }
+      if (names.includes(QUEUE)) {
+        const pending = transaction.objectStore(QUEUE);
+        if (queueAccount) pending.delete(queueAccount);
+        else pending.clear();
+      }
+      if (names.includes(DRAFTS)) {
+        const drafts = transaction.objectStore(DRAFTS);
+        if (queueAccount) {
+          const cursor = drafts.openCursor();
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (!row) return;
+            if (typeof row.key === 'string' && row.key.startsWith(`${queueAccount}:`)) row.delete();
+            row.continue();
+          };
+        } else drafts.clear();
+      }
     }
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
@@ -239,4 +262,65 @@ export async function writeLocalAssistantDraft(uid: string, mode: 'create' | 'up
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error ?? new Error('The offline draft changed or its account is no longer authorized'));
   });
+}
+
+/**
+ * Crash-safe coordination when navigator.locks is unavailable (older browsers/PWAs).
+ * A transaction atomically claims the account's lease; only the owner may renew or release it.
+ * A blocked/failed IndexedDB store fails closed: the durable queue is never replayed twice.
+ */
+async function changeReplayLease(
+  uid: string,
+  edit: (before: ReplayLease | null) => ReplayLease | null | undefined,
+): Promise<ReplayLease | null | undefined> {
+  if (uid !== offlineAccount()) return undefined;
+  const db = await openDatabase();
+  if (uid !== offlineAccount()) return undefined;
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(REPLAY_LOCKS, 'readwrite');
+    const store = transaction.objectStore(REPLAY_LOCKS);
+    let result: ReplayLease | null | undefined;
+    const request = store.get(uid);
+    request.onsuccess = () => {
+      try {
+        result = edit((request.result as ReplayLease | undefined) ?? null);
+        if (result === null) store.delete(uid);
+        else if (result !== undefined) store.put(result, uid);
+      } catch (error) { reject(error); transaction.abort(); }
+    };
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error ?? new Error('Replay lease transaction aborted'));
+  });
+}
+
+export async function withOfflineReplayLease(uid: string, run: (owned: () => Promise<boolean>) => Promise<void>): Promise<void> {
+  const token = crypto.randomUUID();
+  let acquired: ReplayLease | null | undefined;
+  try { acquired = await changeReplayLease(uid, (before) => claimLease(before, token, Date.now()) ?? undefined); }
+  catch { return; }
+  if (!acquired || acquired.token !== token) return;
+  let active = true;
+  const owned = async (): Promise<boolean> => {
+    if (!active || uid !== offlineAccount()) return false;
+    try {
+      const db = await openDatabase();
+      const lease = await new Promise<ReplayLease | undefined>((resolve, reject) => {
+        const request = db.transaction(REPLAY_LOCKS).objectStore(REPLAY_LOCKS).get(uid);
+        request.onsuccess = () => resolve(request.result as ReplayLease | undefined);
+        request.onerror = () => reject(request.error);
+      });
+      return leaseOwned(lease ?? null, token, Date.now());
+    } catch { return false; }
+  };
+  const renew = () => { void changeReplayLease(uid, (before) => renewLease(before, token, Date.now()) ?? undefined)
+    .then((lease) => { if (!lease || lease.token !== token) active = false; })
+    .catch(() => { active = false; }); };
+  const interval = window.setInterval(renew, REPLAY_RENEW_MS);
+  try { await run(owned); }
+  finally {
+    active = false;
+    clearInterval(interval);
+    // A failed release merely leaves a bounded lease. Never delete a newer owner's lease.
+    await changeReplayLease(uid, (before) => before?.token === token ? null : undefined).catch(() => undefined);
+  }
 }

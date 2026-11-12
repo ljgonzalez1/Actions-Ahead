@@ -1,10 +1,14 @@
 import { PLAN_LIMITS } from '@plan/config';
-import { docFromRows, newItemId, rowsFromDoc, type CheckRow } from './checklistModel.ts';
+import { newItemId, type CheckRow } from './checklistModel.ts';
 export { docFromRows, newItemId, rowsFromDoc, type CheckRow } from './checklistModel.ts';
 import { useRef, useState } from 'react';
 import { useI18n } from '../../i18n/index.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+
+/** Drag/indent geometry belongs to the visual component, not the pure checklist model. */
+const INDENT_PX = 28;
+const ROW_FALLBACK_PX = 44;
 
 /**
  * Editor of the optional checklist of a step (APP_CHECKLIST): items with sub-items up to

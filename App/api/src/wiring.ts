@@ -21,6 +21,7 @@ import { Ops } from './services/ops.ts';
 import { Plans } from './services/plans.ts';
 import { AccountMail } from './services/accountMail.ts';
 import { Mailer } from './services/mailer.ts';
+import { AdminSmtp } from './services/adminSmtp.ts';
 import { Notes } from './services/notes.ts';
 import { AssistantDrafts } from './services/assistantDrafts.ts';
 import { Shares } from './services/shares.ts';
@@ -60,11 +61,10 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   const audit = new Audit(db);
   const accounts = new Accounts(cfg, db, log, audit);
   // E-mails about accounts through SMTP2Go (APP_CORREOS); off while SMTP_USERNAME is empty
-  const mailer = new Mailer(cfg.mail, log);
+  const mailer = new AdminSmtp(db, cfg, log);
+  accounts.mailReady = () => mailer.ready();
   accounts.mail = new AccountMail(mailer, { publicUrl: cfg.publicUrl, adminEmail: cfg.mail?.adminEmail ?? null, siteName: cfg.mail?.fromName ?? null });
-  if (mailer.enabled)
-    void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
-  else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
+  if (!mailer.enabled) log.info('Mail: off; no configured mail transport');
   const backups = new BackupFiles(cfg.dataDir, log);
   const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
   const plans = new Plans(cfg, db, audit, backups, secret);
@@ -83,6 +83,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   return {
     cfg,
     db,
+    smtp: mailer,
     log,
     accounts,
     avatars,

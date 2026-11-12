@@ -86,61 +86,7 @@ vi.mock('../src/i18n/index.ts', () => ({
   t: () => ({ session: { expired: 'Expired', loggedOut: 'Signed out' } }),
 }));
 
-/** Minimal asynchronous IndexedDB implementation for the two production object stores. */
-function database() {
-  const stores = {
-    snapshots: new Map<string, unknown>(),
-    queue: new Map<string, unknown>(),
-  };
-  const db = {
-    objectStoreNames: { contains: (name: string) => Object.hasOwn(stores, name) },
-    createObjectStore: () => undefined,
-    transaction: (_names: string | string[]) => {
-      const tx = {
-        error: null,
-        oncomplete: null as (() => void) | null,
-        onabort: null as (() => void) | null,
-        objectStore: (name: string) => {
-          const store = stores[name as keyof typeof stores];
-          const finish = () => queueMicrotask(() => tx.oncomplete?.());
-          return {
-            get: (key: string) => {
-              const request = {
-                result: undefined as unknown,
-                onsuccess: null as (() => void) | null,
-                onerror: null as (() => void) | null,
-              };
-              queueMicrotask(() => {
-                request.result = store.get(key);
-                request.onsuccess?.();
-                finish();
-              });
-              return request;
-            },
-            put: (value: unknown, key: string) => { store.set(key, value); },
-            delete: (key: string) => { store.delete(key); },
-            clear: () => { store.clear(); finish(); },
-          };
-        },
-      };
-      return tx;
-    },
-  };
-  const indexedDB = {
-    open: () => {
-      const request = {
-        result: db,
-        onupgradeneeded: null as (() => void) | null,
-        onsuccess: null as (() => void) | null,
-        onerror: null as (() => void) | null,
-        error: null,
-      };
-      queueMicrotask(() => { request.onupgradeneeded?.(); request.onsuccess?.(); });
-      return request;
-    },
-  };
-  return { stores, indexedDB };
-}
+import { offlineIndexedDbFixture } from './support/offlineIndexedDb.ts';
 
 const queued: OfflineQueue = {
   anchor: { at: 1_800_000_000_000, token: 'token', device: 'device-1', planUid: 'plan-1' },
@@ -148,7 +94,7 @@ const queued: OfflineQueue = {
   entries: [{ id: 'unsent-1', request: { intent: { type: 'check', nodeId: 'step-1' }, version: 0 }, projection: {} }],
 };
 
-let memory: ReturnType<typeof database>;
+let memory: ReturnType<typeof offlineIndexedDbFixture>;
 let local: Map<string, string>;
 
 beforeEach(() => {
@@ -163,7 +109,7 @@ beforeEach(() => {
   fake.logoutCalls = 0;
   fake.deferLogout = false;
   fake.releaseLogout = null;
-  memory = database();
+  memory = offlineIndexedDbFixture();
   local = new Map();
   vi.stubGlobal('indexedDB', memory.indexedDB);
   vi.stubGlobal('localStorage', {
@@ -264,7 +210,9 @@ describe('session expiry and offline work', () => {
 
     await session.login('alice', 'password');
     expect(await offline.accessOfflineQueue('alice')).toEqual(queued);
+    memory.stores['replay-locks'].set('alice', { owner: 'old-tab' });
     await session.logout();
+    expect(memory.stores['replay-locks'].size).toBe(0);
     expect(memory.stores.queue.size).toBe(0);
     expect(memory.stores.snapshots.size).toBe(0);
     expect(await offline.accessOfflineQueue('alice')).toBeNull();

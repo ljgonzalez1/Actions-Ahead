@@ -8,6 +8,8 @@ Nested subgoals (groups within groups, UID-preserving cross-line moves, ordered 
 
 The default guided task/line editor and the opt-in advanced editor share a typed draft, validations and save operations. Their behavior, device-local preference and test strategy are described in [Guided and advanced editors](docs/V8_EDITORS.md).
 
+Administrator-managed SMTP settings, version-bound verification codes, and idempotent administrative messages are described in [SMTP administration](docs/V8_SMTP_ADMIN.md). To enable configuration from the administration panel, set `SMTP_SETTINGS_KEY` to the output of `openssl rand -hex 32` in your private `.env` **on every API instance** before starting. Keep this key safe across reinstalls or restores: SMTP credentials stored in PostgreSQL are AES-256-GCM encrypted using it. Saving a configuration does not enable user email until an administrator tests and verifies that revision.
+
 ## Start a fresh instance
 
 Use a new directory and empty PostgreSQL and S3 storage. The default Compose project is `action-plan-v8`. `data` and `s3` are bind mounts. The database uses the `pgdata` volume.
@@ -91,7 +93,7 @@ npm audit
 npm run schema
 ```
 
-The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) have independent typecheck, test and build steps; their builds require the test-stage marker. The root `npm test` also runs the local documentation-link check. **This checkout does not ship a CI workflow that starts a disposable Compose stack**, and a successful image build does not demonstrate that the deployed stack is healthy. No separate verification report is included.
+The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) require TypeScript, tests and coverage from all five workspaces. The root `npm test` also runs the local documentation-link check. The QA workflow starts a disposable Compose stack and runs separate final-image checks.
 
 For a **manual** deployment smoke test, use the configuration in `.env`, then run:
 
@@ -109,7 +111,7 @@ Check service health and logs before accepting the deployment. Manual acceptance
 ## v8 contract status
 
 **Do not treat successful Vitest suites as acceptance of the complete v8 implementation.**
-The optional backup now includes PostgreSQL logical replication and a guarded offline restore CLI, but its real-PostgreSQL failover/restore drill has not been run. Swarm and multihost HA were deliberately removed to retain the original Docker Compose architecture. Device-specific PWA behavior has not been proven on physical devices. The v8 decision and directed-event/XOR contracts now have code and regression tests, but their complete integration acceptance has not been executed. Quantitative goals, nested subboxes, SMTP administration and avatars remain incomplete. A four-finding P1 safety patch is included; it is not a substitute for these missing functions. See [the v8 gap assessment](docs/V8_GAP_ASSESSMENT.md) and [the requirement register](docs/V8_REQUIREMENTS.csv). These gaps block certification against the supplied 196-step specification.
+The optional backup includes PostgreSQL logical replication and a guarded offline restore CLI, but a complete live failover/restore drill is not established by automated unit tests. Docker Compose remains the supported deployment. Physical-device PWA behavior, full-scale performance and complete multi-device/browser acceptance require separate verification. Passing unit, integration, coverage and image-build gates does not alone certify all requirements; the [v8 requirement register](docs/V8_REQUIREMENTS.csv) tracks the original specification (its historical acceptance statuses must not be treated as an updated test report).
 
 The Dockerfile stages run TypeScript checking and unit/integration tests available in the workspaces before building the corresponding artifact. The build **does not** currently run full Playwright E2E, multi-host failover, performance, backup-recovery or physical-device suites.
 
@@ -120,7 +122,7 @@ Requests prepared in the AI creation/update dialog are saved to PostgreSQL under
 
 The primary language selector offers Español, English, Português and Français; the other previously translated regional variants remain under *Other languages*. This is intentionally the more inclusive interpretation of conflicting v8 locale specifications.
 
-The draft workflow has new unit/integration tests, but full multi-device/browser acceptance has not been performed for this source archive. See `docs/V8_GAP_ASSESSMENT.md` before treating this build as a release.
+The draft workflow has new unit/integration tests, but full multi-device/browser acceptance has not been performed for this source archive.
 
 ### V8 multi-route decisions
 
@@ -131,3 +133,15 @@ Decision routes support single/multiple selection and reversible discarded alter
 ### v8 build.6 — Account avatars
 
 Optional avatar selection in account requests, private WebP profile images, safe transactional replacement with avatar revision checks, rejected/expired request cleanup, and orphan recovery. See [the avatar design and verification notes](docs/V8_AVATARS.md).
+
+## Pruebas de aceptación reproducibles (v8)
+
+Las pruebas nativas, de cobertura y de integración aislada se describen en
+[`docs/V8_TEST_INFRA_1_TO_3.md`](docs/V8_TEST_INFRA_1_TO_3.md).
+Ejecuta `npm run qa:docker` para comprobar PostgreSQL, S3, SMTP, dos instancias
+Fastify y Chromium en una red Compose desechable y **sin puertos publicados**.
+Esto requiere Docker Engine local; no sustituye la validación del despliegue.
+
+Ejecuta `npm run test:domain:runtime` para las regresiones nativas de dependencias,
+recurrencias, temporizadores, métricas y comportamiento offline. Estos tests no
+sustituyen a las pruebas completas de Vitest, Docker o aceptación en navegadores reales.
