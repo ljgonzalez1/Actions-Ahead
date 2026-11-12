@@ -56,7 +56,10 @@ describe('assistant request drafts', () => {
     expect((await getDraft(berta, 'create')).request).toBe('');
     const oldPlan = await app.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', (await app.db.kysely.selectFrom('users').select('id').where('username', '=', ANA.username).executeTakeFirstOrThrow()).id).executeTakeFirstOrThrow();
     expect(codeOf(await berta.get(`/api/docs/draft?mode=update&planUid=${oldPlan.uid}`))).toBe('plan-conflict');
-    expect(codeOf(await saveDraft(berta, 'create', '', 'x'.repeat(20_001), '', 0))).toBe('invalid-body');
+    const oversized = await saveDraft(berta, 'create', '', '🐶'.repeat(100_001), '', 0);
+    expect(oversized.statusCode).toBe(400);
+    expect(codeOf(oversized)).toBe('invalid-body');
+    expect((await getDraft(berta, 'create')).revision).toBe(0);
     expect(codeOf(await saveDraft(berta, 'create', '', 'x', 'not allowed', 0))).toBe('invalid-body');
     expect(codeOf(await saveDraft(berta, 'update', '', 'x', '', 0))).toBe('invalid-body');
     // Removing an account removes its independent request drafts.

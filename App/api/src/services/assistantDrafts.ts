@@ -1,19 +1,18 @@
-import { cleanAssistantRequest } from '@plan/core/policy';
-import { UID_PATTERN } from '@plan/config';
+import { assistantTextFits, cleanAssistantRequest } from '@plan/core/policy';
+import { ASSISTANT_TEXT_LIMITS, UID_PATTERN } from '@plan/config';
 import type { AssistantDraft } from '@plan/core';
 import type { Db } from '../db/connection.ts';
 import { nowIso, withAccount, type Q } from '../db/util.ts';
 import { badRequest, conflict } from './errors.ts';
 
 /** Account-scoped assistant requests, kept apart from the plan and its snapshots. */
-const LIMITS = { create: 100_000, structure: 10_000 } as const;
 type DraftMode = AssistantDraft['mode'];
 
 /** Preserve the literal request, including significant whitespace, while removing unsafe controls. */
 function textOf(input: unknown, max: number, field: string): string {
   if (typeof input !== 'string') throw badRequest('invalid-body', `Invalid assistant draft ${field}`, { params: { field } });
   const safe = cleanAssistantRequest(input);
-  if ([...safe].length > max) throw badRequest('invalid-body', `Too many characters in ${field}`, { params: { field, max } });
+  if (!assistantTextFits(safe, max)) throw badRequest('invalid-body', `Too many characters in ${field}`, { params: { field, max } });
   return safe;
 }
 
@@ -42,8 +41,8 @@ export class AssistantDrafts {
 
   async save(userId: number, input: Record<string, unknown>): Promise<AssistantDraft> {
     const { mode, planUid } = scope(input['mode'], input['planUid']);
-    const request = textOf(input['request'], LIMITS.create, 'request');
-    const structure = textOf(input['structure'], LIMITS.structure, 'structure');
+    const request = textOf(input['request'], ASSISTANT_TEXT_LIMITS.request, 'request');
+    const structure = textOf(input['structure'], ASSISTANT_TEXT_LIMITS.structure, 'structure');
     if (mode === 'create' && structure) throw badRequest('invalid-body', 'Creation drafts cannot have structural edits');
     const baseVersion = input['baseVersion'];
     if (typeof baseVersion !== 'number' || !Number.isSafeInteger(baseVersion) || baseVersion < 0) throw badRequest('invalid-body', 'Invalid draft revision');

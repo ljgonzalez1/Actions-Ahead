@@ -1,5 +1,6 @@
 /** Real, dependency-free domain regressions. Exercise production functions, not reimplementations. */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { collectBlocking } from '../shared/core/src/engine/blocking.ts';
 import { addBusinessDays, isBusinessDay, makeCalendar, parseLocal, toISODate } from '../shared/core/src/dates.ts';
@@ -68,6 +69,24 @@ test('Friday completion + Monday holiday skips Saturday, Sunday and Monday', () 
   assert.equal(isBusinessDay(parseLocal('2026-11-16').date, calendar), false);
   assert.equal(toISODate(addBusinessDays(friday, -1, calendar)), '2026-11-12');
   assert.equal(toISODate(addBusinessDays(friday, 1, makeCalendar([1,2,3,4,5], []))), '2026-11-16');
+});
+
+test('calendar days and elapsed hours differ across the Santiago daylight-saving transition', () => {
+  const dates = new URL('../shared/core/src/dates.ts', import.meta.url).href;
+  const result = spawnSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { applyOffset, daysUntil, makeCalendar, parseLocal, toISODate } from ${JSON.stringify(dates)};
+    const start = parseLocal('2026-09-05 12:00');
+    const calendar = makeCalendar([1, 2, 3, 4, 5], []);
+    const day = applyOffset(start, { n: 1, unit: 'd' }, calendar);
+    const hours = applyOffset(start, { n: 24, unit: 'h' }, calendar);
+    assert.equal(toISODate(day.date), '2026-09-06');
+    assert.equal(day.date.getHours(), 12);
+    assert.equal(hours.date.getHours(), 13);
+    assert.equal(day.date.getTime() - start.date.getTime(), 23 * 3_600_000);
+    assert.equal(daysUntil(day, start.date), 1);
+  `], { env: { ...process.env, TZ: 'America/Santiago' }, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('n-of-m: 5 of 7, duplicate events, correction and impossible closed period', () => {

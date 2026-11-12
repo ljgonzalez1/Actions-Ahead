@@ -33,6 +33,7 @@ jobs:
           name: v8-coverage-${{ github.run_id }}
           path: |
             App/reports/coverage-evidence.json
+            App/shared/config/coverage/coverage-summary.json
             App/shared/core/coverage/coverage-summary.json
             App/shared/i18n/coverage/coverage-summary.json
             App/api/coverage/coverage-summary.json

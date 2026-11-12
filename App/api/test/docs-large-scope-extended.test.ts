@@ -85,11 +85,22 @@ describe('11.1: complete Word export and untrusted content delimiters', () => {
     expect(xml).not.toContain('<script>alert(1)</script>');
   });
   it('includes machine-readable schema, English instructions and the documented split threshold', async () => {
-    const text = paragraphs(await word('Cambio')).join('\n');
-    expect(text).toContain('JSON SCHEMA');
-    expect(text).toContain('10,000 steps or more');
-    expect(text).toContain('plan.2026-11-11_19.45.yaml');
-    expect(text).toContain(docText('en').partF.heading);
+    const lines = paragraphs(await word('Cambio'));
+    const first = lines.indexOf('===== BEGIN JSON SCHEMA =====');
+    const last = lines.indexOf('===== END JSON SCHEMA =====');
+    expect(first).toBeGreaterThan(0);
+    expect(last).toBeGreaterThan(first);
+    expect(JSON.parse(lines.slice(first + 1, last).join('\n'))).toMatchObject({
+      properties: { format: { minimum: 8, maximum: 8 } },
+      required: ['format', 'plan', 'lines'],
+    });
+    const split = lines.find((line) => line.startsWith('F8.'));
+    expect(split).toContain('10,001 steps or more');
+    expect(split).toContain('Below 10,001 steps, deliver one single file');
+    expect(split).toContain('plan.2026-11-11_19.45.part1.yaml');
+    expect(lines.find((line) => line.startsWith('F7.'))).toContain('plan.2026-11-11_19.45.yaml');
+    expect(lines).toContain(docText('en').partF.heading);
+    expect(lines.find((line) => line.startsWith('B.10.1'))).toContain('a not under or is rejected');
   });
   it('the actual parser accepts the document creation example as a format-8 plan', () => {
     const example = exampleYaml(docText('es_CL'));

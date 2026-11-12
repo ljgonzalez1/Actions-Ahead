@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM node:26.13.0-alpine3.24
 WORKDIR /qa
-ENV NODE_ENV=test CI=true
+ENV CI=true
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY shared/config/package.json shared/config/
 COPY shared/i18n/package.json shared/i18n/
@@ -20,7 +20,10 @@ COPY docs docs
 COPY scripts scripts
 COPY qa qa
 COPY example.env template.env compose.yml README.md ./
-RUN npm run build -w web
+# Vite only sets import.meta.env.PROD with NODE_ENV=production. The browser
+# suite must exercise the same production bootstrap and worker as the final image.
+RUN NODE_ENV=production npm run build -w web
 # Vitest/Vite may create cache files even in test mode; the non-root runner must own its workspace.
 RUN chown -R node:node /qa
+ENV NODE_ENV=test
 USER node

@@ -5,10 +5,15 @@
  * missing one of those stores previously made explicit logout fail silently,
  * even though a real version-4 IndexedDB database has all four stores.
  *
- * This is intentionally limited to the IDB operations used by offline.ts; it is
- * not intended to simulate browser storage quota, crashes or browser upgrades.
+ * This fixture implements the IDB operations used by offline.ts. It can inject a
+ * put failure to exercise transaction rollback. Browser quota,
+ * crashes and upgrades remain browser-level scenarios.
  */
-export function offlineIndexedDbFixture(options: { missingStores?: Array<'snapshots' | 'queue' | 'assistant-drafts' | 'replay-locks'>; upgrade?: boolean } = {}) {
+export function offlineIndexedDbFixture(options: {
+  missingStores?: Array<'snapshots' | 'queue' | 'assistant-drafts' | 'replay-locks'>;
+  upgrade?: boolean;
+  putError?: (store: string) => Error | undefined;
+} = {}) {
   const stores = {
     snapshots: new Map<string, unknown>(),
     queue: new Map<string, unknown>(),
@@ -92,7 +97,11 @@ export function offlineIndexedDbFixture(options: { missingStores?: Array<'snapsh
             },
             put: (value: unknown, key: string) => {
               writable();
-              queueRequest(() => { store.set(key, value); });
+              queueRequest(() => {
+                const error = options.putError?.(name);
+                if (error) throw error;
+                store.set(key, value);
+              });
             },
             delete: (key: string) => {
               writable();

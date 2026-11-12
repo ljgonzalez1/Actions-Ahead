@@ -45,6 +45,25 @@ exit 66`);
   assert.deepEqual(commands, ['image inspect action-plan-api:qa']);
 });
 
+test('final image probes use the container loopback and require the built PWA assets', () => {
+  const { result, commands } = fakeDocker('smoke-final-images.mjs', ['--use-existing'], `
+case "$1" in
+  image) echo '[{"Config":{"Healthcheck":{"Test":["CMD","test"]}}}]';;
+  run) if [ "$2" = '-d' ]; then echo 'qa-web-id'; fi;;
+  exec) cat <<'JSON'
+{"health":{"status":200},"page":{"status":200},"entry":{"status":200,"type":"text/javascript"},"worker":{"status":200,"type":"text/javascript","body":"self.addEventListener('install'"},"version":{"status":200,"body":"{\\"build\\":\\"fixture\\"}"},"manifest":{"status":200,"body":"{\\"icons\\":[{}]}"}}
+JSON
+    ;;
+  stop) exit 0;;
+  *) exit 78;;
+esac`);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(commands.filter((line) => line.startsWith('run ') && line.includes('--network none')).length, 2);
+  assert.ok(!commands.some((line) => line.startsWith('port ') || /\s-p\s/.test(line)));
+  assert.ok(commands.some((line) => line.startsWith('exec qa-web-id node')));
+  assert.equal(commands.at(-1), 'stop qa-web-id');
+});
+
 test('a failing clean baseline prevents Docker gate mutation from claiming success', () => {
   const { result, commands } = fakeDocker('prove-build-gates.mjs', [], `
 case "$1" in

@@ -28,7 +28,8 @@ import type { ThumbWorker } from './thumbs.ts';
  *  4. The file (in a zip archive, deflated when that saves room) and its thumbnail go to the object store (S3);
  *     the row and the change of the account are written in one transaction that checks, again,
  *     the limits of the step or line and the account's quota (several devices may upload at once).
- *     When the transaction fails, the objects just written are deleted.
+ *     When the transaction fails before committing, the objects just written are deleted.
+ *     If the database loses the COMMIT acknowledgement, the orphan scan checks the references.
  */
 
 export interface Owner {
@@ -119,64 +120,69 @@ export class Attachments {
     const digest = sha256(p.data);
     const objectKey = fileKey(owned, uid, digest, stamp);
     const thumb = p.thumb ? thumbKey(owned, uid, sha256(p.thumb.data), stamp) : null;
-    const written: string[] = [];
+    const attempted = [objectKey];
     try {
       await this.store.put(objectKey, packed.data, 'application/zip');
-      written.push(objectKey);
       if (p.thumb && thumb) {
+        attempted.push(thumb);
         await this.store.put(thumb, p.thumb.data, 'image/webp');
-        written.push(thumb);
       }
     } catch (e) {
-      await this.store.delete(written).catch(() => undefined);
+      await this.deleteObjects(attempted);
       storageFailed(e, this.log);
     }
-    try {
-      const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
-        await this.checkLimits(trx, user.id, owner, kind, p.data.length);
-        const pos = await trx
-          .selectFrom('attachments')
-          .select((eb) => eb.fn.max<number>('position').as('m'))
-          .where('user_id', '=', user.id)
-          .where('owner_kind', '=', owner.kind)
-          .where('owner_uid', '=', owner.uid)
-          .executeTakeFirst();
-        const row: Row = {
-          uid,
-          user_id: user.id,
-          owner_kind: owner.kind,
-          owner_uid: owner.uid,
-          kind,
-          mime: p.mime,
-          ext: p.ext,
-          display_name: name,
-          stored_name: stored,
-          size: p.data.length,
-          stored_size: packed.data.length,
-          compression: packed.compression,
-          sha256: digest,
-          width: p.width,
-          height: p.height,
-          pages: p.pages,
-          position: Number(pos?.m ?? -1) + 1,
-          object_key: objectKey,
-          thumb_key: thumb,
-          thumb_size: p.thumb ? p.thumb.w : null,
-          created_at: nowIso(),
-        };
-        await trx.insertInto('attachments').values(row).execute();
-        const attachment = metaOf(row);
-        const storage = await this.usage(trx, user.id);
-        const head = await appendChange(trx, user.id, { kind: 'files', added: [attachment], removed: [], storage }, [owner.uid]);
-        deadline.check();
-        return { ...head, attachment, storage };
-      });
-      await this.audit.log(user, 'file-added', `${name} (${kind}, ${p.data.length} B, ${owner.kind})`, ip);
-      return out;
-    } catch (e) {
-      await this.store.delete(written).catch(() => undefined);
+    let committing = false;
+    const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
+      await this.checkLimits(trx, user.id, owner, kind, p.data.length);
+      const pos = await trx
+        .selectFrom('attachments')
+        .select((eb) => eb.fn.max<number>('position').as('m'))
+        .where('user_id', '=', user.id)
+        .where('owner_kind', '=', owner.kind)
+        .where('owner_uid', '=', owner.uid)
+        .executeTakeFirst();
+      const row: Row = {
+        uid,
+        user_id: user.id,
+        owner_kind: owner.kind,
+        owner_uid: owner.uid,
+        kind,
+        mime: p.mime,
+        ext: p.ext,
+        display_name: name,
+        stored_name: stored,
+        size: p.data.length,
+        stored_size: packed.data.length,
+        compression: packed.compression,
+        sha256: digest,
+        width: p.width,
+        height: p.height,
+        pages: p.pages,
+        position: Number(pos?.m ?? -1) + 1,
+        object_key: objectKey,
+        thumb_key: thumb,
+        thumb_size: p.thumb ? p.thumb.w : null,
+        created_at: nowIso(),
+      };
+      await trx.insertInto('attachments').values(row).execute();
+      const attachment = metaOf(row);
+      const storage = await this.usage(trx, user.id);
+      const head = await appendChange(trx, user.id, { kind: 'files', added: [attachment], removed: [], storage }, [owner.uid]);
+      deadline.check();
+      committing = true;
+      return { ...head, attachment, storage };
+    }).catch(async (e: unknown) => {
+      if (committing) {
+        // A lost COMMIT response can leave a committed row. The orphan scan checks
+        // references before removing these keys, and the operation receipt can still be applied.
+        this.log.warn(`Attachment ${uid} may have committed; keeping its objects for reconciliation`);
+      } else {
+        await this.deleteObjects(attempted);
+      }
       throw e;
-    }
+    });
+    await this.audit.log(user, 'file-added', `${name} (${kind}, ${p.data.length} B, ${owner.kind})`, ip);
+    return out;
   }
 
   /** Files of the step or line and of the kind, and the quota of the account */

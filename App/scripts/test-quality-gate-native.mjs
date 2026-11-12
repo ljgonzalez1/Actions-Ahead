@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const portableWorkflow = () => {
   const template = read('qa/quality-workflow.yml');
@@ -52,10 +56,50 @@ test('coverage summarizer cannot claim success when measured workspaces are miss
   assert.match(code, /\['lines', 'functions', 'branches', 'statements'\]/);
 });
 
+test('coverage evidence records exact missed lines and every missed arm, and fails when shared/config is absent', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'ap-coverage-fixture-'));
+  const script = fileURLToPath(new URL('./coverage-evidence.mjs', import.meta.url));
+  const thresholds = JSON.parse(read('qa/coverage-thresholds.json'));
+  const location = (line, column = 0) => ({ start: { line, column }, end: { line, column: column + 2 } });
+  try {
+    mkdirSync(join(cwd, 'qa'));
+    writeFileSync(join(cwd, 'qa', 'coverage-thresholds.json'), JSON.stringify(thresholds));
+    for (const workspace of Object.keys(thresholds).filter((name) => !name.startsWith('$'))) {
+      const dir = join(cwd, workspace, 'coverage');
+      const file = join(cwd, workspace, 'src', 'fixture.ts');
+      mkdirSync(dir, { recursive: true });
+      const metric = { total: 2, covered: 1, pct: 50 };
+      writeFileSync(join(dir, 'coverage-summary.json'), JSON.stringify({ total: { lines: metric, functions: metric, branches: metric, statements: metric } }));
+      const branches = Array.from({ length: 205 }, (_, index) => [index, { type: 'cond-expr', loc: location(12), locations: [location(12), location(12, 8), location(12, 14)] }]);
+      writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify({ [file]: {
+        path: file, s: { 0: 0, 1: 2, 2: 0 }, f: { 0: 1 }, statementMap: { 0: location(12), 1: location(12, 8), 2: location(13) },
+        b: Object.fromEntries(branches.map(([index]) => [index, [0, 1, 0]])), branchMap: Object.fromEntries(branches),
+      } }));
+    }
+    const run = () => spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    const good = run();
+    assert.equal(good.status, 0, good.stderr);
+    const result = JSON.parse(readFileSync(join(cwd, 'reports', 'coverage-evidence.json'), 'utf8')).workspaces['shared/config'];
+    assert.deepEqual(result.uncoveredLines['shared/config/src/fixture.ts'], [13]);
+    assert.equal(result.uncoveredBranchLocations.length, 205);
+    assert.equal(result.missedBranchesTotal, 410);
+    assert.deepEqual(result.uncoveredBranchLocations[204].arms, [
+      { index: 0, location: location(12) }, { index: 2, location: location(12, 14) },
+    ]);
+    rmSync(join(cwd, 'shared', 'config', 'coverage', 'coverage-final.json'));
+    const incomplete = run();
+    assert.equal(incomplete.status, 1);
+    assert.match(incomplete.stderr, /Missing or corrupt measured coverage \(shared\/config\)/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('root npm test cannot silently omit a workspace or native regression family', () => {
   const { scripts } = JSON.parse(read('package.json'));
-  for (const workspace of ['shared/core', 'shared/i18n', 'api', 'web']) {
+  for (const workspace of ['shared/config', 'shared/core', 'shared/i18n', 'api', 'web']) {
     assert.ok(scripts.test.includes(`npm test -w ${workspace}`), `Missing Vitest workspace ${workspace}`);
+    assert.ok(scripts.coverage.includes(`npm run coverage -w ${workspace}`), `Missing coverage for ${workspace}`);
   }
   for (const family of ['acceptance', 'smtp', 'avatar', 'metrics', 'domain', 'groups', 'editor']) {
     assert.ok(scripts.test.includes(`npm run test:${family}:runtime`), `Missing native test family ${family}`);
@@ -63,8 +107,8 @@ test('root npm test cannot silently omit a workspace or native regression family
   assert.match(scripts.test, /npm run check:docs && npm run test:backup/);
   assert.match(scripts['test:acceptance:runtime'], /test-qa-runner-native\.mjs/);
   assert.match(scripts['test:acceptance:runtime'], /test-final-image-gates-native\.mjs/);
-  assert.match(scripts.coverage, /coverage -w web/);
-  assert.match(scripts['qa:integration:all'], /qa:real:twice.*browser-e2e/);
+  assert.equal(scripts['qa:integration:all'], 'npm run qa:real && QA_BROWSER_E2E=1 npm run qa:real');
+  assert.match(read('api/test/real-infrastructure.test.ts'), /qa\/browser-e2e\.mjs/);
 });
 
 test('CI requires real integration and an independent smoke of both final images', () => {

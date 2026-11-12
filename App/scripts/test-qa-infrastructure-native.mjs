@@ -40,7 +40,7 @@ test('QA must drop PostgreSQL database and purge S3 objects per run', () => {
 
 test('coverage reports are mandatory and thresholds are nonzero for every workspace', () => {
   const thresholds = JSON.parse(read('qa/coverage-thresholds.json'));
-  for (const id of ['shared/core', 'shared/i18n', 'api', 'web']) {
+  for (const id of ['shared/config', 'shared/core', 'shared/i18n', 'api', 'web']) {
     for (const metric of ['lines', 'functions', 'branches']) {
       assert.ok(Number.isFinite(thresholds[id]?.[metric]) && thresholds[id][metric] > 0);
     }
@@ -58,6 +58,12 @@ test('the testing image cannot see host production secrets', () => {
   assert.match(ignore, /^\.env$/m);
   assert.match(ignore, /^s3$/m);
   assert.match(ignore, /^data\/\*$/m);
+});
+
+test('the browser fixture builds Vite in production mode before enabling the test environment', () => {
+  const dockerfile = read('qa/Dockerfile');
+  assert.match(dockerfile, /^RUN NODE_ENV=production npm run build -w web$/m);
+  assert.ok(dockerfile.indexOf('RUN NODE_ENV=production') < dockerfile.indexOf('ENV NODE_ENV=test'));
 });
 
 

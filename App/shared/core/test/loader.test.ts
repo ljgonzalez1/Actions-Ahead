@@ -193,6 +193,29 @@ describe('format 8: basic reading', () => {
     expect(formatReq(r.plan!.nodes['X']!.blockIf)).toBe('Q');
   });
 
+  it('locates a negated alternative in requires and accepts the same nested operators in blocked_if', () => {
+    const input = (field: string) => planWith(`  - id: AA
+    name: Nested requirements
+    goal: TARGET
+    steps:
+      - { id: A, title: First }
+      - { id: B, title: Second }
+      - { id: C, title: Third }
+      - id: TARGET
+        title: Target
+        ${field}: "A and (B or not C)"
+`);
+    const rejected = loadYaml(input('requires'));
+    expect(rejected.ok).toBe(false);
+    expect(rejected.issues.find((issue) => issue.code === 'requires-not-in-any')).toMatchObject({
+      severity: 'error', nodeId: 'TARGET', params: { step: 'TARGET' },
+      line: input('requires').split('\n').findIndex((line) => line.includes('requires:')) + 1,
+    });
+    const accepted = loadYaml(input('blocked_if'));
+    expect(accepted.ok).toBe(true);
+    expect(formatReq(accepted.plan?.nodes['TARGET']?.blockIf ?? null)).toBe('A and (B or not C)');
+  });
+
   it('series: instances have a derived, stable uid', () => {
     const text = planWith(`  - id: A\n    name: A\n    goal: S\n    steps:\n      - { uid: "${UID_A}", id: S, title: Session, date: "2026-11-10", repeat: { times: 3, every: "1 w" } }\n`);
     const a = loadYaml(text).plan!;

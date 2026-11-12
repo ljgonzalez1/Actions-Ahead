@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { IMAGE, THUMBNAIL } from '@plan/config';
-import type { AttachmentUploadResponse, EditResponse, PlanResponse } from '@plan/core';
+import type { AttachmentUploadResponse, EditResponse, OpResponse, PlanResponse } from '@plan/core';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fileKey, thumbKey } from '../src/services/storage/objectStore.ts';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
@@ -69,14 +69,14 @@ describe('images and data integrity: production upload pipeline', () => {
     expect(await t.store.get(row.thumb_key!)).toEqual(thumb);
   });
 
-  it('a failure on the second S3 write rolls back its first object and never inserts an attachment row', async () => {
+  it('cleans both objects after losing the S3 thumbnail write response and leaves no attachment row', async () => {
     const png = await sharp({ create: { width: 120, height: 80, channels: 3, background: '#229977' } }).png().toBuffer();
     const original = t.store.put.bind(t.store);
     const previous = new Set(t.store.objects.keys());
     let attempts = 0;
     t.store.put = async (key, data, type) => {
-      if (++attempts === 2) throw new Error('injected thumbnail S3 outage');
-      return original(key, data, type);
+      await original(key, data, type);
+      if (++attempts === 2) throw new Error('injected loss of the S3 thumbnail write response');
     };
     try {
       const response = await upload('unfinished.png', 'image/png', png);
@@ -85,6 +85,39 @@ describe('images and data integrity: production upload pipeline', () => {
     } finally { t.store.put = original; }
     expect(new Set(t.store.objects.keys())).toEqual(previous);
     expect(await t.db.kysely.selectFrom('attachments').select('uid').where('display_name', '=', 'unfinished.webp').executeTakeFirst()).toBeUndefined();
+  });
+
+  it('retains the private file and its applied receipt when the COMMIT response is lost', async () => {
+    const data = Buffer.from('Committed attachment before connection loss\n');
+    const path = `/api/steps/${STEP}/attachments`;
+    const headers = { 'content-type': 'text/plain', 'x-file-name': 'committed.txt', 'x-op-id': 'qa-attachment-commit-loss' };
+    const transaction = t.db.kysely.transaction();
+    const execute = transaction.execute.bind(transaction);
+    vi.spyOn(transaction, 'execute').mockImplementation(async (callback) => {
+      await execute(callback);
+      throw new Error('injected lost PostgreSQL COMMIT response');
+    });
+    const builder = vi.spyOn(t.db.kysely, 'transaction').mockReturnValueOnce(transaction);
+    try {
+      const response = await user.send('POST', path, data, headers);
+      expect(response.statusCode).toBe(500);
+      expect(response.body).not.toContain('injected lost');
+    } finally {
+      builder.mockRestore();
+    }
+    const receipt = await user.ok<OpResponse>(user.get('/api/ops/qa-attachment-commit-loss'));
+    expect(receipt.op.status).toBe('applied');
+    const replay = await user.send('POST', path, data, headers);
+    expect(replay.statusCode).toBe(202);
+    expect(replay.headers['x-op-replay']).toBe('1');
+    const rows = await t.db.kysely.selectFrom('attachments').select(['uid', 'object_key', 'thumb_key']).where('display_name', '=', 'committed.txt').execute();
+    expect(rows).toHaveLength(1);
+    const row = rows[0]!;
+    expect(await t.store.get(row.object_key)).not.toBeNull();
+    if (row.thumb_key) expect(await t.store.get(row.thumb_key)).not.toBeNull();
+    const download = await user.get(`/api/attachments/${row.uid}`);
+    expect(download.statusCode).toBe(200);
+    expect(download.rawPayload).toEqual(data);
   });
 
   it('same digest and timestamp still give different document/thumbnail keys for concurrent IDs', async () => {

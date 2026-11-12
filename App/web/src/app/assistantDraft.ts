@@ -1,5 +1,7 @@
+import { ASSISTANT_TEXT_LIMITS } from '@plan/config';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AssistantDraft } from '@plan/core';
+import { assistantTextFits, cleanAssistantRequest } from '@plan/core/policy';
 import { api } from './api.ts';
 import { readLocalAssistantDraft, writeLocalAssistantDraft, type LocalAssistantDraft } from './offline.ts';
 
@@ -43,8 +45,10 @@ export function useAssistantDraft(uid: string | null, mode: Mode, planUid: strin
 
   const flush = useCallback(async (): Promise<void> => {
     if (!uid || !online || !remoteLoaded.current || savingServer.current || !dirty.current || conflict.current) return;
-    savingServer.current = true;
     const snapshot = latest.current;
+    if (!assistantTextFits(cleanAssistantRequest(snapshot.request), ASSISTANT_TEXT_LIMITS.request) ||
+        !assistantTextFits(cleanAssistantRequest(snapshot.structure), ASSISTANT_TEXT_LIMITS.structure)) return;
+    savingServer.current = true;
     const number = changes.current;
     if (active.current) setStatus('syncing');
     try {

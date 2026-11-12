@@ -51,8 +51,8 @@ services:
     environment:
       GATEWAY_SECRET: test-gateway-key-0123456789-abcdefghijklmnop
       GATEWAY_BODY_MAX: '134217728'
-      API_UPSTREAM: qa-runner:3001
-      WEB_UPSTREAM: qa-runner:3000
+      API_UPSTREAM: qa-runner:38653
+      WEB_UPSTREAM: qa-runner:38652
       GATEWAY_API_RATE: 300r/s
       GATEWAY_API_BURST: '500'
       GATEWAY_SITE_RATE: 300r/s

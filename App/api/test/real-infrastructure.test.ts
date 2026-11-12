@@ -3,12 +3,17 @@
  * Runs only inside qa/compose.yml. Never falls back to production or PGlite.
  * See qa/run.mjs. Each run creates and destroys its own PostgreSQL database and S3 prefix.
  */
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { connect as connectTcp } from 'node:net';
+import { once } from 'node:events';
 import { SESSION_COOKIE } from '@plan/config';
+import type { AttachmentUploadResponse, PlanResponse, ShareInfo } from '@plan/core';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { connect as connectTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sql } from 'kysely';
 import nodemailer from 'nodemailer';
 import pg, { type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,12 +22,14 @@ import { connect, type Db } from '../src/db/connection.ts';
 import { migrateToLatest } from '../src/db/migrator.ts';
 import { buildApp } from '../src/http/app.ts';
 import { initInstance } from '../src/services/init.ts';
+import { unpack } from '../src/services/attachments/compress.ts';
 import { S3Store } from '../src/services/storage/s3.ts';
 import { createServices } from '../src/wiring.ts';
-import { ADMIN, ANA, Client, GATEWAY, quiet, uid } from './helpers.ts';
+import { ADMIN, ANA, Client, GATEWAY, profile, quiet, uid } from './helpers.ts';
 
 const allowed = process.env['QA_REAL_INFRA'] === 'isolated-action-plan-qa-v1';
 const expected = { db: 'qa-db', s3: 'http://qa-s3:7070', smtp: 'qa-smtp' };
+const gateway = 'http://qa-gateway:8080';
 const safe = () => {
   if (!allowed || process.env['QA_DB_HOST'] !== expected.db || process.env['QA_S3_ENDPOINT'] !== expected.s3 ||
       process.env['QA_SMTP_HOST'] !== expected.smtp || process.env['DATABASE_URL'] ||
@@ -83,7 +90,7 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
     await initInstance(cfgA, dbA, quiet, a.accounts);
     serverA = buildApp(a);
     serverB = buildApp(b);
-    await Promise.all([serverA.listen({ port: 3001, host: '0.0.0.0' }), serverB.listen({ port: 3002, host: '0.0.0.0' })]);
+    await Promise.all([serverA.listen({ port: 38653, host: '0.0.0.0' }), serverB.listen({ port: 38654, host: '0.0.0.0' })]);
     clientA = new Client(serverA, '10.57.0.2');
     clientB = new Client(serverB, '10.57.0.3');
     await clientA.ok(clientA.post('/api/auth/login', ANA));
@@ -93,20 +100,26 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   afterAll(async () => {
     await Promise.allSettled([serverA?.close(), serverB?.close(), a?.worker.stop(), b?.worker.stop()]);
     await Promise.allSettled([dbA?.close(), dbB?.close()]);
-    try { if (store) await store.delete((await store.list('')).map((x) => x.key)); } catch { /* database cleanup still mandatory */ }
-    if (adminPg) {
-      if (dbName) {
-        await adminPg.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1', [dbName]);
-        await adminPg.query(`DROP DATABASE IF EXISTS "${dbName}"`);
-        expect((await adminPg.query('SELECT 1 FROM pg_database WHERE datname=$1', [dbName])).rowCount).toBe(0);
+    try {
+      if (store) {
+        await store.delete((await store.list('')).map((x) => x.key));
+        expect(await store.list('')).toEqual([]);
       }
-      await adminPg.end();
+    } finally {
+      try {
+        if (dbName) {
+          await adminPg.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1', [dbName]);
+          await adminPg.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+          expect((await adminPg.query('SELECT 1 FROM pg_database WHERE datname=$1', [dbName])).rowCount).toBe(0);
+        }
+      } finally {
+        await adminPg?.end();
+        for (const d of [dirA, dirB]) if (d) rmSync(d, { recursive: true, force: true });
+      }
     }
-    for (const d of [dirA, dirB]) if (d) rmSync(d, { recursive: true, force: true });
   }, 60_000);
 
   it('runs actual nginx with a 128 MiB gate, rejects oversize at nginx and accepts concurrent upstream health requests', async () => {
-    const gateway = 'http://qa-gateway:8080';
     let health: Response | null = null;
     for (let attempt = 0; attempt < 35; attempt++) {
       try { health = await fetch(gateway + '/gateway-health'); if (health.ok) break; } catch { /* nginx may still be starting */ }
@@ -264,5 +277,80 @@ lines:
     expect((await clientA.get('/api/auth/me')).statusCode).toBe(200);
     // A managed host/gateway switch is a distinct scenario, not covered by this in-process test.
   }, 30_000);
+
+  it('rolls back both state and head when real PostgreSQL rejects the change-log write', async () => {
+    const line = uid('qa-rollback-line');
+    const step = uid('qa-rollback-step');
+    const current = await clientA.ok<PlanResponse>(clientA.get('/api/plan'));
+    await clientA.ok(clientA.post('/api/plan/edit', { rev: current.rev, ops: [
+      { op: 'line.create', uid: line, line: { name: 'PostgreSQL rollback' } },
+      { op: 'step.create', uid: step, line, step: { title: 'Transactional state' } },
+    ] }));
+    const snapshot = () => clientA.ok<PlanResponse>(clientA.get('/api/plan'));
+    const before = await snapshot();
+    const body = { intent: { type: 'check', nodeId: step }, version: 0 };
+    await sql`CREATE FUNCTION qa_reject_change() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'qa change log failure' USING ERRCODE = '23514'; END;
+    $$`.execute(dbA.kysely);
+    try {
+      await sql`CREATE TRIGGER qa_reject_change BEFORE INSERT ON changes
+        FOR EACH ROW WHEN (NEW.kind = 'state') EXECUTE FUNCTION qa_reject_change()`.execute(dbA.kysely);
+      const failed = await clientA.post('/api/state/intent', body);
+      expect(failed.statusCode).toBe(500);
+      expect(failed.body).not.toContain('qa change log failure');
+      const after = await snapshot();
+      expect(after.nodes[step]).toBeUndefined();
+      expect([after.seq, after.seqHash]).toEqual([before.seq, before.seqHash]);
+    } finally {
+      await sql`DROP FUNCTION qa_reject_change() CASCADE`.execute(dbA.kysely);
+    }
+    await clientA.ok(clientA.post('/api/state/intent', body));
+    expect((await snapshot()).nodes[step]).toMatchObject({ checked: true, version: 1 });
+  }, 30_000);
+
+  it('round-trips a private upload through nginx, the API and the real S3 service', async () => {
+    const plan = await clientA.ok<PlanResponse>(clientA.get('/api/plan'));
+    const line = uid('qa-file-line');
+    const step = uid('qa-file-step');
+    await clientA.ok(clientA.post('/api/plan/edit', { rev: plan.rev, ops: [
+      { op: 'line.create', uid: line, line: { name: 'File verification' } },
+      { op: 'step.create', uid: step, line, step: { title: 'Attach a local file' } },
+    ] }));
+    const cookie = `${SESSION_COOKIE}=${clientA.cookie}`;
+    const contents = 'Local QA attachment · á\nSecond line\n';
+    const upload = await fetch(`${gateway}/api/steps/${step}/attachments`, {
+      method: 'POST', headers: { Cookie: cookie, Origin: gateway, 'Content-Type': 'text/plain', 'X-File-Name': 'qa-local.txt' }, body: contents,
+    });
+    expect(upload.status).toBe(200);
+    const { attachment } = await upload.json() as AttachmentUploadResponse;
+    const downloadUrl = `${gateway}/api/attachments/${attachment.uid}`;
+    const download = await fetch(downloadUrl, { headers: { Cookie: cookie } });
+    expect(download.status).toBe(200);
+    expect(await download.text()).toBe(contents);
+    expect((await fetch(downloadUrl)).status).toBe(401);
+    const row = await dbA.kysely.selectFrom('attachments').select('object_key').where('uid', '=', attachment.uid).executeTakeFirstOrThrow();
+    const object = await store.get(row.object_key);
+    expect(object).not.toBeNull();
+    expect((await unpack(object!)).toString('utf8')).toBe(contents);
+  }, 30_000);
+
+  it.runIf(process.env['QA_BROWSER_E2E'] === '1')('serves the built React app and its service worker through nginx in Chromium', async () => {
+    await clientA.ok(clientA.put('/api/me/profile', profile('browser', { email: 'browser@example.invalid' })));
+    await clientA.ok(clientA.put('/api/me/locale', { locale: 'es_CL' }));
+    await clientA.ok(clientA.put('/api/me/prefs', { setup: 'done' }));
+    const { share } = await clientA.ok<{ share: ShareInfo }>(clientA.post('/api/shares', { tabs: ['*'], label: 'Chromium QA' }));
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const browser = spawn(process.execPath, ['qa/browser-e2e.mjs'], {
+      cwd: root,
+      env: {
+        QA_REAL_INFRA: 'isolated-action-plan-qa-v1', QA_SMTP_HOST: expected.smtp,
+        QA_BROWSER_USER: ANA.username, QA_BROWSER_PASSWORD: ANA.password, QA_BROWSER_SHARE: share.token,
+      },
+      stdio: 'inherit',
+      timeout: 110_000,
+    });
+    const [exit, signal] = await once(browser, 'exit');
+    expect(exit, `Browser QA exited with signal ${signal ?? 'none'}`).toBe(0);
+  }, 120_000);
 
 });

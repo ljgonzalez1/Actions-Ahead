@@ -174,17 +174,6 @@ describe('admin SMTP: configuration, verification and messaging', () => {
     const repeated = await admin.post('/api/admin/smtp/messages', payload);
     expect(repeated.body).toContain('delivery-unknown');
   });
-});
-
-describe('SMTP credential encryption', () => {
-  it('uses authenticated encryption and rejects wrong keys or tampering', () => {
-    const key = Buffer.from(KEY, 'hex');
-    const value = encryptSmtpCredentials(key, { username: 'name', password: 'private!' });
-    expect(value).not.toContain('private!');
-    expect(decryptSmtpCredentials(key, value)).toEqual({ username: 'name', password: 'private!' });
-    expect(() => decryptSmtpCredentials(Buffer.alloc(32, 1), value)).toThrow();
-    expect(() => decryptSmtpCredentials(key, value.slice(0, -3) + 'xyz')).toThrow();
-  });
 
   it('an expired SMTP verification code is rejected, and a used code never verifies twice', async () => {
     const admin = await t.login(ADMIN);
@@ -234,5 +223,15 @@ describe('SMTP credential encryption', () => {
     expect(actual.smtp.version).toBe(1);
     expect(['First operator', 'Second operator']).toContain(actual.smtp.fromName);
   });
+});
 
+describe('SMTP credential encryption', () => {
+  it('uses authenticated encryption and rejects wrong keys or tampering', () => {
+    const key = Buffer.from(KEY, 'hex');
+    const value = encryptSmtpCredentials(key, { username: 'name', password: 'private!' });
+    expect(value).not.toContain('private!');
+    expect(decryptSmtpCredentials(key, value)).toEqual({ username: 'name', password: 'private!' });
+    expect(() => decryptSmtpCredentials(Buffer.alloc(32, 1), value)).toThrow();
+    expect(() => decryptSmtpCredentials(key, value.slice(0, -3) + 'xyz')).toThrow();
+  });
 });

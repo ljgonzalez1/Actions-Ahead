@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../src/config/env.ts';
 import { hostOf, isHostAllowed, parseAllowedHosts } from '../src/config/hosts.ts';
@@ -122,6 +125,40 @@ describe('settings (.env)', () => {
     const secret = 'k'.repeat(40);
     expect(gatewayKey(load({ GATEWAY_REQUIRED: 'true', GATEWAY_SECRET: secret }))).toBe(secret);
     expect(fails({ ...BASE, GATEWAY_SECRET: `${'k'.repeat(40)} !` })).toMatch(/GATEWAY_SECRET/);
+  });
+
+  it('uses defaults for blank or non-numeric values and clamps supported numeric overrides', () => {
+    const defaults = load({});
+    expect(load({ PORT: '', DB_PORT: 'wrong', SESSION_DAYS: ' ', OPS_POLL_MS: 'invalid' })).toMatchObject({
+      port: defaults.port, sessionDays: defaults.sessionDays,
+      db: { port: defaults.db.port }, ops: { pollMs: defaults.ops.pollMs },
+    });
+    expect(load({ PORT: '99999', DB_PORT: '-5', SESSION_DAYS: '0', SYNC_INTERVAL_S: '-1',
+      ACK_MINOR_MS: '0', ACK_MAJOR_MS: '999999', OPS_FLEX_MS: '-100', OPS_POLL_MS: '1' })).toMatchObject({
+      port: 65_535, sessionDays: 1, db: { port: 1 }, syncIntervalMs: 5_000,
+      ack: { minorMs: 500, majorMs: 300_000 }, ops: { flexMs: 0, pollMs: 200 },
+    });
+    expect(load({ PORT: '38653', MAX_UPLOAD_BYTES: '67108863', SYNC_INTERVAL_S: '17', STORAGE_QUOTA_MB: '13', STORAGE_WARN_MB: '10' }))
+      .toMatchObject({ port: 38653, maxUploadBytes: 67_108_863, syncIntervalMs: 17_000, quota: { bytes: 13 * 1024 ** 2, warnBytes: 10 * 1024 ** 2 } });
+  });
+
+  it('uses the explicit gateway key and the file-supplied SMTP password when both sources are set', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ap-qa-config-'));
+    const file = join(dir, 'synthetic-secret');
+    const fileSecret = 'f'.repeat(40);
+    const explicit = 'e'.repeat(40);
+    const mail = { SMTP_HOST: 'localhost', SMTP_SECURITY: 'none', SMTP_USERNAME: 'fixture', MAIL_FROM: 'qa@example.invalid' };
+    try {
+      writeFileSync(file, `${fileSecret}\n`, { mode: 0o600 });
+      expect(gatewayKey(load({ GATEWAY_KEY_FILE: file }))).toBe(fileSecret);
+      expect(gatewayKey(load({ GATEWAY_SECRET: explicit, GATEWAY_KEY_FILE: file }))).toBe(explicit);
+      expect(load({ ...mail, SMTP_PASSWORD: explicit, SMTP_PASSWORD_FILE: file }).mail?.password).toBe(fileSecret);
+      expect(() => load({ ...mail, SMTP_PASSWORD_FILE: join(dir, 'missing') })).toThrow(/SMTP_PASSWORD_FILE/);
+      expect(() => load({ ...mail, SMTP_HOST: 'mail.example.invalid', SMTP_PASSWORD: explicit })).toThrow(/SMTP_SECURITY=none/);
+      expect(load({ SMTP_USERNAME: ' ', SMTP_HOST: 'ignored.example.invalid' }).mail).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

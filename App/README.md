@@ -93,7 +93,7 @@ npm audit
 npm run schema
 ```
 
-The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) have independent typecheck, test and build steps; their builds require the test-stage marker. The root `npm test` also runs the local documentation-link check. **This checkout does not ship a CI workflow that starts a disposable Compose stack**, and a successful image build does not demonstrate that the deployed stack is healthy. No separate verification report is included.
+The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) require TypeScript, tests and coverage from all five workspaces. The root `npm test` also runs the local documentation-link check. The QA workflow starts a disposable Compose stack and runs separate final-image checks. See the [build.20 verification notes](docs/V8_BUILD20_QA.md) for commands and acceptance status.
 
 For a **manual** deployment smoke test, use the configuration in `.env`, then run:
 
@@ -143,6 +143,9 @@ El inventario de 124 criterios con estado de ejecución está en
 Ejecuta `npm run qa:docker` para ensayar PostgreSQL, S3, SMTP, dos instancias
 Fastify y Chromium en una red Compose desechable y **sin puertos publicados**.
 Esto requiere un Docker Engine local; no sustituye la validación del despliegue.
+
+El [informe de build.20](docs/V8_BUILD20_QA.md) registra la ejecución local, las
+pruebas añadidas y las comprobaciones de aceptación pendientes.
 
 ### Extended section 4–7 verification
 

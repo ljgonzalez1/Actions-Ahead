@@ -184,3 +184,8 @@ export function cleanAssistantRequest(value: string): string {
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '');
 }
+
+/** Check the cleaned text in code points, including characters represented by surrogate pairs. */
+export function assistantTextFits(cleaned: string, limit: number): boolean {
+  return cleaned.length <= limit || [...cleaned].length <= limit;
+}

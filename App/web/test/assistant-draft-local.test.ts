@@ -71,4 +71,33 @@ describe('assistant draft IndexedDB isolation', () => {
     await expect(offline.writeLocalAssistantDraft('alice', 'update', 'plan-1', draft('Conflicting write', 200))).rejects.toThrow();
     expect((await offline.readLocalAssistantDraft('alice', 'update', 'plan-1'))?.request).toBe('Latest text');
   });
+
+  it('retains a saved draft through a quota error and writes again after space is available', async () => {
+    let full = false;
+    database = offlineIndexedDbFixture({
+      putError: (store) => store === 'assistant-drafts' && full ? new DOMException('Storage is full', 'QuotaExceededError') : undefined,
+    });
+    vi.stubGlobal('indexedDB', database.indexedDB);
+    const offline = await import('../src/app/offline.ts');
+    offline.authorizeOfflineAccount('alice');
+    await offline.writeLocalAssistantDraft('alice', 'create', '', draft('Saved text', 100));
+    full = true;
+    await expect(offline.writeLocalAssistantDraft('alice', 'create', '', draft('New unsent text', 101)))
+      .rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect(await offline.readLocalAssistantDraft('alice', 'create', '')).toEqual(draft('Saved text', 100));
+    full = false;
+    await offline.writeLocalAssistantDraft('alice', 'create', '', draft('New unsent text', 101));
+    expect(await offline.readLocalAssistantDraft('alice', 'create', '')).toEqual(draft('New unsent text', 101));
+  });
+
+  it('does not expose a delayed draft read after switching accounts', async () => {
+    const offline = await import('../src/app/offline.ts');
+    offline.authorizeOfflineAccount('alice');
+    await offline.writeLocalAssistantDraft('alice', 'create', '', draft('Alice’s private text', 100));
+    const loading = offline.readLocalAssistantDraft('alice', 'create', '');
+    offline.authorizeOfflineAccount('bob');
+    expect(await loading).toBeNull();
+    await offline.writeLocalAssistantDraft('bob', 'create', '', draft('Bob’s text', 101));
+    expect(await offline.readLocalAssistantDraft('bob', 'create', '')).toEqual(draft('Bob’s text', 101));
+  });
 });

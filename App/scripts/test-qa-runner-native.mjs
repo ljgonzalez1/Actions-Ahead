@@ -71,11 +71,25 @@ test('failed image build never starts QA services and always cleans disposable v
 
 test('Chromium QA treats only isolated test origin as secure and verifies actual SW registration', () => {
   const source = readFileSync(join(appRoot, 'qa/browser-e2e.mjs'), 'utf8');
-  assert.match(source, /--unsafely-treat-insecure-origin-as-secure=http:\/\/qa-runner:3000/);
+  assert.match(source, /const app = 'http:\/\/qa-gateway:8080'/);
+  assert.match(source, /--unsafely-treat-insecure-origin-as-secure=\$\{app\}/);
   assert.match(source, /window\.isSecureContext/);
   assert.match(source, /execute\/async/);
   assert.match(source, /serviceWorker\.getRegistration\(\)/);
-  assert.match(source, /assert\.equal\(registered, true/);
+  assert.match(source, /reg\.active\?\.state === 'activated'/);
+  assert.match(source, /serviceWorker\.controller\?\.scriptURL/);
+  assert.match(source, /Network\.emulateNetworkConditions/);
+  assert.match(source, /mounted\('\.app-shell\.is-compact'\)/);
+});
+
+test('disposable QA application listeners use matching uncommon ports with no host binding', () => {
+  const read = (path) => readFileSync(join(appRoot, path), 'utf8');
+  const compose = read('qa/compose.yml');
+  assert.match(compose, /WEB_UPSTREAM: qa-runner:38652/);
+  assert.match(compose, /API_UPSTREAM: qa-runner:38653/);
+  assert.match(read('qa/browser-e2e.mjs'), /PORT: '38652'/);
+  assert.match(read('api/test/real-infrastructure.test.ts'), /port: 38653[\s\S]*port: 38654/);
+  assert.doesNotMatch(compose, /^\s+ports:/m);
 });
 
 test('inherited deployment endpoints do not stop the QA runner or reach Docker', () => {

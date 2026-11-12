@@ -1,8 +1,8 @@
 /** Summarizes measured Istanbul/V8 coverage. Fails closed on missing data and enforced floors. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
-const workspaces = ['shared/core', 'shared/i18n', 'api', 'web'];
+const workspaces = ['shared/config', 'shared/core', 'shared/i18n', 'api', 'web'];
 const thresholds = JSON.parse(readFileSync('qa/coverage-thresholds.json', 'utf8'));
 const report = { schema: 2, generatedAt: new Date().toISOString(), revision: process.env.GITHUB_SHA || null, thresholds, workspaces: {} };
 try { report.revision ||= execFileSync('git', ['rev-parse', 'HEAD'], { encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim(); } catch { /* unpacked ZIP has no Git metadata */ }
@@ -23,16 +23,30 @@ for (const workspace of workspaces) {
   if (!floor) { console.error(`Missing threshold (${workspace})`); bad = true; continue; }
   const below = ['lines', 'functions', 'branches'].filter((metric) => !Number.isFinite(floor[metric]) || total[metric].pct < floor[metric]);
   const zeroHitFiles = [];
+  const uncoveredLines = {};
   const uncoveredBranchLocations = [];
   for (const [path, data] of Object.entries(detail)) {
-    if (!Object.values(data.s ?? {}).some((count) => count > 0) && !Object.values(data.f ?? {}).some((count) => count > 0)) zeroHitFiles.push(path);
+    const file = relative(process.cwd(), data.path ?? path);
+    if (!Object.values(data.s ?? {}).some((count) => count > 0) && !Object.values(data.f ?? {}).some((count) => count > 0)) zeroHitFiles.push(file);
+    // Istanbul counts a line as exercised when any statement starting on it has hits.
+    const lineHits = new Map();
+    for (const [id, hits] of Object.entries(data.s ?? {})) {
+      const line = data.statementMap?.[id]?.start?.line;
+      if (Number.isInteger(line)) lineHits.set(line, Math.max(hits, lineHits.get(line) ?? 0));
+    }
+    const missedLines = [...lineHits].filter(([, hits]) => hits === 0).map(([line]) => line).sort((a, b) => a - b);
+    if (missedLines.length) uncoveredLines[file] = missedLines;
     for (const [id, hits] of Object.entries(data.b ?? {})) {
       if (!Array.isArray(hits) || !hits.some((n) => n === 0)) continue;
       const at = data.branchMap?.[id];
-      uncoveredBranchLocations.push({ file: path, line: at?.line ?? at?.loc?.start?.line ?? null, type: at?.type ?? null, missed: hits.filter((n) => n === 0).length });
+      const arms = hits.flatMap((n, index) => n === 0 ? [{ index, location: at?.locations?.[index] ?? null }] : []);
+      uncoveredBranchLocations.push({ file, line: at?.line ?? at?.loc?.start?.line ?? null, type: at?.type ?? null, missed: arms.length, arms });
     }
   }
-  report.workspaces[workspace] = { total, source: { summary: summaryPath, details: detailPath }, below, zeroHitFiles, uncoveredBranchLocations: uncoveredBranchLocations.slice(0, 200), missedBranchesTotal: uncoveredBranchLocations.length };
+  report.workspaces[workspace] = {
+    total, source: { summary: summaryPath, details: detailPath }, below, zeroHitFiles, uncoveredLines,
+    uncoveredBranchLocations, missedBranchesTotal: uncoveredBranchLocations.reduce((total, branch) => total + branch.missed, 0),
+  };
   console.log(`${workspace}: lines=${total.lines.pct}% functions=${total.functions.pct}% branches=${total.branches.pct}%; floors ${JSON.stringify(floor)}; untouched files=${zeroHitFiles.length}`);
   if (below.length) { bad = true; console.error(`${workspace} fails coverage floors: ${below.join(', ')}`); }
 }

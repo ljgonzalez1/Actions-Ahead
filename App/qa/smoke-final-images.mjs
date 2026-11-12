@@ -6,7 +6,7 @@
  * No test results are inferred from the local `npm run build` output.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -41,27 +41,44 @@ for (const { image } of services) {
 
 // The API bundle is checked for valid JavaScript; real HTTP operations require
 // qa:docker, which provisions PostgreSQL, S3 and two Fastify servers.
-docker('run', '--rm', '--entrypoint', 'node', 'action-plan-api:qa', '--check', '/app/server.mjs');
+docker('run', '--rm', '--pull', 'never', '--network', 'none', '--entrypoint', 'node', 'action-plan-api:qa', '--check', '/app/server.mjs');
+const webProbe = String.raw`
+const origin = 'http://127.0.0.1:3000';
+const request = async (path) => {
+  const r = await fetch(origin + path, { signal: AbortSignal.timeout(1500) });
+  return { status: r.status, type: r.headers.get('content-type'), body: await r.text() };
+};
+const [health, page, worker, version, manifest] = await Promise.all(
+  ['/healthz', '/', '/sw.js', '/version.json', '/manifest.webmanifest'].map(request),
+);
+const entryPath = /<script[^>]+src="(\/assets\/[^"]+\.js)"/i.exec(page.body)?.[1];
+const entry = entryPath ? await request(entryPath) : null;
+console.log(JSON.stringify({ health, page, worker, version, manifest, entry: entry && { status: entry.status, type: entry.type } }));
+`;
 let cid = '';
 try {
-  cid = docker('run', '-d', '--rm', '-p', '127.0.0.1::3000', '-e', 'ALLOWED_HOSTS=127.0.0.1,localhost', 'action-plan-web:qa');
-  const portOutput = docker('port', cid, '3000/tcp');
-  const port = Number(/:(\d+)\s*$/.exec(portOutput)?.[1]);
-  assert.ok(Number.isInteger(port) && port > 0, `Invalid docker port ${portOutput}`);
-  let response = null;
-  for (let i = 0; i < 50; i++) {
-    try {
-      response = await fetch(`http://127.0.0.1:${port}/healthz`);
-      if (response.ok) break;
-    } catch { /* container may still start */ }
+  // Only the container's loopback is required. Nothing is published on the host.
+  cid = docker('run', '-d', '--rm', '--pull', 'never', '--network', 'none', '-e', 'ALLOWED_HOSTS=127.0.0.1', 'action-plan-web:qa');
+  let result;
+  for (let i = 0; i < 30; i++) {
+    result = spawnSync('docker', ['exec', cid, 'node', '--input-type=module', '-e', webProbe], { encoding: 'utf8', timeout: 5000 });
+    if (result.status === 0) break;
     await delay(200);
   }
-  assert.equal(response?.status, 200, 'Final web image must answer its real health URL');
-  const page = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(result?.status, 0, `Final web probe failed: ${result?.stderr || result?.error?.message || 'no response'}`);
+  const { health, page, worker, version, manifest, entry } = JSON.parse(result.stdout);
+  assert.equal(health.status, 200, 'Final web image must answer its health URL');
   assert.equal(page.status, 200);
-  const body = await page.text();
-  assert.match(body, /<html\b/i);
-  console.log('Final images: API entrypoint syntax and real web health/page smoke passed');
+  assert.equal(entry?.status, 200, 'The built HTML must reference a served application bundle');
+  assert.match(entry.type, /^text\/javascript/);
+  assert.equal(worker.status, 200);
+  assert.match(worker.type, /^text\/javascript/);
+  assert.match(worker.body, /addEventListener\('install'/);
+  assert.equal(version.status, 200);
+  assert.ok(JSON.parse(version.body).build);
+  assert.equal(manifest.status, 200);
+  assert.ok(JSON.parse(manifest.body).icons?.length);
+  console.log('Final images: API entrypoint syntax and real web health, bundle and PWA asset smoke passed');
 } finally {
   if (cid) { try { docker('stop', cid); } catch { /* best-effort cleanup */ } }
 }

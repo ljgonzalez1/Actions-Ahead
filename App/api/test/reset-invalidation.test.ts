@@ -1,3 +1,4 @@
+import { PASSWORD_RESET } from '@plan/config';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccountMail } from '../src/services/accountMail.ts';
 import { Mailer } from '../src/services/mailer.ts';
@@ -43,6 +44,8 @@ describe('password reset links stop working after credential changes', () => {
     admin = await t.login(ADMIN);
     const created = await admin.ok<{ user: { id: number } }>(admin.post('/api/admin/users', { username: 'resetperson', password: 'Original-password-32', ...profile('reset') }));
     accountId = created.user.id;
+    await mailer.settle();
+    sent.length = 0; // Account creation sends its own notification before any reset is requested.
     user = await t.login({ username: 'resetperson', password: 'Original-password-32' });
   });
   afterEach(async () => {
@@ -116,6 +119,20 @@ describe('password reset links stop working after credential changes', () => {
     expect(row).toHaveLength(0);
   });
 
+  it('a reset racing an administrative password change cannot restore the old credentials', async () => {
+    const token = await requestLink('personareset@example.com');
+    const password = 'Admin-racing-password-65';
+    const [reset, changed] = await Promise.all([
+      redeem(token),
+      admin.put(`/api/admin/users/${accountId}/password`, { password }),
+    ]);
+    expect(changed.statusCode).toBe(204);
+    expect([204, 400]).toContain(reset.statusCode);
+    if (reset.statusCode === 400) expect(codeOf(reset)).toBe('upload-token');
+    expect(codeOf(await redeem(token))).toBe('upload-token');
+    await t.login({ username: 'resetperson', password });
+  });
+
   it('rejects expired tokens without resetting the credentials or revealing the token', async () => {
     const token = await requestLink('personareset@example.com');
     await t.db.kysely.updateTable('password_resets').set({ expires_at: '2001-01-01T00:00:00.000Z' }).where('user_id', '=', accountId).execute();
@@ -152,13 +169,18 @@ describe('password reset links stop working after credential changes', () => {
   });
 
   it('bounds repeated reset requests without exposing quota state to callers', async () => {
-    const statuses: number[] = [];
-    for (let i = 0; i < 6; i++) statuses.push((await t.client().post('/api/auth/password-reset', { email: 'personareset@example.com' })).statusCode);
+    const responses = await Promise.all(Array.from({ length: 6 }, (_, i) =>
+      t.client().post('/api/auth/password-reset', { email: i % 2 ? 'PersonaReset@Example.com' : 'personareset@example.com' })));
     await mailer.settle();
-    expect(statuses).toEqual([202, 202, 202, 202, 202, 202]);
-    // Configuration: PASSWORD_RESET.maxPerHour=3, enforced by the per-address rate limiter.
-    expect(sent.length).toBe(3);
-    expect((await t.db.kysely.selectFrom('password_resets').select('id').where('user_id', '=', accountId).execute())).toHaveLength(3);
+    for (const response of responses) {
+      expect(response.statusCode).toBe(202);
+      expect(response.json()).toEqual({ status: 'sent' });
+    }
+    expect(sent).toHaveLength(PASSWORD_RESET.maxPerHour);
+    const tokens = sent.map((message) => /#reset=([A-Za-z0-9_-]+)/.exec(message)?.[1]);
+    expect(tokens).not.toContain(undefined);
+    expect(new Set(tokens).size).toBe(PASSWORD_RESET.maxPerHour);
+    expect(await t.db.kysely.selectFrom('password_resets').select('id').where('user_id', '=', accountId).execute()).toHaveLength(PASSWORD_RESET.maxPerHour);
   });
 
   it('does not create a usable reset request when the owner is frozen', async () => {
