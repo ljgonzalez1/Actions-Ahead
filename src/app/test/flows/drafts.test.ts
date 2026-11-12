@@ -211,4 +211,23 @@ describe('AP2_DOC_BORRADORES · restoring', () => {
     expect(c.getState().text).toBe('escrito ahora');
     vi.useRealTimers();
   });
+  it('an edit’s draft says which plan it was written for; a plan replaced meanwhile keeps the text here, unsent to the new plan', async () => {
+    const server = fakeServer();
+    const { c } = setup(server, new MemoryStorage(), 'plan-A', 'update');
+    await c.open();
+    c.edit('Agregar la visa');
+    await tick(1000);
+    expect(server.saves).toEqual([{ text: 'Agregar la visa', baseRevision: null, planUid: 'plan-A' }]);
+    // The plan was replaced on another device: the server refuses to file this text under the new one
+    server.failWith(new ApiError(409, 'draft-plan-changed' as never, 'The plan was replaced'));
+    c.edit('Agregar la visa y el seguro');
+    await tick(1000);
+    expect(c.getState()).toMatchObject({ status: 'error', text: 'Agregar la visa y el seguro' });
+    expect(c.getState().error?.code).toBe('draft-plan-changed');
+    // No retry loop: nothing more is sent until the person types again
+    const sent = server.saves.length;
+    await tick(10_000);
+    expect(server.saves.length).toBe(sent);
+    vi.useRealTimers();
+  });
 });

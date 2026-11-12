@@ -41,9 +41,9 @@ function DetachList({ changes }: { changes: DetachChange[] }) {
       case 'date':
         return d.date({ step, field: m.fieldName(c.field ?? 'date') });
       case 'retry':
-        return m.v8.core.detach.retry({ step });
+        return m.areas.core.detach.retry({ step });
       case 'blocks':
-        return m.v8.core.detach.blocks({ step });
+        return m.areas.core.detach.blocks({ step });
     }
   };
   const lines = [...new Set(changes.map(sentence))];

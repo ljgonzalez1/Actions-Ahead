@@ -17,7 +17,7 @@ import { openDialog, showSnack } from './ui.ts';
  *    the device on iOS); nothing is asked.
  *  · Update: when the published site is another version, the new one is installed and the page
  *    reloads.
- *  · v8 · the update cycle of the site is apart from the changes of the plan: a new version never
+ *  · v0.8.1 · the update cycle of the site is apart from the changes of the plan: a new version never
  *    reloads the page while a change, the offline queue or an editor is in progress, nor while the
  *    server cannot be reached (the installed version keeps working offline with its own files, and
  *    the service worker keeps the files of the previous version, so a page of the old version can
@@ -118,7 +118,7 @@ export function runsStandalone(): boolean {
 
 export const installer: InstallController = createInstallController({ standalone: runsStandalone, onChange: (s) => update({ installPrompt: s === 'ready' }) });
 
-/** AP2_TIMEOUT_AUMENTAR: v7 10 s × 1.3 = 13 s */
+/** AP2_TIMEOUT_AUMENTAR: 10 s × 1.3 = 13 s */
 const WAITING_TIMEOUT_MS = UI_TIMING.serviceWorkerInstallTimeoutMs;
 
 let registration: ServiceWorkerRegistration | null = null;
@@ -200,7 +200,7 @@ export function install(): void {
     return;
   }
   void r.result.then((outcome) => {
-    const m = t().v8.flows.install;
+    const m = t().areas.flows.install;
     if (outcome === 'accepted') showSnack(m.accepted);
     // A refusal is respected: nothing opens on top of it
     else if (outcome === 'dismissed') showSnack(m.dismissed);
@@ -291,8 +291,8 @@ export async function freeOfflineSpace(): Promise<void> {
   }
   navigator.serviceWorker?.controller?.postMessage('TRIM');
   await flushSnapshot().catch(() => undefined);
-  if (getState().offline.storage !== 'quota') showSnack(t().v8.offline.spaceFreed);
-  else showSnack(t().v8.offline.storageFull, undefined, 'error');
+  if (getState().offline.storage !== 'quota') showSnack(t().areas.offline.spaceFreed);
+  else showSnack(t().areas.offline.storageFull, undefined, 'error');
 }
 
 /**
@@ -315,7 +315,7 @@ export async function hardReload(): Promise<void> {
   } catch {
     /* no service worker */
   }
-  // v8: the offline database keeps the changes not sent yet and the identity of this device; only
+  // v0.8.1: the offline database keeps the changes not sent yet and the identity of this device; only
   // its copies of the plan are erased (they download again). Every other database goes.
   try {
     await (await vault()).deleteSnapshots(null);

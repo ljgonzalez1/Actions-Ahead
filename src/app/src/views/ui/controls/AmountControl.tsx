@@ -37,7 +37,7 @@ interface Props {
 
 export function AmountControl({ label, value, onChange, scale, read, write, show, target = null, inputMode = 'decimal', suffix, disabled, normalize = (v) => v }: Props) {
   const { m } = useI18n();
-  const x = m.v8.editor.amount;
+  const x = m.areas.editor.amount;
   const id = useId();
   const [text, setText] = useState(value === null ? '' : write(value));
   const [error, setError] = useState<string | null>(null);

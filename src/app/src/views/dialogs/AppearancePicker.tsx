@@ -48,7 +48,7 @@ export function nextTheme(current: Theme, key: string): Theme | null {
  */
 export function AppearancePicker() {
   const { m } = useI18n();
-  const t = m.v8.flows.appearance;
+  const t = m.areas.flows.appearance;
   const theme = useStore((s) => s.prefs.theme);
   const dark = useDeviceDark();
   const id = useId();

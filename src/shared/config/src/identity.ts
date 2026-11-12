@@ -85,7 +85,7 @@ export const JWT_SECRET_MIN = 32;
 
 export type Role = 'admin' | 'user';
 
-/* ───────────── Accounts (v5) ───────────── */
+/* ───────────── Accounts ───────────── */
 
 /**
  * pending: asked for with the registration form, waiting for the administrator.
@@ -115,7 +115,7 @@ export const PROFILE_POLICY = {
   notesMax: 1000,
 } as const;
 
-/* ───────────── Access tokens for apps (v5) ───────────── */
+/* ───────────── Access tokens for apps ───────────── */
 
 /**
  * Native apps (phones, tablets, computers) sign in with «Authorization: Bearer <token>». Tokens

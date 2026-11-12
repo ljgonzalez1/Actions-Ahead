@@ -23,7 +23,7 @@ export const SETTING_VAPID_PRIVATE = 'vapid_private';
 /** Sent reminders are remembered this long */
 const SENT_KEEP_DAYS = 90;
 const ENDPOINT_MAX = 2048;
-/** AP2_TIMEOUT_AUMENTAR: v7 10 s × 1.3 = 13 s */
+/** AP2_TIMEOUT_AUMENTAR: 10 s × 1.3 = 13 s */
 const PUSH_TIMEOUT_MS = NOTIFICATIONS.pushTimeoutMs;
 const HTTP_GONE = [404, 410];
 const KEY_PATTERN = /^[A-Za-z0-9_\-+/=]{8,200}$/;
@@ -128,7 +128,7 @@ export class Notifications {
     return rows.map((r) => ({ device: r.device_uuid ?? null, createdAt: r.created_at, updatedAt: r.updated_at }));
   }
 
-  /** The VAPID keys without starting the v7 reminder timer (the v8 reminder jobs send through deliver) */
+  /** The VAPID keys without starting a reminder timer (the reminder jobs send through deliver) */
   private async loadKeys(): Promise<boolean> {
     if (this.keys) return true;
     let { publicKey, privateKey } = this.cfg.vapid;

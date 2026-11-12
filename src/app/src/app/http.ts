@@ -1,44 +1,17 @@
 import { ACK, OPS } from '@plan/config';
 import type { ApiErrorBody, ApiErrorCode, Issue, IssueParams } from '@plan/core';
+import { forgetApiSession } from './endpoint.ts';
 
 /** What every request of the API shares: errors, confirmation times and the contact with the server */
 
 export type AckSize = 'minor' | 'major';
 
-/**
- * AP2_URL_SERVICIOS: the public address of the API as the browser reaches it. Empty (the default):
- * the API is on the same origin as the site, under /api/. With PUBLIC_API_URL set (another
- * origin, e.g. https://api.example.com), the site server writes it in
- * <meta name="ap-api-base" content="…"> and every request goes there (with the session cookie:
- * the API allows credentials only for the exact origin of the site, see docs/environment.md).
+/*
+ * Where the API is (AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA): endpoint.ts. Every request of
+ * the app goes through apiFetch (or openApiXhr for uploads with progress), and every address of a
+ * picture or a file through mediaUrl.
  */
-export const API_BASE_META = 'ap-api-base';
-const API_BASE_PATTERN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
-
-/** A configured API origin, or '' (same origin) when it is missing or not a plain http(s) origin */
-export function sanitizeApiBase(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  const v = raw.trim().replace(/\/+$/, '');
-  return v.length <= 300 && API_BASE_PATTERN.test(v) ? v : '';
-}
-
-function readApiBase(): string {
-  // Outside a page (tests, workers) there is no meta tag: the same origin
-  try {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return '';
-    return sanitizeApiBase(document.querySelector<HTMLMetaElement>(`meta[name="${API_BASE_META}"]`)?.content);
-  } catch {
-    return '';
-  }
-}
-
-let apiBase = readApiBase();
-/** Changes the API origin (tests, or a client that learns it later); '' = same origin */
-export function setApiBase(raw: string): void {
-  apiBase = sanitizeApiBase(raw);
-}
-/** The address of an API path («/api/…») for fetch, XMLHttpRequest, <img> and downloads */
-export const apiUrl = (path: string): string => (apiBase && path.startsWith('/api/') ? `${apiBase}${path}` : path);
+export { apiFetch, apiInit, apiUrl, ensureApi, forgetApiSession, mediaUrl, noteSessionGrant, openApiXhr } from './endpoint.ts';
 
 export class ApiError extends Error {
   override name = 'ApiError';
@@ -99,7 +72,11 @@ export async function readError(res: Response, path: string): Promise<{ error: A
   } catch {
     parsed = null;
   }
-  if (res.status === 401 && !path.endsWith('/login') && !path.endsWith('/password') && !path.endsWith('/register')) onUnauthorized();
+  if (res.status === 401 && !path.endsWith('/login') && !path.endsWith('/password') && !path.endsWith('/register')) {
+    // The session ended: the one kept for another origin is forgotten too (AP2_API_CADENA)
+    forgetApiSession();
+    onUnauthorized();
+  }
   if (isErrorBody(parsed)) {
     const e = parsed.error;
     noteContact();

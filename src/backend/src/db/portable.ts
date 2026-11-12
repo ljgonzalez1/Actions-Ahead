@@ -55,7 +55,7 @@ export async function exportAll(db: Db): Promise<DumpFile> {
 /** Imports a dump into a migrated database (the content of every table is replaced) */
 export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, number>> {
   if (dump.format !== DUMP_FORMAT) throw new Error('The file is not an Action Plan database dump (unknown format)');
-  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan 8) can be imported`);
+  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan v0.8.1) can be imported`);
   const counts: Record<string, number> = {};
   await db.kysely.transaction().execute(async (trx) => {
     for (const t of TABLES) {

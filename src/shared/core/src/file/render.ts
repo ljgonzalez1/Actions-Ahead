@@ -24,7 +24,7 @@ export interface RenderOptions {
   /** Path of the JSON schema for editors (relative to the file) */
   schemaPath?: string;
   /**
-   * v8: owner-only private sections of a FULL private export (share history, notes, authorised S3
+   * v0.8.1: owner-only private sections of a FULL private export (share history, notes, authorised S3
    * references). Never given for assistants, shares or partial downloads.
    */
   privateSections?: PrivateSections | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutDiagram, lerpPoints, START_ID, type CompiledPlan, type DiagramLayout } from '../src/index.ts';
+import { emptyLayout, layoutDiagram, layoutDiagramSliced, lerpPoints, START_ID, type CompiledPlan, type DiagramLayout } from '../src/index.ts';
 import { fixturePlan, loadYaml, planWith } from './helpers.ts';
 
 /** Text measure without a browser: 0.55 em per character */
@@ -78,7 +78,7 @@ function randomPlan(lanes: number, steps: number, seed: number, cross = 0.35): C
   return r.plan;
 }
 
-describe('diagram layout (v5)', () => {
+describe('diagram layout', () => {
   it('puts the start at the top center', () => {
     const plan = fixturePlan('engine.yaml');
     const l = layoutDiagram(plan, { rem: REM, measure });
@@ -187,5 +187,60 @@ describe('diagram layout (v5)', () => {
     const t0 = performance.now();
     layoutDiagram(plan, { rem: REM, measure });
     expect(performance.now() - t0).toBeLessThan(1500);
+  });
+
+  /* AP2_CARGA_FLUIDA */
+  it('in slices, gives the same layout and lets the browser in between', async () => {
+    const plan = randomPlan(12, 25, 3, 0.25);
+    const whole = layoutDiagram(plan, { rem: REM, measure });
+    let pauses = 0;
+    let longest = 0;
+    let since = performance.now();
+    const sliced = await layoutDiagramSliced(plan, { rem: REM, measure }, {
+      sliceMs: 0,
+      pause: async () => {
+        longest = Math.max(longest, performance.now() - since);
+        pauses++;
+        await Promise.resolve();
+        since = performance.now();
+      },
+    });
+    expect(JSON.stringify(sliced)).toBe(JSON.stringify(whole));
+    // Many pauses, and no piece of work between two of them long enough to freeze a page
+    expect(pauses).toBeGreaterThan(Object.keys(whole.nodes).length);
+    expect(longest).toBeLessThan(250);
+  });
+
+  it('in slices, stops when the inputs changed meanwhile', async () => {
+    const plan = randomPlan(6, 10, 2, 0.25);
+    const signal = { aborted: false };
+    let pauses = 0;
+    const out = await layoutDiagramSliced(plan, { rem: REM, measure }, {
+      sliceMs: 0,
+      signal,
+      pause: async () => {
+        if (++pauses === 3) signal.aborted = true;
+      },
+    });
+    expect(out).toBeNull();
+    expect(pauses).toBe(3);
+  });
+
+  it('in slices, pauses only once a slice has run for its time', async () => {
+    const plan = randomPlan(6, 10, 2, 0.25);
+    let t = 0;
+    let pauses = 0;
+    // A clock that only moves when read: a long slice never pauses, a zero one pauses at every step
+    const long = await layoutDiagramSliced(plan, { rem: REM, measure }, { sliceMs: 1e9, now: () => t++, pause: async () => void pauses++ });
+    expect(long).not.toBeNull();
+    expect(pauses).toBe(0);
+  });
+
+  it('has an empty layout to show while a big plan is prepared', () => {
+    const e = emptyLayout(REM);
+    expect(e.rem).toBe(REM);
+    expect(Object.keys(e.nodes)).toEqual([]);
+    expect(e.edges).toEqual([]);
+    expect(e.metrics.cardW).toBeGreaterThan(0);
   });
 });

@@ -13,7 +13,7 @@ export function BoxPath({ plan, node, readOnly }: { plan: CompiledPlan; node: Pl
   const boxes = listStepBoxes(plan, node.id);
   if (!boxes.length) return null;
   return (
-    <nav className="box-path" aria-label={m.v8.editor.group.label}>
+    <nav className="box-path" aria-label={m.areas.editor.group.label}>
       <Icon name="folder" className="text-muted" />
       <ol>
         {boxes.map((k) => {
@@ -24,7 +24,7 @@ export function BoxPath({ plan, node, readOnly }: { plan: CompiledPlan; node: Pl
               {readOnly ? (
                 <span>{g.name}</span>
               ) : (
-                <button type="button" className="link-btn" onClick={() => openEditor({ kind: 'group', uid: g.uid })} aria-label={m.v8.editor.groupEditor.editNamed({ name: g.name })}>
+                <button type="button" className="link-btn" onClick={() => openEditor({ kind: 'group', uid: g.uid })} aria-label={m.areas.editor.groupEditor.editNamed({ name: g.name })}>
                   {g.name}
                 </button>
               )}

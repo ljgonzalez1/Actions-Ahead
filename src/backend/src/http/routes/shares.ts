@@ -31,7 +31,7 @@ export function shareRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   app.post<{ Params: { id: string } }>('/api/shares/:id/revoke', OP, async (req) => ({ share: await deps.shares.revoke(userOf(req), idOf(req.params.id), req.ip) }));
 
-  // v8: a link is never deleted from the history (v7's DELETE /api/shares/:id is retired): revoke it instead
+  // v0.8.1: a link is never deleted from the history (there is no DELETE /api/shares/:id): revoke it instead
 
   // The viewer (no session; read only, also on the server: there is no route that changes anything)
   app.get<{ Params: { token: string } }>('/api/share/:token', { config: { public: true } }, async (req) => {

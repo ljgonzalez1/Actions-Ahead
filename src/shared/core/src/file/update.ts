@@ -52,7 +52,7 @@ export interface UpdateResult {
   /** A path of the merged document → the path in the uploaded file (null: it comes from the current plan) */
   source: (path: SourcePath) => SourcePath | null;
   report: UpdateReport;
-  /** Kept for the v7 shape of the upload preview */
+  /** Lines touched, by name (part of the upload preview) */
   replaced: string[];
   added: string[];
   removed: string[];

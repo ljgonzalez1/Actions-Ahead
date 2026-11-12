@@ -79,7 +79,7 @@ export function NodeEditor({ target, onClose }: { target: NodeEditorTarget; onCl
 
 function NodeEditorBody({ target, onClose, ctx }: { target: NodeEditorTarget; onClose: () => void; ctx: DraftContext }) {
   const { m } = useI18n();
-  const x = m.v8.editor;
+  const x = m.areas.editor;
   const [initial] = useState<NodeDraft | null>(() => (target.kind === 'create' ? createDraft(ctx, seedOf(target.request)) : draftFromStep(ctx, target.uid)));
   const [draft, setDraft] = useState<NodeDraft | null>(initial);
   const mode = readEditorMode(useDevicePref('editorMode'));
@@ -287,7 +287,7 @@ function NodeEditorBody({ target, onClose, ctx }: { target: NodeEditorTarget; on
               }}
             >
               <Icon name="refresh" />
-              {m.v8.offline.retryEdit}
+              {m.areas.offline.retryEdit}
             </button>
           )}
         </div>

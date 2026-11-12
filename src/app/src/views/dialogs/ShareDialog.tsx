@@ -27,7 +27,7 @@ import { errorSentence } from './errorSentence.ts';
 export function ShareDialog({ tab }: { tab: string | null }) {
   const { m, fmt } = useI18n();
   const s = m.shareDialog;
-  const h = m.v8.flows.shares;
+  const h = m.areas.flows.shares;
   const tabs = useStore((st) => st.tabs);
   const [list, setList] = useState<ShareInfo[] | null>(null);
   const [chosen, setChosen] = useState<string[]>(tab ? [tab] : []);

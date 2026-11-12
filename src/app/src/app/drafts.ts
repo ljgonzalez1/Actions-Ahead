@@ -121,7 +121,8 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
     set({ status: 'saving', error: null });
     inFlight = (async () => {
       try {
-        const r = await deps.api.save(flow, { text: sent, baseRevision: state.revision });
+        // An edit's draft says which plan it was written for (the server never files it under another one)
+        const r = await deps.api.save(flow, { text: sent, baseRevision: state.revision, ...(flow === 'update' && opts.plan ? { planUid: opts.plan } : {}) });
         const d = r.draft;
         const revision = d?.revision ?? state.revision;
         if (state.text === sent) {

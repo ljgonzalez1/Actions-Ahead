@@ -5,6 +5,7 @@ import { asksLanguageFirst, continueSetup } from './setup.ts';
 import { adoptAccountPrefs } from './account.ts';
 import { loadAdmin } from './admin.ts';
 import { api, ApiError, setAckTimes, setUnauthorizedHandler } from './api.ts';
+import { forgetApiSession } from './endpoint.ts';
 import { setLostHandler, setReconnectHandler, startConnectionMonitor } from './connection.ts';
 import { activateDevice, activateDevicePrefs, currentDevice, deactivateDevice, ensureInstallation, flushDevicePrefs, registerDevice, setDevicePrefsOnline, setKnownEpoch, syncDevicePrefs } from './device.ts';
 import { installLeaveGuard } from './leave.ts';
@@ -26,7 +27,7 @@ import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
 import { openDialog, showOnDiagram, showSnack } from './ui.ts';
 
 /**
- * Start-up and session (v8: AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER).
+ * Start-up and session (v0.8.1: AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER).
  *
  * While the loading animation plays, two things run in parallel: the copy kept on this device is
  * read (IndexedDB) and the server is checked with bounded waits (offline/start.ts). The splash
@@ -235,7 +236,7 @@ async function runStartFlow(): Promise<void> {
     clearView: () => clearAccountView('live'),
     signedOut: (kind, pending) => {
       update((s) => ({ session: null, conn: 'live', offline: { ...initialOffline(), problem: kind === 'denied' ? 'denied' : null, storage: s.offline.storage } }));
-      if (kind === 'auth' && pending) showSnack(t().v8.offline.pendingSignIn({ n: pending }), undefined, 'warn');
+      if (kind === 'auth' && pending) showSnack(t().areas.offline.pendingSignIn({ n: pending }), undefined, 'warn');
       if (!getState().config) void loadConfig();
     },
     showProblem: (problem) => update((s) => ({ session: s.offline.source === 'local' ? s.session : null, conn: 'offline', offline: { ...s.offline, problem: s.offline.source === 'local' ? null : problem } })),
@@ -282,7 +283,7 @@ export async function boot(): Promise<void> {
     }
   });
   // The device is full: the previous copy stays; a way to free space
-  setQuotaHandler(() => showSnack(t().v8.offline.storageFull, { label: t().v8.offline.freeSpace, run: () => void freeOfflineSpace() }, 'warn'));
+  setQuotaHandler(() => showSnack(t().areas.offline.storageFull, { label: t().areas.offline.freeSpace, run: () => void freeOfflineSpace() }, 'warn'));
   await startFlow();
   try {
     openFromUrl();
@@ -333,6 +334,8 @@ export async function logout(): Promise<void> {
   await api.logout().catch(() => {
     ended = false;
   });
+  // A session kept for an API on another origin is forgotten here (AP2_API_CADENA)
+  forgetApiSession();
   if (!ended) {
     try {
       localStorage.setItem(LOGOUT_PENDING, '1');
@@ -376,7 +379,7 @@ export function refreshAfterReconnect(): Promise<void> {
         } else if (server.kind === 'auth') {
           const pending = pendingCount();
           if (getState().session) clearAccountView('live');
-          if (pending) showSnack(t().v8.offline.pendingSignIn({ n: pending }), undefined, 'warn');
+          if (pending) showSnack(t().areas.offline.pendingSignIn({ n: pending }), undefined, 'warn');
         } else update({ conn: 'offline' });
       } catch (e) {
         // The last usable copy stays

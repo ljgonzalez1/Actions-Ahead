@@ -118,7 +118,7 @@ export class Devices {
     const removed = await this.db.kysely.transaction().execute(async (trx) => {
       await trx.deleteFrom('device_prefs').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
       await trx.deleteFrom('sync_anchors').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
-      // v8 · server area (AP2_PUSH_SUSCRIPCION): a removed device stops receiving reminders
+      // v0.8.1 · server area (AP2_PUSH_SUSCRIPCION): a removed device stops receiving reminders
       await trx.deleteFrom('push_subscriptions').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
       const r = await trx.deleteFrom('devices').where('uuid', '=', uuid).where('user_id', '=', userId).executeTakeFirst();
       return Number(r.numDeletedRows ?? 0n) > 0;

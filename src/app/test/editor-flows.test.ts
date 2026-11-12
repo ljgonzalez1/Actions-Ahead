@@ -84,7 +84,7 @@ describe('the commands at run time', () => {
     await runner.confirmStepCommand('');
     expect(runIntent).toHaveBeenCalledWith({ type: 'cancel', nodeId: 'PINTAR' }, { quiet: true });
     const uid = store.getState().data!.plan.nodes['PINTAR']!.uid;
-    expect(runner.getStepCommandNote(uid)).toEqual({ kind: 'rejected', text: en.m.v8.editor.commands.notApplied });
+    expect(runner.getStepCommandNote(uid)).toEqual({ kind: 'rejected', text: en.m.areas.editor.commands.notApplied });
   });
 
   it('«Mark as failed» computes its effects when its dialog opens', () => {
@@ -113,9 +113,25 @@ describe('the commands at run time', () => {
     await runner.confirmStepCommand('');
     expect((sendCommand.mock.calls[1]?.[2] as Record<string, unknown>)['digest']).toBe('server-digest');
     expect(runner.getStepCommandDialog()).toBeNull();
-    expect(showSnack).toHaveBeenCalledWith(en.m.v8.editor.force.recorded({ title: 'Pedir el permiso' }));
+    expect(showSnack).toHaveBeenCalledWith(en.m.areas.editor.force.recorded({ title: 'Pedir el permiso' }));
     await expect(outcome).resolves.toBe('done');
     expect(sendCommand).toHaveBeenCalledTimes(2);
+  });
+
+  it('«review it again» commits for the version of the server’s preview, not the one this copy still has (no 409 loop)', async () => {
+    const forced = command('BLOQ', 'complete-forced');
+    const uid = store.getState().data!.plan.nodes['BLOQ']!.uid;
+    const outcome = runner.requestForcedTransition({ nodeId: 'BLOQ', to: 'done', preview: forced.preview });
+    sendCommand.mockRejectedValueOnce(new http.ApiError(409, 'state-conflict' as never, 'changed elsewhere'));
+    const p = forced.preview!;
+    requestJson.mockResolvedValueOnce({ preview: { ...p, nodeId: uid, digest: 'server-digest-7' }, rev: 4, version: 7 });
+    await runner.confirmStepCommand('');
+    expect((sendCommand.mock.calls[0]?.[2] as Record<string, unknown>)['version']).toBe(0);
+    expect(runner.getStepCommandDialog()?.version).toBe(7);
+    sendCommand.mockResolvedValueOnce({ records: {}, preview: {}, audit: {}, seq: 2, hash: 'h2' });
+    await runner.confirmStepCommand('');
+    expect(sendCommand.mock.calls[1]?.[2]).toMatchObject({ digest: 'server-digest-7', version: 7 });
+    await expect(outcome).resolves.toBe('done');
   });
 
   it('a rule that became unforceable on the server is explained, nothing is sent again', async () => {
@@ -123,7 +139,7 @@ describe('the commands at run time', () => {
     sendCommand.mockRejectedValueOnce(new http.ApiError(409, 'exclusive-occupied' as never, 'occupied'));
     requestJson.mockRejectedValueOnce(new Error('offline'));
     await runner.confirmStepCommand('');
-    expect(runner.getStepCommandDialog()?.error).toBe(en.m.v8.editor.force.forbidden);
+    expect(runner.getStepCommandDialog()?.error).toBe(en.m.areas.editor.force.forbidden);
     expect(sendCommand).toHaveBeenCalledTimes(1);
   });
 
@@ -139,7 +155,7 @@ describe('the commands at run time', () => {
     store.update({ conn: 'offline' as never });
     runner.requestStepCommand('BLOQ', command('BLOQ', 'complete-forced'));
     await runner.confirmStepCommand('');
-    expect(runner.getStepCommandDialog()?.error).toBe(en.m.v8.editor.force.needsConnection);
+    expect(runner.getStepCommandDialog()?.error).toBe(en.m.areas.editor.force.needsConnection);
     expect(sendCommand).not.toHaveBeenCalled();
   });
 
@@ -210,6 +226,6 @@ describe('accessible markup of the controls (server-rendered, no DOM needed)', (
     expect(html).toContain('is-exceeding');
     expect(html).toContain('value="200000"');
     expect(html).toContain('aria-valuenow="200000"');
-    expect(html).toContain(en.m.v8.editor.amount.excess);
+    expect(html).toContain(en.m.areas.editor.amount.excess);
   });
 });

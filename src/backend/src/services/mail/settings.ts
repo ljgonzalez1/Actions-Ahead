@@ -13,7 +13,7 @@ import { SecretUnreadable, type SecretBox } from './secrets.ts';
 
 /**
  * The mail settings of the administration (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR): the only way to
- * configure e-mail in v8. One row (id 1) in PostgreSQL:
+ * configure e-mail in v0.8.1. One row (id 1) in PostgreSQL:
  *
  *  · `revision` counts the changes of the SMTP and sender data; `version` counts every save (the panel
  *    sends it back: a save made elsewhere meanwhile is refused with «mail-conflict»).

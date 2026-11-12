@@ -31,7 +31,7 @@ export interface EditOutcome {
 
 /**
  * Sends a batch of operations; throws when the server refuses it or does not confirm it in time.
- * Offline, a change of the fields of a step is saved on the device instead (v8 offline queue) and
+ * Offline, a change of the fields of a step is saved on the device instead (v0.8.1 offline queue) and
  * shown as a local change. The same batch sent again after a failure is never applied twice: the
  * server is asked first what happened to the earlier attempt (see offline/commands.ts).
  */
@@ -50,7 +50,7 @@ export async function editRequest(ops: EditOp[], opts: { lineTabs?: Record<strin
     throw e;
   }
   if (sent.kind === 'queued') {
-    showSnack(t().v8.offline.savedLocally, undefined, 'warn');
+    showSnack(t().areas.offline.savedLocally, undefined, 'warn');
     return { ok: true, uidMap: {}, queued: true };
   }
   const r = sent.value;
@@ -77,15 +77,15 @@ export async function editRequest(ops: EditOp[], opts: { lineTabs?: Record<strin
 export function failedWithRetry(e: unknown, title: string, retry: (() => void) | null): void {
   if (e instanceof QueueError) {
     // The device could not keep it: the form stays open, the change is still a draft
-    showSnack(e.reason === 'quota' || e.reason === 'full' ? t().v8.offline.queueFull : t().v8.offline.queueFailed, retry ? { label: t().v8.offline.retryEdit, run: retry } : undefined, 'error');
+    showSnack(e.reason === 'quota' || e.reason === 'full' ? t().areas.offline.queueFull : t().areas.offline.queueFailed, retry ? { label: t().areas.offline.retryEdit, run: retry } : undefined, 'error');
     return;
   }
   if (isNeedsConnection(e)) {
-    showSnack(t().v8.offline.needsConnection, retry ? { label: t().v8.offline.retryEdit, run: retry } : undefined, 'warn');
+    showSnack(t().areas.offline.needsConnection, retry ? { label: t().areas.offline.retryEdit, run: retry } : undefined, 'warn');
     return;
   }
   if (retry && retryable(e)) {
-    showSnack(errorText(e), { label: t().v8.offline.retryEdit, run: retry }, 'error');
+    showSnack(errorText(e), { label: t().areas.offline.retryEdit, run: retry }, 'error');
     return;
   }
   changeFailed(e, title);

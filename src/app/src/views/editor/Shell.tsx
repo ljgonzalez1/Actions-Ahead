@@ -34,13 +34,13 @@ interface Props {
   saveLabel?: string;
   extraActions?: ReactNode;
   children: ReactNode;
-  /** v8: replaces the section tabs (the stages of the guided mode) */
+  /** v0.8.1: replaces the section tabs (the stages of the guided mode) */
   header?: ReactNode;
-  /** v8: a bar above the content (the mode switch) */
+  /** v0.8.1: a bar above the content (the mode switch) */
   toolbar?: ReactNode;
-  /** v8: how to close (default: the editor of the store) */
+  /** v0.8.1: how to close (default: the editor of the store) */
   onClose?: () => void;
-  /** v8: «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
+  /** v0.8.1: «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
   saveLeadsToErrors?: boolean;
 }
 
@@ -61,13 +61,13 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
         save: onSave,
         canSave: () =>
           busy
-            ? { ok: false, reason: m.v8.diagram.commands.saving }
+            ? { ok: false, reason: m.areas.diagram.commands.saving }
             : checking
               ? { ok: false, reason: m.editor.checking }
               : blocking && !saveLeadsToErrors
                 ? { ok: false, reason: m.editor.fixFirst }
                 : !dirty
-                  ? { ok: false, reason: m.v8.diagram.commands.noChanges }
+                  ? { ok: false, reason: m.areas.diagram.commands.noChanges }
                   : { ok: true },
       }),
     [onSave, busy, checking, blocking, dirty, m, saveLeadsToErrors],

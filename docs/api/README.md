@@ -1,4 +1,4 @@
-# Action Plan 8 · connecting to the API
+# Action Plan v0.8.1 · connecting to the API
 
 The one guide for any client of the API: other web frameworks, Electron and desktop packages (Linux,
 Windows, macOS), Flutter, Swift, Objective-C, React Native, scripts. The web app is just one more
@@ -14,8 +14,10 @@ tokens with yours. Nothing here is a real credential, domain or address.
 
 | Item | Value |
 | --- | --- |
-| Base | `https://plan.example.com` (site and API on one origin; the API lives under `/api/`), or `PUBLIC_API_URL` (e.g. `https://api.example.com`) when the API has its own origin |
-| Version | `GET /api/config` → `version` (`8.x.y`). Plan files are `format: 8`; the commands of the offline queue are version 1 (`POST /api/sync/hello`) |
+| Base | `https://plan.example.com` (site and API on one origin; the API lives under `/api/`), or an address of `PUBLIC_API_URL` (e.g. `https://api.example.com`) when the API has its own origin. An installation may list several addresses, tried in order by the app (AP2_API_CADENA) |
+| Path | `API_BASE_PATH` (only in `.env`): `/api/` by default, or a path below it such as `/api/beta/v1/`. Every route of this guide then lives below that path (`/api/beta/v1/plan`) and `/api/` alone answers 404. This guide writes the default `/api/` |
+| Identity | `GET /api/instance` → `{ instance, version, path, addresses }`: the same `instance` on every address and replica of one installation, a different one anywhere else. With `?nonce=<16–64 of [A-Za-z0-9_-]>&user=<account id>` it adds `proof`, an HMAC only this installation can make for that account |
+| Version | `GET /api/config` → `version` (`0.8.x`). Plan files are `format: 8`; the commands of the offline queue are version 1 (`POST /api/sync/hello`) |
 | TLS | Always HTTPS in production (terminated by the external proxy in front of the gateway). Plain HTTP only on a local network for development |
 | Hosts | Only hosts of `ALLOWED_HOSTS` are answered (421 `host-not-allowed` otherwise) |
 | CORS | `CORS_ORIGINS` (default `*`): any origin may call the API. Credentials (the session cookie) only from exact origins: the site's (`PUBLIC_APP_URL`) and those listed in `CORS_ORIGINS`. Exposed headers: `Content-Disposition, Retry-After, X-Op-Replay, ETag, X-Plan-Rev` |
@@ -53,7 +55,7 @@ Send `X-Device-Id: <uuid>` on every request after it (403 `device-forbidden` for
 UUID, 409 `device-unknown` when never registered). View preferences per device:
 `GET|PUT /api/devices/:uuid/prefs/:planUid` (versioned; never broadcast as navigation). The
 reconciliation of an offline queue (`POST /api/sync/hello`, six-hour rule) is described in
-`docs/v8/contracts/offline.md` §4–§6.
+`docs/v0.8.1/contracts/offline.md` §4–§6.
 
 ## 4. Formats
 
@@ -104,13 +106,15 @@ and send it again (same op id) after the wait. After a restore, queued offline c
 | Nodes per file or part | 16,384 | 422 `plan-limit` `{ scope: 'file', max, count, file }` |
 | Nodes of the combined plan | 1,048,576 (`PLAN_STEPS_MAX`) | 422 `plan-limit` `{ scope: 'plan', max, count }` |
 | Files per delivery | 256 | 400 `upload-parts` |
-| JSON body of other requests | 4 MiB | 413 |
-| Draft text | 100,000 characters | 413 `invalid-body` |
+| JSON body of other requests | 4 MiB (the document for assistants and the drafts: enough for their whole text) | 413 |
+| Request for the document for assistants (`request` / `structure` of an edit) | 1,000,000 / 500,000 characters | 400 `invalid-body` `{ field, max }` |
+| Draft text | 1,000,000 characters | 413 `invalid-body` |
 | Search query | 200 characters, 8 words, 50 results a page | 400 `invalid-body` |
 
 ## 8. Routes (summary; every detail in `src/backend/openapi/openapi.yaml`)
 
-Session: `/api/auth/login|logout|token|me`, `/api/config`, `/api/ping`, `/api/health`. Plan:
+Session: `/api/auth/login|logout|token|me`, `/api/config`, `/api/ping`, `/api/health`, `/api/instance`,
+the account's own history `GET /api/me/activity`. Plan:
 `GET /api/plan`, `POST /api/plan/edit`, `GET /api/sync`, tabs `/api/tabs…`, lines `/api/lines/:uid/…`.
 Progress: `POST /api/state/intent`, forced states `POST /api/state/transition/preview` and
 `POST /api/state/transition`, audit `GET /api/state/:uid/audit`. Operations: `/api/ops/:id`,
@@ -120,6 +124,8 @@ Shares: `/api/shares`, `/api/shares/:id/revoke`, viewer `/api/share/:token`. Not
 `/api/notes/:uid`, `/archive`, `/restore`. Search: `GET /api/search`. Drafts: `/api/drafts/:flow`. Files:
 `POST /api/steps/:owner/attachments`, `POST /api/lines/:owner/attachments`, `GET|DELETE /api/attachments/:uid`.
 Devices and offline: `/api/devices…`, `POST /api/sync/hello`. Assistant document: `POST /api/docs/assistant`.
+Administration (role `admin`; the documented ones): the activity log `GET /api/admin/audit`, the network
+lists `GET|PUT /api/admin/network`, the plan of any account `GET /api/admin/users/:id/plan/yaml`.
 
 ## 9. A session, step by step (curl)
 

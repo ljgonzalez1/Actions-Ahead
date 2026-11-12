@@ -44,7 +44,7 @@ export function forgetResetToken(): void {
 /** «Forgot your password?»: the e-mail of the account */
 export function RecoverRequestForm({ onDone }: { onDone: () => void }) {
   const { m } = useI18n();
-  const r = m.v8.services.recovery;
+  const r = m.areas.services.recovery;
   const [email, setEmail] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -113,7 +113,7 @@ export function RecoverRequestForm({ onDone }: { onDone: () => void }) {
 /** The page of a recovery link: the link is checked, then the new password (twice, with the rules) */
 export function ResetPasswordForm({ token, onDone, onAskNew }: { token: string; onDone: () => void; onAskNew: () => void }) {
   const { m } = useI18n();
-  const r = m.v8.services.recovery;
+  const r = m.areas.services.recovery;
   const [state, setState] = useState<'checking' | 'valid' | 'invalid' | 'unavailable' | 'done'>('checking');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');

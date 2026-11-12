@@ -31,21 +31,35 @@ export function trackDistance(e: Pick<LayoutEdge, 'pts'>, x: number, y: number):
 /**
  * The target at diagram point (x, y). `k`: the zoom (the tolerance is `tolerancePx` on screen).
  * `domNode`: the station the browser found under the pointer, if any (it is exact, shapes included).
+ * `undrawn`: stations that are not drawn (inside a folded group, AP2_SUBOBJ_VISTA): never a target,
+ * and neither are the tracks that only join them (both ends folded away).
  */
-export function contextTargetAt(layout: DiagramLayout, index: SpatialIndex | null, x: number, y: number, k: number, tolerancePx: number, domNode: string | null = null): ContextTarget {
-  if (domNode && layout.nodes[domNode]) return { kind: 'node', id: domNode };
+export function contextTargetAt(
+  layout: DiagramLayout,
+  index: SpatialIndex | null,
+  x: number,
+  y: number,
+  k: number,
+  tolerancePx: number,
+  domNode: string | null = null,
+  undrawn: ReadonlySet<string> = NONE,
+): ContextTarget {
+  if (domNode && layout.nodes[domNode] && !undrawn.has(domNode)) return { kind: 'node', id: domNode };
   const tol = tolerancePx / Math.max(k, 1e-6);
   const near = index ? index.near(x, y, tol) : null;
   // A station under the point (its box)
   for (const n of Object.values(layout.nodes)) {
     if (near && !near.has(n.id)) continue;
+    if (undrawn.has(n.id)) continue;
     if (Math.abs(x - n.x) <= n.w / 2 && Math.abs(y - n.y) <= n.h / 2) return { kind: 'node', id: n.id };
   }
+  const folded = undrawn.size ? foldedEnds(layout, undrawn) : null;
   // The closest track within the tolerance
   let best: { index: number; d: number } | null = null;
   for (const e of layout.edges) {
     if (near && !near.has(`e${e.index}`)) continue;
     if (e.kind === 'link') continue;
+    if (folded?.has(e)) continue;
     const b = e.box;
     if (x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
     const d = trackDistance(e, x, y);
@@ -57,14 +71,30 @@ export function contextTargetAt(layout: DiagramLayout, index: SpatialIndex | nul
   return { kind: 'background' };
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
+/** Tracks whose two ends are stations that are not drawn (found by the ends of their polylines) */
+function foldedEnds(layout: DiagramLayout, undrawn: ReadonlySet<string>): Set<LayoutEdge> {
+  const at = (px: number, py: number): boolean => {
+    for (const id of undrawn) {
+      const n = layout.nodes[id];
+      if (n && Math.abs(px - n.x) <= n.w / 2 + 1 && Math.abs(py - n.y) <= n.h / 2 + 1) return true;
+    }
+    return false;
+  };
+  const out = new Set<LayoutEdge>();
+  for (const e of layout.edges) if (at(e.from.x, e.from.y) && at(e.to.x, e.to.y)) out.add(e);
+  return out;
+}
+
 /**
  * The station right above a point inside a line (the natural requirement of a node created there),
- * or null when there is none above it.
+ * or null when there is none above it. Stations that are not drawn (folded groups) are skipped.
  */
-export function stationAbove(layout: DiagramLayout, laneId: string, y: number): string | null {
+export function stationAbove(layout: DiagramLayout, laneId: string, y: number, undrawn: ReadonlySet<string> = NONE): string | null {
   let best: { id: string; y: number } | null = null;
   for (const n of Object.values(layout.nodes)) {
-    if (n.lane !== laneId || n.y >= y) continue;
+    if (n.lane !== laneId || n.y >= y || undrawn.has(n.id)) continue;
     if (!best || n.y > best.y) best = { id: n.id, y: n.y };
   }
   return best?.id ?? null;

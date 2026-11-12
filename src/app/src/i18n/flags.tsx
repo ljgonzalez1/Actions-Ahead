@@ -3,8 +3,8 @@ import type { FlagCode } from '@plan/config';
 
 /**
  * Small flags of the language selector (simplified, drawn in SVG: no images to download, they work
- * offline) and a globe for «other languages». All flags use a 3:2 box (30 × 20). v8 draws the
- * flags its selector shows (Spain, England, Portugal, France) and the United States.
+ * offline) and a globe for «other languages». All flags use a 3:2 box (30 × 20). v0.8.1 draws the
+ * flags its selector shows (Spain, the United Kingdom, Portugal, France) and the United States.
  */
 
 type Country = FlagCode;
@@ -36,13 +36,21 @@ const FLAGS: Record<Country, ReactNode> = {
       <rect y={H / 4} width={W} height={H / 2} fill="#F1BF00" />
     </>
   ),
-  // England: the cross of Saint George (the «English flag» the owner asked for)
-  'GB-ENG': (
-    <>
-      <rect width={W} height={H} fill="#FFFFFF" />
-      <rect x={W / 2 - 2} width={4} height={H} fill="#CE1124" />
-      <rect y={H / 2 - 2} width={W} height={4} fill="#CE1124" />
-    </>
+  // The United Kingdom: the Union Flag (the crosses of Saint George, Saint Andrew and Saint Patrick),
+  // drawn on its 2:1 grid of 60 × 30 and scaled into the 3:2 box like the other flags
+  GB: (
+    <g transform={`scale(${W / 60} ${H / 30})`}>
+      <defs>
+        <clipPath id="flag-gb-quarters">
+          <path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
+        </clipPath>
+      </defs>
+      <rect width={60} height={30} fill="#012169" />
+      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#FFFFFF" strokeWidth={6} />
+      <path d="M0,0 L60,30 M60,0 L0,30" clipPath="url(#flag-gb-quarters)" stroke="#C8102E" strokeWidth={4} />
+      <path d="M30,0 v30 M0,15 h60" stroke="#FFFFFF" strokeWidth={10} />
+      <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" strokeWidth={6} />
+    </g>
   ),
   US: (
     <>

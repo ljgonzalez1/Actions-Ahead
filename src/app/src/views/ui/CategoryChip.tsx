@@ -12,7 +12,7 @@ export function CategoryChip({ category, className = '' }: { category: EventCate
   return (
     <span className={`cat-chip ${categoryClass(category)} ${className}`}>
       <Icon name={CATEGORY_ICON[category]} />
-      {m.v8.core.categories[category]}
+      {m.areas.core.categories[category]}
     </span>
   );
 }
@@ -32,7 +32,7 @@ const SHOWN = 3;
  */
 export function BlockNote({ plan, ev, id, compact = false }: { plan: CompiledPlan; ev: Evaluation; id: string; compact?: boolean }) {
   const { m, fmt } = useI18n();
-  const b = m.v8.views.block;
+  const b = m.areas.views.block;
   const info = describeBlock(plan, ev, id);
   const holding = describeBlocking(plan, ev, id);
   if (!info && !holding) return null;

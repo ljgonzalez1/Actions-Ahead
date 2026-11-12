@@ -1,24 +1,5 @@
 import type { CalendarGroup, HourCyclePref, SettingsFolder, SetupStep, TextSize, UiSize } from '@plan/config';
-import type {
-  AdminUser,
-  ApiErrorCode,
-  AttachmentMeta,
-  AuditEntry,
-  BackupInfo,
-  CompiledPlan,
-  Evaluation,
-  IpRow,
-  Issue,
-  IssueParams,
-  PlanDefinition,
-  PublicConfig,
-  SessionUser,
-  StorageUsage,
-  TabInfo,
-  TrimPreview,
-  VersionedLineState,
-  VersionedRecord,
-} from '@plan/core';
+import type { ActivityKeep, AdminUser, ApiErrorCode, AttachmentMeta, AuditEntry, BackupInfo, CompiledPlan, Evaluation, IpRow, Issue, IssueParams, PlanDefinition, PublicConfig, SessionUser, StorageUsage, TabInfo, TrimPreview, VersionedLineState, VersionedRecord } from '@plan/core';
 import type { PlanDocument } from '@plan/core/file';
 
 /** Replace the whole plan, or modify the current one (APP_RUTAS_REEMPLAZAR_MODIFICAR) */
@@ -82,7 +63,7 @@ export interface ErrorInfo {
 }
 
 /**
- * v8 (editor area): a new step from any context — the calendar's «Crear evento», a menu, the board.
+ * v0.8.1 (editor area): a new step from any context — the calendar's «Crear evento», a menu, the board.
  * See `views/editor/createNode.ts` (`openCreateNode`).
  */
 export interface CreateNodeRequest {
@@ -119,12 +100,12 @@ export type Dialog =
   | { kind: 'late'; nodeId: string; title: string; since: string; reason: 'late' | 'deadline' }
   | { kind: 'archive'; lineUid: string; name: string }
   /**
-   * v8 · the single AI flow (robot button of the side bar): edit or replace the plan, the request
+   * v0.8.1 · the single AI flow (robot button of the side bar): edit or replace the plan, the request
    * with its draft, one Word document, and the import of the assistant's answer. `start` opens it on
    * a route (the empty plan's «create with an assistant»)
    */
   | { kind: 'ai'; start?: PlanRoute | null }
-  /** v8 · the direct upload of YAML from Options (validated and previewed), on a route chosen inside */
+  /** v0.8.1 · the direct upload of YAML from Options (validated and previewed), on a route chosen inside */
   | { kind: 'yamlImport'; route?: PlanRoute | null }
   | { kind: 'input'; nodeId: string }
   | { kind: 'language'; first: boolean }
@@ -134,7 +115,7 @@ export type Dialog =
   | { kind: 'tutorial'; first: boolean }
   | { kind: 'password' }
   | { kind: 'profile'; required: boolean }
-  /** The install guide; `reason`: why the browser's own window did not open (v8 AP2_PWA_PROMPT) */
+  /** The install guide; `reason`: why the browser's own window did not open (v0.8.1 AP2_PWA_PROMPT) */
   | { kind: 'install'; reason?: 'installed' | 'unavailable' | 'error' }
   | { kind: 'issues' }
   | { kind: 'viewer'; uid: string; list: string[] }
@@ -171,13 +152,15 @@ export interface PlanData {
 export interface AdminState {
   users: AdminUser[];
   audit: AuditEntry[] | null;
+  /** What the rolling log keeps (AP2_LOG_RODANTE) */
+  auditKeep: ActivityKeep | null;
   ips: IpRow[] | null;
   trim: TrimPreview | null;
   loading: boolean;
 }
 
 /**
- * Why there is no plan on the screen at start (v8, section 3): the screen explains it and offers to
+ * Why there is no plan on the screen at start (v0.8.1, section 3): the screen explains it and offers to
  * try again. first-visit: no copy on this device yet · evicted: the browser deleted the copy ·
  * corrupt: the copy cannot be read · incompatible: written by a newer version · unreachable /
  * captive: the server cannot be reached (or a network portal answers instead) · denied: the server
@@ -211,7 +194,7 @@ export interface OfflineState {
 }
 
 export interface AppState {
-  /** v8 · working without a connection */
+  /** v0.8.1 · working without a connection */
   offline: OfflineState;
   /** starting → (splash) → ready */
   boot: 'starting' | 'ready';

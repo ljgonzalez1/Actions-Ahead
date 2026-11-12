@@ -94,7 +94,7 @@ describe('AP2_FORZAR_ESTADO / AP2_TIMERS_FORZAR · forced variants', () => {
     expect(force?.preview?.exceptionsNeeded).toEqual(['blocked']);
     expect(force?.preview?.forbidden).toEqual([]);
     const done = list.find((c) => c.id === 'complete-forced');
-    expect(done?.label).toBe(m.v8.editor.commands.completeForced);
+    expect(done?.label).toBe(m.areas.editor.commands.completeForced);
     expect(done?.preview?.exceptionsNeeded).toContain('blocked');
     expect(done?.preview?.digest).toMatch(/\S/);
   });
@@ -108,7 +108,7 @@ describe('AP2_FORZAR_ESTADO / AP2_TIMERS_FORZAR · forced variants', () => {
   it('a wait before its time: «complete before its time» (timer-early)', () => {
     const list = commands('CARTA');
     const early = list.find((c) => c.id === 'complete-forced');
-    expect(early?.label).toBe(m.v8.editor.commands.completeEarly);
+    expect(early?.label).toBe(m.areas.editor.commands.completeEarly);
     expect(early?.preview?.exceptionsNeeded).toContain('timer-early');
   });
 
@@ -128,13 +128,13 @@ describe('AP2_CANCELAR_NODO · cancel, its effects and restore', () => {
     expect(cancel?.preview?.effects.nowExcluded).toContain('SECAR');
     expect(cancel?.hint).not.toContain('Nota');
     expect(cancel?.preview?.effects.stillOpen).toContain('MUEBLES');
-    expect(cancel?.hint).toContain(m.v8.editor.effects.excluded({ steps: 'Esperar que seque' }));
+    expect(cancel?.hint).toContain(m.areas.editor.effects.excluded({ steps: 'Esperar que seque' }));
     expect(cancel?.hint).toContain('Volver a poner los muebles');
   });
 
   it('a step without successors says nothing else changes', () => {
-    expect(commands('LIMPIAR').find((c) => c.id === 'cancel')?.hint).toContain(m.v8.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }).slice(0, 10));
-    expect(commands('VISITA').find((c) => c.id === 'cancel')?.hint).toBe(m.v8.editor.commands.cancelNoEffects);
+    expect(commands('LIMPIAR').find((c) => c.id === 'cancel')?.hint).toContain(m.areas.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }).slice(0, 10));
+    expect(commands('VISITA').find((c) => c.id === 'cancel')?.hint).toBe(m.areas.editor.commands.cancelNoEffects);
   });
 
   it('a cancelled step offers to undo the cancellation only', () => {
@@ -179,7 +179,7 @@ describe('helpers', () => {
     const lines = describeEffects(plan, e, m);
     expect(lines).toHaveLength(6);
     // A step that leaves the route is never also «still open»
-    expect(lines[1]).toBe(m.v8.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }));
+    expect(lines[1]).toBe(m.areas.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }));
     expect(describeEffects(plan, { nowAvailable: [], nowWaiting: [], nowExcluded: [], nowFailed: [], stillOpen: [], datesChanged: [] }, m)).toEqual([]);
   });
 

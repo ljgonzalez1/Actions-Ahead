@@ -7,7 +7,7 @@ import type { QueueEntry } from '../../app/offline/vault.ts';
  * the person's language, from the cached plan.
  */
 
-type OfflineMessages = Messages['v8']['offline'];
+type OfflineMessages = Messages['areas']['offline'];
 
 /** The title of the step a command changes (or «a step that no longer exists») */
 export function stepTitle(plan: CompiledPlan | null, uid: string, m: OfflineMessages): string {
@@ -19,7 +19,7 @@ export function stepTitle(plan: CompiledPlan | null, uid: string, m: OfflineMess
 export function describeEntry(e: QueueEntry, plan: CompiledPlan | null, m: OfflineMessages): string {
   const cmd = e.command;
   if (cmd.kind === 'edit') return m.panel.edit({ title: e.targets.map((u) => stepTitle(plan, u, m)).join(', ') });
-  // The v8 intents without a sentence of their own (start, cancel, money…) are described as an edit of the step
+  // The v0.8.1 intents without a sentence of their own (start, cancel, money…) are described as an edit of the step
   const sentences: Partial<Record<string, (p: { title: string }) => string>> = m.panel.intent;
   const describe = sentences[cmd.intent.type] ?? m.panel.edit;
   return describe({ title: stepTitle(plan, cmd.intent.nodeId, m) });

@@ -60,11 +60,11 @@ export function stepOf(form: Form): NewStep {
   return step;
 }
 
-const insertError = (m: ReturnType<typeof useI18n>['m'], code: InsertErrorCode): string => m.v8.diagram.insert.errors[code];
+const insertError = (m: ReturnType<typeof useI18n>['m'], code: InsertErrorCode): string => m.areas.diagram.insert.errors[code];
 
 export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; onClose: () => void }) {
   const { m } = useI18n();
-  const q = m.v8.diagram.insert;
+  const q = m.areas.diagram.insert;
   const plan = useStore((s) => planOf(s));
   const doc = useStore((s) => s.data?.document ?? null);
   const lanes = useMemo(() => (plan?.lanes ?? []).filter((l) => !l.synthetic && !l.archived), [plan]);
@@ -142,7 +142,7 @@ export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; on
       const name = cleanLine(form.title, PLAN_LIMITS.title);
       const p = b.proposal;
       pushUndo({
-        label: m.v8.diagram.undo.created({ title: name }),
+        label: m.areas.diagram.undo.created({ title: name }),
         steps: [p && to ? to.id : (planOf(getState())?.uidToId[created] ?? '')],
         conflict: () => conflictOf(created, p, to?.uid ?? null) ?? null,
         undo: async () => (await sendEdit(undoOps(created, p, to?.uid ?? null))).ok,
@@ -160,7 +160,7 @@ export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; on
     () =>
       registerSaveTarget({
         save: () => save(),
-        canSave: () => (busy ? { ok: false, reason: m.v8.diagram.commands.saving } : { ok: true }),
+        canSave: () => (busy ? { ok: false, reason: m.areas.diagram.commands.saving } : { ok: true }),
         element: () => formRef.current,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,7 +208,7 @@ export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; on
         }}
       >
         {target.mode === 'insert' && from && to && <p className="note">{q.between({ from: edge?.implicit ? m.diagram.start : from.title, to: to.title })}</p>}
-        <TextField label={m.v8.diagram.insert.name} value={form.title} onChange={(v) => set({ title: v })} required autoFocus maxLength={PLAN_LIMITS.title} error={error === q.errors['title-empty'] ? error : undefined} />
+        <TextField label={m.areas.diagram.insert.name} value={form.title} onChange={(v) => set({ title: v })} required autoFocus maxLength={PLAN_LIMITS.title} error={error === q.errors['title-empty'] ? error : undefined} />
         <fieldset className="quick-kinds">
           <legend className="field-label">{q.kind}</legend>
           <div className="chip-row" role="radiogroup" aria-label={q.kind}>
@@ -272,7 +272,7 @@ function undoOps(created: string, p: InsertProposal | null, targetUid: string | 
 /** Whether the plan is still as the creation left it (else undoing it would undo later work): null when it is */
 function conflictOf(created: string, p: InsertProposal | null, targetUid: string | null): string | null {
   const s = getState();
-  const changed = t().v8.diagram.undo.changedSince;
+  const changed = t().areas.diagram.undo.changedSince;
   const plan = planOf(s);
   const doc = s.data?.document;
   if (!plan?.uidToId[created] || !doc) return changed;

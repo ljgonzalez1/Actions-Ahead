@@ -119,11 +119,11 @@ interface Helpers {
   substDate: (s: string) => string;
   substReq: (s: string) => string;
   substId: (s: string) => string;
-  /** v8: IANA zone of the plan (recurrences without a zone use it) */
+  /** v0.8.1: IANA zone of the plan (recurrences without a zone use it) */
   zone: string;
 }
 
-/* ───────────── v8 problems of the field readers → issues ───────────── */
+/* ───────────── v0.8.1 problems of the field readers → issues ───────────── */
 
 function reportQuantity(problems: readonly QuantityProblem[], base: SourcePath, step: string, field: string, h: Helpers): void {
   for (const pr of problems) h.ctx.issue('error', 'quantity-invalid', { step, field, reason: pr.code, value: String(pr.params['value'] ?? '') }, [...base, ...pr.path], { nodeId: step });
@@ -144,7 +144,7 @@ function reportRecurrence(problems: readonly RecurrenceProblem[], base: SourcePa
   }
 }
 
-/** What the reader of «state» needs to know about its step (v8) */
+/** What the reader of «state» needs to know about its step (v0.8.1) */
 interface StateContext {
   kind: NodeKind;
   options: OptionDef[] | null;
@@ -318,7 +318,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   /* Plan */
   const planUid = takeUid(planObj['uid'], 'plan', ['plan'], '');
   const ident = (s: string) => s;
-  // v8: IANA zone of the plan (recurrences without their own zone use it)
+  // v0.8.1: IANA zone of the plan (recurrences without their own zone use it)
   let zone: string | null = null;
   if (planObj['zone'] !== undefined && planObj['zone'] !== null) {
     const z = String(planObj['zone']).trim();
@@ -397,7 +397,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   });
   tabs.sort((a, b) => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || naturalCompare(a.id, b.id));
 
-  /* Groups (boxes) of steps and sub-groups — v8, AP2_SUBOBJ_MODELO */
+  /* Groups (boxes) of steps and sub-groups — v0.8.1, AP2_SUBOBJ_MODELO */
   const groups: GroupDef[] = [];
   const groupList = Array.isArray(js['groups']) ? js['groups'] : [];
   groupList.forEach((item, i) => {
@@ -768,7 +768,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     else if (e === true) input = { type: 'date', label: '', required: true, min: null, max: null, help: null };
   }
 
-  /* ── v8 fields (format 8) ── */
+  /* ── v0.8.1 fields (format 8) ── */
   const priority: Priority | null = typeof o['priority'] === 'string' && (PRIORITY_LEVELS as readonly string[]).includes(o['priority']) ? (o['priority'] as Priority) : null;
   const group = has('group') ? String(o['group']).trim() || null : null;
   let selection: 'single' | 'multiple' = o['selection'] === 'multiple' ? 'multiple' : 'single';
@@ -1021,7 +1021,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
   }
   if (!isPlainObject(s)) return null;
   let declared: DeclaredState = {};
-  // status (v8) and the shorthand done: true/false must agree
+  // status (v0.8.1) and the shorthand done: true/false must agree
   const hb = typeof s['done'] === 'boolean' ? s['done'] : toBool(s['done']);
   if (s['done'] !== undefined && typeof s['done'] !== 'boolean') ctx.issue('error', 'value-not-canonical', { field: 'state.done', value: String(s['done']), expected: String(hb ?? false) }, [...path, 'done'], { nodeId: id });
   const status = typeof s['status'] === 'string' ? STATUS_WORDS[s['status']] : undefined;

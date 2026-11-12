@@ -131,6 +131,126 @@ describe('every field of a shared step that points outside', () => {
   });
 });
 
+/* v0.8.1 fields: blocking events, retry loops and groups (boxes) */
+const YAML8 = `format: 8
+plan:
+  title: Bloques
+groups:
+  - { id: G_CASA, name: Casa visible }
+  - { id: G_PIEZA, name: Pieza visible, parent: G_CASA }
+  - { id: G_PRIVADO, name: Grupo privado }
+lines:
+  - id: OCULTA
+    name: Línea privada
+    steps:
+      - { id: REUNION, title: Reunión secreta, date: 2026-11-10 09:00, duration: 8 h, blocks: { targets: [PINTAR], when: window } }
+      - { id: SALIDA, title: Salida secreta, requires: PROBAR }
+      - { id: AVISO, title: Aviso secreto, group: G_PRIVADO }
+  - id: VISIBLE
+    name: Visible
+    steps:
+      - { id: PINTAR, title: Pintar, group: G_PIEZA }
+      - { id: OBRA, title: Obra, date: 2026-11-20 08:00, duration: 4 h, blocks: { targets: [PINTAR, REUNION, OCULTA], when: window } }
+      - id: PROBAR
+        title: Probar
+        retry: { exit: [SALIDA, LISTO], until: AVISO }
+      - { id: LISTO, title: Listo, requires: PROBAR }
+      - { id: SOLO_FUERA, title: Bloquea solo fuera, date: 2026-11-21 08:00, duration: 1 h, blocks: { targets: [OCULTA], when: window } }
+`;
+
+describe('v0.8.1 fields of a shared step that point outside', () => {
+  const r = loadPlanText(YAML8, { now: NOW });
+  if (!r.ok || !r.plan || !r.document) throw new Error(describeIssues(r));
+  const plan = r.plan;
+  const ev = evaluatePlan(plan, {}, NOW);
+  const out = shareDocument({ document: r.document, plan, ev, records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
+  const steps = Object.fromEntries((out.document.lines[0]?.steps ?? []).map((s) => [s.id, s]));
+  const text = JSON.stringify(out);
+
+  it('name nothing outside: blocked steps and lines, retry exits and conditions, groups of other steps', () => {
+    for (const secret of ['REUNION', 'Reunión secreta', 'SALIDA', 'Salida secreta', 'AVISO', 'Aviso secreto', 'OCULTA', 'Línea privada', 'G_PRIVADO', 'Grupo privado']) expect(text).not.toContain(secret);
+    expect(steps['OBRA']?.blocks).toMatchObject({ targets: ['PINTAR'], when: 'window' });
+    expect(steps['SOLO_FUERA']?.blocks).toBeUndefined();
+    expect(steps['PROBAR']?.retry?.exit).toEqual(['LISTO']);
+    expect(String(steps['PROBAR']?.retry?.until)).toMatch(/^EXT_\d+$/);
+  });
+
+  it('a line whose goal is a step outside keeps no goal (its key never travels)', () => {
+    const r2 = loadPlanText(YAML8.replace('    name: Visible\n', '    name: Visible\n    goal: SALIDA\n'), { now: NOW });
+    if (!r2.ok || !r2.plan || !r2.document) throw new Error(describeIssues(r2));
+    const o2 = shareDocument({ document: r2.document, plan: r2.plan, ev: evaluatePlan(r2.plan, {}, NOW), records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
+    expect(o2.document.lines[0]?.goal).toBeUndefined();
+    expect(JSON.stringify(o2)).not.toContain('SALIDA');
+    expect(loadPlanDocument(o2.document, { now: NOW }).issues.filter((i) => i.severity === 'error' || i.severity === 'fatal')).toEqual([]);
+  });
+
+  it('keep the groups that hold shared steps, with their parents', () => {
+    expect(out.document.groups?.map((g) => g.id)).toEqual(['G_CASA', 'G_PIEZA']);
+    expect(steps['PINTAR']?.group).toBe('G_PIEZA');
+  });
+
+  it('a step held now by a blocking event outside stays blocked for the viewer, and the copy loads', () => {
+    expect(ev.nodes['PINTAR']?.blockedBy.map((b) => b.controller)).toEqual(['REUNION']);
+    expect(steps['PINTAR']?.blocked).toBe(true);
+    expect(steps['OBRA']?.blocked).toBeUndefined();
+    const view = loadPlanDocument(out.document, { now: NOW });
+    expect(view.issues.filter((i) => i.severity === 'error' || i.severity === 'fatal')).toEqual([]);
+    const vplan = view.plan;
+    if (!vplan) throw new Error('no plan');
+    const vev = evaluatePlan(vplan, {}, NOW);
+    expect(vev.nodes['PINTAR']?.status).toBe(ev.nodes['PINTAR']?.status);
+  });
+});
+
+/* Stand-ins: done exactly when the atom they replace is met for the owner */
+const YAML_ATOMS = `format: 8
+plan:
+  title: Umbrales
+lines:
+  - id: OCULTA
+    name: Línea privada
+    steps:
+      - { id: RUTAS, type: decision, title: Rutas secretas, selection: multiple, options: [Norte, Sur, Este] }
+      - { id: AVANCE, title: Avance secreto, quantity: { unit: km, required: 100 } }
+  - id: VISIBLE
+    name: Visible
+    steps:
+      - { id: POR_SUR, title: Por el sur, requires: RUTAS=Sur }
+      - { id: POR_ESTE, title: Por el este, requires: RUTAS=Este }
+      - { id: MEDIO, title: A medio camino, requires: "AVANCE>=40%" }
+      - { id: TODO_A, title: Con todo, requires: AVANCE }
+`;
+
+describe('anonymous steps stand for the condition, not only for the step', () => {
+  const r = loadPlanText(YAML_ATOMS, { now: NOW });
+  if (!r.ok || !r.plan || !r.document) throw new Error(describeIssues(r));
+  const plan = r.plan;
+  const uid = (id: string) => plan.nodes[id]?.uid ?? '';
+  const records: Record<string, NodeRecord> = {
+    [uid('RUTAS')]: rec({ choice: 'Norte', chosen: ['Norte', 'Sur'], doneAt: local('2026-11-06 10:00').toISOString() }),
+    [uid('AVANCE')]: rec({ contributions: [{ id: 'c1', amount: 50, at: null }] }),
+  };
+  const byKey = Object.fromEntries(Object.entries(plan.nodes).map(([k, n]) => [k, records[n.uid]]));
+  const ev = evaluatePlan(plan, byKey, NOW);
+  const out = shareDocument({ document: r.document, plan, ev, records, lanes: new Set(['VISIBLE']), seed: SEED });
+
+  it('a second option chosen, a partial threshold and the whole step get the owner’s answer each', () => {
+    expect(ev.nodes['POR_SUR']?.status).toBe('available');
+    expect(ev.nodes['MEDIO']?.status).toBe('available');
+    expect(ev.nodes['TODO_A']?.status).toBe('locked');
+    const view = loadPlanDocument(out.document, { now: NOW });
+    const vplan = view.plan;
+    if (!vplan) throw new Error(JSON.stringify(view.issues));
+    const vByKey = Object.fromEntries(Object.entries(vplan.nodes).map(([k, n]) => [k, out.records[n.uid]]));
+    const vev = evaluatePlan(vplan, vByKey, NOW);
+    for (const id of ['POR_SUR', 'POR_ESTE', 'MEDIO', 'TODO_A']) expect(vev.nodes[id]?.status, id).toBe(ev.nodes[id]?.status);
+    // The threshold and the whole step are different conditions: two anonymous steps
+    const steps = Object.fromEntries((out.document.lines[0]?.steps ?? []).map((s) => [s.id, s]));
+    expect(steps['MEDIO']?.requires).not.toEqual(steps['TODO_A']?.requires);
+    expect(JSON.stringify(out)).not.toContain('AVANCE');
+  });
+});
+
 describe('the viewer’s copy of the dates', () => {
   it('turns every instant into this device’s wall-clock time, and leaves plain dates and expressions alone', () => {
     const instant = '2026-11-07T01:30:00.000Z';

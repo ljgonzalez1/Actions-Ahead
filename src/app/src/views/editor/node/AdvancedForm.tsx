@@ -22,7 +22,7 @@ export function AdvancedForm(p: FieldsProps & { section: AdvancedSection }) {
           <FieldGroup>
             <TitleTypeFields {...props} />
           </FieldGroup>
-          <FieldGroup title={m.v8.editor.stages.names.location} id="g-where">
+          <FieldGroup title={m.areas.editor.stages.names.location} id="g-where">
             <LocationFields {...props} />
             <KeyField {...props} />
           </FieldGroup>
@@ -57,7 +57,7 @@ export function AdvancedForm(p: FieldsProps & { section: AdvancedSection }) {
       );
     case 'rules':
       return (
-        <FieldGroup hint={m.v8.editor.rules.intro}>
+        <FieldGroup hint={m.areas.editor.rules.intro}>
           <RuleFields {...props} />
         </FieldGroup>
       );
@@ -85,10 +85,10 @@ export function AdvancedForm(p: FieldsProps & { section: AdvancedSection }) {
       // The same commands as the step's menu and sheet (AP2_HACIENDO_UI, AP2_FORZAR_ESTADO)
       const key = p.ctx.plan.uidToId[p.d.uid];
       const node = key && plan ? plan.nodes[key] : undefined;
-      if (!node || !plan || !ev) return <p className="muted">{m.v8.editor.stateAfterSave}</p>;
+      if (!node || !plan || !ev) return <p className="muted">{m.areas.editor.stateAfterSave}</p>;
       return (
         <div className="stack">
-          <p className="field-hint">{m.v8.editor.stateHint}</p>
+          <p className="field-hint">{m.areas.editor.stateHint}</p>
           <StepState plan={plan} ev={ev} node={node} />
         </div>
       );

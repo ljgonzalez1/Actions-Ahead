@@ -1,8 +1,7 @@
 import type { ColumnType, Generated } from 'kysely';
 
 /**
- * Database schema v5 (the same on PostgreSQL, MySQL and MariaDB). A new instance: there is no
- * migration from older versions.
+ * Database schema (PostgreSQL). A new instance: there is no migration from older versions.
  *
  * Single source of truth: the migration creates the tables from here and the repair at start-up
  * compares the real database against it (adding missing tables, columns or indexes).
@@ -54,10 +53,9 @@ const c = (name: string, type: ColType, extra: Omit<ColumnDef, 'name' | 'type'> 
 const opt = (name: string, type: ColType): ColumnDef => c(name, type, { nullable: true });
 
 /**
- * Tables added by version 7 (migration 0002_v7): changes that can be asked about, notes of the
- * user and shared links.
+ * Changes that can be asked about, notes of the user and shared links.
  */
-export const V7_TABLES: readonly TableDef[] = [
+export const OPS_NOTES_SHARES_TABLES: readonly TableDef[] = [
   {
     /** Every change sent with «X-Op-Id»: its state and its answer, for a while (OPS) */
     name: 'operations',
@@ -71,7 +69,7 @@ export const V7_TABLES: readonly TableDef[] = [
       opt('result', 'longtext'),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v8 (AP2_DB_ESCRITURAS): SHA-256 of the method, route and body; the same id with another body is refused */
+      /** v0.8.1 (AP2_DB_ESCRITURAS): SHA-256 of the method, route and body; the same id with another body is refused */
       opt('fingerprint', 'key'),
     ],
     primaryKey: ['user_id', 'op_id'],
@@ -109,11 +107,11 @@ export const V7_TABLES: readonly TableDef[] = [
 ];
 
 /**
- * v8 · offline (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO, AP2_OFFLINE_SINCRONIZAR):
+ * Offline (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO, AP2_OFFLINE_SINCRONIZAR):
  * the devices of every account, their own view preferences per plan, and the last confirmed point
  * of access of each device (the anchor of the six-hour rule).
  */
-export const V8_OFFLINE_TABLES: readonly TableDef[] = [
+export const OFFLINE_TABLES: readonly TableDef[] = [
   {
     /** An installation or browser profile of an account: the uuid is unique (it never changes owner) */
     name: 'devices',
@@ -138,7 +136,7 @@ export const V8_OFFLINE_TABLES: readonly TableDef[] = [
 ];
 
 /**
- * v8 backup subsystem (AP2_BACKUP_*, see backend/src/backup). These tables are never copied to the
+ * v0.8.1 backup subsystem (AP2_BACKUP_*, see backend/src/backup). These tables are never copied to the
  * backup nor replaced by a restore: they describe the copy itself.
  *  · backup_txn / backup_journal: the change capture. Triggers on every other table write one
  *    journal row per changed row and one marker per transaction; a deferred constraint trigger
@@ -146,7 +144,7 @@ export const V8_OFFLINE_TABLES: readonly TableDef[] = [
  *    sequence follows the real commit order and rolled-back transactions leave nothing.
  *  · backup_state: the state machine (disabled · rebuilding · available), the worker's lease and a
  *    mirror of the checkpoint (the authoritative checkpoint lives in the backup database).
- *  · backup_tasks: admin requests (enable, reclone, restore) and their progress and result.
+ *  · backup_tasks: admin requests (enable: a full clone; restore) and their progress and result.
  *  · backup_incidents: stalls of the copy (code, checkpoint, affected table/record, diagnostic id).
  *  · backup_alerts: the durable queue of e-mails, one key per stall and 6-hour interval.
  *  · maintenance_barrier: the write barrier every API replica reads during a restore.
@@ -200,7 +198,7 @@ export const BACKUP_TABLES: readonly TableDef[] = [
       c('id', 'key'),
       /** Order of creation (two requests may share a timestamp) */
       c('seq', 'serial'),
-      /** enable · reclone · restore */
+      /** enable · restore */
       c('kind', 'short'),
       /** pending · running · done · failed · cancelled */
       c('status', 'short'),
@@ -273,7 +271,7 @@ export const BACKUP_TABLES: readonly TableDef[] = [
 export const BACKUP_TABLE_NAMES: ReadonlySet<string> = new Set(BACKUP_TABLES.map((t) => t.name));
 
 /**
- * Tables of the v8 services (AP2_S3_*, AP2_AVATAR_*, AP2_CORREO_*): the catalog of stored objects and
+ * Tables of the services (AP2_S3_*, AP2_AVATAR_*, AP2_CORREO_*): the catalog of stored objects and
  * their references, the deletion queue and log, avatars, the mail settings of the panel, their
  * verification codes and the durable outbox of e-mails.
  */
@@ -463,13 +461,13 @@ export const SERVICES_TABLES: readonly TableDef[] = [
 const toElement = (table: string, column: string): ForeignKeyDef => ({ name: `${table}_${column}_fk`, columns: ['user_id', column], references: { table: 'plan_elements', columns: ['user_id', 'uid'] } });
 
 /**
- * v8 · API platform (server area): the identity projection of the plan (AP2_UID_DB), progress
+ * API platform (server area): the identity projection of the plan (AP2_UID_DB), progress
  * history (AP2_FORZAR_ESTADO, AP2_REC_CUMPLIMIENTO, AP2_MATH_CADUCIDAD), atomic XOR occupancy
  * (AP2_BLOQUEO_EVAL), durable timer and reminder jobs (AP2_TIMERS_AUTO, AP2_REC_NOTIFICAR), staged
  * proposals of uploads and assistants (AP2_DOCX_VALIDAR_CAMBIOS), search documents
  * (AP2_BUSCADOR_INDICE) and drafts of the assistant document (AP2_DOC_BORRADORES).
  */
-export const V8_SERVER_TABLES: readonly TableDef[] = [
+export const SERVER_TABLES: readonly TableDef[] = [
   {
     /**
      * Every element of a plan by uid (plan, tab, line, group, step: repeat instances included),
@@ -729,7 +727,7 @@ export const TABLES: readonly TableDef[] = [
       c('seq', 'bigint', { default: 0 }),
       c('seq_hash', 'key', { default: '' }),
       c('updated_at', 'ts'),
-      /** v8 (AP2_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
+      /** v0.8.1 (AP2_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
       c('elements_rev', 'bigint', { default: -1 }),
     ],
     primaryKey: ['user_id'],
@@ -754,10 +752,9 @@ export const TABLES: readonly TableDef[] = [
       c('late', 'bool', { default: false }),
       c('version', 'int', { default: 1 }),
       c('updated_at', 'ts'),
-      /** v7: items of its checklist that are done (JSON: item uid → when), APP_CHECKLIST */
       opt('checklist', 'longtext'),
-      /** v8 progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
-      opt('progress_v8', 'longtext'),
+      /** v0.8.1 progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
+      opt('progress_json', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
     foreignKeys: [toElement('node_state', 'node_uid')],
@@ -851,7 +848,7 @@ export const TABLES: readonly TableDef[] = [
       c('failures', 'int', { default: 0 }),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v8 (AP2_PUSH_SUSCRIPCION): the device the subscription belongs to (one per account + device) */
+      /** v0.8.1 (AP2_PUSH_SUSCRIPCION): the device the subscription belongs to (one per account + device) */
       opt('device_uuid', 'key'),
     ],
     primaryKey: ['id'],
@@ -884,11 +881,11 @@ export const TABLES: readonly TableDef[] = [
     primaryKey: ['ip', 'user_id'],
     indexes: [{ name: 'ip_users_user_idx', columns: ['user_id'] }],
   },
-  ...V7_TABLES,
-  ...V8_OFFLINE_TABLES,
+  ...OPS_NOTES_SHARES_TABLES,
+  ...OFFLINE_TABLES,
   ...BACKUP_TABLES,
   ...SERVICES_TABLES,
-  ...V8_SERVER_TABLES,
+  ...SERVER_TABLES,
 ];
 
 /* ───────── Kysely types (what queries see) ───────── */
@@ -953,7 +950,7 @@ export interface Database {
     version: ColumnType<number, number | undefined, number>;
     updated_at: Ts;
     checklist: ColumnType<string | null, string | null | undefined, string | null>;
-    progress_v8: ColumnType<string | null, string | null | undefined, string | null>;
+    progress_json: ColumnType<string | null, string | null | undefined, string | null>;
   };
   line_state: { user_id: number; line_uid: string; collapsed: Bool; version: ColumnType<number, number | undefined, number>; updated_at: Ts };
   tabs: { user_id: number; uid: string; tab_key: string; name: string; icon: string | null; color: string | null; position: number; created_at: Ts; updated_at: Ts };
@@ -1004,7 +1001,7 @@ export interface Database {
   devices: { uuid: string; user_id: number; label: string | null; platform: string | null; created_at: Ts; last_seen_at: Ts | null };
   device_prefs: { user_id: number; device_uuid: string; plan_uid: string; version: ColumnType<number, number | undefined, number>; data: string; updated_at: Ts };
   sync_anchors: { user_id: number; device_uuid: string; plan_uid: string; server_time: Ts; rev: Big; epoch: string; updated_at: Ts };
-  /* v8 backup subsystem (AP2_BACKUP_*) */
+  /* v0.8.1 backup subsystem (AP2_BACKUP_*) */
   backup_txn: { txid: number; commit_seq: number | null; created_at: Ts; committed_at: Ts | null };
   backup_journal: { id: Generated<number>; txid: number; tbl: string; op: string; old_key: string | null; new_key: string | null; image: string | null };
   backup_state: {
@@ -1153,7 +1150,7 @@ export interface Database {
     updated_at: Ts;
     sent_at: Ts | null;
   };
-  /* v8 · API platform (server area) */
+  /* v0.8.1 · API platform (server area) */
   plan_elements: { user_id: number; uid: string; kind: string; element_key: string; parent_uid: string | null };
   occurrence_results: { user_id: number; node_uid: string; occ_key: string; status: string; at: Ts | null; updated_at: Ts };
   goal_periods: { user_id: number; node_uid: string; period_key: string; status: string; successes: number; opportunities: number; closed_at: Ts; created_at: Ts };

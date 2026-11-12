@@ -58,7 +58,7 @@ export function avatarRoutes(app: FastifyInstance, deps: AppDeps): void {
   };
   const any = { config: { roles: 'any' as const } };
 
-  app.get<{ Querystring: { v?: string } }>('/api/me/avatar', any, async (req, reply) => sendPicture(reply, await deps.avatars.read(userOf(req).id), !!req.query.v));
+  app.get<{ Querystring: { v?: string } }>('/api/me/avatar', { config: { roles: 'any', media: true } }, async (req, reply) => sendPicture(reply, await deps.avatars.read(userOf(req).id), !!req.query.v));
 
   app.put<{ Querystring: CropQuery }>('/api/me/avatar', { ...any, bodyLimit: AVATAR.maxInputBytes + BODY_SLACK }, async (req) => {
     const me = userOf(req);
@@ -82,7 +82,7 @@ export function avatarRoutes(app: FastifyInstance, deps: AppDeps): void {
     return deps.avatars.uploadForRegistration(body(req), cropOf(req.query)) satisfies Promise<RegistrationAvatarResponse>;
   });
 
-  app.get<{ Params: { id: string }; Querystring: { v?: string } }>('/api/admin/users/:id/avatar', { config: { roles: 'admin' } }, async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { v?: string } }>('/api/admin/users/:id/avatar', { config: { roles: 'admin', media: true } }, async (req, reply) => {
     const id = Number.parseInt(req.params.id, 10);
     if (!Number.isInteger(id) || id <= 0) throw invalidBody('id');
     return sendPicture(reply, await deps.avatars.read(id), !!req.query.v);

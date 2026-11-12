@@ -14,6 +14,9 @@ import type { Plans } from './plans.ts';
  * revision; a save based on an older revision than the stored one is refused (409 draft-conflict with
  * the stored revision), so a late answer or another device never overwrites a newer text in silence.
  * The draft is independent of generating or downloading the Word and is restored when the flow opens.
+ * An «update» draft names the plan it was written for: when the account's plan was replaced since
+ * (another device, an upload), the save is refused (409 draft-plan-changed) instead of filing that
+ * text under the new plan.
  */
 
 export type DraftFlow = DraftInfo['flow'];
@@ -48,7 +51,10 @@ export class Drafts {
     const base = body['baseRevision'];
     if (base !== null && base !== undefined && (typeof base !== 'number' || !Number.isInteger(base) || base < 0)) throw invalidBody('baseRevision');
     const baseRevision = typeof base === 'number' ? base : null;
+    const asked = body['planUid'];
+    if (asked !== null && asked !== undefined && typeof asked !== 'string') throw invalidBody('planUid');
     const planUid = await this.planKey(userId, flow);
+    if (flow === 'update' && typeof asked === 'string' && asked !== '' && asked !== planUid) throw conflict('draft-plan-changed', 'The plan was replaced after this draft was written', { params: { planUid } });
     return this.db.kysely.transaction().execute(async (trx) => {
       const row = await trx.selectFrom('assistant_drafts').selectAll().where('user_id', '=', userId).where('flow', '=', flow).where('plan_uid', '=', planUid).forUpdate().executeTakeFirst();
       const now = nowIso();

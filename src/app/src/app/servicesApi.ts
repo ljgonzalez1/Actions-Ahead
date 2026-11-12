@@ -1,4 +1,4 @@
-import { MAIL_OUTBOX, UI_TIMING } from '@plan/config';
+import { MAIL_WAIT, UI_TIMING } from '@plan/config';
 import type {
   AdminMessagePreview,
   AdminMessageRequest,
@@ -21,11 +21,13 @@ import type {
   StoragePurgeResult,
   StorageReconcileResult,
   StorageSummary,
+  NetworkSettingsSaveRequest,
+  NetworkSettingsView,
 } from '@plan/core';
-import { ackTime, ApiError, errorFrom, noteContact, offlineError, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 
 /**
- * HTTP client of the v8 services (kept apart from api.ts so the areas do not collide): avatars,
+ * HTTP client of the v0.8.1 services (kept apart from api.ts so the areas do not collide): avatars,
  * the password recovery, and the administration of mail, messages, storage and the own profile.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, a confirmation time for
  * changes («X-Ack-Timeout») and an abort for reads that stall.
@@ -38,8 +40,8 @@ interface Options {
   timeoutMs?: number;
 }
 
-/** The administration waits for the mail server's answer (MAIL_OUTBOX.waitForResultMs) on top of the usual time */
-const MAIL_WAIT_MS = MAIL_OUTBOX.waitForResultMs + ackTime('minor');
+/** The administration waits for the mail server's answer: the API waits 25 s, the gateway 27 s, the browser 29 s (MAIL_WAIT) */
+const MAIL_WAIT_MS = MAIL_WAIT.clientTimeoutMs;
 
 async function send(method: string, path: string, body?: unknown, opts: Options = {}): Promise<Response> {
   if (opts.ack && typeof navigator !== 'undefined' && navigator.onLine === false) throw offlineError();
@@ -51,7 +53,7 @@ async function send(method: string, path: string, body?: unknown, opts: Options 
   const timer = setTimeout(() => ctrl.abort(), timeout);
   let res: Response;
   try {
-    res = await fetch(path, { method, credentials: 'include', headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal });
+    res = await apiFetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal });
   } catch {
     if (ctrl.signal.aborted) throw opts.ack ? timeoutError() : new ApiError(0, 'unavailable', 'The server took too long to answer', {}, true);
     throw opts.ack ? offlineError() : new ApiError(0, 'unavailable', 'The server cannot be reached', {}, true);
@@ -69,7 +71,9 @@ async function json<T>(method: string, path: string, body?: unknown, opts?: Opti
   const res = await send(method, path, body, opts);
   if (res.status === 204) return undefined as T;
   try {
-    return (await res.json()) as T;
+    const parsed = (await res.json()) as T;
+    noteSessionGrant(parsed);
+    return parsed;
   } catch {
     throw new ApiError(res.status, 'server-error', 'The server answered something unexpected', {}, true);
   }
@@ -81,14 +85,13 @@ async function json<T>(method: string, path: string, body?: unknown, opts?: Opti
  */
 function uploadPicture<T>(method: 'PUT' | 'POST', path: string, file: Blob, onProgress?: (fraction: number) => void): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(offlineError());
-  return new Promise<T>((resolve, reject) => {
+  return ensureApi().then(() => new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const arm = () => {
       if (timer === null) timer = setTimeout(() => xhr.abort(), ackTime('major'));
     };
-    xhr.open(method, path);
-    xhr.withCredentials = true;
+    openApiXhr(xhr, method, path);
     xhr.responseType = 'text';
     xhr.setRequestHeader('X-Requested-With', 'plan');
     xhr.setRequestHeader('X-Ack-Timeout', String(ackTime('major')));
@@ -118,7 +121,7 @@ function uploadPicture<T>(method: 'PUT' | 'POST', path: string, file: Blob, onPr
     };
     xhr.onabort = () => reject(timeoutError());
     xhr.send(file);
-  });
+  }));
 }
 
 const enc = encodeURIComponent;
@@ -161,6 +164,9 @@ export const servicesApi = {
   sendMessage: (body: AdminMessageSendRequest) => json<AdminMessageSendResponse>('POST', '/api/admin/mail/messages', body, { ack: 'minor', timeoutMs: MAIL_WAIT_MS }),
 
   /* Storage (AP2_S3_REFERENCIAS, AP2_S3_RECORTAR) */
+  // v0.8.1 · network settings of the administration (AP2_RED_PANEL)
+  network: () => json<NetworkSettingsView>('GET', '/api/admin/network'),
+  saveNetwork: (body: NetworkSettingsSaveRequest) => json<NetworkSettingsView>('PUT', '/api/admin/network', body, { ack: 'minor' }),
   storage: () => json<StorageSummary>('GET', '/api/admin/storage'),
   purgePreview: () => json<StoragePurgePreview>('POST', '/api/admin/storage/preview', {}, { timeoutMs: ackTime('major') }),
   purge: (token: string) => json<StoragePurgeResult>('POST', '/api/admin/storage/purge', { token }, { ack: 'major' }),

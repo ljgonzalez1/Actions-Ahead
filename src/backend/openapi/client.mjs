@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Action Plan 8 · a client of the API with no code of the web app and no dependencies (Node 18+:
+// Action Plan v0.8.1 · a client of the API with no code of the web app and no dependencies (Node 18+:
 // global fetch). It walks the sequence of docs/api/README.md (at the root of the project): configuration, sign in, device,
 // read the plan with its ETag, a guarded edit with an operation id, its retry (replayed, never applied
 // twice), a stale precondition (412), progress, search, the YAML download and the change channel.

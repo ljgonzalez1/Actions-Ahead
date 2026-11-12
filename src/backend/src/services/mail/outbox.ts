@@ -15,7 +15,10 @@ import type { MailSettings } from './settings.ts';
  *  · Every logical e-mail is one row with a unique key (the transition or operation it belongs to:
  *    «approved:<user uid>», «message:<op id>»…), written in the same transaction as what it tells
  *    about. Repeating the transition or the operation never adds a second e-mail.
- *  · Workers on every API instance claim due rows with «for update skip locked» and a lease. A
+ *  · Workers on every API instance claim due rows with «for update skip locked» and a lease, one row
+ *    at a time: its lease starts with its own attempt (a batch claimed at once would let the leases of
+ *    its last rows run out before they were even tried, and another instance would then call them
+ *    «ambiguous» and never send them). A
  *    transient failure is retried with exponential backoff and jitter (MAIL_OUTBOX.attemptsMax tries);
  *    a definitive one stops; an ambiguous one (the result is unknown, or a lease ran out while
  *    sending) is never retried automatically, so nothing is sent twice. The administration can send
@@ -23,7 +26,7 @@ import type { MailSettings } from './settings.ts';
  *  · E-mails to users and applicants (gate «users») need the mail settings enabled and verified at
  *    the time they are sent; otherwise they end «blocked» (the account state never changes because of
  *    an e-mail). The test of the settings is allowed meanwhile (gate «test», bound to its revision).
- *  · An address receives MAIL_OUTBOX.perAddressPerDay e-mails in 24 hours at most (v7's limit), counted
+ *  · An address receives MAIL_OUTBOX.perAddressPerDay e-mails in 24 hours at most, counted
  *    in PostgreSQL under an advisory lock of the address (every instance agrees).
  *  · Messages that carry a secret (a verification code, a recovery link) keep it in memory only: the
  *    row stores the message with a placeholder and is held by the instance that has the secret (it is
@@ -93,6 +96,23 @@ export function entryOf(r: Row): MailOutboxEntry {
 export function outboxRetryDelayMs(retry: number, random: () => number = Math.random): number {
   const ceiling = Math.min(MAIL_OUTBOX.retryMaxMs, MAIL_OUTBOX.retryBaseMs * 2 ** Math.max(0, retry - 1));
   return Math.round(ceiling / 2 + random() * (ceiling / 2));
+}
+
+/** Waits for `p` at most `ms` (never rejects: what is waited for goes on by itself) */
+async function settleWithin(p: Promise<unknown>, ms: number): Promise<void> {
+  if (ms <= 0) return;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      p.catch(() => undefined),
+      new Promise<void>((ok) => {
+        timer = setTimeout(ok, ms);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export class MailOutbox {
@@ -233,7 +253,7 @@ export class MailOutbox {
     this.timer = null;
   }
 
-  /** Sends what is due now; returns how many rows were handled */
+  /** Sends what is due now, at most `limit` rows in this run; returns how many rows were handled */
   async drain(limit: number = MAIL_OUTBOX.batch): Promise<number> {
     // A lease that ran out while sending: nobody knows whether it left (never sent again by itself);
     // one that carried a secret is lost with its instance (the person asks again)
@@ -254,30 +274,32 @@ export class MailOutbox {
         .execute();
     }
     let handled = 0;
-    for (;;) {
+    // One row per claim, oldest first: its lease covers its own attempt only
+    while (handled < limit) {
       const claimed = await sql<Row>`
         update mail_outbox set status = 'sending', attempts = attempts + 1, lease_until = ${this.iso(MAIL_OUTBOX.leaseMs)}, updated_at = ${this.iso()}
-        where id in (select id from mail_outbox where status = 'pending' and next_attempt_at <= ${this.iso()} order by id limit ${limit} for update skip locked)
+        where id in (select id from mail_outbox where status = 'pending' and next_attempt_at <= ${this.iso()} order by id limit 1 for update skip locked)
         returning *`.execute(this.db.kysely);
-      if (!claimed.rows.length) return handled;
-      // RETURNING has no order: oldest first
-      for (const r of [...claimed.rows].sort((a, b) => Number(a.id) - Number(b.id))) {
-        try {
-          const retryInMs = await this.deliver(r);
-          // A transient failure: due again later (any instance)
-          if (retryInMs !== null)
-            await this.db.kysely
-              .updateTable('mail_outbox')
-              .set({ status: 'pending', next_attempt_at: this.iso(retryInMs), lease_until: null })
-              .where('id', '=', Number(r.id))
-              .execute();
-        } catch (e) {
-          this.log.warn(`Mail outbox: e-mail #${r.id} not handled (${e instanceof Error ? e.message : String(e)})`);
-          await this.finish(Number(r.id), { status: 'failed', error_kind: 'transient', last_error: 'The e-mail could not be prepared' }).catch(() => undefined);
-        }
-        handled++;
+      const r = claimed.rows[0];
+      if (!r) return handled;
+      try {
+        const retryInMs = await this.deliver(r);
+        // A transient failure: due again later (any instance)
+        if (retryInMs !== null)
+          await this.db.kysely
+            .updateTable('mail_outbox')
+            .set({ status: 'pending', next_attempt_at: this.iso(retryInMs), lease_until: null })
+            .where('id', '=', Number(r.id))
+            .execute();
+      } catch (e) {
+        this.log.warn(`Mail outbox: e-mail #${r.id} not handled (${e instanceof Error ? e.message : String(e)})`);
+        await this.finish(Number(r.id), { status: 'failed', error_kind: 'transient', last_error: 'The e-mail could not be prepared' }).catch(() => undefined);
       }
+      handled++;
     }
+    // More may be due: the next run goes on at once
+    this.again = true;
+    return handled;
   }
 
   private async finish(id: number, set: Partial<Pick<Row, 'status' | 'error_kind' | 'last_error' | 'provider_id' | 'sent_at' | 'next_attempt_at'>>): Promise<void> {
@@ -351,7 +373,9 @@ export class MailOutbox {
     const edge = Date.now() + waitMs;
     for (;;) {
       this.kick();
-      await this.settle();
+      // Never longer than the wait (MAIL_WAIT): a slow mail server, or an e-mail held for a retry
+      // (its backoff may last minutes), goes on by itself and the answer says «pending»
+      await settleWithin(this.settle(), edge - Date.now());
       const r = await this.db.kysely.selectFrom('mail_outbox').select(['status', 'error_kind', 'last_error', 'next_attempt_at']).where('id', '=', id).executeTakeFirst();
       if (!r) throw notFound();
       // Ended, or waiting for a retry after a transient failure (it goes on by itself)

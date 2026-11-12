@@ -74,7 +74,7 @@ function Toggle({ icon, label, hint, checked, onChange, disabled }: { icon: Icon
  */
 function PushControl() {
   const { m } = useI18n();
-  const t = m.v8.flows.push;
+  const t = m.areas.flows.push;
   // The store changes when this device subscribes or unsubscribes; the permission is read again on every render
   useStore((s) => s.pushEnabled);
   const [busy, setBusy] = useState(false);
@@ -129,15 +129,19 @@ function PushControl() {
   );
 }
 
-/** What the account did, newest first (text only) */
+/** Rows of the history drawn at a time */
+const ACTIVITY_PAGE = 40;
+
+/** What the account did, newest first (text only): all it keeps (AP2_LOG_RODANTE), drawn in pages */
 function Activity() {
   const { m } = useI18n();
   const [items, setItems] = useState<AuditEntry[] | null>(null);
+  const [shown, setShown] = useState(ACTIVITY_PAGE);
   useEffect(() => {
     let alive = true;
     void api
       .activity()
-      .then((r) => alive && setItems(r.entries.slice(0, 40)))
+      .then((r) => alive && setItems(r.entries))
       .catch(() => alive && setItems([]));
     return () => {
       alive = false;
@@ -146,15 +150,23 @@ function Activity() {
   if (!items) return <Busy />;
   if (!items.length) return <p className="muted small">{m.settings.noHistory}</p>;
   return (
-    <ul className="activity-list">
-      {items.map((e) => (
-        <li key={e.id}>
-          <span className="activity-action">{activityLabel(m, e.action)}</span>
-          {e.detail && <span className="activity-detail">{e.detail}</span>}
-          <time className="muted small">{dayTime(e.at)}</time>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="activity-list">
+        {items.slice(0, shown).map((e) => (
+          <li key={e.id}>
+            <span className="activity-action">{activityLabel(m, e.action)}</span>
+            {e.detail && <span className="activity-detail">{e.detail}</span>}
+            <time className="muted small">{dayTime(e.at)}</time>
+          </li>
+        ))}
+      </ul>
+      {shown < items.length && (
+        <button type="button" className="btn btn-text btn-sm self-start" onClick={() => setShown((n) => n + ACTIVITY_PAGE)}>
+          <Icon name="expandMore" />
+          {m.accounts.showMore({ n: Math.min(ACTIVITY_PAGE, items.length - shown) })}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -289,10 +301,10 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
-        {/* v8 · the direct YAML operations (the AI flow is the robot button of the side bar) */}
-        <Row icon="download" label={m.v8.flows.options.downloadYaml} hint={m.v8.flows.options.downloadYamlHint} onClick={() => void downloadYaml()} />
-        <Row icon="lock" label={m.v8.flows.options.downloadPrivate} hint={m.v8.flows.options.downloadPrivateHint} onClick={() => void downloadYaml({ privateCopy: true })} />
-        <Row icon="uploadFile" label={m.v8.flows.options.uploadYaml} hint={m.v8.flows.options.uploadYamlHint} onClick={() => openDialog({ kind: 'yamlImport' })} />
+        {/* v0.8.1 · the direct YAML operations (the AI flow is the robot button of the side bar) */}
+        <Row icon="download" label={m.areas.flows.options.downloadYaml} hint={m.areas.flows.options.downloadYamlHint} onClick={() => void downloadYaml()} />
+        <Row icon="lock" label={m.areas.flows.options.downloadPrivate} hint={m.areas.flows.options.downloadPrivateHint} onClick={() => void downloadYaml({ privateCopy: true })} />
+        <Row icon="uploadFile" label={m.areas.flows.options.uploadYaml} hint={m.areas.flows.options.uploadYamlHint} onClick={() => openDialog({ kind: 'yamlImport' })} />
         <Row icon="share" label={m.shareDialog.menu} hint={m.shareDialog.hint} onClick={() => openDialog({ kind: 'share', tab: getState().prefs.tab })} />
         <Row icon="image" label={m.exportPng.button} hint={m.exportPng.hint} onClick={() => void exportDiagramPng()} />
         <Row
@@ -304,7 +316,7 @@ export default function SettingsSection() {
         />
       </div>
     ),
-    // v8 request: the keyboard shortcuts of this device, rebound here (AP2_ATAJOS_*)
+    // v0.8.1 request: the keyboard shortcuts of this device, rebound here (AP2_ATAJOS_*)
     shortcuts: <ShortcutSettings compact={compact} />,
     files: storage ? (
       <div className="stack-sm">
@@ -320,9 +332,9 @@ export default function SettingsSection() {
         <div className="card card-list">
           {/* AP2_PWA_PROMPT: the browser's own window opens in this same tap; inside the installed app it only says so */}
           {installMode() === 'installed' ? (
-            <Row icon="checkCircle" label={m.v8.flows.install.installedHere} />
+            <Row icon="checkCircle" label={m.areas.flows.install.installedHere} />
           ) : (
-            <Row icon="install" label={m.settings.installApp} hint={installMode() === 'prompt' ? m.v8.flows.install.readyHint : m.v8.flows.install.guideHint} onClick={() => install()} />
+            <Row icon="install" label={m.settings.installApp} hint={installMode() === 'prompt' ? m.areas.flows.install.readyHint : m.areas.flows.install.guideHint} onClick={() => install()} />
           )}
         </div>
         <Apps />
@@ -351,7 +363,7 @@ export default function SettingsSection() {
     <div className="stack settings">
       {SETTINGS_FOLDERS.map((f) =>
         content[f] ? (
-          <Folder key={f} title={f === 'shortcuts' ? m.v8.diagram.shortcuts.folder : m.settings.folders[f]} icon={FOLDER_ICONS[f]} open={open(f)} onToggle={() => toggleFolder(f)}>
+          <Folder key={f} title={f === 'shortcuts' ? m.areas.diagram.shortcuts.folder : m.settings.folders[f]} icon={FOLDER_ICONS[f]} open={open(f)} onToggle={() => toggleFolder(f)}>
             {content[f]}
           </Folder>
         ) : null,

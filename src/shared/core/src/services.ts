@@ -1,7 +1,7 @@
 import { AVATAR } from '@plan/config';
 
 /**
- * HTTP contract of the v8 services (browser and server): the object catalog of the file storage
+ * HTTP contract of the v0.8.1 services (browser and server): the object catalog of the file storage
  * and its purge (AP2_S3_*), avatars (AP2_AVATAR_*), the mail settings, tests, outbox and messages
  * of the administration (AP2_CORREO_*), the administrator's own profile (AP2_ADMIN_PERFIL) and the
  * password recovery (AP2_RECUPERAR_CONTRASENA).

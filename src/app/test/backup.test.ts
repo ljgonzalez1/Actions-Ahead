@@ -2,7 +2,7 @@ import type { BackupStatus, BackupTask } from '@plan/core';
 import { describe, expect, it } from 'vitest';
 import { availableActions, BACKUP_POLL, cleanTargetName, healthTone, isTaskActive, missingObjectsFailure, pollDelayMs, restoreRequest, targetConfirmed } from '../src/app/backup.ts';
 
-/** AP2_BACKUP_TOGGLE · AP2_BACKUP_RESTAURAR · AP2_BACKUP_RECLONAR: what the backup panel offers from the state */
+/** AP2_BACKUP_TOGGLE · AP2_BACKUP_RESTAURAR: what the backup panel offers from the state */
 
 const task = (over: Partial<BackupTask> = {}): BackupTask => ({
   id: 't',
@@ -47,7 +47,8 @@ describe('backup panel decisions', () => {
     expect(availableActions(status({ mode: 'rebuilding', task: task({ status: 'running' }) }))).toEqual(['disable']);
     // A failed clone: turning it on again retries it
     expect(availableActions(status({ mode: 'rebuilding', task: task({ status: 'failed' }) }))).toEqual(['enable', 'disable']);
-    expect(availableActions(status())).toEqual(['reclone', 'restore', 'disable']);
+    // The copy is rebuilt only by turning it off and on again: there is no other «clone again»
+    expect(availableActions(status())).toEqual(['restore', 'disable']);
     const incident = {
       id: 'i',
       kind: 'incompatible' as const,
@@ -69,7 +70,7 @@ describe('backup panel decisions', () => {
       resolvedAt: null,
       resolution: null,
     };
-    expect(availableActions(status({ incident }))).toEqual(['retry', 'reclone', 'restore', 'disable']);
+    expect(availableActions(status({ incident }))).toEqual(['retry', 'restore', 'disable']);
     expect(availableActions(status({ restore: { allowed: false, reason: 'busy' }, task: task({ kind: 'restore', status: 'pending' }) }))).toEqual(['disable']);
   });
 

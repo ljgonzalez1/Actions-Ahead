@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, startApp, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Uploads of v7: the two routes (replace / modify) with the double confirmation of a replacement
+ * Uploads: the two routes (replace / modify) with the double confirmation of a replacement
  * (APP_RUTAS_REEMPLAZAR_MODIFICAR, APP_REEMPLAZO_*), and plans in several files (APP_YAML_*).
  */
 
@@ -46,7 +46,7 @@ const other = `${head(PLAN_B, 'Otro plan')}lines:
       - { id: VIA1, title: Comprar pasajes }
 `;
 const files = (...list: Array<[string, string]>) => list.map(([name, text]) => ({ name, text }));
-/** v8 (AP2_YAML_PARTES_FORMATO): every part of a delivery has its header and its footer (the last key) */
+/** v0.8.1 (AP2_YAML_PARTES_FORMATO): every part of a delivery has its header and its footer (the last key) */
 const DELIVERY = 'entregadeprueba000001';
 const envelope = (text: string, index: number, total: number, plan = PLAN_A): string => {
   const steps = (text.match(/^ {6}- \{ id:/gm) ?? []).length;

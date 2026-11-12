@@ -40,7 +40,7 @@ import { getState, update } from './store.ts';
  *     useDevicePref('calendar')              → the same, as a React hook
  *     setDevicePrefEntry('board', tabKey, { filter: 'done' })   → one entry of a per-tab map
  *
- * See docs/v8/contracts/offline.md.
+ * See docs/v0.8.1/contracts/offline.md.
  */
 
 const INSTALLATION_META = 'installation';
@@ -128,8 +128,24 @@ async function writeIds(ids: DeviceIds): Promise<void> {
   lsWrite(LS_DEVICES, ids);
 }
 
-/** The device UUID of an account on this installation (made the first time the account signs in here) */
-export async function deviceUuidFor(accountUid: string): Promise<string> {
+/** Device UUIDs being read or made, per account (callers at the same time share one) */
+const resolving = new Map<string, Promise<string>>();
+
+/**
+ * The device UUID of an account on this installation (made the first time the account signs in here).
+ * The start asks for it twice at once (the registration and the queue): both get the same UUID, else
+ * the queue would keep one the server never registered and every hello would answer 409.
+ */
+export function deviceUuidFor(accountUid: string): Promise<string> {
+  let pending = resolving.get(accountUid);
+  if (!pending) {
+    pending = readOrMakeUuid(accountUid).finally(() => resolving.delete(accountUid));
+    resolving.set(accountUid, pending);
+  }
+  return pending;
+}
+
+async function readOrMakeUuid(accountUid: string): Promise<string> {
   await ensureInstallation();
   const ids = await readIds();
   const hit = ids[accountUid];
@@ -399,6 +415,7 @@ export function ensureDeviceTab(): void {
 /** Tests: forget everything kept in memory */
 export function resetDeviceForTests(): void {
   installation = null;
+  resolving.clear();
   current = null;
   prefs = null;
   online = false;

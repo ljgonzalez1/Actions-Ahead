@@ -36,7 +36,7 @@ function matches(u: AdminUser, q: string): boolean {
 
 export function MessagesPanel() {
   const { m } = useI18n();
-  const t = m.v8.admin.messages;
+  const t = m.areas.admin.messages;
   const users = useStore((s) => s.admin?.users ?? []);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
@@ -174,7 +174,7 @@ export function MessagesPanel() {
             </p>
           )}
           <div className="svc-recipient">
-            <AvatarImage url={chosen?.avatar?.url ?? null} initials={initialsOf(null, null, recipient.username)} alt={m.v8.services.avatar.alt({ name: recipient.name ?? recipient.username })} />
+            <AvatarImage url={chosen?.avatar?.url ?? null} initials={initialsOf(null, null, recipient.username)} alt={m.areas.services.avatar.alt({ name: recipient.name ?? recipient.username })} />
             <div className="min-w-0">
               <p className="small muted">{t.to}</p>
               <p className="text-strong">{recipient.name ?? recipient.username}</p>

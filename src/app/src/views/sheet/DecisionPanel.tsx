@@ -17,7 +17,7 @@ import { listTitles } from './stepCommands.ts';
  */
 export function DecisionPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m } = useI18n();
-  const x = m.v8.editor.decision;
+  const x = m.areas.editor.decision;
   const nodes = useStore((s) => s.nodes);
   const lines = useStore((s) => s.lines);
   const nowMs = useStore((s) => s.nowMs);

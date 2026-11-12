@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Format 8: a blocking event (the maintenance blocks the hall during its window [from, to))
+# and an exclusive group (XOR): both rehearsals use the same hall, never at the same time.
+format: 8
+
+plan:
+  uid: "2bhZphHhZczFebBEdX91E8bcWfd2HPquYoVQOOhBaHdLS7sHf9u36cI2AzCmfRRE"
+  title: "Rehearsal season in the community hall"
+  subtitle: "A maintenance blocks the hall and two groups take turns to use it"
+  start: 2026-11-02
+  zone: America/Santiago
+  goal: ESTRENO
+
+lines:
+  - uid: "Kz6Wh6jCdANpULhEeaxk8DqF0tEVBtJQWFiYHNnTg2C1Cq3oxTvUj4vL4v7KCDXP"
+    id: SALA
+    name: "Community hall"
+    goal: SALA_MANT
+    priority: high
+    steps:
+      - uid: "8D8qVKmICtau6frVYioPuJuoRFR4UjsGZxLFsOBtCV21elIbf3tvIrPTkNLaRZhs"
+        id: SALA_MANT
+        title: "Electrical maintenance of the hall"
+        description: "While the maintenance lasts nobody can rehearse: the theatre and choir steps are blocked and free themselves when it ends."
+        date: { from: "2026-11-09 09:00", to: "2026-11-09 18:00" }
+        blocks:
+          targets: [TEATRO, CORO]
+          reason: "The hall is under maintenance"
+          when: window
+
+  - uid: "Onk4UxO6DFVst4mo6pqCN78mNuEiB3k3WnACH82cvtwTAdhplTeHXVqi0gtP2m3d"
+    id: TEATRO
+    name: "Theatre group"
+    goal: TEA_ENSAYO
+    steps:
+      - uid: "d7SUgnWAzyCDuUySVmnkKnm8CcHeh6ykEDFJO0GiEJADKhKIJnyR9mCScl9HYQGl"
+        id: TEA_LIBRETO
+        title: "Hand out the script"
+      - uid: "31Xd2sU6ph1FjD6QT6s6qzALb4UhgJSHzfPwlSfUF0Q3zpW8anq5TV0WMzte6wQl"
+        id: TEA_ENSAYO
+        title: "Theatre dress rehearsal in the hall"
+        description: "It uses the hall: while it is in progress, the choir waits."
+        requires: TEA_LIBRETO
+        exclusive: SALA_TURNO
+
+  - uid: "c0E4D0yhvi0jciAdnhuJCO63OSoo0EBs6fPl1vinBAAxvCeChKdCM0iD9WlRFF5P"
+    id: CORO
+    name: "Choir"
+    goal: CORO_ENSAYO
+    steps:
+      - uid: "qbMFyapBD2eZx1hhVQEhA8yuKnBkqIpyNJnDkp3eiHtHeSIuj4SBubcQS3JSbTik"
+        id: CORO_ENSAYO
+        title: "Choir rehearsal in the hall"
+        exclusive: SALA_TURNO
+        priority: low
+
+  - uid: "upt9NH2bly64SAQo6kCE2YVA6oKRVVMr0vR5QxnVuSnez3P206F6G9FTsIaoHLpn"
+    id: ESTR
+    name: "Opening"
+    goal: ESTRENO
+    steps:
+      - uid: "5a0X9pG4Z8Y3a22QPIVuY4sySvkwRuDuLIkb1IUlYnxc4XP5Vr9ze2alx17B8IwP"
+        id: ESTRENO
+        type: milestone
+        title: "Season opening"
+        requires: TEA_ENSAYO and CORO_ENSAYO

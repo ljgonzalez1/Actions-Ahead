@@ -68,7 +68,7 @@ export function adminUsernameProblems(name: string): UsernameRule[] {
 /** Usernames are unique without regard to case («Ana» and «ana» are the same account) */
 export const usernameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase();
 
-/* ───────────── Account fields (v5) ───────────── */
+/* ───────────── Account fields ───────────── */
 
 /** Fields every account has (the administrator from .env has none of them) */
 export interface ProfileFields {

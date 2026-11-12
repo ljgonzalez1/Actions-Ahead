@@ -41,9 +41,9 @@ export function CalendarFilterRow({ hidden, onChange, counts }: FilterProps) {
         {offered.map((c) => {
           const on = !hidden.includes(c);
           return (
-            <button key={c} type="button" className={`chip chip-sm cal-filter cat-filter ${categoryClass(c)}`} aria-pressed={on} onClick={() => onChange(toggleCategory(hidden, c))} title={m.v8.views.categoryHints[c]}>
+            <button key={c} type="button" className={`chip chip-sm cal-filter cat-filter ${categoryClass(c)}`} aria-pressed={on} onClick={() => onChange(toggleCategory(hidden, c))} title={m.areas.views.categoryHints[c]}>
               <CategorySwatch category={c} />
-              {m.v8.core.categories[c]}
+              {m.areas.core.categories[c]}
               <span className="chip-count" aria-label={m.common.count({ n: counts[c] ?? 0 })}>
                 {m.common.count({ n: counts[c] ?? 0 })}
               </span>
@@ -138,9 +138,9 @@ export function CalendarFilterMenu({ hidden, onChange, counts }: FilterProps) {
                       <CategorySwatch category={c} />
                       <span className="cal-filter-text">
                         <span className="cal-filter-name">
-                          {m.v8.core.categories[c]} <span className="chip-count">{m.common.count({ n: counts[c] ?? 0 })}</span>
+                          {m.areas.core.categories[c]} <span className="chip-count">{m.common.count({ n: counts[c] ?? 0 })}</span>
                         </span>
-                        <span className="cal-filter-hint">{m.v8.views.categoryHints[c]}</span>
+                        <span className="cal-filter-hint">{m.areas.views.categoryHints[c]}</span>
                       </span>
                     </label>
                   </li>

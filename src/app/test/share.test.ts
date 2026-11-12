@@ -5,7 +5,7 @@ import { isShareRoute, shareLink, shareTokenOf } from '../src/app/share.ts';
 /** APP_COMPARTIR / APP_EXPORTAR helpers of the browser */
 
 describe('shared links in the address (AP2_COMPARTIR_RUTA: /shr/{token} on the host of the site)', () => {
-  it('v8: the token is the segment after /shr/: exactly 16 lowercase letters and digits', () => {
+  it('the token is the segment after /shr/: exactly 16 lowercase letters and digits', () => {
     expect(shareTokenOf('/shr/abcdefghij012345')).toBe('abcdefghij012345');
     expect(shareTokenOf('/shr/abcdefghij012345/')).toBe('abcdefghij012345');
     expect(shareTokenOf('/shr/ABCDEFGHIJ012345')).toBeNull();
@@ -16,7 +16,7 @@ describe('shared links in the address (AP2_COMPARTIR_RUTA: /shr/{token} on the h
     expect(shareTokenOf('/shr/abcdefghij012345/extra')).toBeNull();
   });
 
-  it('v8: a token outside /shr/ is not a shared view any more (v7 links on a subdomain are gone)', () => {
+  it('a token outside /shr/ is not a shared view (links on a subdomain do not exist)', () => {
     expect(shareTokenOf('/abcdefghij012345')).toBeNull();
     expect(isShareRoute('/abcdefghij012345')).toBe(false);
     expect(isShareRoute('/')).toBe(false);

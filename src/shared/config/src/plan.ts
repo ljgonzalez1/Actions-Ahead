@@ -6,7 +6,7 @@ import { ASSISTANT_NODES_PER_FILE, DEFAULT_PRIORITY, FILE_LIMITS, PRIORITY_LEVEL
 /**
  * Version written in every tasks.yaml («format: 8», AP2_SCHEMA_VERSION): the one contract of the
  * parser, the exporter, the JSON Schema, the examples, the document for assistants and the parts.
- * Other formats are not read (v8 is a new instance: no conversion of earlier formats).
+ * Other formats are not read (v0.8.1 is a new instance: no conversion of earlier formats).
  */
 export const FORMAT_VERSION = 8;
 
@@ -39,8 +39,8 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
 /* ───────────── Plans delivered in several files ───────────── */
 
 /**
- * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v8: the assistant splits above
- * ASSISTANT_NODES_PER_FILE (10 000 nodes per file, format.ts; v7's 6144 steps is gone); `splitAt`
+ * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v0.8.1: the assistant splits above
+ * ASSISTANT_NODES_PER_FILE (10 000 nodes per file, format.ts); `splitAt`
  * is kept as its alias for the Word generator. An upload takes at most `max` files (FILE_LIMITS.partsMax);
  * their total bytes count against FILE_LIMITS.yamlBytes, every file against FILE_LIMITS.nodesPerFile,
  * and the combined plan against FILE_LIMITS.planNodes.
@@ -58,7 +58,7 @@ export type ReplaceConfirmation = (typeof REPLACE_CONFIRMATIONS)[number];
 /* ───────────── Lines ───────────── */
 
 /**
- * Priority of a line (v8, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
+ * Priority of a line (v0.8.1, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
  * PRIORITY_LEVELS: very_high, high, normal, low). A step without its own priority inherits its line's.
  */
 export const LINE_PRIORITIES = PRIORITY_LEVELS;
@@ -73,13 +73,10 @@ export const DEFAULT_LINE_PRIORITY: LinePriority = DEFAULT_PRIORITY;
  * A line may belong to any number of tabs.
  */
 export const TAB_LIMITS = {
-  /** v7: 40 → 100 (plans of up to a million steps are organized in more topics) */
   tabs: 100,
-  /** v7: 40 → 60 (names in languages with long words; the chip shortens what does not fit) */
   name: 60,
   /** Key used in tasks.yaml to refer to a tab (same rules as a line key, a bit longer) */
   keyPattern: /^[A-Z][A-Z0-9_]*$/,
-  /** v7: 24 → 32 */
   keyMax: 32,
 } as const;
 
@@ -101,63 +98,55 @@ export type TabIcon = (typeof TAB_ICONS)[number];
 export const PLAN_STEPS_DEFAULT = 1_048_576;
 
 /**
- * Limits of the content of a plan. v7 raised them (see the README, «Limits»): every value keeps its
+ * Limits of the content of a plan (see the README, «Limits»): every value keeps its
  * format, and the counts are per plan unless they say otherwise.
  */
 export const PLAN_LIMITS = {
-  /** v7: 200 → 1000 */
   lines: 1000,
-  /** Including the instances created by «repeat» (v7: 3000 → PLAN_STEPS_DEFAULT, see PLAN_STEPS_MAX) */
+  /** Including the instances created by «repeat»  */
   steps: PLAN_STEPS_DEFAULT,
-  /** Instances of one series (v7: 100 → 1000, a daily series of almost three years) */
+  /** Instances of one series  */
   repeatTimes: 1000,
-  /** v7: 200 → 300 */
   title: 300,
-  /** v7: 300 → 400 */
   label: 400,
-  /** Descriptions are Markdown (v7: 10 000 → 100 000) */
+  /** Descriptions are Markdown  */
   description: 100_000,
-  /** Per step (v7: 20 → 50) */
+  /** Per step  */
   tags: 50,
-  /** v7: 40 → 60 */
   tag: 60,
-  /** Per step (v7: 20 → 50) */
+  /** Per step  */
   links: 50,
-  /** Per step (v7: 20 → 50) */
+  /** Per step  */
   contacts: 50,
-  /** An e-mail address can have 254 characters, plus a name (v7: 200 → 320) */
+  /** An e-mail address can have 254 characters, plus a name  */
   contact: 320,
-  /** Signed links of storage services are often longer than 2000 (v7: 2000 → 8192) */
+  /** Signed links of storage services are often longer than 2000  */
   url: 8192,
-  /** Per decision (v7: 30 → 100) */
+  /** Per decision  */
   options: 100,
-  /** v7: 120 → 200 */
   option: 200,
-  /** v7: 500 → 1000 */
   address: 1000,
-  /** v7: 200 → 2000 */
   timeline: 2000,
-  /** v7: 300 → 1000 */
   timelineText: 1000,
-  /** Some ten years of holidays of several regions (v7: 400 → 4000) */
+  /** Some ten years of holidays of several regions  */
   holidays: 4000,
-  /** Requirement expressions longer than this are rejected (v7: 2000 → 65 536: a thousand keys joined) */
+  /** Requirement expressions longer than this are rejected  */
   expression: 65_536,
-  /** Edit operations accepted in a single request (v7: 200 → 2000) */
+  /** Edit operations accepted in a single request  */
   opsPerRequest: 2000,
-  /** Items of a checklist of a step, every level counted (v7, new) */
+  /** Items of a checklist of a step, every level counted */
   checklistItems: 500,
-  /** Text of an item of a checklist (v7, new) */
+  /** Text of an item of a checklist */
   checklistText: 500,
-  /** Levels of a checklist (an item, its sub-items, theirs…) (v7, new) */
+  /** Levels of a checklist (an item, its sub-items, theirs…) */
   checklistDepth: 4,
 } as const;
 
 /** Progress (checking steps, choosing options) received from the network */
 export const PROGRESS_LIMITS = {
-  /** Progress operations accepted in a single request (v7: 300 → 3000) */
+  /** Progress operations accepted in a single request  */
   opsPerRequest: 3000,
-  /** Highest loop iteration stored for a step (v7: 10 000 → 100 000) */
+  /** Highest loop iteration stored for a step  */
   maxIteration: 100_000,
   /** Longest value of a step: a date such as «2026-11-04 10:30». Kept: its format has 16 characters */
   value: 25,
@@ -220,7 +209,7 @@ export const NAMED_COLORS = {
   amber: { hue: 75 },
   yellow: { hue: 95 },
   lime: { hue: 125 },
-  // v7: green 145 → 135 and emerald 160 → 140 (157 ± 15 is the colour of goals)
+  // green 135 and emerald 140: 157 ± 15 is the colour of goals
   green: { hue: 135 },
   emerald: { hue: 140 },
   teal: { hue: 185 },

@@ -1,23 +1,19 @@
 import type { PasswordResetCheckResponse, SessionResponse, TokenCreated } from '@plan/core';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { toSessionUser, type UserRow } from '../../services/accounts.ts';
+import type { FastifyInstance } from 'fastify';
+import { toSessionUser } from '../../services/accounts.ts';
 import { badRequest } from '../../services/errors.ts';
-import { sessionCookieOptions } from '../app.ts';
 import type { AppDeps } from '../context.ts';
+import { startSession } from '../session.ts';
 import { cleanLine, objectBody } from '../input.ts';
 
 /** Sign-in and sign-out, account requests, tokens for apps and the password recovery by e-mail (AP2_RECUPERAR_CONTRASENA) */
 export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
-  const setSession = async (req: FastifyRequest, reply: FastifyReply, u: UserRow) => {
-    const { token, maxAgeS } = await deps.accounts.issueSession(u);
-    reply.setCookie(deps.accounts.cookieName, token, sessionCookieOptions(req, deps.cfg.cookieSameSite, maxAgeS));
-  };
-
   app.post('/api/auth/login', { config: { public: true } }, async (req, reply) => {
     const b = objectBody(req.body);
     const u = await deps.accounts.login(cleanLine(b['username'], 200), b['password'], req.ip);
-    await setSession(req, reply, u);
-    return { user: toSessionUser(u) } satisfies SessionResponse;
+    // The cookie, or the session in the answer for the app on another origin (AP2_API_CADENA)
+    const session = await startSession(req, reply, deps, u);
+    return { user: toSessionUser(u), ...(session ? { session } : {}) } satisfies SessionResponse;
   });
 
   app.post('/api/auth/logout', { config: { public: true } }, async (req, reply) => {

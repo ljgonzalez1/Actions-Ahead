@@ -54,7 +54,7 @@ function EmptyBoard() {
           {/* The same single AI flow as the robot button of the side bar, opened on «create» */}
           <button type="button" className="btn btn-text" onClick={() => openDialog({ kind: 'ai', start: 'replace' })}>
             <Icon name="smartToy" />
-            {m.v8.flows.ai.rail}
+            {m.areas.flows.ai.rail}
           </button>
         </div>
       </div>
@@ -136,7 +136,7 @@ export function UserApp() {
   // The keyboard commands (AP2_ATAJOS_*): Escape closes the innermost panel (the selection of
   // several steps, the sheet of a step, then the open section); the key map while Ctrl is held
   useEffect(() => installAppCommands(), []);
-  // v8 views: the automatic Kanban (Alt+4) and the search (Ctrl+Shift+F) in the same registry; the
+  // v0.8.1 views: the automatic Kanban (Alt+4) and the search (Ctrl+Shift+F) in the same registry; the
   // navigation by uid opens the collapsed boxes (groups) of a step
   useEffect(() => {
     // The board's drops that need a forced state use the editor's confirmation (same dialog as the step's menu)
@@ -227,7 +227,7 @@ export function UserApp() {
       )}
       {/* Desktop only: never mounted in the phone presentation, even with an external keyboard */}
       {keyMap && !compact && <KeyMapOverlay />}
-      {/* v8 editor area: the state commands of every step (menu items) and their confirmation dialog */}
+      {/* v0.8.1 editor area: the state commands of every step (menu items) and their confirmation dialog */}
       <ErrorBoundary scope="window" onClose={() => undefined}>
         <StepCommandHost />
       </ErrorBoundary>

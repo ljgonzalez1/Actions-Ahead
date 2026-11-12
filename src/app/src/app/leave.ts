@@ -65,7 +65,7 @@ export function leaveRisk(): 'edit' | 'confirm' | 'wait' | null {
   if (kinds.includes('edit') || kinds.includes('draft')) return 'edit';
   if (kinds.includes('confirm')) return 'confirm';
   const s = getState();
-  // v8: changes saved offline survive a reload, except when this browser keeps nothing (memory only)
+  // v0.8.1: changes saved offline survive a reload, except when this browser keeps nothing (memory only)
   if (s.offline.storage === 'memory' && s.offline.pending > 0) return 'edit';
   if (Object.keys(s.busy).length > 0 || s.working || unresolvedOps() > 0) return 'wait';
   return null;

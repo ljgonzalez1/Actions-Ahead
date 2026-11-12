@@ -25,7 +25,7 @@ export function useImportState(session: ImportSession): ImportState {
 
 function SelectionProblems({ problems, onDismiss }: { problems: readonly SelectionProblem[]; onDismiss: () => void }) {
   const { m, fmt } = useI18n();
-  const t = m.v8.flows.importer.selection;
+  const t = m.areas.flows.importer.selection;
   if (!problems.length) return null;
   return (
     <div className="callout callout-warn" role="alert">
@@ -54,7 +54,7 @@ function SelectionProblems({ problems, onDismiss }: { problems: readonly Selecti
 /** The files chosen or the pasted text (two ways, each keeps what it has) */
 function InputPart({ session, s }: { session: ImportSession; s: ImportState }) {
   const { m, fmt } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const textId = useId();
   const [over, setOver] = useState(false);
   const busy = s.stage === 'checking' || s.stage === 'applying';
@@ -147,7 +147,7 @@ function InputPart({ session, s }: { session: ImportSession; s: ImportState }) {
 /** What the server says the file changes, with the confirmations it needs */
 function PreviewPart({ session, s }: { session: ImportSession; s: ImportState }) {
   const { m } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const p = s.preview;
   const [all, setAll] = useState(false);
   const changes = useMemo(() => (p ? listAllChanges(p) : { items: [], complete: true }), [p]);
@@ -276,7 +276,7 @@ export function YamlImporter({ session, planTitle }: { session: ImportSession; p
       {s.stale && (
         <p className="callout callout-warn" role="alert">
           <Icon name="refresh" />
-          <span>{m.v8.flows.importer.stale}</span>
+          <span>{m.areas.flows.importer.stale}</span>
         </p>
       )}
       {s.stage === 'preview' || s.stage === 'applying' ? <PreviewPart session={session} s={s} /> : <InputPart session={session} s={s} />}
@@ -287,7 +287,7 @@ export function YamlImporter({ session, planTitle }: { session: ImportSession; p
       {s.stage === 'checking' && (
         <p className="callout callout-info" role="status">
           <Busy />
-          <span>{s.progress !== null && s.progress < 1 ? m.v8.flows.importer.sending({ pct: Math.round(s.progress * 100) }) : m.upload.checking}</span>
+          <span>{s.progress !== null && s.progress < 1 ? m.areas.flows.importer.sending({ pct: Math.round(s.progress * 100) }) : m.upload.checking}</span>
         </p>
       )}
     </div>
@@ -329,7 +329,7 @@ function ReplaceSecondConfirm({ session, s, planTitle }: { session: ImportSessio
 /** The footer of an import: back to the files, check, apply (or the first of the two confirmations of a replacement) */
 export function ImportActions({ session, onCancel }: { session: ImportSession; onCancel: () => void }) {
   const { m } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const s = useImportState(session);
   const busy = s.stage === 'checking' || s.stage === 'applying';
   const ready = session.readyInput();

@@ -199,7 +199,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   const timelineAt = unite('timeline', 'timeline');
   const groupAt = unite('groups', 'group');
 
-  // Explicit deletions of an update (v8): all of them, once per uid
+  // Explicit deletions of an update (v0.8.1): all of them, once per uid
   const removeAt: At[] = [];
   const removals: unknown[] = [];
   const removedUids = new Set<string>();
@@ -321,7 +321,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   return { doc: out, source, partOf };
 }
 
-/* ───────────── v8: header and footer of every part (AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ───────────── v0.8.1: header and footer of every part (AP2_YAML_PARTES_FORMATO) ───────────── */
 
 /**
  * A delivery in several files (format 8). Every part is a complete, valid YAML document:
@@ -470,7 +470,7 @@ export function stripPartEnvelope(doc: Record<string, unknown>): Record<string, 
   return rest;
 }
 
-/* ───────────── v8: splitting a plan into parts (exporter, AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ───────────── v0.8.1: splitting a plan into parts (exporter, AP2_YAML_PARTES_FORMATO) ───────────── */
 
 export interface SplitOptions {
   /** Base name of the files («plan» → plan.part1.yaml…) */

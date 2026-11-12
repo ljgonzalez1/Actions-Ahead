@@ -44,7 +44,8 @@ import { REPLICATED_TABLES, repairTablesIn, schemaFingerprint } from './tables.t
  * container with the API image. A loop every BACKUP.pollMs:
  *  · holds a lease in the main database (only one worker copies; a second one waits as a standby);
  *  · follows the state the administrator sets: disabled (removes the capture, cancels alerts),
- *    rebuilding / tasks (clone, reclone, restore), available (copies);
+ *    rebuilding / tasks (the clone of turning it on, a restore), available (copies only the
+ *    committed transactions: the copy is rebuilt only when the backup is turned off and on again);
  *  · copies: reads the head of the journal, waits for the idle interval (each new commit restarts
  *    it), applies batches in commit order, each one with its checkpoint in one backup transaction,
  *    then mirrors the checkpoint and prunes the journal in the main database;
@@ -226,7 +227,7 @@ export class BackupWorker {
           lastSuccessAt: state.lastAppliedAt,
           confirmed: true,
         });
-        this.opts.log.warn('Backup: the capture of changes was missing and was installed again; clone the backup again to be sure it is complete');
+        this.opts.log.warn('Backup: the capture of changes was missing and was installed again; turn the backup off and on again to rebuild a complete copy');
       }
       this.captureReady = true;
     }
@@ -335,7 +336,7 @@ export class BackupWorker {
     });
   }
 
-  /** Right before a batch commits: still enabled, same generation, no task waiting (a restore, a reclone) */
+  /** Right before a batch commits: still enabled, same generation, no task waiting (a restore) */
   private async stillCopying(generation: number): Promise<boolean> {
     const st = await readState(this.main.kysely);
     if (st.mode !== 'available' || st.generation !== generation) return false;

@@ -6,9 +6,9 @@ import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
 
 /**
  * AP2_ENV_GUIA, AP2_ENV_EJEMPLO and the owner's item «Completar y documentar el template de
- * entorno»: every environment variable really read by v8 and its deployment services is
- * documented in template.env, and template.env documents nothing that nobody reads. .env has the
- * same settings as template.env.
+ * entorno»: every environment variable really read by v0.8.1 and its deployment services is
+ * documented in template.env, and template.env documents nothing that nobody reads. .env sets every
+ * setting of the base case of template.env (and may turn on optional ones it documents).
  *
  * What counts as «read» (scanned from the files below):
  *   · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
@@ -158,7 +158,7 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
     expect(sites, 'a new env[`…${…}…`] read in env.ts needs its names in DYNAMIC_READS (and DYNAMIC_SITES updated)').toBe(DYNAMIC_SITES);
   });
 
-  it.skipIf(!HAS_ROOT)('template.env documents every variable read by v8 and its deployment services', () => {
+  it.skipIf(!HAS_ROOT)('template.env documents every variable read by v0.8.1 and its deployment services', () => {
     const reads = scanReads();
     const doc = parseTemplate(text(TEMPLATE));
     const missing = [...reads.keys()].filter((n) => !doc.settings.has(n) && !doc.internal.has(n)).map((n) => `${n} (read by ${[...(reads.get(n) ?? [])].join(', ')})`);
@@ -177,10 +177,12 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
     expect([...doc.internal].filter((n) => doc.settings.has(n))).toEqual([]);
   });
 
-  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env has exactly the settings of the base case of template.env', () => {
+  it.skipIf(!HAS_ROOT || !existsSync(DOTENV))('.env sets every setting of the base case of template.env, and only settings template.env documents', () => {
     const tpl = parseTemplate(text(TEMPLATE));
     const env = parseTemplate(text(DOTENV));
-    expect([...env.active].sort()).toEqual([...tpl.active].sort());
+    // An installation may turn on optional settings (S3_TIMEOUT_S, SITE_NAME_EN…), never unknown ones
+    expect([...env.active].filter((n) => !tpl.settings.has(n)), 'set in .env but not documented in template.env').toEqual([]);
+    expect([...tpl.active].filter((n) => !env.active.has(n)), 'settings of the base case missing from .env').toEqual([]);
   });
 
   it.skipIf(!HAS_ROOT)('every example credential of template.env is marked to be replaced', () => {
@@ -197,7 +199,20 @@ describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
       ).toBe(`${name}=`);
   });
 
-  it.skipIf(!HAS_ROOT)('v8 retired settings are gone (SHARE_*, MySQL/MariaDB profiles, PUBLIC_URL, *_REPLICAS of v7)', () => {
+  it.skipIf(!HAS_ROOT)('the examples of credentials are placeholders too (never a value that could be real)', () => {
+    const secret = /^#\s{2,}(ADMIN_PASSWORD|INITIAL_USER_PASSWORD|DB_PASSWORD|S3_SECRET_KEY|BACKUP_DB_PASSWORD|JWT_SECRET|GATEWAY_SECRET|SECRETS_KEY|VAPID_PRIVATE_KEY)=(.*)$/;
+    const url = /^#\s{2,}(DATABASE_URL|BACKUP_DATABASE_URL)=\w+:\/\/[^:/]+:([^@]*)@/;
+    let seen = 0;
+    for (const line of text(TEMPLATE).split('\n')) {
+      const m = secret.exec(line) ?? url.exec(line);
+      if (!m) continue;
+      seen++;
+      expect(m[2] === '' || /^(change-this|REPLACE_WITH_)/.test(m[2] ?? ''), line).toBe(true);
+    }
+    expect(seen).toBeGreaterThanOrEqual(10);
+  });
+
+  it.skipIf(!HAS_ROOT)('retired settings are absent (SHARE_*, MySQL/MariaDB profiles, PUBLIC_URL, old *_REPLICAS)', () => {
     const doc = parseTemplate(text(TEMPLATE));
     for (const old of ['SHARE_BASE_URL', 'SHARE_SUBDOMAIN', 'PUBLIC_URL', 'API_REPLICAS', 'WEB_REPLICAS']) expect(doc.settings.has(old), old).toBe(false);
     const compose = text(join(ROOT, 'compose.yml'));

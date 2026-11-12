@@ -30,7 +30,7 @@ export function keysText(chords: readonly KeyChord[], names: KeyNames): string[]
 export function KeyMapOverlay() {
   const { m } = useI18n();
   useCommandsVersion();
-  const k = m.v8.diagram.keymap;
+  const k = m.areas.diagram.keymap;
   const ctx = commandContext(typeof document === 'undefined' ? null : document.activeElement);
   const byGroup = new Map<CommandGroup, Command[]>();
   for (const c of listCommands()) byGroup.set(c.group, [...(byGroup.get(c.group) ?? []), c]);
@@ -46,7 +46,7 @@ export function KeyMapOverlay() {
               <ul>
                 {(byGroup.get(g) ?? []).map((c) => {
                   const a = c.element ? { ok: true } : availabilityOf(c, ctx);
-                  const keys = keysText(bindingsOf(c.id), m.v8.diagram.keyNames);
+                  const keys = keysText(bindingsOf(c.id), m.areas.diagram.keyNames);
                   return (
                     <li key={c.id} className={a.ok ? '' : 'is-off'}>
                       <span className="keymap-keys">

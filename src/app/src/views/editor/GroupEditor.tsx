@@ -22,7 +22,7 @@ import { GROUP_LIMITS } from '@plan/config';
  */
 export function GroupEditor({ uid, parent }: { uid: string | null; parent: string | null }) {
   const { m } = useI18n();
-  const x = m.v8.editor.groupEditor;
+  const x = m.areas.editor.groupEditor;
   const plan = usePlan();
   const doc = useStore((s) => s.data?.document ?? null);
   const ev = useEvaluation();

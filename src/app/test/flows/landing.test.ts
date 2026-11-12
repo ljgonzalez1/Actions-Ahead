@@ -37,7 +37,7 @@ async function render(registration: boolean) {
 describe('AP2_PORTADA · the landing page', () => {
   it('explains the map, the steps, the views, the assistant, the devices and privacy, each with a described illustration', async () => {
     await render(true);
-    const l = i18n.t().v8.flows.landing;
+    const l = i18n.t().areas.flows.landing;
     const titles = [...document.querySelectorAll('.landing-section h2')].map((h) => h.textContent);
     expect(titles).toEqual([l.map.title, l.steps.title, l.views.title, l.ai.title, l.devices.title, l.privacy.title]);
     const figures = [...document.querySelectorAll('.landing-figure[role="img"]')];
@@ -53,7 +53,7 @@ describe('AP2_PORTADA · the landing page', () => {
     const t = i18n.t();
     const bar = document.querySelector('.landing-bar') as HTMLElement;
     const signIn = buttonByText(t.login.signIn, bar);
-    const request = buttonByText(t.v8.flows.landing.register, bar);
+    const request = buttonByText(t.areas.flows.landing.register, bar);
     expect(signIn).not.toBeNull();
     expect(request).not.toBeNull();
     await click(signIn);
@@ -72,7 +72,7 @@ describe('AP2_PORTADA · the landing page', () => {
   it('without registration only «Sign in» is offered', async () => {
     await render(false);
     const bar = document.querySelector('.landing-bar') as HTMLElement;
-    expect(buttonByText(i18n.t().v8.flows.landing.register, bar)).toBeNull();
+    expect(buttonByText(i18n.t().areas.flows.landing.register, bar)).toBeNull();
     expect(buttonByText(i18n.t().login.signIn, bar)).not.toBeNull();
   });
 });

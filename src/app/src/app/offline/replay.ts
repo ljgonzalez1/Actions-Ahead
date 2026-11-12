@@ -42,6 +42,8 @@ type Sent = 'applied' | 'conflict' | 'review' | 'transient' | 'auth';
 
 let running: Promise<ReplayResult> | null = null;
 let own: OwnChanges = noOwnChanges();
+/** The scope whose changes `own` holds (another account or plan starts from none) */
+let ownScope: QueueScope | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let backoffMs: number = OFFLINE_SYNC.retryMinMs;
 let anchorTimer: ReturnType<typeof setInterval> | null = null;
@@ -52,6 +54,13 @@ function setQueueState(queue: 'idle' | 'syncing' | 'waiting' | 'elsewhere'): voi
     return { offline: { ...s.offline, queue: sticky ?? (queueEntries().length ? queue : 'idle') } };
   });
 }
+
+/**
+ * A run belongs to the scope it started in: its lock, its hello (epoch and verdict) and its own
+ * changes are that account's and plan's. Signing out, or opening another account or plan, stops it
+ * before it sends anything more (the queue in memory is then the other scope's).
+ */
+const sameScope = (sc: QueueScope): boolean => activeScope() === sc;
 
 /** The server can be asked now: a confirmed connected session showing the server's plan */
 function canSend(): boolean {
@@ -79,6 +88,10 @@ export function reconcileQueue(): Promise<ReplayResult> {
 async function run(): Promise<ReplayResult> {
   const sc = activeScope();
   if (!sc || !canSend()) return 'offline';
+  if (ownScope !== sc) {
+    own = noOwnChanges();
+    ownScope = sc;
+  }
   if (!queueEntries().length) {
     await refreshAnchor(sc).catch(() => undefined);
     return 'empty';
@@ -120,9 +133,11 @@ function stopOn(e: unknown): Promise<ReplayResult> | ReplayResult {
 }
 
 async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
+  if (!sameScope(sc)) return 'offline';
   setQueueState('syncing');
   // Another tab may have sent some meanwhile
   await reloadQueue();
+  if (!sameScope(sc)) return 'offline';
   if (!queueEntries().length) {
     await refreshAnchor(sc).catch(() => undefined);
     setQueueState('idle');
@@ -130,13 +145,16 @@ async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
   }
   // 1) Connected changes first (never interrupted)
   await whenNoChangesInFlight();
+  if (!sameScope(sc)) return 'offline';
   // 2) The hello: the server's clock, its epoch and its verdict on the anchor
   let h: SyncHelloResponse;
   try {
     h = await hello(sc, queueEntries().length);
   } catch (e) {
+    if (!sameScope(sc)) return 'offline';
     return stopOn(e);
   }
+  if (!sameScope(sc)) return 'offline';
   setKnownEpoch(h.epoch);
   setPersistEpoch(h.epoch);
   const toCheck = queueEntries().filter((e) => !e.approved && e.status !== 'conflict');
@@ -160,6 +178,7 @@ async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
   let seen = settledChanges();
   // 4) One by one
   for (;;) {
+    if (!sameScope(sc)) return 'offline';
     const e = queueEntries()[0];
     if (!e) break;
     if (e.status === 'conflict') return 'conflict';
@@ -174,7 +193,12 @@ async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
       await checkNow().catch(() => undefined);
       seen = settledChanges();
     }
-    const r = await sendEntry(e, h.epoch);
+    // The waits above may have let another scope in (signed out, another account or plan), or
+    // another tab changed the queue: the head is read again
+    if (!sameScope(sc)) return 'offline';
+    const head = queueEntries()[0];
+    if (!head || head.opId !== e.opId || head.status !== e.status || head.approved !== e.approved) continue;
+    const r = await sendEntry(head, h.epoch);
     seen = settledChanges();
     if (r === 'applied') {
       backoffMs = OFFLINE_SYNC.retryMinMs;
@@ -191,6 +215,7 @@ async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
     return 'waiting';
   }
   // 5) Reconciled: a new confirmed point, and the replay forgets its own changes
+  if (!sameScope(sc)) return 'offline';
   own = noOwnChanges();
   await refreshAnchor(sc).catch(() => undefined);
   update((s) => ({ offline: { ...s.offline, queue: 'idle', review: null, reviewElapsedMs: null } }));
@@ -207,8 +232,10 @@ async function markReviewOf(list: readonly QueueEntry[], reason: ReviewReason): 
 
 /** A new confirmed point of access, only when nothing waits (else the frozen episode is kept) */
 export async function refreshAnchor(sc: QueueScope | null = activeScope()): Promise<void> {
-  if (!sc || queueEntries().length || !canSend()) return;
+  if (!sc || !sameScope(sc) || queueEntries().length || !canSend()) return;
   const h = await hello(sc, 0);
+  // Another scope meanwhile: its queue and its anchor are not this one's
+  if (!sameScope(sc)) return;
   setKnownEpoch(h.epoch);
   setPersistEpoch(h.epoch);
   if (queueEntries().length) return;
@@ -227,6 +254,7 @@ export function stopReplay(): void {
   if (retryTimer !== null) clearTimeout(retryTimer);
   retryTimer = null;
   own = noOwnChanges();
+  ownScope = null;
   backoffMs = OFFLINE_SYNC.retryMinMs;
 }
 

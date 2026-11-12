@@ -90,6 +90,13 @@ describe('AP2_DISPOSITIVO_UUID · the identity of the installation', () => {
     expect(server.devices.get(bea.uuid)).toBe(OTHER.uid);
     expect(server.devices.get(first.uuid)).toBe(ACCOUNT.uid);
   });
+
+  it('the start asks for it twice at once (registration and queue): one UUID, the registered one', async () => {
+    const [registered, active] = await Promise.all([device.registerDevice(ACCOUNT.uid), device.activateDevice(ACCOUNT.uid)]);
+    expect(active).toBe(registered.uuid);
+    expect(await device.deviceUuidFor(ACCOUNT.uid)).toBe(registered.uuid);
+    expect(server.devices.get(active)).toBe(ACCOUNT.uid);
+  });
 });
 
 describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {

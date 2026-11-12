@@ -47,7 +47,7 @@ export function bigPlan(n: number): PlanDocument {
 describe('the YAML of an edit is rendered one line at a time, and is the same text as the download', () => {
   it('renderYamlChunks joined is renderYaml for every example plan (with header and progress)', () => {
     let n = 0;
-    for (const name of readdirSync(EXAMPLES)) {
+    for (const name of readdirSync(EXAMPLES).flatMap((lang) => readdirSync(join(EXAMPLES, lang)).map((n) => join(lang, n)))) {
       const file = join(EXAMPLES, name, 'tasks.yaml');
       if (!existsSync(file)) continue;
       const doc = loadPlanText(readFileSync(file, 'utf8')).document;
@@ -55,7 +55,7 @@ describe('the YAML of an edit is rendered one line at a time, and is the same te
       for (const opts of [{}, { header: ['una cabecera'], schemaPath: './schema.json' }]) expect([...renderYamlChunks(doc, opts)].join(''), name).toBe(renderYaml(doc, opts));
       n++;
     }
-    expect(n).toBeGreaterThanOrEqual(10);
+    expect(n).toBeGreaterThanOrEqual(30);
   });
 
   it('also with multi-line texts, an empty list of lines and one chunk per line of the plan', () => {
@@ -155,7 +155,7 @@ describe('the time limit of the generation (DOCX_GENERATION.timeoutMs)', () => {
       yamlChunks: async () => ({ rev: 3, planUid: 'P'.repeat(64), chunks: { [Symbol.iterator]: () => chunks()[Symbol.iterator]() } }),
     }) as unknown as Plans;
 
-  it('the limit is 2.5 × the 1.3-adjusted client timeout (3.25 × v7)', () => {
+  it('the limit is 2.5 × the 1.3-adjusted client timeout (3.25 × the reference)', () => {
     expect(DOCX_GENERATION.timeoutMs).toBe(65_000);
   });
 

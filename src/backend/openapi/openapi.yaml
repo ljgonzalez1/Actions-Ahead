@@ -1,18 +1,23 @@
 openapi: 3.1.0
 info:
   title: Action Plan API
-  version: 8.0.0
+  version: 0.8.1
   description: >-
-    HTTP API of Action Plan 8, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
+    HTTP API of Action Plan v0.8.1, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
     with the protocol (sessions, revisions, idempotency, conflicts, limits, retries, maintenance) is
     docs/api/README.md. Every identifier of a plan element is a uid of 64 characters [A-Za-z0-9]. Every
     error answers the same shape (Error). This file is checked by backend/test/openapi.test.ts against
-    the real API (every documented route exists; answers are validated against these schemas).
+    the real API (every documented route exists; answers are validated against these schemas). The
+    paths are shown with the default API_BASE_PATH «/api/»; an installation with another one (for
+    example API_BASE_PATH=/api/beta/v1/, set only in .env) serves every path below it instead
+    («/api/beta/v1/plan»), and «/api/» alone then answers 404. The API may be reachable at several
+    addresses (PUBLIC_API_URL, tried in order by the app, AP2_API_CADENA): GET /api/instance tells
+    them apart.
 servers:
   - url: https://plan.example.com
     description: Site and API on the same origin (the API lives under /api/)
   - url: https://api.example.com
-    description: API on its own origin (PUBLIC_API_URL)
+    description: API on its own origin (an address of PUBLIC_API_URL; the app then uses a Bearer session)
 security:
   - session: []
   - bearer: []
@@ -27,6 +32,7 @@ tags:
   - { name: search }
   - { name: drafts }
   - { name: files }
+  - { name: admin }
 
 components:
   securitySchemes:
@@ -476,8 +482,72 @@ components:
       type: object
       required: [text, baseRevision]
       properties:
-        text: { type: string, maxLength: 100000 }
+        text: { type: string, maxLength: 1000000 }
         baseRevision: { type: [integer, 'null'] }
+        planUid: { type: [string, 'null'], description: 'update drafts: the plan the text was written for (another plan now → 409 draft-plan-changed)' }
+
+    ApiInstance:
+      type: object
+      required: [instance, version, path, addresses]
+      properties:
+        instance: { type: string, description: 'Identifier of this installation (session secret + database), the same on every replica' }
+        version: { type: string }
+        path: { type: string, description: 'API_BASE_PATH: the public path of the API on every address' }
+        addresses: { type: array, items: { type: string }, description: 'The addresses in force, in order («self»: the address of the site)' }
+        proof: { type: string, description: 'Only with nonce and user: HMAC of «proof:» + nonce with the key the app of that account received with its session' }
+    AuditEntry:
+      type: object
+      required: [id, at, username, action, detail, ip]
+      properties:
+        id: { type: integer }
+        at: { $ref: '#/components/schemas/Instant' }
+        username: { type: [string, 'null'] }
+        action: { type: string }
+        detail: { type: string }
+        ip: { type: [string, 'null'] }
+    ActivityResponse:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+    AuditResponse:
+      type: object
+      required: [entries, keep]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        keep:
+          type: object
+          required: [userKeep, adminKeep, adminPerUser]
+          properties:
+            userKeep: { type: integer, description: ACTIVITY_LOG_USER_MAX }
+            adminKeep: { type: integer, description: ACTIVITY_LOG_ADMIN_MAX }
+            adminPerUser: { type: integer, description: ACTIVITY_LOG_ADMIN_PER_USER }
+    NetworkList:
+      type: object
+      required: [env, custom, effective]
+      properties:
+        env: { type: array, items: { type: string }, description: As .env has it }
+        custom: { type: [array, 'null'], items: { type: string }, description: 'As the administration saved it (null: the one of .env is in force)' }
+        effective: { type: array, items: { type: string }, description: In force }
+    NetworkSettings:
+      type: object
+      required: [allowedHosts, apiAddresses, corsOrigins, apiBasePath, publicUrl, currentHost, updatedAt, updatedBy]
+      properties:
+        allowedHosts: { $ref: '#/components/schemas/NetworkList' }
+        apiAddresses: { $ref: '#/components/schemas/NetworkList' }
+        corsOrigins: { $ref: '#/components/schemas/NetworkList' }
+        apiBasePath: { type: string, description: 'API_BASE_PATH (only in .env)' }
+        publicUrl: { type: [string, 'null'], description: 'PUBLIC_APP_URL (only in .env)' }
+        currentHost: { type: string, description: 'The host of the request: the allowed hosts must keep it' }
+        updatedAt: { type: [string, 'null'] }
+        updatedBy: { type: [string, 'null'] }
+    NetworkSettingsSave:
+      type: object
+      description: A list left out keeps its value; null restores the one of .env
+      properties:
+        allowedHosts: { type: [array, 'null'], items: { type: string } }
+        apiAddresses: { type: [array, 'null'], items: { type: string } }
+        corsOrigins: { type: [array, 'null'], items: { type: string } }
 
 paths:
   /api/health:
@@ -502,6 +572,16 @@ paths:
       summary: Light connection check
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+  /api/instance:
+    get:
+      tags: [session]
+      security: []
+      summary: Who this API is (AP2_API_CADENA) — identity, version, path and addresses in force; with nonce and user, a proof only this installation can make
+      parameters:
+        - { name: nonce, in: query, schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' } }
+        - { name: user, in: query, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
+      responses:
+        '200': { description: 'The identity (Cache-Control no-store)', content: { application/json: { schema: { $ref: '#/components/schemas/ApiInstance' } } } }
   /api/auth/login:
     post:
       tags: [session]
@@ -535,6 +615,13 @@ paths:
       responses:
         '200': { description: 'The account', content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /api/me/activity:
+    get:
+      tags: [session]
+      summary: The latest actions of the account, newest first (AP2_LOG_RODANTE; up to ACTIVITY_LOG_USER_MAX)
+      responses:
+        '200': { description: 'The history', content: { application/json: { schema: { $ref: '#/components/schemas/ActivityResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
   /api/devices:
     post:
       tags: [sync]
@@ -553,7 +640,7 @@ paths:
       tags: [sync]
       summary: Reconciliation hello of a device (six-hour rule, server time, epoch)
       responses:
-        '200': { description: 'SyncHelloResponse (docs/v8/contracts/offline.md)' }
+        '200': { description: 'SyncHelloResponse (docs/v0.8.1/contracts/offline.md)' }
   /api/plan:
     get:
       tags: [plan]
@@ -802,7 +889,7 @@ paths:
         '200': { description: 'The draft or null', content: { application/json: { schema: { $ref: '#/components/schemas/DraftResponse' } } } }
     put:
       tags: [drafts]
-      summary: Save the draft on a base revision (an older base → 409 draft-conflict)
+      summary: Save the draft on a base revision (an older base → 409 draft-conflict; an update draft of a replaced plan → 409 draft-plan-changed)
       parameters: [{ name: flow, in: path, required: true, schema: { type: string, enum: [create, update] } }, { $ref: '#/components/parameters/OpId' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftSaveRequest' } } } }
       responses:
@@ -841,3 +928,42 @@ paths:
       summary: One .docx for an assistant (create or update), streamed
       responses:
         '200': { description: 'The document', content: { application/vnd.openxmlformats-officedocument.wordprocessingml.document: { schema: { type: string, format: binary } } } }
+  /api/admin/audit:
+    get:
+      tags: [admin]
+      summary: The administration's actions and the latest of every account, together, newest first (AP2_LOG_RODANTE)
+      responses:
+        '200': { description: 'The activity log', content: { application/json: { schema: { $ref: '#/components/schemas/AuditResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/admin/network:
+    get:
+      tags: [admin]
+      summary: The allowed hosts, the addresses of the API and the CORS origins (.env, saved, in force) (AP2_RED_PANEL)
+      responses:
+        '200': { description: 'The network settings', content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettings' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [admin]
+      summary: Replace lists of the network settings (null restores the one of .env); API_BASE_PATH is not here (only in .env)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettingsSave' } } } }
+      responses:
+        '200': { description: 'The network settings now in force', content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettings' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/admin/users/{id}/plan/yaml:
+    get:
+      tags: [admin, yaml]
+      summary: The plan of any account as one format-8 file, without asking the account (AP2_ADMIN_YAML); written in the activity log
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
+        - { name: private, in: query, schema: { type: string, enum: ['1', 'true'] } }
+      responses:
+        '200':
+          description: plan.<username>.YYYY-MM-DD_HH.MM.yaml
+          content: { application/yaml: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }

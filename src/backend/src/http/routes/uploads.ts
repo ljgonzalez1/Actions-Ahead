@@ -3,7 +3,7 @@ import { isValidTimeZone, type UploadChangesResponse, type UploadIntent } from '
 import type { FastifyInstance } from 'fastify';
 import { Readable } from 'node:stream';
 import { deadlineFor } from '../../services/ack.ts';
-import { invalidBody } from '../../services/errors.ts';
+import { invalidBody, notFound } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { disposition, objectBody, RateLimiter, readMultipart, readMultipartUpload, readUploadFiles, type UploadFiles } from '../input.ts';
 
@@ -73,6 +73,27 @@ export function uploadRoutes(app: FastifyInstance, deps: AppDeps): void {
     reply.header('Cache-Control', priv ? 'private, no-store' : `private, max-age=${HTTP_CACHE.downloadMaxAgeS}`);
     reply.header('X-Plan-Rev', String(c.rev));
     if (priv) await deps.audit.log(me, 'plan-export-private', '', req.ip);
+    return reply.send(streamText(yaml));
+  });
+
+  /*
+   * AP2_ADMIN_YAML: the administrator downloads the plan of any account as YAML, without asking it
+   * (`?private=1` with its private sections). Every download is written in the activity log.
+   */
+  app.get<{ Params: { id: string }; Querystring: { private?: string } }>('/api/admin/users/:id/plan/yaml', { config: { roles: 'admin' } }, async (req, reply) => {
+    const id = /^\d{1,15}$/.test(req.params.id) ? Number(req.params.id) : 0;
+    const u = id > 0 ? await deps.accounts.byId(id, true) : null;
+    if (!u || u.role !== 'user') throw notFound('not-found', 'That account does not exist');
+    const priv = req.query.private === '1' || req.query.private === 'true';
+    const c = await deps.plans.current(u.id);
+    const planZone = typeof c.doc.plan.zone === 'string' && isValidTimeZone(c.doc.plan.zone) ? c.doc.plan.zone : null;
+    const yaml = await deps.plans.yaml(u.id, [], { private: priv, userUid: u.uid });
+    const name = yamlDownloadName(new Date(), planZone).replace(/^plan\./, `plan.${u.username.replace(/[^A-Za-z0-9._-]/g, '_')}.`);
+    reply.header('Content-Type', 'application/yaml; charset=utf-8');
+    reply.header('Content-Disposition', disposition('attachment', name));
+    reply.header('Cache-Control', 'private, no-store');
+    reply.header('X-Plan-Rev', String(c.rev));
+    await deps.audit.log(userOf(req), 'admin-plan-yaml', `${u.username}${priv ? ' (private)' : ''}`, req.ip);
     return reply.send(streamText(yaml));
   });
 

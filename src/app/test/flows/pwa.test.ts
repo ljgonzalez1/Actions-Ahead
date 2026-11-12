@@ -54,7 +54,7 @@ describe('the install guide dialog', () => {
     const { DialogHost } = await import('../../src/views/dialogs/Dialogs.tsx');
     const view = await mount(createElement(DialogHost));
     await act(async () => store.update({ dialog: { kind: 'install', reason: 'unavailable' }, installPrompt: false }));
-    const t = i18n.t().v8.flows.install;
+    const t = i18n.t().areas.flows.install;
     const select = document.querySelector('select') as HTMLSelectElement;
     expect(select.value).toBe('ios-other');
     expect(document.querySelectorAll('.guide-step')).toHaveLength(3);
@@ -154,7 +154,7 @@ describe('AP2_PWA_PROMPT · the install controller', () => {
     expect(prompts()).toBe(1);
     await flush();
     expect(store.getState().dialog).toBeNull();
-    expect(store.getState().snack?.message).toBe(i18n.t().v8.flows.install.dismissed);
+    expect(store.getState().snack?.message).toBe(i18n.t().areas.flows.install.dismissed);
     // No event left: the guide opens
     gesture(() => pwa.install());
     expect(store.getState().dialog).toEqual({ kind: 'install', reason: 'unavailable' });
@@ -205,7 +205,7 @@ describe('AP2_PWA_GUIA_NAVEGADORES + AP2_PWA_GUIA_APPLE · which guide', () => {
   it('every guide has its steps and pictures, the same number in every language', async () => {
     const { localeSync } = await import('../../../shared/i18n/src/all.ts');
     for (const code of ['en_US', 'en_GB', 'es_CL', 'fr_CA', 'pt_BR'] as const) {
-      const guides = localeSync(code).m.v8.flows.install.guides;
+      const guides = localeSync(code).m.areas.flows.install.guides;
       for (const id of GUIDE_IDS) {
         expect(guides[id].name.length).toBeGreaterThan(2);
         expect(guides[id].steps).toHaveLength(GUIDE_PICTURES[id].length);

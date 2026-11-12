@@ -29,7 +29,7 @@ export function LaneMenu({ uid, x, y, onClose, onCreate, moves, returnFocus }: {
   if (!plan || !lane || !le) return null;
   const priority = lane.priority;
   const items: MenuItem[] = [
-    ...(onCreate ? [{ icon: 'addCircle', label: m.v8.diagram.lane.createHere, onSelect: onCreate } satisfies MenuItem] : []),
+    ...(onCreate ? [{ icon: 'addCircle', label: m.areas.diagram.lane.createHere, onSelect: onCreate } satisfies MenuItem] : []),
     { icon: 'wand', label: m.diagram.addStep, onSelect: () => openDialog({ kind: 'wizard', mode: 'step', line: uid }) },
     { icon: 'edit', label: m.diagram.editLine, onSelect: () => openEditor({ kind: 'line', uid }) },
     { icon: 'attachFile', label: files ? `${m.attachments.title} (${files})` : m.attachments.title, onSelect: () => openEditor({ kind: 'line', uid, tab: 'files' }) },
@@ -37,8 +37,8 @@ export function LaneMenu({ uid, x, y, onClose, onCreate, moves, returnFocus }: {
     { icon: collapsed ? 'expandMore' : 'expandLess', label: collapsed ? m.diagram.expand : m.diagram.collapse, onSelect: () => void toggleCollapse(uid) },
     ...(moves
       ? [
-          { icon: 'arrowBack', label: m.v8.diagram.lane.moveLeft, disabled: !moves.left, hint: moves.left ? undefined : m.v8.diagram.lane.firstAlready, onSelect: () => moves.move(-1), divider: true },
-          { icon: 'arrowForward', label: m.v8.diagram.lane.moveRight, disabled: !moves.right, hint: moves.right ? undefined : m.v8.diagram.lane.lastAlready, onSelect: () => moves.move(1) },
+          { icon: 'arrowBack', label: m.areas.diagram.lane.moveLeft, disabled: !moves.left, hint: moves.left ? undefined : m.areas.diagram.lane.firstAlready, onSelect: () => moves.move(-1), divider: true },
+          { icon: 'arrowForward', label: m.areas.diagram.lane.moveRight, disabled: !moves.right, hint: moves.right ? undefined : m.areas.diagram.lane.lastAlready, onSelect: () => moves.move(1) },
         ] satisfies MenuItem[]
       : []),
     ...LINE_PRIORITIES.map(

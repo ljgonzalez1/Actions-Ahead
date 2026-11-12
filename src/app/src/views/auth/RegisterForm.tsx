@@ -64,7 +64,7 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
       // The picture expired or was used: it is chosen again, everything else stays as written
       if (e instanceof ApiError && e.code === 'avatar-token') {
         setAvatar(null);
-        setAvatarError(m.v8.services.avatar.chooseAgain);
+        setAvatarError(m.areas.services.avatar.chooseAgain);
       }
       setError(errorText(e));
     } finally {
@@ -97,13 +97,13 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
       <p className="note">{m.register.hint}</p>
       <ProfileFieldsForm value={profile} onChange={setProfile} errors={errors} idPrefix="register" />
       <AvatarPicker
-        label={m.v8.services.avatar.optional}
+        label={m.areas.services.avatar.optional}
         current={null}
         confirmedPreview={avatar ? (avatar.preview ?? '') : null}
         initials={initialsOf(clean.firstNames, clean.lastNames, user || '?')}
-        name={[clean.firstNames, clean.lastNames].filter(Boolean).join(' ') || user || m.v8.services.avatar.title}
-        hint={avatar ? m.v8.services.avatar.ready : undefined}
-        confirmLabel={m.v8.services.avatar.use}
+        name={[clean.firstNames, clean.lastNames].filter(Boolean).join(' ') || user || m.areas.services.avatar.title}
+        hint={avatar ? m.areas.services.avatar.ready : undefined}
+        confirmLabel={m.areas.services.avatar.use}
         externalError={avatarError}
         disabled={busy}
         onConfirm={async (sel, onProgress) => {

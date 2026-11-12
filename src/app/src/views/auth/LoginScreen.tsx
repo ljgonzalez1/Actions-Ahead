@@ -16,7 +16,7 @@ import { LandingSections } from './Landing.tsx';
 import { RegisterForm } from './RegisterForm.tsx';
 
 /**
- * v8 (AP2_PORTADA): the sign-in is the first screen of a longer landing page that explains the app;
+ * v0.8.1 (AP2_PORTADA): the sign-in is the first screen of a longer landing page that explains the app;
  * the card keeps its place on computers, and a bar on top keeps «Sign in» and «Request an account»
  * at hand while scrolling (top right on phones, without covering the content).
  *
@@ -142,8 +142,8 @@ export function LoginScreen() {
   };
 
   const slide = slides[index];
-  const r = m.v8.services.recovery;
-  const l = m.v8.flows.landing;
+  const r = m.areas.services.recovery;
+  const l = m.areas.flows.landing;
   const cardOpen = open || registering || recovering !== null;
 
   return (

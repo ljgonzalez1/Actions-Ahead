@@ -143,6 +143,32 @@ describe('AP2_INSERTAR_NODO · the batch', () => {
     expect(p.nodes['PEDIR_HORA']!.uid).toBe(NEW_UID);
   });
 
+  it('a partial threshold or the money measure moves with the connection (N requires «A>=40%», never «A done»)', () => {
+    const r0 = loadYaml(
+      planWith(`  - uid: "${LINE}"
+    id: L
+    name: Línea
+    steps:
+      - { id: CORRER, title: Correr 100 km, quantity: { unit: km, required: 100 } }
+      - { id: PAGO, title: Pagar, money: { currency: CLP, amount: 1000, mode: funds } }
+      - { id: MEDIO, title: A medio camino, requires: "CORRER>=40% and PAGO.available" }
+`),
+      NOW,
+    );
+    const doc = r0.document as PlanDocument;
+    const compiled = r0.plan as CompiledPlan;
+    const partial = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CORRER', 'MEDIO'), line: LINE, step: { title: 'Revisar zapatillas' }, uid: NEW_UID });
+    if (!partial.ok) throw new Error(partial.code);
+    expect(partial.transferred).toBe('CORRER>=40%');
+    expect(partial.after).toBe('REVISAR_ZAPATILLAS and PAGO.available');
+    const money = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'PAGO', 'MEDIO'), line: LINE, step: { title: 'Confirmar fondos' } });
+    if (!money.ok) throw new Error(money.code);
+    expect(money.transferred).toBe('PAGO.available');
+    expect(atomDoc({ id: 'A', option: null, label: 'mitad', strong: true, min: { amount: 50, percent: true } })).toEqual({ step: 'A>=50%', label: 'mitad', style: 'critical' });
+    const v = planEdit(doc, partial.ops, { now: NOW });
+    expect(v.ok).toBe(true);
+  });
+
   it('two operations, one batch: create the node, then change B', () => {
     const { doc, compiled } = decisionPlan();
     const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CALL', 'B'), line: LINE, step: { title: 'Confirmar', type: 'decision', options: ['Sí', 'No'] }, uid: NEW_UID });

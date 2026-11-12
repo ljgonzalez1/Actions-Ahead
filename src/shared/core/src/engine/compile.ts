@@ -174,7 +174,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
       fatal('requires-self', { owner: t.id }, sub(t.src, field), t.id);
       return null;
     }
-    // v8 partial requirement or money measure: only on a step with a quantity or money (AP2_PARCIAL_MODELO)
+    // v0.8.1 partial requirement or money measure: only on a step with a quantity or money (AP2_PARCIAL_MODELO)
     if (e.atom.min || e.atom.measure) {
       const target = byId.get(id);
       const ok = e.atom.measure ? !!target?.money : !!(target?.quantity || target?.money);
@@ -228,14 +228,14 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     if (t.kind === 'decision' && (!t.options || t.options.length === 0)) fatal('decision-no-options', { step: t.id, options: '' }, sub(t.src, 'options'), t.id);
     if (t.kind !== 'decision' && t.options?.length) warn('option-not-decision', { step: t.id, option: t.options[0]?.label ?? '' }, sub(t.src, 'options'), t.id);
     if (t.kind === 'note' && !annotates && (req || soft.length)) warn('value-dropped', { field: 'requires', value: t.id }, sub(t.src), t.id);
-    // v8: retry loop (AP2_BUCLE_SALIDA): exits that exist, an exit condition that can be met
+    // v0.8.1: retry loop (AP2_BUCLE_SALIDA): exits that exist, an exit condition that can be met
     let retry = t.retry ?? null;
     if (retry) {
       const exits = retry.exits.map((x, i) => resolveId(x, sub(t.src, 'retry', 'exit', i), t.id, 'retry.exit')).filter((x): x is string => !!x);
       const until = fixReq(retry.until, t, 'retry');
       retry = { ...retry, exits, until };
     }
-    // v8: blocking event (AP2_BLOQUEO_MODELO): targets that exist
+    // v0.8.1: blocking event (AP2_BLOQUEO_MODELO): targets that exist
     let blocks = t.blocks ?? null;
     if (blocks) {
       const targets = blocks.targets.filter((x, i) => {
@@ -300,7 +300,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     fatal('date-cycle', { cycle: cyc.join(' → '), step: id, field: '' }, sub(byId.get(id)?.src ?? null), id);
   }
 
-  /* ── v8: retry exits reachable (AP2_BUCLE_SALIDA) ── */
+  /* ── v0.8.1: retry exits reachable (AP2_BUCLE_SALIDA) ── */
   const downstream = (from: string): Set<string> => {
     const seenD = new Set<string>();
     const q = [from];
@@ -327,7 +327,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
     if (bad) fatal('retry-exit-unreachable', { step: t.id, exit: bad.id, reason: 'depends-on-loop' }, sub(t.src, 'retry', 'until'), t.id);
   }
 
-  /* ── v8: blocking rules without cycles between controller and target (AP2_BLOQUEO_MODELO) ── */
+  /* ── v0.8.1: blocking rules without cycles between controller and target (AP2_BLOQUEO_MODELO) ── */
   {
     const stepsOfLine = new Map<string, string[]>();
     for (const t of tasks) for (const l of [t.lane, ...t.shared]) stepsOfLine.set(l, [...(stepsOfLine.get(l) ?? []), t.id]);
@@ -374,7 +374,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   };
   const blockDeps: Array<[string, string]> = [];
   for (const t of tasks) for (const a of atomsOf(t.blockIf)) if (byId.has(a.id) && a.id !== t.id) blockDeps.push([a.id, t.id]);
-  // v8: the exit condition of a retry loop is evaluated before its step
+  // v0.8.1: the exit condition of a retry loop is evaluated before its step
   for (const t of tasks) for (const a of atomsOf(t.retry?.until ?? null)) if (byId.has(a.id) && a.id !== t.id) blockDeps.push([a.id, t.id]);
   let topo = sortTopo(blockDeps);
   if (topo.length < ids.length) {
@@ -533,7 +533,7 @@ export function compileDefinition(def: PlanDefinition): CompileResult {
   const uidToId: Record<string, string> = {};
   for (const n of Object.values(nodes)) uidToId[n.uid] = n.id;
 
-  // v8: groups (boxes) by key, XOR groups by key
+  // v0.8.1: groups (boxes) by key, XOR groups by key
   const groups: Record<string, GroupDef> = {};
   for (const g of def.groups ?? []) groups[g.id] = g;
   const exclusives: Record<string, string[]> = {};

@@ -5,13 +5,16 @@ import type {
   AdminUser,
   AdminUsersResponse,
   AttachmentUploadResponse,
-  AuditEntry,
+  AuditResponse,
   EditRequest,
   EditResponse,
   Head,
   IntentRequest,
   IntentResponse,
   IpRow,
+  NoteResponse,
+  NoteSaveRequest,
+  NotesResponse,
   PlanChangeResponse,
   PlanResponse,
   PublicConfig,
@@ -22,9 +25,6 @@ import type {
   ShareInfo,
   SharesResponse,
   ShareViewResponse,
-  NoteResponse,
-  NotesResponse,
-  NoteSaveRequest,
   StorageUsage,
   SyncResponse,
   TabsResponse,
@@ -38,7 +38,7 @@ import type {
   UserPrefs,
 } from '@plan/core';
 import { fileNameFrom } from '../lib/files.ts';
-import { ackTime, ApiError, apiUrl, errorFrom, GATEWAY_ERRORS, noteContact, offlineError, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, GATEWAY_ERRORS, mediaUrl, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 export { ApiError, setAckTimes, setUnauthorizedHandler, type AckSize } from './http.ts';
@@ -80,7 +80,7 @@ async function send(method: string, path: string, body?: unknown, opts: SendOpti
   } else timer = window.setTimeout(() => ctrl.abort(), opts.timeoutMs ?? UI_TIMING.requestTimeoutMs);
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
+    res = await apiFetch(path, { method, headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
   } catch {
     if (ctrl.signal.aborted && !opts.ack) throw new ApiError(0, 'unavailable', 'The server took too long to answer', {}, true);
     throw ctrl.signal.aborted ? timeoutError() : opts.ack ? offlineError() : new ApiError(0, 'unavailable', 'The server cannot be reached', {}, true);
@@ -99,7 +99,10 @@ export async function json<T>(method: string, path: string, body?: unknown, opts
   const res = await send(method, path, body, opts);
   if (res.status === 204) return undefined as T;
   try {
-    return (await res.json()) as T;
+    const parsed = (await res.json()) as T;
+    // A session handed in the answer (sign-in, new password, its keys renewed: AP2_API_CADENA)
+    noteSessionGrant(parsed);
+    return parsed;
   } catch {
     // A page instead of data (a proxy in front, an older server): an error, never a crash
     throw new ApiError(res.status, 'server-error', 'The server answered something unexpected', {}, true);
@@ -109,7 +112,7 @@ export async function json<T>(method: string, path: string, body?: unknown, opts
 /** One try of a change with fetch (small bodies: sent at once) */
 function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
-  const outcome = fetch(apiUrl(path), { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
+  const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
     (): Outcome => ({ kind: 'lost' }),
   );
@@ -122,13 +125,14 @@ function fetchAttempt(method: string, path: string, headers: Record<string, stri
  */
 function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | string, onProgress?: (fraction: number) => void): Attempt {
   const xhr = new XMLHttpRequest();
+  let aborted = false;
   let markSent: (t: number) => void = () => undefined;
   const sent = new Promise<number>((r) => {
     markSent = r;
   });
-  const outcome = new Promise<Outcome>((resolve) => {
-    xhr.open('POST', apiUrl(path));
-    xhr.withCredentials = true;
+  const outcome = ensureApi().then(() => new Promise<Outcome>((resolve) => {
+    if (aborted) return resolve({ kind: 'lost' });
+    openApiXhr(xhr, 'POST', path);
     xhr.responseType = 'text';
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => {
@@ -147,8 +151,15 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
     xhr.onerror = () => resolve({ kind: 'lost' });
     xhr.onabort = () => resolve({ kind: 'lost' });
     xhr.send(body);
-  });
-  return { outcome, sent, abort: () => xhr.abort() };
+  }));
+  return {
+    outcome,
+    sent,
+    abort: () => {
+      aborted = true;
+      xhr.abort();
+    },
+  };
 }
 
 /** A change that can be asked about (X-Op-Id): the routes of the API marked as such */
@@ -247,8 +258,8 @@ export const api = {
   /** A file for a step or a line (same kinds and limits) */
   upload: (ownerKind: AttachmentOwnerKind, owner: string, file: Blob, name: string, onProgress?: (f: number) => void) => uploadFile(`/api/${ownerKind === 'line' ? 'lines' : 'steps'}/${enc(owner)}/attachments`, file, name, onProgress),
   removeAttachment: (uid: string) => change<Head & { storage: StorageUsage }>('DELETE', `/api/attachments/${enc(uid)}`, undefined, 'minor'),
-  attachmentUrl: (uid: string, inline = false) => apiUrl(`/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`),
-  thumbUrl: (uid: string) => apiUrl(`/api/attachments/${enc(uid)}/thumb`),
+  attachmentUrl: (uid: string, inline = false) => mediaUrl(`/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`),
+  thumbUrl: (uid: string) => mediaUrl(`/api/attachments/${enc(uid)}/thumb`),
   downloadAttachment: (uid: string, fallback: string) => download(`/api/attachments/${enc(uid)}`, fallback),
 
   /* Notifications */
@@ -269,7 +280,9 @@ export const api = {
   approveUser: (id: number) => json<{ user: AdminUser }>('POST', `/api/admin/users/${id}/approve`, {}, { ack: 'minor' }),
   freezeUser: (id: number, frozen: boolean) => json<{ user: AdminUser }>('POST', `/api/admin/users/${id}/${frozen ? 'freeze' : 'unfreeze'}`, {}, { ack: 'minor' }),
   deleteUser: (id: number) => json<void>('DELETE', `/api/admin/users/${id}`, undefined, { ack: 'major' }),
-  audit: () => json<{ entries: AuditEntry[] }>('GET', '/api/admin/audit'),
+  audit: () => json<AuditResponse>('GET', '/api/admin/audit'),
+  // AP2_ADMIN_YAML: the plan of any account, without asking it (written in the activity log)
+  adminUserYaml: (id: number, withPrivate = false) => download(`/api/admin/users/${id}/plan/yaml${withPrivate ? '?private=1' : ''}`, 'plan.yaml', { timeoutMs: DOCX_GENERATION.clientTimeoutMs }),
   ips: () => json<{ rows: IpRow[] }>('GET', '/api/admin/ips'),
   trimPreview: () => json<TrimPreview>('POST', '/api/admin/trim/preview', {}),
   trimApply: (token: string) => json<TrimResult>('POST', '/api/admin/trim/apply', { token }, { ack: 'major' }),

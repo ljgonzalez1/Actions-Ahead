@@ -15,7 +15,7 @@ import { syntheticPlanText } from './synthetic.ts';
  * successors. Node (no browser here): the drawing itself is not measured by this file.
  *
  * The suite checks correctness and coarse ceilings only (5 001 steps). `AP_BENCH=1 npx vitest run
- * test/scale.test.ts` prints the whole table (the numbers of docs/v8/reports/diagram.md); with
+ * test/scale.test.ts` prints the whole table (the numbers of docs/v0.8.1/reports/diagram.md); with
  * NODE_OPTIONS=--expose-gc it also gives the heap kept by each size.
  */
 

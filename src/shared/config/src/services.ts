@@ -1,7 +1,8 @@
+import { MAIL_WAIT } from './timeouts.ts';
 import { DAY_MS, HOUR_MS, MIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * v8 services: the object catalog of the file storage (S3), avatars, the mail settings of the
+ * v0.8.1 services: the object catalog of the file storage (S3), avatars, the mail settings of the
  * administration panel, the durable mail outbox and the password recovery. Deployment values
  * (the S3 endpoint, the key that encrypts stored secrets) live in .env; the SMTP server is
  * configured from the administration panel (AP2_CORREO_PANEL), never from .env.
@@ -110,7 +111,7 @@ export const MAIL_SETTINGS = {
 
 /** The durable outbox of e-mails (AP2_CORREO_CUENTAS): one row per logical e-mail (a unique key) */
 export const MAIL_OUTBOX = {
-  /** Tries of a transient failure: the first and two retries (v7: 2 retries) */
+  /** Tries of a transient failure: the first and two retries */
   attemptsMax: 3,
   /** Wait before the n-th retry: a random time up to base × 2^n (at most retryMaxMs) */
   retryBaseMs: 5 * SECOND_MS,
@@ -120,13 +121,13 @@ export const MAIL_OUTBOX = {
   /** Every API instance looks for e-mails to send this often (and right after a change commits) */
   pollMs: 15 * SECOND_MS,
   batch: 20,
-  /** E-mails one address receives in 24 hours at most (v7: 5 a day) */
+  /** E-mails one address receives in 24 hours at most */
   perAddressPerDay: 5,
   /** Finished rows are kept this long (the panel lists the latest) */
   keepMs: 30 * DAY_MS,
   listMax: 100,
-  /** The administration waits this long for the result of a test or a message (then it says «queued») */
-  waitForResultMs: 25 * SECOND_MS,
+  /** The administration waits this long for the result of a test or a message (then it says «queued»; MAIL_WAIT) */
+  waitForResultMs: MAIL_WAIT.apiMs,
 } as const;
 
 /** Messages written by the administrator to a user (AP2_CORREO_MENSAJES) */

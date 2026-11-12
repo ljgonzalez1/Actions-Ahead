@@ -87,9 +87,13 @@ function singleAtom(text: string): ReqAtom | null {
   return r.expr && r.expr.op === 'atom' ? r.expr.atom : null;
 }
 
-/** An atom written back in a requirement: text when it is plain, an object when it has a label or is critical */
+/**
+ * An atom written back in a requirement: text when it is plain, an object when it has a label or is
+ * critical. Its condition travels with it: an option, a partial threshold («A>=40%») or the money
+ * measure («A.available») — inserting a node on that connection never turns it into «A done».
+ */
 export function atomDoc(a: ReqAtom): RequirementDoc {
-  const step = a.option !== null ? formatReq({ op: 'atom', atom: { ...a, label: null } }) : a.id;
+  const step = a.option !== null || a.min || a.measure ? formatReq({ op: 'atom', atom: { ...a, label: null } }) : a.id;
   if (a.label === null && !a.strong) return step;
   return { step, ...(a.label !== null ? { label: a.label } : {}), ...(a.strong ? { style: 'critical' as const } : {}) };
 }

@@ -1,7 +1,8 @@
+import { ASSISTANT_FLOW } from './flows.ts';
 import { DAY_MS, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * Tunables of the v8 API platform (server area): timer and reminder jobs, staged proposals of
+ * Tunables of the v0.8.1 API platform (server area): timer and reminder jobs, staged proposals of
  * uploads, search, drafts of the assistant document and idempotency.
  */
 export const PLATFORM = {
@@ -51,7 +52,7 @@ export const PLATFORM = {
     snippetMax: 160,
   },
   drafts: {
-    /** Characters of the text of a draft of the assistant document (AP2_DOC_BORRADORES) */
-    textMax: 100_000,
+    /** Characters of the text of a draft of the assistant document (AP2_DOC_BORRADORES): the whole request */
+    textMax: ASSISTANT_FLOW.requestMax,
   },
 } as const;

@@ -78,7 +78,7 @@ export function DatesSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
                       <span className="list-sub">
                         {m.calendar.kinds[e.kind]}
                         {e.until ? ` → ${short(e.until)}` : ''}
-                        {category ? ` · ${m.v8.core.categories[category]}` : ''}
+                        {category ? ` · ${m.areas.core.categories[category]}` : ''}
                       </span>
                     </span>
                   </button>

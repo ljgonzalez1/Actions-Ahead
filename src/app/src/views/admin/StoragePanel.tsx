@@ -33,7 +33,7 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
 
 function DeletionList({ entries }: { entries: StorageDeletionEntry[] }) {
   const { m } = useI18n();
-  const l = m.v8.admin.storage.log;
+  const l = m.areas.admin.storage.log;
   if (!entries.length) return <p className="admin-empty">{l.empty}</p>;
   return (
     <ul className="svc-list">
@@ -56,7 +56,7 @@ function DeletionList({ entries }: { entries: StorageDeletionEntry[] }) {
 
 export function StoragePanel() {
   const { m, fmt } = useI18n();
-  const t = m.v8.admin.storage;
+  const t = m.areas.admin.storage;
   const [summary, setSummary] = useState<StorageSummary | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<StoragePurgePreview | null>(null);

@@ -18,7 +18,7 @@ import '../../styles/services.css';
  */
 export function ProfilePanel() {
   const { m } = useI18n();
-  const t = m.v8.admin.profile;
+  const t = m.areas.admin.profile;
   const user = useStore((s) => s.session);
   const [form, setForm] = useState<AdminProfileForm>({ firstNames: user?.profile.firstNames ?? '', lastNames: user?.profile.lastNames ?? '', phone: user?.profile.phone ?? '', email: user?.profile.email ?? '' });
   const [tried, setTried] = useState(false);
@@ -66,11 +66,11 @@ export function ProfilePanel() {
         </p>
         <p className="field-hint">{t.identity}</p>
         <AvatarPicker
-          label={m.v8.services.avatar.title}
+          label={m.areas.services.avatar.title}
           current={user?.avatar ?? null}
           initials={initialsOf(user?.profile.firstNames, user?.profile.lastNames, user?.username ?? '?')}
           name={name}
-          confirmLabel={m.v8.services.avatar.save}
+          confirmLabel={m.areas.services.avatar.save}
           onConfirm={(sel, onProgress) => replaceAvatar(sel.file, sel.crop, onProgress)}
           onRemove={user?.avatar ? removeAvatar : null}
           confirmRemove

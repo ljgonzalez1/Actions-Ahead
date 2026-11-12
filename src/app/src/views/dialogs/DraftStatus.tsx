@@ -8,7 +8,7 @@ import { errorSentence } from './errorSentence.ts';
 /** Where the draft is: written and pending, being saved, saved, kept only on this device… (AP2_DOC_BORRADORES) */
 export function DraftStatusLine({ draft, id }: { draft: DraftController; id?: string }) {
   const { m, fmt } = useI18n();
-  const t = m.v8.flows.draft;
+  const t = m.areas.flows.draft;
   const d = useSyncExternalStore(draft.subscribe, draft.getState);
   const text =
     d.status === 'loading'
@@ -44,7 +44,7 @@ export function DraftStatusLine({ draft, id }: { draft: DraftController; id?: st
 /** Both versions of a draft that changed here and elsewhere: the person keeps one (nothing is overwritten silently) */
 export function DraftConflict({ draft }: { draft: DraftController }) {
   const { m } = useI18n();
-  const t = m.v8.flows.draft;
+  const t = m.areas.flows.draft;
   const d = useSyncExternalStore(draft.subscribe, draft.getState);
   if (d.status !== 'conflict' || !d.conflict) return null;
   return (

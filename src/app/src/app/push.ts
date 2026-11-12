@@ -93,12 +93,12 @@ export async function enablePush(): Promise<void> {
     return;
   }
   if (status === 'unsupported') return showSnack(m.settings.pushUnsupported);
-  if (status === 'denied') return showSnack(m.v8.flows.push.deniedHint, undefined, 'warn');
+  if (status === 'denied') return showSnack(m.areas.flows.push.deniedHint, undefined, 'warn');
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
       update({ pushEnabled: false });
-      return showSnack(perm === 'denied' ? m.v8.flows.push.deniedHint : m.settings.pushDenied, undefined, 'warn');
+      return showSnack(perm === 'denied' ? m.areas.flows.push.deniedHint : m.settings.pushDenied, undefined, 'warn');
     }
     const key = await api.pushKey();
     const reg = await navigator.serviceWorker.ready;

@@ -353,7 +353,7 @@ export const STEP_SPEC: ObjectSpec = {
         },
       ],
     },
-    /* ── v8 (format 8) ── */
+    /* ── v0.8.1 (format 8) ── */
     priority: str('Priority of the step (default: the priority of its line). very_high, high, normal or low', { enum: PRIORITY_LEVELS, enumAliases: PRIORITY_ALIASES }),
     group: { kind: 'id', desc: 'Key of the group (box) the step belongs to (see «groups»). Containment only: it is not a requirement' },
     selection: str('Decisions only: single (default: one route) or multiple (several routes can be chosen)', {

@@ -16,7 +16,7 @@ import { NOW } from './edge.harness.ts';
 
 /**
  * AP2_DOC_WORD_VALIDAR and AP2_DOC_EJEMPLOS: the YAML blocks are EXTRACTED from the generated .docx (as a
- * text extractor reads them) and run through the real importer of v8. A ✓ block must load without errors
+ * text extractor reads them) and run through the real importer of v0.8.1. A ✓ block must load without errors
  * or warnings, a ✗ block must be refused with the code its label names, a ⚠ block accepted with that
  * warning; an update runs over its BASE block, a part over the other parts of its delivery. The build
  * fails if the Word documents a field or a value the app rejects.

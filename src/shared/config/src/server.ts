@@ -1,4 +1,4 @@
-import { V8_TIMEOUTS_MS } from './timeouts.ts';
+import { TIMEOUTS_MS } from './timeouts.ts';
 import { DAY_S, HOUR_S, KIB, MINUTE_MS, SECOND_MS, YEAR_S } from './units.ts';
 
 /**
@@ -23,6 +23,8 @@ export const SERVER = {
    */
   /** The request of an upload (JSON with every part) may be this many times the YAML limit */
   yamlRequestFactor: 2,
+  /** Most bytes one character of a long text takes in a JSON body (a «\uXXXX» escape): the request for the assistant and its drafts */
+  jsonBytesPerChar: 6,
   /** A preview token (upload → confirm) is valid this long */
   uploadTokenTtlMs: 30 * MINUTE_MS,
   /** Header the gateway (nginx) adds to every request it forwards: requests without it are refused */
@@ -31,8 +33,8 @@ export const SERVER = {
   gatewayKeyFile: '/run/gateway/key',
   /** Random bytes of a generated gateway key */
   gatewayKeyBytes: 32,
-  /** Graceful stop: requests in flight get this long to finish (v7 10 s × 1.3 = 13 s; Swarm's stop_grace_period is longer) */
-  shutdownGraceMs: V8_TIMEOUTS_MS.shutdownGrace,
+  /** Graceful stop: requests in flight get this long to finish (10 s × 1.3 = 13 s; Swarm's stop_grace_period is longer) */
+  shutdownGraceMs: TIMEOUTS_MS.shutdownGrace,
   /** Activity entries returned per request */
   activityPageMax: 200,
   activityPageDefault: 50,
@@ -47,7 +49,7 @@ export const RATE_LIMITS = {
   /** Wrong «current password» when changing it (per user) */
   passwordChange: { windowMs: 15 * MINUTE_MS, max: 5 },
   yamlUploads: { windowMs: MINUTE_MS, max: 10 },
-  /** Per account: a step or a line can take 32 files of each kind (v7: 60 → 180 a minute) */
+  /** Per account: a step or a line can take 32 files of each kind  */
   attachmentUploads: { windowMs: MINUTE_MS, max: 180 },
   editOps: { windowMs: MINUTE_MS, max: 600 },
   adminWrites: { windowMs: MINUTE_MS, max: 120 },
@@ -70,7 +72,7 @@ export const RATE_LIMITS = {
 } as const;
 
 export const DATABASE = {
-  /** v8 runs only on PostgreSQL (AP2_POSTGRES): the bundled main database is the «db» service */
+  /** v0.8.1 runs only on PostgreSQL (AP2_POSTGRES): the bundled main database is the «db» service */
   defaultPorts: { postgres: 5432 },
   defaultHosts: { postgres: 'db' },
   poolMaxDefault: 10,
@@ -87,10 +89,10 @@ export const STORAGE = {
   /** «migrate» waits for the storage this many times, this long apart (the «s3» service may still be starting) */
   readyAttempts: 30,
   readyRetryMs: 2 * SECOND_MS,
-  /** The health check gives the storage this long to answer (v7 3 s × 1.3 = 3.9 s) */
-  healthTimeoutMs: V8_TIMEOUTS_MS.s3Health,
-  /** One request to the storage, when S3_TIMEOUT_S is not set (v7 30 s × 1.3 = 39 s) */
-  requestTimeoutS: V8_TIMEOUTS_MS.s3Request / SECOND_MS,
+  /** The health check gives the storage this long to answer (3 s × 1.3 = 3.9 s) */
+  healthTimeoutMs: TIMEOUTS_MS.s3Health,
+  /** One request to the storage, when S3_TIMEOUT_S is not set (30 s × 1.3 = 39 s) */
+  requestTimeoutS: TIMEOUTS_MS.s3Request / SECOND_MS,
   /** Bounds of S3_TIMEOUT_S (seconds) */
   requestTimeoutMinS: 5,
   requestTimeoutMaxS: 300,
@@ -111,8 +113,8 @@ export const NOTIFICATIONS = {
   maxFailures: 5,
   /** Time-to-live of a push message at the push service */
   ttlSeconds: HOUR_S,
-  /** One request to a push service (v7 10 s × 1.3 = 13 s) */
-  pushTimeoutMs: V8_TIMEOUTS_MS.pushRequest,
+  /** One request to a push service (10 s × 1.3 = 13 s) */
+  pushTimeoutMs: TIMEOUTS_MS.pushRequest,
   /** Push services the server agrees to talk to */
   pushHosts: [/(^|\.)googleapis\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)windows\.com$/],
 } as const;
@@ -140,7 +142,7 @@ export const IP_COUNTRY = {
 export const NOTIFY_TITLE_MAX = 120;
 
 /**
- * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). v8
+ * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). v0.8.1
  * (AP2_COMPARTIR_RUTA): the link is {PUBLIC_APP_URL}/shr/{token}, on the same host as the site
  * (the gateway sends /shr/ to the site, which opens the read-only view; the data comes from the
  * public read API /api/share/{token}).
@@ -170,10 +172,10 @@ export const MAIL = {
   defaultHost: 'mail.smtp2go.com',
   /** SMTP2Go: 2525, 8025, 587 or 80 with STARTTLS; 465 with TLS from the start */
   defaultPort: 2525,
-  /** v7 10 s, 10 s and 30 s × 1.3 (AP2_TIMEOUT_AUMENTAR) */
-  connectionTimeoutMs: V8_TIMEOUTS_MS.smtpConnection,
-  greetingTimeoutMs: V8_TIMEOUTS_MS.smtpGreeting,
-  socketTimeoutMs: V8_TIMEOUTS_MS.smtpSocket,
+  /** 10 s, 10 s and 30 s × 1.3 (AP2_TIMEOUT_AUMENTAR) */
+  connectionTimeoutMs: TIMEOUTS_MS.smtpConnection,
+  greetingTimeoutMs: TIMEOUTS_MS.smtpGreeting,
+  socketTimeoutMs: TIMEOUTS_MS.smtpSocket,
   /** A message that fails for a passing reason is tried again, waiting a little more each time */
   retries: 2,
   retryDelayMs: 5 * SECOND_MS,

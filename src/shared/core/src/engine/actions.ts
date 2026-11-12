@@ -1,3 +1,4 @@
+import { MONEY_LIMITS, QUANTITY_LIMITS } from '@plan/config';
 import type { CompiledPlan, DeclaredState, NodePatch, NodeRecord, Op, StateMap } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
@@ -26,7 +27,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
 
-  /* ── v8 progress (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): only kept when used ── */
+  /* ── v0.8.1 progress (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): only kept when used ── */
   let phase = patch.phase !== undefined ? patch.phase : (base.phase ?? null);
   // Done ends «doing»; a cancelled or failed step is not done
   if (patch.checked === true && patch.phase === undefined) phase = null;
@@ -84,7 +85,7 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
     seen.add(op.nodeId);
     const prev = state[op.nodeId] ?? EMPTY_RECORD;
     const patch: NodePatch = { checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] };
-    // v8 fields are restored only when the operation could have changed them
+    // v0.8.1 fields are restored only when the operation could have changed them
     patch.phase = prev.phase ?? null;
     patch.chosen = prev.chosen ?? [];
     patch.discarded = prev.discarded ?? [];
@@ -109,7 +110,7 @@ export type Intent =
   | { type: 'ack'; nodeId: string; value: boolean }
   /** Tick or untick an item of the checklist (an item with sub-items: all of them) */
   | { type: 'checklist'; nodeId: string; item: string; done: boolean }
-  /* ── v8 ── */
+  /* ── v0.8.1 ── */
   /** Enter «doing» (AP2_HACIENDO_MODELO) */
   | { type: 'start'; nodeId: string }
   /** Leave «doing» back to pending */
@@ -165,7 +166,7 @@ export const INTENT_CODES = [
   'checklist-locked',
   'checklist-saved',
   'checklist-unknown',
-  // v8
+  // v0.8.1
   'started',
   'paused',
   'cancelled',
@@ -185,6 +186,8 @@ export const INTENT_CODES = [
   'occurrence-unknown',
   'attempt-failed',
   'attempts-exhausted',
+  /** A quantity or a ledger already holds as many records as a step may have (params.max) */
+  'entries-limit',
   'blocked-event',
   'blocked-exclusive',
   'state-not-allowed',
@@ -263,7 +266,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
         return { ops: [], msg: say(opt?.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option }), rejected: true };
     }
     if (intent.option !== null && ev.decisions[node.id]?.discarded.includes(intent.option)) return { ops: [], msg: say('option-discarded', { title, option: intent.option }), rejected: true };
-    if (intent.option !== null && (node.selection ?? 'single') === 'multiple') return planV8Intent(plan, ev, { type: 'choose-many', nodeId: node.id, options: [...new Set([...(ev.decisions[node.id]?.chosen ?? []), intent.option])] }) as IntentResult;
+    if (intent.option !== null && (node.selection ?? 'single') === 'multiple') return planExtendedIntent(plan, ev, { type: 'choose-many', nodeId: node.id, options: [...new Set([...(ev.decisions[node.id]?.chosen ?? []), intent.option])] }) as IntentResult;
     return {
       ops: [{ nodeId: node.id, action: intent.option === null ? 'unchoose' : 'choose', patch: { choice: intent.option } }],
       msg: intent.option === null ? say('decision-reopened', { title }) : say('option-chosen', { title, option: intent.option }),
@@ -287,16 +290,16 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     return { ops: [{ nodeId: node.id, action: 'checklist', patch: { checklist: list } }], msg: say('checklist-saved', { title, done: list.length, total: leaves.length }) };
   }
 
-  const v8 = planV8Intent(plan, ev, intent);
-  if (v8) return v8;
+  const extended = planExtendedIntent(plan, ev, intent);
+  if (extended) return extended;
 
   if (node.kind === 'decision') return { ops: [], msg: say('choose-needed', { title }), rejected: true };
   if (!node.checkable) return { ops: [], msg: say('auto-step', { title }), rejected: true };
-  // v8: a quantity or money step completes with its contributions or its confirmed payment
+  // v0.8.1: a quantity or money step completes with its contributions or its confirmed payment
   if (node.quantity && intent.type !== 'uncheck') return { ops: [], msg: say('quantity-pending', { title, missing: ne.quantity?.missingText ?? '', unit: node.quantity.unit }), rejected: true };
   if (node.money && intent.type !== 'uncheck') return { ops: [], msg: say('payment-pending', { title, currency: node.money.currency }), rejected: true };
-  // v8: checking a recurring step marks today's (or the next) occurrence
-  if (node.recurrence && (intent.type === 'check' || intent.type === 'toggle')) return planV8Intent(plan, ev, { type: 'occurrence', nodeId: node.id, status: 'done' }) ?? { ops: [], msg: say('occurrence-unknown', { title }), rejected: true };
+  // v0.8.1: checking a recurring step marks today's (or the next) occurrence
+  if (node.recurrence && (intent.type === 'check' || intent.type === 'toggle')) return planExtendedIntent(plan, ev, { type: 'occurrence', nodeId: node.id, status: 'done' }) ?? { ops: [], msg: say('occurrence-unknown', { title }), rejected: true };
 
   const wantChecked = intent.type === 'toggle' ? !ne.record.checked : intent.type === 'check';
   if (!wantChecked) {
@@ -349,11 +352,11 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
 const labelsOf = (plan: CompiledPlan, id: string): string[] => (plan.decisions[id] ?? []).map((o) => o.label);
 
 /**
- * v8 intents (doing, cancel, forced failure, decisions with several routes and discards, quantities,
+ * v0.8.1 intents (doing, cancel, forced failure, decisions with several routes and discards, quantities,
  * money, occurrences, retry attempts). Every one goes through the same evaluation as the rest:
  * forcing a state against the rules is previewTransition / validateTransitionCommit (transitions.ts).
  */
-function planV8Intent(plan: CompiledPlan, ev: Evaluation, intent: Intent): IntentResult | null {
+function planExtendedIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): IntentResult | null {
   const node = plan.nodes[intent.nodeId];
   const ne = ev.nodes[intent.nodeId];
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
@@ -410,6 +413,9 @@ function planV8Intent(plan: CompiledPlan, ev: Evaluation, intent: Intent): Inten
     case 'uncontribute': {
       if (!node.quantity) return reject('state-not-allowed', { status: 'quantity' });
       const list = ne.record.contributions ?? [];
+      // The same limit as a file (a new contribution past it is refused; a correction of one is not):
+      // a plan exported and imported again keeps every contribution
+      if (intent.type === 'contribute' && list.length >= QUANTITY_LIMITS.contributions && !list.some((c) => c.id === intent.contribution.id)) return reject('entries-limit', { max: QUANTITY_LIMITS.contributions });
       const next = intent.type === 'contribute' ? upsertContribution(list, intent.contribution) : removeContribution(list, intent.id);
       return one('quantity', { contributions: next }, 'quantity-saved', { unit: node.quantity.unit });
     }
@@ -418,7 +424,13 @@ function planV8Intent(plan: CompiledPlan, ev: Evaluation, intent: Intent): Inten
       if (!node.money) return reject('state-not-allowed', { status: 'money' });
       const list = ne.record.money ?? [];
       if (intent.type === 'money' && intent.entry.currency !== node.money.currency) return reject('state-not-allowed', { status: 'currency' });
-      const next = intent.type === 'money' ? [...list.filter((e) => e.id !== intent.entry.id), intent.entry] : list.filter((e) => e.id !== intent.id);
+      // The same limit as a file; a correction keeps the entry in its place in the ledger (its history order)
+      if (intent.type === 'money' && list.length >= MONEY_LIMITS.entries && !list.some((e) => e.id === intent.entry.id)) return reject('entries-limit', { max: MONEY_LIMITS.entries });
+      let next: MoneyEntry[];
+      if (intent.type === 'money') {
+        const at = list.findIndex((e) => e.id === intent.entry.id);
+        next = at < 0 ? [...list, intent.entry] : list.map((e, i) => (i === at ? intent.entry : e));
+      } else next = list.filter((e) => e.id !== intent.id);
       return one('money', { money: next }, 'money-saved', { currency: node.money.currency });
     }
     case 'occurrence': {
@@ -476,7 +488,7 @@ export function isTerminalLine(plan: CompiledPlan, laneId: string): boolean {
 }
 
 /**
- * The record a declared progress («state» of a file) leaves in the database (v8: phase, started_at,
+ * The record a declared progress («state» of a file) leaves in the database (v0.8.1: phase, started_at,
  * chosen and discarded options, contributions, money, occurrences, attempts). Fields the file does
  * not declare keep their previous value. `now` is the instant used when the file gives none.
  */

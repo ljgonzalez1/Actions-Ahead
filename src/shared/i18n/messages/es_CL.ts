@@ -1,9 +1,9 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
 import type { Messages } from '../src/index.ts';
-import { v8Messages } from './v8/index.ts';
-import { servicesErrors } from './v8/services.ts';
-import { serverErrors } from './v8/server.ts';
+import { areaMessages } from './areas/index.ts';
+import { servicesErrors } from './areas/services.ts';
+import { serverErrors } from './areas/server.ts';
 
 /**
  * Spanish (Chile). Same keys as en_US (the base file).
@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `El color ${q(p['value'])} de la línea ${q(p['line'])} es el verde de los objetivos, que solo usan los objetivos: la línea recibe un color cercano.`,
     'checklist-empty': (p) => `Un punto de la lista de ${q(p['step'])} no tiene texto: se omite.`,
     'checklist-ignored': (p) => `${q(p['step'])} se completa solo o es una decisión o una nota: no puede tener lista (se omite).`,
-    // v8 · archivos, partes y límites
+    // v0.8.1 · archivos, partes y límites
     'yaml-bytes-exceeded': (p) => `El YAML de esta entrega tiene ${f.number(Number(p['bytes']))} bytes y el máximo es ${f.number(Number(p['max']))} bytes (64 MiB) sumando todos sus archivos${p['file'] ? ` (el más grande es ${q(p['file'])})` : ''}. Quita el contenido que no necesites o entrega un plan más pequeño.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} declara ${f.number(Number(p['count']))} nodos (pasos y grupos), y un archivo o parte puede tener como máximo ${f.number(Number(p['max']))}. Divídelo en más partes: una línea puede continuar en la parte siguiente con el mismo uid.`,
     'plan-nodes-exceeded': (p) => `El plan tendría ${f.number(Number(p['count']))} nodos contando cada repetición de ${q('repeat')}, y el máximo es ${f.number(Number(p['max']))}. Usa menos repeticiones o divide el plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} dice que es la parte ${s(p['index'])}, así que su nombre debería ser ${q(p['expected'])}. Cambia el nombre del archivo o revisa su encabezado.`,
     'part-version-mixed': (p) => `${q(p['file'])} es del formato ${q(p['found'])}, pero todas las partes deben ser del formato ${s(p['version'])}. Genera de nuevo las partes con la misma versión.`,
     'part-count-mismatch': (p) => `El pie de ${q(p['file'])} cuenta ${s(p['declared'])} ${p['what'] === 'lines' ? 'líneas' : 'pasos'}, pero el archivo tiene ${s(p['found'])}: la parte está incompleta o se cambió a mano. Vuelve a subir la parte completa.`,
-    // v8 · una actualización nunca elimina por ausencia
+    // v0.8.1 · una actualización nunca elimina por ausencia
     'delete-unknown': (p) => (p['found'] ? `El uid ${q(p['uid'])} que quieres eliminar pertenece a ${deleteKind(p['found']).a}, no a ${deleteKind(p['kind']).a}: corrige su ${q('kind')}.` : `No hay ${deleteKind(p['kind']).none} con el uid ${q(p['uid'])} en el plan actual: revisa el uid que quieres eliminar.`),
     'delete-kept': (p) => `El uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) aparece en el archivo y también en ${q('delete')}: mantenlo en solo uno de los dos lugares.`,
     'delete-mode': () => `${q('delete')} solo se usa con ${q('mode: update')}. Un plan completo (${q('mode: full')}) simplemente omite lo que no conserva.`,
-    // v8 · campos del formato 8
+    // v0.8.1 · campos del formato 8
     'zone-invalid': (p) => `${q(p['value'])} no es una zona horaria. Usa un nombre IANA como ${q('Europe/Madrid')} o ${q('America/Mexico_City')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} es de tipo ${kindLabels[s(p['type'])] ?? s(p['type'])}, así que no puede quedar ${q(p['status'])}. Usa un estado que su tipo admita.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} admite una sola ruta, pero tiene elegidas ${q(p['chosen'])}. Deja solo una o indica ${q('selection: multiple')}.`,
@@ -325,7 +325,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} está hecho: desmárcalo antes de cambiar su lista`,
     'checklist-saved': (p) => `${s(p['title'])}: ${f.number(Number(p['done']))} de ${f.number(Number(p['total']))} hechos`,
     'checklist-unknown': () => 'Ese punto de la lista ya no existe',
-    // v8
+    // v0.8.1
     started: (p) => `Iniciado: ${s(p['title'])}`,
     paused: (p) => `De vuelta a pendiente: ${s(p['title'])}`,
     cancelled: (p) => `Cancelado: ${s(p['title'])}`,
@@ -345,6 +345,7 @@ export default function messages(f: Fmt): Messages {
     'occurrence-unknown': (p) => `Esa ocurrencia de ${q(p['title'])} no existe`,
     'attempt-failed': (p) => `Intento registrado como fallido: ${s(p['title'])} (próximo intento: ${f.number(Number(p['attempt']))} de ${f.number(Number(p['max']))})`,
     'attempts-exhausted': (p) => `${q(p['title'])} usó todos sus intentos (${f.number(Number(p['max']))})`,
+    'entries-limit': (p) => `${q(p['title'])} ya tiene ${f.number(Number(p['max']))} registros: elimina o junta algunos antes de agregar más`,
     'blocked-event': (p) => (p['reason'] ? `Bloqueado mientras hay un evento en curso: ${s(p['reason'])}` : 'Bloqueado mientras hay un evento en curso'),
     'blocked-exclusive': () => 'Otro paso está usando el mismo espacio: espera hasta que se libere',
     'state-not-allowed': (p) => `${q(p['title'])} no puede quedar ${s(p['status'])}`,
@@ -408,9 +409,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v8 services (storage, avatars, mail, password recovery)
+    // v0.8.1 services (storage, avatars, mail, password recovery)
     ...servicesErrors.es_CL(f),
-    // v8 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // v0.8.1 API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.es_CL(f),
     unauthorized: () => 'Tu sesión terminó. Vuelve a iniciar sesión.',
     forbidden: () => 'No tienes acceso a esto.',
@@ -483,6 +484,8 @@ export default function messages(f: Fmt): Messages {
     'backup-confirm': () => 'La confirmación no coincide. Escribe el nombre tal como aparece e inténtalo de nuevo.',
     'request-too-large': (p) => `La subida es más grande de lo que acepta el servidor (el máximo es ${f.bytes(Number(p['max']))}). Divide el plan en partes más pequeñas o usa un archivo más pequeño, y vuelve a intentarlo.`,
     'origin-not-allowed': () => 'Este cambio llegó desde una dirección que no puede usar tu sesión. Abre la aplicación desde su propia dirección y vuelve a intentarlo.',
+    'network-invalid': (p) => `La lista «${String(p['field'] ?? '')}» no es válida: ${String(p['reason'] ?? '')}`,
+    'network-locked': (p) => `Las direcciones permitidas deben incluir la que estás usando ahora (${String(p['host'] ?? '')}).`,
     'docs-timeout': () => 'Armar el documento Word tardó demasiado y se detuvo. Tu texto se conserva y tu plan no cambió: vuelve a intentarlo en un momento. Si sigue pasando, avísale al administrador.',
     'op-applied': () => 'El cambio se hizo, pero su confirmación se perdió en el camino: el plan se actualizó.',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'Este archivo es un plan distinto del tuyo. Para cargarlo, usa «Reemplazar plan completo vía IA o YAML».' : 'Este archivo solo cambia algunas líneas de un plan. Para usarlo, elige «Modificar plan actual vía IA o YAML».'),
@@ -1569,7 +1572,7 @@ export default function messages(f: Fmt): Messages {
       deletePlan: (p: { steps: number }) => `su plan y su avance (${steps(p.steps)});`,
       deleteFiles: (p: { size: string }) => `sus archivos (${p.size});`,
       deleteRest: 'sus pestañas, claves de acceso y sesiones abiertas. El último respaldo del plan (YAML) queda en la papelera del servidor.',
-      logHint: (p: { n: number }) => `Lo que hizo cada cuenta, lo más reciente primero. Solo se guardan las últimas ${f.number(p.n)} entradas.`,
+      logHint: (p: { admin: number; perUser: number }) => `Lo más reciente primero: las últimas ${f.number(p.admin)} acciones de la administración junto con las últimas ${f.number(p.perUser)} de cada cuenta.`,
       entries: (p: { n: number }) => f.plural(p.n, { one: '# entrada', other: '# entradas' }),
       showMore: (p: { n: number }) => `Mostrar ${f.number(p.n)} más`,
       ipsHint: (p: { days: number }) => `Direcciones que hicieron solicitudes, con las cuentas que las usaron. Las que no aparecen en ${f.number(p.days)} días se borran.`,
@@ -1612,6 +1615,8 @@ export default function messages(f: Fmt): Messages {
         'admin-unfreeze': 'Descongeló una cuenta',
         'admin-delete': 'Borró una cuenta',
         'admin-trim': 'Limpió la base de datos',
+        'admin-plan-yaml': 'Descargó el plan de una cuenta (YAML)',
+        'network-settings': 'Cambió la configuración de red',
         'share-created': 'Creó un enlace compartido',
         'share-revoked': 'Revocó un enlace compartido',
       },
@@ -2144,6 +2149,6 @@ export default function messages(f: Fmt): Messages {
     changes,
     errors,
     fieldName: field,
-    v8: v8Messages('es_CL', f),
+    areas: areaMessages('es_CL', f),
   };
 }

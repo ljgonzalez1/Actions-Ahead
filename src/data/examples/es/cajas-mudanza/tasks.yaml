@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 8: grupos dentro de grupos (cajas y subcajas). Pertenecer a un grupo no es un requisito.
+format: 8
+
+plan:
+  uid: "68yI786XLqglhdnyTUlxRRRHVdHUnM6O2FTfNcKHI6mLy7pjtJOTbfTCWDg8rt4m"
+  title: "Embalar la casa"
+  start: 2026-11-02
+  goal: EMB_LISTO
+
+groups:
+  - uid: "mmfyeAuH6IbnzsdI2aLsVPildf8zlEKYbOw7sugCvSVQwZwV7jWs4Pg1dcIv8hzw"
+    id: CASA
+    name: "Toda la casa"
+  - uid: "6mQ14GfgREx8kxtgK5oaITA5s9Gv5Z2uGwUcybkdcgCSKh0uJfXGuwkY8c4hBH8J"
+    id: COCINA
+    name: "Cocina"
+    parent: CASA
+    order: 1
+  - uid: "i2s2LDlwXGM8av80NCFjmP9XZrFvA1kBn0gyn9jqlA4jhPK15togjklH0XJeLOHM"
+    id: DORMITORIOS
+    name: "Dormitorios"
+    parent: CASA
+    order: 2
+  - uid: "52DIFCYAuPVkAEPVWf9acvVotyjTzrumJqbn7VQmrauGRueqR6RmSW3Ej8bHP9q7"
+    id: NINOS
+    name: "Pieza de los niños"
+    parent: DORMITORIOS
+
+lines:
+  - uid: "ttRxff5mI9J4kdZttmdANmtxUktrL52sNtGbgycaMP9lmG8x7ud2GOcItMgcdGOX"
+    id: EMB
+    name: "Embalaje"
+    goal: EMB_LISTO
+    steps:
+      - uid: "XW3b1HFmCzlRldu9ajqVRCVCTnhCFzbGnO9VcOe24TttlDt0Z4G6eQg9efICxMIa"
+        id: EMB_CAJAS
+        title: "Comprar cajas y cinta"
+      - uid: "Nf2OaYIYRfBBIxFYB4s4TCqOVdyCbbcVa5z2P4lUqNMbw4XuaGuyF3W0sTd5TCtK"
+        id: EMB_LOZA
+        title: "Embalar la loza"
+        group: COCINA
+        requires: EMB_CAJAS
+      - uid: "cMeNEkj45SBm043XwdbGxdlzsj0ln8bkBQMAWuDE0osnHnY8FNvtJlbYC5Nsp4RK"
+        id: EMB_OLLAS
+        title: "Embalar las ollas"
+        group: COCINA
+        requires: EMB_CAJAS
+      - uid: "CjFtlmiDs6Ty87MLpIhP1JUWLxNJNecAOabmEn7MgHRGIJWyWDFaiTyTHdvOBC7k"
+        id: EMB_ROPA
+        title: "Embalar la ropa de cama"
+        group: DORMITORIOS
+        requires: EMB_CAJAS
+      - uid: "m30YKqjtkSfpth7c7Pz96a2t2cIFkDPsn2VSEE360Fm1KQwKgXhHZnlkHFHrlbii"
+        id: EMB_JUGUETES
+        title: "Embalar los juguetes"
+        group: NINOS
+        requires: EMB_CAJAS
+      - uid: "xJQSDxSwGgeJNmdpZ7PKkAW43lIgma5JcHMpFG8D86ZYnH7ktlbE1SQhhvFguJy8"
+        id: EMB_LISTO
+        type: milestone
+        title: "Casa embalada"
+        requires: EMB_LOZA and EMB_OLLAS and EMB_ROPA and EMB_JUGUETES

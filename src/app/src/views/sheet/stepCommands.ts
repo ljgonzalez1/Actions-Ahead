@@ -63,7 +63,7 @@ const SHOWN_IN_HINT = 3;
 export function listTitles(plan: CompiledPlan, ids: readonly string[], m: Messages, shown = SHOWN_IN_HINT): string {
   const names = ids.slice(0, shown).map((id) => plan.nodes[id]?.title ?? id);
   const more = ids.length - names.length;
-  return more > 0 ? m.v8.editor.effects.andMore({ list: names.join(', '), n: more }) : names.join(', ');
+  return more > 0 ? m.areas.editor.effects.andMore({ list: names.join(', '), n: more }) : names.join(', ');
 }
 
 /**
@@ -72,7 +72,7 @@ export function listTitles(plan: CompiledPlan, ids: readonly string[], m: Messag
  * step and are not listed; a step that leaves the route is never also «still open».
  */
 export function describeEffects(plan: CompiledPlan, effects: TransitionEffects, m: Messages): string[] {
-  const x = m.v8.editor.effects;
+  const x = m.areas.editor.effects;
   const shown = (ids: readonly string[]): string[] => ids.filter((k) => !!plan.nodes[k] && plan.nodes[k]?.kind !== 'note' && plan.nodes[k]?.kind !== 'start');
   const excluded = shown(effects.nowExcluded);
   const open = shown(effects.stillOpen).filter((k) => !excluded.includes(k));
@@ -92,7 +92,7 @@ export function describeEffects(plan: CompiledPlan, effects: TransitionEffects, 
 
 /** The rules a forced transition breaks, as sentences */
 export function describeRules(rules: readonly BrokenRule[], m: Messages): string[] {
-  return rules.map((r) => m.v8.core.rules[r]);
+  return rules.map((r) => m.areas.core.rules[r]);
 }
 
 /** The text of a rejected intent (null when the engine accepts it) */
@@ -119,7 +119,7 @@ export function listStepCommands(input: StepCommandInput): StepCommand[] {
   const node = plan.nodes[id];
   const ne = ev.nodes[id];
   if (readOnly || !node || !ne || node.kind === 'start' || node.kind === 'note') return [];
-  const c = m.v8.editor.commands;
+  const c = m.areas.editor.commands;
   const preview = (to: ProgressStatus): TransitionPreview => previewTransition(plan, state, now, { nodeId: id, to }, input.lines ?? {});
   const out: StepCommand[] = [];
   const cancelled = ne.record.phase === 'cancelled';

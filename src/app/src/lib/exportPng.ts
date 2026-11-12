@@ -5,7 +5,7 @@ import { THEME_COLORS } from '@plan/config';
  * the theme and of the lines, the fonts and the photos are put inside it), drawn on a canvas and
  * turned into PNG. The texts, the tracks and the look are the same as on the screen.
  *
- * v8 request: the picture is completely opaque, margins included. The canvas is filled with the
+ * v0.8.1 request: the picture is completely opaque, margins included. The canvas is filled with the
  * background of the theme first (made opaque: a translucent or unreadable colour is composed over
  * the solid colour of the theme), and the drawing goes on top: drawing over an opaque pixel always
  * gives an opaque pixel, so no pixel of the PNG — edge, margin or antialiased border — is transparent.
@@ -40,7 +40,8 @@ const blobToDataUrl = (b: Blob): Promise<string> =>
 
 async function fetchDataUrl(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, { credentials: 'include' });
+    // Cookies only to the page's own origin: an API on another origin reads the short key of the address (AP2_API_CADENA)
+    const res = await fetch(url, { credentials: 'same-origin' });
     if (!res.ok) return null;
     return await blobToDataUrl(await res.blob());
   } catch {

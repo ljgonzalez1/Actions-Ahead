@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Format 8 · part 1 of 2. Every part is a valid YAML with its header («part») and its footer («end»),
+# which must be the last key: if the file arrives cut short, the footer is missing and the delivery is refused.
+format: 8
+part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 1, total: 2 }
+
+plan:
+  uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"
+  title: "Prepare the neighbourhood fair"
+  start: 2026-11-02
+  goal: FER_INICIO
+
+lines:
+  - uid: "lyB0eDKAya383ynoiM3YCidLlGoKxQwzJdUJ9txJbI1X97qVuZVRiqo3Ibs54dtU"
+    id: FER
+    name: "Fair"
+    goal: FER_AVISO
+    steps:
+      - uid: "czT2AOIl95FHvJth3eqEkuDWTLWYsWiqq0BJVCmG7adWVFp3rNfKBWQinSlbC0d5"
+        id: FER_PERMISO
+        title: "Apply for the council permit"
+      - uid: "u4pStD8G7gQZ7xnhDINUAQC84ry0vbnibwEFzYA5wXF8RP09B6WjzOWbOdLjdLZu"
+        id: FER_PUESTOS
+        title: "Allocate the stalls"
+        requires: FER_PERMISO
+
+end: { delivery: feriabarrio2026entrega01, index: 1, total: 2, steps: 2, lines: 1 }

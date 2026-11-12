@@ -119,11 +119,11 @@ export function ProfileDialog({ required }: { required: boolean }) {
           {m.login.username}: <strong>{user?.username}</strong>
         </p>
         <AvatarPicker
-          label={m.v8.services.avatar.title}
+          label={m.areas.services.avatar.title}
           current={user?.avatar ?? null}
           initials={initialsOf(user?.profile.firstNames, user?.profile.lastNames, user?.username ?? '?')}
           name={[user?.profile.firstNames, user?.profile.lastNames].filter(Boolean).join(' ') || (user?.username ?? '')}
-          confirmLabel={m.v8.services.avatar.save}
+          confirmLabel={m.areas.services.avatar.save}
           onConfirm={(sel, onProgress) => replaceAvatar(sel.file, sel.crop, onProgress)}
           onRemove={user?.avatar ? removeAvatar : null}
           confirmRemove

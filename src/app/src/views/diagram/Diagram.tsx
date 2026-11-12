@@ -18,7 +18,7 @@ import {
   ZOOM,
   type LaneOrder,
 } from '@plan/config';
-import { classifyNode, evaluateGroups, layoutDiagram, layoutGroupBoxes, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
+import { classifyNode, emptyLayout, evaluateGroups, layoutDiagram, layoutDiagramSliced, layoutGroupBoxes, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { openTab } from '../../app/account.ts';
 import { api } from '../../app/api.ts';
@@ -39,9 +39,11 @@ import { ariaFor } from '../../lib/describe.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { createMeasurer, fitText, measureUi } from '../../lib/measure.ts';
 import { reducedMotion } from '../../lib/platform.ts';
+import { yieldToBrowser } from '../../lib/yieldToBrowser.ts';
 import { isCompactNow } from '../shell/useCompact.ts';
 import { Icon, SvgIcon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { Busy } from '../ui/Lottie.tsx';
 import { animateLayout, newRegistry, type Registry, type Viewport } from './animate.ts';
 import { circleOutcome } from './circle.ts';
 import { BackgroundMenu, EdgeMenu, edgeRef, NodeMenu, OrderMenu, type DiagramMenuState } from './ContextMenus.tsx';
@@ -54,7 +56,7 @@ import { LaneMenu, type LaneMoves } from './LaneMenu.tsx';
 import { LongPress } from './longPress.ts';
 import { markdownPlain } from '../../lib/markdown.ts';
 import { toggleWithUndo } from './nodeActions.ts';
-import { timed } from './perf.ts';
+import { recordMeasure, timed } from './perf.ts';
 import { QuickCreate, quickCreateFor, type QuickCreateTarget } from './QuickCreate.tsx';
 import { browserPhaseHost, drawsEdges, LAST_PHASE, PhaseRunner, phaseIndex, stationDetail } from './renderPhases.ts';
 import { GroupCovers, GroupFrames, GroupLabels, stationsInCollapsed } from './GroupBoxes.tsx';
@@ -150,7 +152,7 @@ const Lanes = memo(function Lanes({ layout, lanes, reg }: { layout: DiagramLayou
   );
 });
 
-/** The tracks: static lines (v8 request: no moving marks along the routes), their status in their colour, width and dashes */
+/** The tracks: static lines (v0.8.1 request: no moving marks along the routes), their status in their colour, width and dashes */
 const Tracks = memo(function Tracks({ layout, ev, visible, reg, highlight }: { layout: DiagramLayout; ev: Evaluation; visible: Visible; reg: Registry; highlight: ReadonlySet<number> | null }) {
   const statuses = ev.edges;
   const sorted = useMemo(
@@ -552,7 +554,9 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [menu, setMenu] = useState<DiagramMenuState | null>(null);
   const [quick, setQuick] = useState<QuickCreateTarget | null>(null);
-  const highlightOf = useHighlight();
+  // The highlighted step, by uid (its key here; null when it is not a step of this plan)
+  const highlightUid = useHighlight();
+  const highlightOf = highlightUid ? (plan.uidToId[highlightUid] ?? null) : null;
   const [tip, setTip] = useState<TipContent | null>(null);
   // Whether a tip is shown, for the handlers (hiding none must not render the whole diagram again)
   const tipShown = useRef(false);
@@ -604,9 +608,46 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       timed('ap:diagram:layout', () => layoutDiagram(plan, { rem, measure, lanes: { ...factors, ...extra }, hidden: h, thumbs, thumbMax: NODE_THUMB, startLabel: m.diagram.start, columnOrder }), plan.topo.length),
     [plan, rem, measure, factors, thumbs, m, columnOrder],
   );
-  const target = useMemo(() => build(hidden), [build, hidden]);
-  const [shown, setShown] = useState<DiagramLayout>(target);
+  /*
+   * AP2_CARGA_FLUIDA: a plan with many visible steps is laid out in slices, the browser getting a turn
+   * between them (the page keeps answering). Until the layout of the current inputs is ready, the
+   * diagram keeps the one it shows (or says that it is being prepared, the first time).
+   */
+  const visibleSteps = useMemo(() => plan.topo.reduce((n, id) => (hidden.has(plan.nodes[id]?.lane ?? '') ? n : n + 1), 0), [plan, hidden]);
+  const sliced = visibleSteps >= DIAGRAM_PERF.sliceLayoutNodes;
+  const syncTarget = useMemo(() => (sliced ? null : build(hidden)), [sliced, build, hidden]);
+  /** Identity of the inputs of a sliced layout: a result for older inputs is never a target */
+  const sliceInputs = useMemo(() => ({ plan, hidden, rem, measure, factors, thumbs, m, columnOrder }), [plan, hidden, rem, measure, factors, thumbs, m, columnOrder]);
+  const [sliceResult, setSliceResult] = useState<{ inputs: typeof sliceInputs; layout: DiagramLayout } | null>(null);
+  useEffect(() => {
+    if (!sliced) return;
+    const signal = { aborted: false };
+    const i = sliceInputs;
+    const t0 = performance.now();
+    void layoutDiagramSliced(
+      i.plan,
+      { rem: i.rem, measure: i.measure, lanes: i.factors, hidden: i.hidden, thumbs: i.thumbs, thumbMax: NODE_THUMB, startLabel: i.m.diagram.start, columnOrder: i.columnOrder },
+      { sliceMs: DIAGRAM_PERF.sliceLayoutMs, pause: yieldToBrowser, signal },
+    ).then(
+      (l) => {
+        if (!l || signal.aborted) return;
+        recordMeasure({ name: 'ap:diagram:layout-sliced', ms: performance.now() - t0, items: i.plan.topo.length });
+        setSliceResult({ inputs: i, layout: l });
+      },
+      // A failed layout leaves the diagram as it is (the next change tries again)
+      (err: unknown) => console.error(err),
+    );
+    return () => {
+      signal.aborted = true;
+    };
+  }, [sliced, sliceInputs]);
+  const target: DiagramLayout | null = sliced ? (sliceResult?.inputs === sliceInputs ? sliceResult.layout : null) : syncTarget;
+  const [shown, setShown] = useState<DiagramLayout>(() => target ?? emptyLayout(rem));
   const layout = shown;
+  /** The first layout of a big plan is not ready yet (nothing is drawn) */
+  const preparing = !target && !Object.keys(layout.nodes).length;
+  /** A new layout is being computed: the one shown is the previous one */
+  const updating = !target && !preparing;
   const goals = useMemo(() => new Set(plan.lanes.map((l) => l.objective).filter((x): x is string => !!x)), [plan]);
   const laneCode = useMemo(() => new Map(plan.lanes.map((l) => [l.id, l.synthetic ? '' : l.id.slice(0, LH.codeMax)])), [plan]);
   // AP2_ESCALA_RENDER: stations and tracks found by place (culling, the hit test of the menus)
@@ -621,6 +662,9 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const collapsedGroups = useCollapsedGroups(plan);
   const groupEvals = useMemo(() => (groupBoxes.length ? evaluateGroups(plan, ev) : {}), [groupBoxes, plan, ev]);
   const inCollapsed = useMemo(() => stationsInCollapsed(groupBoxes, collapsedGroups), [groupBoxes, collapsedGroups]);
+  // For the hit test of the menus: a station folded away in a group is not under the pointer
+  const inCollapsedRef = useRef(inCollapsed);
+  inCollapsedRef.current = inCollapsed;
 
   // A new revision may remove selected steps
   useEffect(() => pruneSelection(plan), [plan]);
@@ -628,9 +672,11 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   useEffect(
     () =>
       registerEscapeHandler(() => {
-        if (!highlighted()) return false;
+        const h = highlighted();
+        if (!h) return false;
         setHighlight(null);
-        return true;
+        // One of another plan (nothing was lit here): Escape goes on to the next handler
+        return !!planOf(getState())?.uidToId[h];
       }),
     [],
   );
@@ -652,7 +698,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       const laneEl = el?.closest('[data-lane-menu],[data-lane-toggle],[data-lane-tip]');
       const p = toDiagram(clientX, clientY);
       const domNode = el?.closest('[data-node]')?.getAttribute('data-node') ?? null;
-      let hit: ContextTarget = laneEl ? { kind: 'lane', id: '' } : contextTargetAt(lay, indexRef.current, p.x, p.y, p.k, CONTEXT_MENU.edgeTolerancePx, domNode);
+      let hit: ContextTarget = laneEl ? { kind: 'lane', id: '' } : contextTargetAt(lay, indexRef.current, p.x, p.y, p.k, CONTEXT_MENU.edgeTolerancePx, domNode, inCollapsedRef.current);
       if (laneEl) {
         const uid = laneEl.getAttribute('data-lane-menu') ?? laneEl.getAttribute('data-lane-toggle');
         const byTip = laneEl.getAttribute('data-lane-tip');
@@ -666,11 +712,11 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         if (e) setMenu({ kind: 'edge', edge: edgeRef(e), x: clientX, y: clientY, returnFocus });
       } else if (hit.kind === 'lane') {
         const lane = plan.lanes.find((l) => l.id === hit.id);
-        if (lane && !lane.synthetic) setMenu({ kind: 'lane', uid: lane.uid, x: clientX, y: clientY, after: stationAbove(lay, lane.id, p.y), returnFocus });
+        if (lane && !lane.synthetic) setMenu({ kind: 'lane', uid: lane.uid, x: clientX, y: clientY, after: stationAbove(lay, lane.id, p.y, inCollapsedRef.current), returnFocus });
         else setMenu({ kind: 'background', x: clientX, y: clientY, lane: null, after: null, returnFocus });
       } else {
         const lane = laneAtColumn(lay, p.x);
-        setMenu({ kind: 'background', x: clientX, y: clientY, lane, after: lane ? stationAbove(lay, lane, p.y) : null, returnFocus });
+        setMenu({ kind: 'background', x: clientX, y: clientY, lane, after: lane ? stationAbove(lay, lane, p.y, inCollapsedRef.current) : null, returnFocus });
       }
       setTip(null);
     },
@@ -710,13 +756,13 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const el = target?.closest('[data-node]');
     const id = el?.getAttribute('data-node');
     setMenu(null);
-    // v8: Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
+    // v0.8.1: Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
     const additive = (isApplePlatform() ? e.metaKey : e.ctrlKey) && e.pointerType !== 'touch' && !isCompactNow();
     if (id && additive) {
       toggleInSelection(id, getState().selected);
       return;
     }
-    // v8: the circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
+    // v0.8.1: the circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
     const check = target?.closest('[data-check]')?.getAttribute('data-check');
     const st = getState();
     const p = planOf(st);
@@ -726,8 +772,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       const o = circleOutcome(p, evNow, check, st.share !== null);
       if (o.action === 'explain') {
         const msg = messagesNow();
-        showSnack(o.code === 'read-only' ? msg.v8.diagram.commands.readOnly : o.code === 'not-checkable' ? msg.intents['auto-step'](o.params) : msg.intents[o.code](o.params), {
-          label: msg.v8.diagram.node.open,
+        showSnack(o.code === 'read-only' ? msg.areas.diagram.commands.readOnly : o.code === 'not-checkable' ? msg.intents['auto-step'](o.params) : msg.intents[o.code](o.params), {
+          label: msg.areas.diagram.node.open,
           run: () => openNode(check, { sheet: true }),
         });
       } else void toggleWithUndo(check);
@@ -838,7 +884,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       const cy = r.top + r.height / 2;
       const p = toDiagram(cx, cy);
       const lane = laneAtColumn(lay, p.x);
-      setMenu({ kind: 'background', x: cx, y: cy, lane, after: lane ? stationAbove(lay, lane, p.y) : null, returnFocus: root });
+      setMenu({ kind: 'background', x: cx, y: cy, lane, after: lane ? stationAbove(lay, lane, p.y, inCollapsedRef.current) : null, returnFocus: root });
       return true;
     });
     return () => {
@@ -916,7 +962,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const visible: Visible = exporting ? null : culled;
   const drawPhase = exporting ? LAST_PHASE : phase;
   const detail = stationDetail(drawPhase);
-  // v8 (views): core's category of each step (class «cat-<category>», the same tokens as every view)
+  // v0.8.1 (views): core's category of each step (class «cat-<category>», the same tokens as every view)
   const categoryOf = useMemo(() => {
     const cache = new Map<string, string | null>();
     return (id: string): string | null => {
@@ -940,7 +986,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   }, [plan, ev]);
 
   /* Transitions between layouts */
-  const prev = useRef({ plan, hidden, tab, rem, thumbs, layout: target });
+  const prev = useRef({ plan, hidden, tab, rem, thumbs, layout: shown });
   const pending = useRef<{ from: DiagramLayout; to: DiagramLayout } | null>(null);
   const stopAnim = useRef<(() => void) | null>(null);
 
@@ -969,10 +1015,21 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   );
 
   useEffect(() => {
+    // A big plan whose new layout is not ready yet keeps the one it shows
+    if (!target) return;
     const p = prev.current;
     prev.current = { plan, hidden, tab, rem, thumbs, layout: target };
     if (p.layout === target) return;
-    const animatable = p.plan === plan && p.rem === rem && p.thumbs === thumbs && p.tab === tab && !reducedMotion();
+    // A big plan shows its new layout at once: the animation needs extra layouts of the whole plan
+    // (and the first layout of a plan prepared in slices just appears)
+    const animatable =
+      p.plan === plan &&
+      p.rem === rem &&
+      p.thumbs === thumbs &&
+      p.tab === tab &&
+      !reducedMotion() &&
+      Object.keys(target.nodes).length < DIAGRAM_PERF.animateLayoutMaxNodes &&
+      Object.keys(p.layout.nodes).length > 0;
     if (!animatable) {
       stopAnim.current?.();
       setShown(target);
@@ -1042,7 +1099,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   );
 
   useEffect(() => {
-    if (initialized.current || !size.w) return;
+    // The first view waits for the first layout (a big plan is prepared in slices)
+    if (initialized.current || !size.w || preparing) return;
     initialized.current = true;
     if (savedView && savedView.plan === plan.uid) {
       api2.set(savedView.view, false);
@@ -1057,7 +1115,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const k = Math.min(1, Math.max(DIAGRAM_UI.startCardMinScale, size.w / (layout.metrics.cardW * layout.rem * DIAGRAM_UI.startCardScreens)));
     if (targetNode) api2.centerOn(targetNode.x, targetNode.y, k, false);
     else api2.fit(false);
-  }, [size.w, layout, ev.suggested, ev.available, api2, plan.uid]);
+  }, [size.w, layout, preparing, ev.suggested, ev.available, api2, plan.uid]);
 
   const lastFit = useRef(fitSeq);
   useEffect(() => {
@@ -1274,7 +1332,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         changeLaneOrder({ criterion: 'manual', manual: next });
         const name = plan.lanes.find((l) => l.uid === uid)?.name ?? '';
         const pos = next.filter((u) => shownLanes.includes(u)).indexOf(uid) + 1;
-        announce(m.v8.diagram.lane.moved({ line: name, position: pos, total: shownLanes.length }));
+        announce(m.areas.diagram.lane.moved({ line: name, position: pos, total: shownLanes.length }));
       },
     };
   };
@@ -1291,7 +1349,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         className={`diagram ${tab ? 'in-tab' : ''} fx-${fxMode}${highlight ? ' has-highlight' : ''}`}
         role="group"
         aria-roledescription={m.diagram.label}
-        aria-label={`${m.diagram.label}. ${m.diagram.keysHelp} ${m.v8.diagram.keysExtra}`}
+        aria-label={`${m.diagram.label}. ${m.diagram.keysHelp} ${m.areas.diagram.keysExtra}`}
         onKeyDown={onKeyDown}
         onPointerMove={onPointerMove}
         onPointerLeave={hideTip}
@@ -1388,12 +1446,18 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         }}
       />
       <SelectionBar plan={plan} compact={compact} />
+      {(preparing || updating) && (
+        <div className={`diagram-layout-status glass-strong ${preparing ? 'is-preparing' : 'is-updating'}${highlight && highlightOf ? ' below-chip' : ''}`} role="status">
+          <Busy />
+          <span>{preparing ? m.areas.diagram.layout.preparing : m.areas.diagram.layout.updating}</span>
+        </div>
+      )}
       {highlight && highlightOf && (
         <div className="highlight-chip glass-strong" role="status">
           <Icon name="highlight" />
-          <span>{m.v8.diagram.node.highlighting({ title: plan.nodes[highlightOf]?.title ?? '' })}</span>
+          <span>{m.areas.diagram.node.highlighting({ title: plan.nodes[highlightOf]?.title ?? '' })}</span>
           <button type="button" className="btn btn-text btn-sm" onClick={() => setHighlight(null)}>
-            {m.v8.diagram.node.unhighlight}
+            {m.areas.diagram.node.unhighlight}
           </button>
         </div>
       )}
@@ -1462,17 +1526,17 @@ function MapControls({
       setSaving(false);
     }
   };
-  const o = m.v8.diagram.order;
+  const o = m.areas.diagram.order;
   return (
     <div role="toolbar" aria-label={m.diagram.label} className={`map-controls glass-strong ${compact ? 'map-controls-compact' : ''}`} style={{ bottom: `calc(${bottom}px + 0.75rem + env(safe-area-inset-bottom))` }}>
-      {back.depth > 0 && <IconButton icon="arrowBack" label={back.label ? m.v8.diagram.navigate.backTo({ place: back.label }) : m.v8.diagram.navigate.back} onClick={() => navigateBack()} />}
+      {back.depth > 0 && <IconButton icon="arrowBack" label={back.label ? m.areas.diagram.navigate.backTo({ place: back.label }) : m.areas.diagram.navigate.back} onClick={() => navigateBack()} />}
       <IconButton icon="myLocation" label={`${m.panels.suggested} (N)`} onClick={onSuggested} />
       {!compact && <IconButton icon="zoomIn" label={`${m.topbar.zoomIn} (+)`} onClick={() => api.zoomBy(ZOOM.stepIn)} />}
       {!compact && <IconButton icon="zoomOut" label={`${m.topbar.zoomOut} (−)`} onClick={() => api.zoomBy(ZOOM.stepOut)} />}
       <IconButton icon="fitScreen" label={`${m.topbar.fit} (0)`} onClick={() => api.fit()} />
       <IconButton icon="sort" label={o.button({ criterion: o.criteria[order] })} className={order !== 'plan' ? 'is-active' : ''} aria-haspopup="menu" onClick={(e) => onOrder(e.currentTarget)} />
       <IconButton icon={saving ? 'hourglass' : 'image'} label={m.exportPng.button} onClick={() => void exportPng()} disabled={saving} />
-      <IconButton icon="moreVert" label={m.v8.diagram.background.more} aria-haspopup="menu" onClick={(e) => onMore(e.currentTarget)} />
+      <IconButton icon="moreVert" label={m.areas.diagram.background.more} aria-haspopup="menu" onClick={(e) => onMore(e.currentTarget)} />
     </div>
   );
 }

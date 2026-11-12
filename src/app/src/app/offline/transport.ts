@@ -1,6 +1,6 @@
 import { DEVICES, UI_TIMING } from '@plan/config';
 import type { OpInfo, OpResponse } from '@plan/core';
-import { ackTime, ApiError, errorFrom, noteContact, offlineError, type AckSize } from '../http.ts';
+import { ackTime, ApiError, apiFetch, errorFrom, noteContact, offlineError, type AckSize } from '../http.ts';
 import { outcomeOf, runOp, type Attempt, type Outcome } from '../ops.ts';
 
 /**
@@ -31,7 +31,7 @@ function syncHeaders(device?: string | null, epoch?: string | null): Record<stri
 
 function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
-  const outcome = fetch(path, { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
+  const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
     (): Outcome => ({ kind: 'lost', network: !ctrl.signal.aborted }),
   );
@@ -54,7 +54,7 @@ export async function readReceipt(opId: string, timeoutMs: number = UI_TIMING.re
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`/api/ops/${encodeURIComponent(opId)}`, { credentials: 'include', headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal: ctrl.signal });
+    const res = await apiFetch(`/api/ops/${encodeURIComponent(opId)}`, { headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal: ctrl.signal });
     if (res.status === 404) {
       const e = await errorFrom(res, '/api/ops');
       return e.code === 'op-unknown' ? { kind: 'unknown' } : { kind: 'lost' };
@@ -81,7 +81,7 @@ export async function requestJson<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(path, { method, credentials: 'include', headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal });
+    res = await apiFetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal });
   } catch {
     throw new ApiError(0, 'unavailable', ctrl.signal.aborted ? 'The server took too long to answer' : 'The server cannot be reached', {}, true);
   } finally {

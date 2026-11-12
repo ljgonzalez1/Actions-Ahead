@@ -9,7 +9,7 @@ import type { AlertContent } from './alerts.ts';
 /** The e-mail about a stall, in the administrator's language: what is stuck, since when, the last good copy */
 export function composeStallMail(incident: BackupIncident, ctx: { locale: string | null; pending: number; intervalMs: number }): AlertContent {
   const locale: LocaleCode = isLocale(ctx.locale) ? ctx.locale : FALLBACK_LOCALE;
-  const m = localeSync(locale).m.v8.backup;
+  const m = localeSync(locale).m.areas.backup;
   const what = [
     incident.table ? (incident.operation && incident.operation in m.operation ? m.incident.where({ table: incident.table, operation: m.operation[incident.operation as keyof typeof m.operation] }) : m.incident.table({ table: incident.table })) : null,
     incident.record ? m.incident.record({ record: incident.record }) : null,

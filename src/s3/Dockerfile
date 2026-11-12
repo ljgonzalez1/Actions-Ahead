@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan 8 · file storage (image «action-plan-s3»: the «s3» service of compose.yml)
+#  Action Plan v0.8.1 · file storage (image «action-plan-s3»: the «s3» service of compose.yml)
 #  An S3-compatible server, Versity S3 Gateway (versitygw, Apache-2.0), with its POSIX
 #  backend. Build context: src/.
 #

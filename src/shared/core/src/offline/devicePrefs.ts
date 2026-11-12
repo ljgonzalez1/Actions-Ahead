@@ -39,9 +39,9 @@ export interface BoardMemory {
   filter?: string;
   /** Uid of the line (column) in view on phones */
   lane?: string;
-  /** v8 views: inner tab of the board («kanban», the automatic board, or «lines»); absent = kanban */
+  /** v0.8.1 views: inner tab of the board («kanban», the automatic board, or «lines»); absent = kanban */
   inner?: string;
-  /** v8 views: column of the Kanban in view on phones («todo», «doing», «done», «closed») */
+  /** v0.8.1 views: column of the Kanban in view on phones («todo», «doing», «done», «closed») */
   column?: string;
 }
 
@@ -51,9 +51,9 @@ export interface CalendarMemory {
   cursor?: string;
   /** Days of a custom range (list mode) */
   rangeDays?: number;
-  /** v8 views (AP2_CALENDARIO_REAL): «full» (Completo) or «real» (Resumido real) */
+  /** v0.8.1 views (AP2_CALENDARIO_REAL): «full» (Completo) or «real» (Resumido real) */
   summary?: CalendarSummary;
-  /** v8 views: categories of the classification the calendar hides on this device */
+  /** v0.8.1 views: categories of the classification the calendar hides on this device */
   hide?: string[];
 }
 

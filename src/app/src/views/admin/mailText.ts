@@ -34,6 +34,6 @@ export function deliveryOutcome(m: Messages, d: MailDeliveryView): { tone: Tone;
 
 /** The label of a kind of e-mail of the outbox (unknown kinds are shown as they come) */
 export function outboxKind(m: Messages, kind: string): string {
-  const kinds: Record<string, string> = m.v8.admin.mail.outbox.kinds;
+  const kinds: Record<string, string> = m.areas.admin.mail.outbox.kinds;
   return kinds[kind] ?? kind;
 }

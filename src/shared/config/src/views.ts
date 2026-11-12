@@ -1,5 +1,5 @@
 /**
- * v8 tunables of the views area: the Kanban board (AP2_KANBAN_*), the calendar navigation and
+ * v0.8.1 tunables of the views area: the Kanban board (AP2_KANBAN_*), the calendar navigation and
  * «Crear evento» (section 4, AP2_REC_CALENDARIO, AP2_CALENDARIO_*), the search box (AP2_BUSCADOR_UI),
  * the tab chooser after a new sign-in (AP2_TABS_INICIO) and the boxes of the groups drawn in the
  * diagram (AP2_SUBOBJ_VISTA).

@@ -11,12 +11,13 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 
 /**
- * Activity log: what every account did (text only, newest first; only the latest entries are
- * kept). Long lists are drawn in pages so the screen stays light.
+ * Activity log (AP2_LOG_RODANTE): the actions of the administration and the latest ones of every
+ * account, together, newest first (text only). Long lists are drawn in pages so the screen stays light.
  */
 export function LogPanel() {
   const { m } = useI18n();
   const entries = useStore((s) => s.admin?.audit ?? null);
+  const keep = useStore((s) => s.admin?.auditKeep ?? null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState<number>(ADMIN_UI.pageRows);
   const [loading, setLoading] = useState(false);
@@ -45,7 +46,7 @@ export function LogPanel() {
           <h2 id="admin-log-title" className="admin-panel-title">
             {m.accounts.views.log}
           </h2>
-          <p className="muted small">{m.accounts.logHint({ n: AUDIT_LOG.keep })}</p>
+          <p className="muted small">{m.accounts.logHint({ admin: keep?.adminKeep ?? AUDIT_LOG.adminKeep, perUser: keep?.adminPerUser ?? AUDIT_LOG.adminPerUser })}</p>
         </div>
         <IconButton icon="refresh" label={m.common.reload} onClick={() => void refresh()} disabled={loading} />
       </div>

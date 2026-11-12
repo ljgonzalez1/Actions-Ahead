@@ -1,5 +1,5 @@
 import { AUDIT_LOG, DAY_MS } from '@plan/config';
-import type { AuditEntry, EditResponse, IpRow, PlanResponse, TabsResponse, TrimPreview, TrimResult } from '@plan/core';
+import type { AuditEntry, AuditResponse, EditResponse, IpRow, PlanResponse, TabsResponse, TrimPreview, TrimResult } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nowIso } from '../src/db/util.ts';
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
@@ -38,20 +38,58 @@ describe('activity log', () => {
     expect(log.entries[0]?.id).toBeGreaterThan(log.entries[log.entries.length - 1]?.id ?? 0);
   });
 
-  it(`keeps at most ${AUDIT_LOG.keep} entries`, async () => {
-    const rows = Array.from({ length: AUDIT_LOG.keep + 50 }, (_, i) => ({ at: nowIso(), user_id: anaId, username: ANA.username, action: 'test', detail: `#${i}`, ip: null }));
-    for (let i = 0; i < rows.length; i += 200) await t.db.kysely.insertInto('audit_log').values(rows.slice(i, i + 200)).execute();
+  it(`AP2_LOG_RODANTE: each account keeps its latest ${AUDIT_LOG.userKeep} actions, the administration its latest ${AUDIT_LOG.adminKeep}; the administrator sees both together`, async () => {
+    const adminId = Number((await t.deps.accounts.byUsername(ADMIN.username))?.id ?? 0);
+    const rows = (userId: number | null, username: string, n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ at: nowIso(), user_id: userId, username, action: 'test', detail: `${tag}#${i}`, ip: null }));
+    const all = [...rows(anaId, ANA.username, AUDIT_LOG.userKeep + 30, 'ana'), ...rows(adminId, ADMIN.username, AUDIT_LOG.adminKeep + 20, 'admin'), ...rows(null, 'nobody', 10, 'anon')];
+    for (let i = 0; i < all.length; i += 200) await t.db.kysely.insertInto('audit_log').values(all.slice(i, i + 200)).execute();
     await t.deps.audit.prune();
-    const n = await t.db.kysely.selectFrom('audit_log').select((eb) => eb.fn.countAll<number>().as('n')).executeTakeFirst();
-    expect(Number(n?.n)).toBeLessThanOrEqual(AUDIT_LOG.keep);
-    const log = await admin.ok<{ entries: AuditEntry[] }>(admin.get('/api/admin/audit'));
-    expect(log.entries.length).toBeLessThanOrEqual(AUDIT_LOG.keep);
+    // Ana keeps her latest userKeep actions
+    const anaRows = await t.db.kysely.selectFrom('audit_log').select('detail').where('user_id', '=', anaId).orderBy('id', 'desc').execute();
+    expect(anaRows).toHaveLength(AUDIT_LOG.userKeep);
+    expect(anaRows[0]?.detail).toBe(`ana#${AUDIT_LOG.userKeep + 29}`);
+    // The administration (the administrator and the attempts without an account) keeps adminKeep together
+    const adminRows = await t.db.kysely
+      .selectFrom('audit_log')
+      .select('detail')
+      .where((eb) => eb.or([eb('user_id', 'is', null), eb('user_id', '=', adminId)]))
+      .orderBy('id', 'desc')
+      .execute();
+    expect(adminRows).toHaveLength(AUDIT_LOG.adminKeep);
+    expect(adminRows[0]?.detail).toBe('anon#9');
+    // Her own history shows all she keeps
+    const mine = await ana.ok<{ entries: AuditEntry[] }>(ana.get('/api/me/activity'));
+    expect(mine.entries).toHaveLength(AUDIT_LOG.userKeep);
+    // The administrator: the administration's actions and the latest adminPerUser of every account, newest first
+    const log = await admin.ok<AuditResponse>(admin.get('/api/admin/audit'));
+    expect(log.keep).toEqual({ userKeep: AUDIT_LOG.userKeep, adminKeep: AUDIT_LOG.adminKeep, adminPerUser: AUDIT_LOG.adminPerUser });
+    const hers = log.entries.filter((e) => e.username === ANA.username);
+    expect(hers).toHaveLength(AUDIT_LOG.adminPerUser);
+    expect(hers[0]?.detail).toBe(`ana#${AUDIT_LOG.userKeep + 29}`);
+    expect(log.entries.filter((e) => e.username === ADMIN.username || e.username === 'nobody')).toHaveLength(AUDIT_LOG.adminKeep);
+    for (let i = 1; i < log.entries.length; i++) expect(log.entries[i - 1]!.id).toBeGreaterThan(log.entries[i]!.id);
   });
 
   it('shows each person their own activity only', async () => {
     const mine = await ana.ok<{ entries: AuditEntry[] }>(ana.get('/api/me/activity'));
     expect(mine.entries.length).toBeGreaterThan(0);
     expect(mine.entries.every((e) => e.username === ANA.username)).toBe(true);
+  });
+});
+
+describe('AP2_ADMIN_YAML · the administrator downloads the plan of any account', () => {
+  it('without asking the account; private sections only when asked; every download is in the log; nobody else may', async () => {
+    const r = await admin.get(`/api/admin/users/${anaId}/plan/yaml`);
+    expect(r.statusCode).toBe(200);
+    expect(String(r.headers['content-type'])).toMatch(/application\/yaml/);
+    expect(String(r.headers['content-disposition'])).toContain(`plan.${ANA.username.replace(/[^A-Za-z0-9._-]/g, '_')}.`);
+    expect(r.body).toContain('Paso real');
+    expect((await admin.get(`/api/admin/users/${anaId}/plan/yaml?private=1`)).statusCode).toBe(200);
+    const log = await admin.ok<AuditResponse>(admin.get('/api/admin/audit'));
+    const downloads = log.entries.filter((e) => e.action === 'admin-plan-yaml').map((e) => e.detail);
+    expect(downloads.slice(0, 2)).toEqual([`${ANA.username} (private)`, ANA.username]);
+    expect((await admin.get('/api/admin/users/999999/plan/yaml')).statusCode).toBe(404);
+    expect((await ana.get(`/api/admin/users/${anaId}/plan/yaml`)).statusCode).toBe(403);
   });
 });
 
@@ -76,12 +114,12 @@ describe('database trimming', () => {
     const old = new Date(Date.now() - 400 * DAY_MS).toISOString();
     const now = nowIso();
     const ghost = uid('fantasma');
-    // v8 (AP2_UID_DB): progress, line state and tab links of elements that do not exist are refused by
-    // the database itself (foreign keys by uid), so these orphans of v7 can no longer appear
+    // v0.8.1 (AP2_UID_DB): progress, line state and tab links of elements that do not exist are refused by
+    // the database itself (foreign keys by uid), so such orphans cannot appear
     await expect(q.insertInto('node_state').values({ user_id: anaId, node_uid: ghost, checked: true, iteration: 0, late: false, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('line_state').values({ user_id: anaId, line_uid: ghost, collapsed: true, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('tab_lines').values({ user_id: anaId, tab_uid: ghost, line_uid: LINE }).execute()).rejects.toThrow(/foreign key/);
-    // The file storage (v8: through the catalog, AP2_S3_RECORTAR): two old objects of the catalog nothing
+    // The file storage (v0.8.1: through the catalog, AP2_S3_RECORTAR): two old objects of the catalog nothing
     // refers to (a crash left them: removed), an object only in the store (left to the purge of the
     // Storage panel: kept here) and a file of the real step whose object is gone (its row is removed)
     const anaUid = (await t.deps.accounts.byUsername(ANA.username))?.uid ?? '';

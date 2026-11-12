@@ -11,14 +11,15 @@ import type { Plugin, ResolvedConfig } from 'vite';
  *
  * Service worker:
  *  · Precaches only the core (page, entry code, styles, fonts, icons): the app opens offline.
- *  · v8: a version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
+ *  · v0.8.1: a version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
  *    the previous version's files are kept; pages open from the installed interface; thumbnails
  *    are kept too (see the comment inside the template).
  *  · Code loaded on demand (languages, editor, viewers) is cached the first time it is used;
  *    old versions are deleted when the site updates; the runtime cache keeps a bounded number
  *    of entries.
- *  · The user's files (/api/attachments/<uid>) are kept for offline viewing with limits on
- *    count and size (least recently used go first) and erased when signing out.
+ *  · The user's files (/api/attachments/<uid>, at any address of the API and under any
+ *    API_BASE_PATH) are kept for offline viewing with limits on count and size (least recently
+ *    used go first) and erased when signing out.
  *  · The rest of the API is never cached (progress lives in IndexedDB and on the server).
  *  · Push notifications: shows them and opens the step when tapped.
  */
@@ -45,7 +46,7 @@ const COMPRESSED = /\.(gz|br)$/;
  */
 const NOT_INSTALLED = /(^|\/)(pdf|webp_|dotlottie|AdminApp|ShareApp)/;
 
-/** Entry chunks and everything they import statically, plus the views needed offline (v8) */
+/** Entry chunks and everything they import statically, plus the views needed offline (v0.8.1) */
 function coreFiles(bundle: OutputBundle): string[] {
   const chunks = Object.values(bundle).filter((c): c is OutputChunk => c.type === 'chunk');
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
@@ -61,7 +62,7 @@ function coreFiles(bundle: OutputBundle): string[] {
     }
   };
   for (const c of chunks) if (c.isEntry) visit(c);
-  // v8 · AP2_OFFLINE_ABRIR: the diagram, the board and the calendar (and the editors) open offline
+  // v0.8.1 · AP2_OFFLINE_ABRIR: the diagram, the board and the calendar (and the editors) open offline
   for (const c of chunks) if (c.isDynamicEntry && !NOT_INSTALLED.test(c.fileName) && !NOT_INSTALLED.test(c.name)) visit(c);
   for (const f of Object.keys(bundle)) if (f.endsWith('.css') || f.endsWith('.woff2')) out.add(f);
   return [...out];
@@ -80,14 +81,14 @@ const RUNTIME_MAX = ${OFFLINE.runtimeCacheMaxEntries};
 const FILES_MAX = ${OFFLINE.attachmentCacheMaxEntries};
 const FILES_MAX_BYTES = ${OFFLINE.attachmentCacheMaxBytes};
 const THUMBS_MAX = ${OFFLINE.thumbCacheMaxEntries};
-const ATTACHMENT = /^\\/api\\/attachments\\/[A-Za-z0-9]{64}$/;
-const THUMB = /^\\/api\\/attachments\\/[A-Za-z0-9]{64}\\/thumb$/;
+// A file of a step or its thumbnail, at any address of the API and under any API_BASE_PATH (AP2_API_CADENA, AP2_API_RUTA)
+const ATTACHMENT = /^\\/api\\/(?:[A-Za-z0-9._~-]+\\/)*attachments\\/([A-Za-z0-9]{64})(\\/thumb)?$/;
 const NAV_TIMEOUT = ${OFFLINE.navigationTimeoutMs};
 /** Versions whose files are kept: this one and the previous one (a page of the old version still loads its code) */
 const KEEP_VERSIONS = 2;
 
 /*
- * v8 (AP2_OFFLINE_ABRIR, AP2_PWA_MANIFEST): the interface of each version is installed whole or
+ * v0.8.1 (AP2_OFFLINE_ABRIR, AP2_PWA_MANIFEST): the interface of each version is installed whole or
  * not at all (a build with a missing file never installs: the previous version keeps working, so
  * the interface and the data kept on the device stay a compatible pair). A new version waits until
  * the page says nothing would be interrupted (app/pwa.ts sends SKIP_WAITING): the update of the
@@ -161,17 +162,22 @@ self.addEventListener('message', (event) => {
   else if (d && d.type === 'EVICT' && typeof d.url === 'string') event.waitUntil(caches.open(FILES).then((c) => c.delete(d.url)));
 });
 
-/** A file of a step (or its thumbnail): from the device when kept (its content never changes), else the network */
-function keptFile(event, req, name, max, maxBytes) {
+/**
+ * A file of a step (or its thumbnail): from the device when kept (its content never changes), else the
+ * network. It is kept under one key («/api/attachments/<uid>» of this site) whatever the address of the
+ * API and its short key; a picture of an API on another origin is asked with CORS, so it can be kept.
+ */
+function keptFile(event, req, key, name, max, maxBytes) {
   event.respondWith((async () => {
     const cache = await caches.open(name);
-    const hit = await cache.match(req);
+    const hit = await cache.match(key);
     if (hit) {
-      event.waitUntil(touch(cache, req, hit.clone()));
+      event.waitUntil(touch(cache, key, hit.clone()));
       return hit;
     }
-    const res = await fetch(req);
-    if (res.ok) event.waitUntil(cache.put(req, res.clone()).then(() => trim(name, max, maxBytes)));
+    const sameOrigin = new URL(req.url).origin === self.location.origin;
+    const res = await fetch(sameOrigin ? req : new Request(req.url, { mode: 'cors', credentials: 'omit' }));
+    if (res.ok) event.waitUntil(cache.put(key, res.clone()).then(() => trim(name, max, maxBytes)));
     return res;
   })());
 }
@@ -190,11 +196,14 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
   const path = url.pathname;
-
-  if (ATTACHMENT.test(path) && !url.search) return keptFile(event, req, FILES, FILES_MAX, FILES_MAX_BYTES);
-  if (THUMB.test(path) && !url.search) return keptFile(event, req, THUMBS, THUMBS_MAX, 0);
+  // Files of the steps: only the short key of another origin («media») may come with their address
+  const file = ATTACHMENT.exec(path);
+  if (file && [...url.searchParams.keys()].every((k) => k === 'media')) {
+    const key = self.location.origin + '/api/attachments/' + file[1] + (file[2] || '');
+    return file[2] ? keptFile(event, req, key, THUMBS, THUMBS_MAX, 0) : keptFile(event, req, key, FILES, FILES_MAX, FILES_MAX_BYTES);
+  }
+  if (url.origin !== self.location.origin) return;
   if (path.startsWith('/api/') || path === '/version.json' || path === '/sw.js') return;
 
   // Pages of the app (any route, /?view=…, /shr/…): the interface installed with this version

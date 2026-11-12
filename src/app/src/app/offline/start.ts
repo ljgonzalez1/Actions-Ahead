@@ -1,6 +1,6 @@
 import { OFFLINE_SYNC } from '@plan/config';
 import type { PublicConfig, SessionResponse, SessionUser } from '@plan/core';
-import { isErrorBody } from '../http.ts';
+import { apiFetch, isErrorBody, noteSessionGrant } from '../http.ts';
 import type { OfflineProblem } from '../types.ts';
 import type { LocalStart } from './snapshot.ts';
 
@@ -56,7 +56,7 @@ const GATEWAY = new Set([502, 503, 504]);
  * (GET /api/auth/me) in parallel, each with its own bound. The configuration comes after a valid
  * session (it never blocks the decision).
  */
-export async function checkServer(fetchFn: FetchLike = (u, i) => fetch(u, i), opts: { pingTimeoutMs?: number; sessionTimeoutMs?: number } = {}): Promise<ServerCheck> {
+export async function checkServer(fetchFn: FetchLike = (u, i) => apiFetch(u, i), opts: { pingTimeoutMs?: number; sessionTimeoutMs?: number } = {}): Promise<ServerCheck> {
   const pingTimeout = opts.pingTimeoutMs ?? OFFLINE_SYNC.bootPingTimeoutMs;
   const sessionTimeout = opts.sessionTimeoutMs ?? OFFLINE_SYNC.bootSessionTimeoutMs;
   const [ping, me] = await Promise.all([timed(fetchFn, '/api/ping', pingTimeout), timed(fetchFn, '/api/auth/me', sessionTimeout)]);
@@ -67,6 +67,8 @@ export async function checkServer(fetchFn: FetchLike = (u, i) => fetch(u, i), op
     if (meRes.ok && body && typeof body === 'object' && 'user' in body) {
       const user = (body as SessionResponse).user;
       if (user && typeof user.uid === 'string' && typeof user.role === 'string') {
+        // The keys of a session kept for another origin are renewed (AP2_API_CADENA)
+        noteSessionGrant(body);
         const cfg = await timed(fetchFn, '/api/config', sessionTimeout);
         const config = cfg.res?.ok ? ((await jsonOf(cfg.res)) as PublicConfig | null) : null;
         return { kind: 'ok', user, config: config && typeof config === 'object' && 'version' in config ? config : null };

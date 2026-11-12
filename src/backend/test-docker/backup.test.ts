@@ -231,7 +231,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(n.rows.map((r) => r.uid)).toEqual([note(22)]);
   });
 
-  it('AP2_BACKUP_RECLONAR: writes committed during the snapshot of a clone are copied right after it', async () => {
+  it('AP2_BACKUP_TOGGLE: turned off and on again, writes committed during the snapshot of the clone are copied right after it', async () => {
     let written = false;
     hooks.clone = {
       afterChunk: async (table) => {
@@ -241,8 +241,11 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
         await mainPool.query(`update notes set body = 'changed during the clone' where uid = $1`, [note(1)]);
       },
     };
-    await service.reclone(admin, { confirmTarget: 'plan_backup' }, null);
-    expect(await tick()).toMatchObject({ action: 'task', kind: 'reclone', status: 'done' });
+    // The copy is rebuilt only by turning the backup off and on again
+    await service.disable(admin, null);
+    expect((await tick()).action).toBe('disabled');
+    await service.enable(admin, { confirmTarget: 'plan_backup' }, null);
+    expect(await tick()).toMatchObject({ action: 'task', kind: 'enable', status: 'done' });
     expect(written).toBe(true);
     expect(await sameData()).not.toEqual([]);
     expect((await flush()).action).toBe('applied');

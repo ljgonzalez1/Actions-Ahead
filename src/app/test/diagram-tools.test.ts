@@ -189,6 +189,22 @@ describe('AP2_MENU_* · hit test of the context menus', () => {
     expect(stationAbove(layout, 'L0', below.y + 5)).toBe('L0_S3');
     expect(stationAbove(layout, 'L0', lane.y)).toBeNull();
   });
+  it('a station folded away in a group is never the target, nor the step above, nor a track that only joins folded ones', () => {
+    const index = indexLayout(layout);
+    const n = layout.nodes['L1_S2']!;
+    const folded = new Set(['L1_S2']);
+    // Not the station any more (the pointer is over the box of its folded group)
+    expect(contextTargetAt(layout, index, n.x, n.y, 1, CONTEXT_MENU.edgeTolerancePx, 'L1_S2', folded)).not.toEqual({ kind: 'node', id: 'L1_S2' });
+    const below = layout.nodes['L0_S3']!;
+    expect(stationAbove(layout, 'L0', below.y + 5, new Set(['L0_S3']))).not.toBe('L0_S3');
+    // A track between two folded stations is not offered either
+    const e = layout.edges.find((x) => x.kind !== 'link' && x.pts.length >= 4)!;
+    const ends = Object.values(layout.nodes).filter((s) => [e.from, e.to].some((p) => Math.abs(p.x - s.x) <= s.w / 2 + 1 && Math.abs(p.y - s.y) <= s.h / 2 + 1));
+    const both = new Set(ends.map((s) => s.id));
+    const mid = { x: ((e.pts[0] ?? 0) + (e.pts[2] ?? 0)) / 2, y: ((e.pts[1] ?? 0) + (e.pts[3] ?? 0)) / 2 };
+    const hit = contextTargetAt(layout, index, mid.x, mid.y, 1, CONTEXT_MENU.edgeTolerancePx, null, both);
+    expect(hit.kind === 'edge' && hit.index === e.index).toBe(false);
+  });
 });
 
 /* ───────────── AP2_MENU_PULSACION ───────────── */

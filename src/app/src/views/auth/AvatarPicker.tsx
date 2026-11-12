@@ -1,6 +1,7 @@
 import { AVATAR } from '@plan/config';
 import type { AvatarCrop, AvatarInfo } from '@plan/core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { mediaUrl } from '../../app/http.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { clampCrop, cropOf, cropPixels, initialCrop, nudgeCrop, panCrop, previewPlacement, zoomCrop, ZOOM_MAX, ZOOM_MIN, type CropState } from '../../lib/avatarCrop.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -24,9 +25,11 @@ export interface AvatarSelection {
 }
 
 /** A picture or the initials, in the round «avatar» of the app; a picture that fails shows the initials */
-export function AvatarImage({ url, initials, alt, size = 'md' }: { url: string | null | undefined; initials: string; alt: string; size?: 'sm' | 'md' | 'lg' }) {
+export function AvatarImage({ url: given, initials, alt, size = 'md' }: { url: string | null | undefined; initials: string; alt: string; size?: 'sm' | 'md' | 'lg' }) {
   const [failed, setFailed] = useState<string | null>(null);
   const sizeClass = size === 'md' ? '' : ` avatar-${size}`;
+  // A picture of the API (/api/…) at the address in use, with its short key on another origin (AP2_API_CADENA)
+  const url = given ? mediaUrl(given) : given;
   if (!url || failed === url)
     return (
       <span className={`avatar${sizeClass}`} aria-hidden="true">
@@ -112,7 +115,7 @@ interface Props {
 
 export function AvatarPicker({ label, hint, current, confirmedPreview, initials, name, confirmLabel, onConfirm, onRemove, confirmRemove = false, externalError, disabled }: Props) {
   const { m, fmt } = useI18n();
-  const a = m.v8.services.avatar;
+  const a = m.areas.services.avatar;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);

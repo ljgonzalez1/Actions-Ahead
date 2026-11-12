@@ -31,7 +31,7 @@ let last: { q: string; filters: SearchFilters } = { q: '', filters: NO_SEARCH_FI
 
 export function SearchDialog() {
   const { m } = useI18n();
-  const s = m.v8.views.search;
+  const s = m.areas.views.search;
   const plan = usePlan();
   const tabs = useStore((st) => st.tabs);
   const lineTabs = useStore((st) => st.lineTabs);
@@ -269,7 +269,7 @@ function Marked({ text, q }: { text: string; q: string }) {
 
 function ResultOption({ id, plan, r, q, selected, onPick, onHover }: { id: string; plan: CompiledPlan | null; r: SearchResult; q: string; selected: boolean; onPick: () => void; onHover: () => void }) {
   const { m } = useI18n();
-  const s = m.v8.views.search;
+  const s = m.areas.views.search;
   const tabs = useStore((st) => st.tabs);
   const key = plan?.uidToId[r.uid];
   const node = key ? plan?.nodes[key] : undefined;

@@ -47,7 +47,7 @@ interface Notice {
 
 export function KanbanView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
   const { m } = useI18n();
-  const k = m.v8.views.kanban;
+  const k = m.areas.views.kanban;
   const tab = useStore((s) => s.prefs.tab);
   const readOnly = useStore((s) => s.share !== null);
   const outside = useOutsideTab();
@@ -210,7 +210,7 @@ function NoticeBar({ notice, plan, onClose }: { notice: Notice; plan: CompiledPl
       <span className="flex-1">{notice.text}</span>
       {notice.openDetail && id && (
         <button type="button" className="btn btn-tonal btn-sm" onClick={() => openNode(id, { sheet: true })}>
-          {m.v8.views.kanban.openDetail}
+          {m.areas.views.kanban.openDetail}
         </button>
       )}
       <IconButton icon="close" label={m.common.close} onClick={onClose} className="icon-btn-sm" />
@@ -222,7 +222,7 @@ function NoticeBar({ notice, plan, onClose }: { notice: Notice; plan: CompiledPl
 
 function KanbanToolbar({ plan, board, filters, lanes, onChange, compact }: { plan: CompiledPlan; board: ReturnType<typeof buildKanban>; filters: KanbanFilters; lanes: CompiledPlan['lanes']; onChange: (f: KanbanFilters) => void; compact: boolean }) {
   const { m } = useI18n();
-  const k = m.v8.views.kanban;
+  const k = m.areas.views.kanban;
   void plan;
   return (
     <div className={`kanban-toolbar ${compact ? 'kanban-toolbar-compact' : ''}`}>
@@ -253,9 +253,9 @@ function KanbanToolbar({ plan, board, filters, lanes, onChange, compact }: { pla
           const n = board.categoryCounts[c];
           if (!n && on) return null;
           return (
-            <button key={c} type="button" className={`chip chip-sm cat-filter ${categoryClass(c)}`} aria-pressed={on} title={m.v8.views.categoryHints[c]} onClick={() => onChange({ ...filters, hidden: toggleCategory(filters.hidden, c) })}>
+            <button key={c} type="button" className={`chip chip-sm cat-filter ${categoryClass(c)}`} aria-pressed={on} title={m.areas.views.categoryHints[c]} onClick={() => onChange({ ...filters, hidden: toggleCategory(filters.hidden, c) })}>
               <CategorySwatch category={c} />
-              {m.v8.core.categories[c]}
+              {m.areas.core.categories[c]}
               <span className="chip-count">{m.common.count({ n })}</span>
             </button>
           );
@@ -286,7 +286,7 @@ const windowMemory = new Map<string, number>();
 
 function KanbanColumnView({ zone, plan, ev, cards, tentative, notice, focusUid, readOnly, onFocusCard, onMove, onDismissNotice }: ColumnProps) {
   const { m } = useI18n();
-  const k = m.v8.views.kanban;
+  const k = m.areas.views.kanban;
   const [shown, setShown] = useState(() => windowMemory.get(zone) ?? KANBAN.windowCards);
   const limit = windowFor(cards, shown, KANBAN.windowCards, focusUid);
   const visible = cards.slice(0, limit);
@@ -348,7 +348,7 @@ function KanbanColumnView({ zone, plan, ev, cards, tentative, notice, focusUid, 
           </span>
         </h2>
         <p className="kanban-col-hint">{k.hints[zone]}</p>
-        {over && zone !== 'closed' && <p className="kanban-drop-hint">{k.dropHint({ state: m.v8.core.states[zone === 'todo' ? 'pending' : zone] })}</p>}
+        {over && zone !== 'closed' && <p className="kanban-drop-hint">{k.dropHint({ state: m.areas.core.states[zone === 'todo' ? 'pending' : zone] })}</p>}
       </header>
       <ul className="kanban-cards" aria-label={k.columns[zone]}>
         {visible.map((c) => (
@@ -399,7 +399,7 @@ interface CardProps {
 
 const KanbanCardView = memo(function KanbanCardView({ card, plan, node, ne, ev, pending, notice, readOnly, onFocus, onMove, onDismissNotice }: CardProps) {
   const { m } = useI18n();
-  const k = m.v8.views.kanban;
+  const k = m.areas.views.kanban;
   const busy = useStore((s) => !!s.busy[node.uid]);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const lane = plan.lanes.find((l) => l.id === node.lane);
@@ -488,7 +488,7 @@ const KanbanCardView = memo(function KanbanCardView({ card, plan, node, ne, ev, 
         {card.zone !== 'done' && <BlockNote plan={plan} ev={ev} id={node.id} compact />}
         <StepTimers ne={ne} now={ev.now} compact />
         <span id={`kanban-desc-${node.uid}`} className="sr-only">
-          {[m.v8.core.categories[card.category], k.keysHint].join('. ')}
+          {[m.areas.core.categories[card.category], k.keysHint].join('. ')}
         </span>
       </button>
       <IconButton icon="moreVert" label={k.cardMenu({ title: node.title })} aria-haspopup="menu" className="icon-btn-sm kanban-card-menu" onClick={(e) => setMenu(e.currentTarget)} />

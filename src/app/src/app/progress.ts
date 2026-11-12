@@ -69,10 +69,10 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   setBusy(node.uid, 'check');
   try {
     const before = evaluationOf(getState());
-    // v8: sent at once, or saved on this device while offline (it is drawn as a local change)
+    // v0.8.1: sent at once, or saved on this device while offline (it is drawn as a local change)
     const sent = await submitIntent({ version, intent: wire });
     if (sent.kind === 'queued') {
-      if (!opts.silent) showSnack(m.v8.offline.savedLocally, undefined, 'warn');
+      if (!opts.silent) showSnack(m.areas.offline.savedLocally, undefined, 'warn');
       return;
     }
     const r = sent.value;

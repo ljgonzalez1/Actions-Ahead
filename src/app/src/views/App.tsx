@@ -56,7 +56,7 @@ export function App() {
       </Suspense>
     );
   else if (ready) {
-    // v8: a session from the copy kept on the device shows the plan; without one, the cause and «try again»
+    // v0.8.1: a session from the copy kept on the device shows the plan; without one, the cause and «try again»
     if (session === null) screen = problem || conn === 'offline' ? <StartScreen problem={problem} /> : <LoginScreen />;
     else if (session.role === 'admin')
       screen = (

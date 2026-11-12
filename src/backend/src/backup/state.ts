@@ -8,7 +8,7 @@ import type { Q } from './tables.ts';
 /**
  * The state machine of the backup in the main database (AP2_BACKUP_TOGGLE): one row «main» with the
  * mode (disabled · rebuilding · available), the generation of the verified copy, the worker's lease
- * and a mirror of the checkpoint for the panel; the admin tasks (enable, reclone, restore) and the
+ * and a mirror of the checkpoint for the panel; the admin tasks (enable, restore) and the
  * incidents of the copy. The API replicas write requests here and the worker carries them out, so
  * every replica and the worker see the same state.
  */
@@ -110,7 +110,7 @@ interface TaskRow {
   error: string | null;
 }
 
-const KINDS: readonly BackupTaskKind[] = ['enable', 'reclone', 'restore'];
+const KINDS: readonly BackupTaskKind[] = ['enable', 'restore'];
 const STATUSES: readonly BackupTaskStatus[] = ['pending', 'running', 'done', 'failed', 'cancelled'];
 
 export function toTask(r: TaskRow): BackupTask {
@@ -311,7 +311,7 @@ export async function confirmIncident(q: Q, id: string): Promise<void> {
   await q.updateTable('backup_incidents').set({ confirmed: true }).where('id', '=', id).execute();
 }
 
-/** The stall ended (the copy went on, the backup was disabled, recloned or restored) */
+/** The stall ended (the copy went on, the backup was disabled, cloned again on turning it on, or restored) */
 export async function resolveIncidents(q: Q, resolution: (typeof RESOLUTIONS)[number], at: string): Promise<number> {
   const r = await q.updateTable('backup_incidents').set({ resolved_at: at, resolution }).where('resolved_at', 'is', null).executeTakeFirst();
   return Number(r.numUpdatedRows ?? 0n);

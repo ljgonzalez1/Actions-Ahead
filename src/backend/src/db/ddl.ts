@@ -1,7 +1,7 @@
 import { sql, type ColumnDefinitionBuilder, type Kysely, type RawBuilder } from 'kysely';
 import type { ColType, Database, ForeignKeyDef, IndexDef, TableDef } from './schema.ts';
 
-/** Tables and indexes of the PostgreSQL schema (v8 runs only on PostgreSQL) */
+/** Tables and indexes of the PostgreSQL schema (v0.8.1 runs only on PostgreSQL) */
 
 export type AnyDb = Kysely<Database>;
 

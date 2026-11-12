@@ -60,7 +60,7 @@ export function useFlowExit(opts: { busy: boolean }) {
 /** «Leave without sending?», on top of the dialog: «Stay» has the focus (the safe answer) */
 export function LeaveQuestion({ onStay, onLeave, draftKept }: { onStay: () => void; onLeave: () => void; draftKept: boolean }) {
   const { m } = useI18n();
-  const t = m.v8.flows.leave;
+  const t = m.areas.flows.leave;
   return (
     <Modal
       title={t.title}

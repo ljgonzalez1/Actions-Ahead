@@ -1,4 +1,4 @@
-import { DOCX_GENERATION, FALLBACK_LOCALE, LOCALES, type LocaleCode } from '@plan/config';
+import { ASSISTANT_FLOW, DOCX_GENERATION, FALLBACK_LOCALE, LOCALES, type LocaleCode } from '@plan/config';
 import { minimalDocument, renderYaml, isoDay } from '@plan/core/file';
 import { cleanNotes } from '@plan/core/policy';
 import { buildAssistantDocx, STAMP_PATTERN, type AssistantMode } from '../docs/assistant.ts';
@@ -7,10 +7,10 @@ import type { UserRow } from './accounts.ts';
 import { AppError, badRequest } from './errors.ts';
 import type { Plans } from './plans.ts';
 
-/** Longest request accepted for the document for assistants (characters) */
-export const REQUEST_MAX = 20_000;
+/** Longest request accepted for the document for assistants (characters, the same as the app's box) */
+export const REQUEST_MAX = ASSISTANT_FLOW.requestMax;
 /** Longest request of changes to the structure (C.2 of an edit) */
-export const STRUCTURE_MAX = 10_000;
+export const STRUCTURE_MAX = ASSISTANT_FLOW.structureMax;
 const APP_NAME = 'Action Plan';
 
 export interface AssistantDoc {

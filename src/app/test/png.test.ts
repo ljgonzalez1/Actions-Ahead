@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { opaqueColor, parseCssColor, rasterizeOpaque, rgbText, type RasterContext, type Rgb } from '../src/lib/exportPng.ts';
 
 /**
- * v8 request: the PNG of the diagram is completely opaque, margins included. The background is
+ * v0.8.1 request: the PNG of the diagram is completely opaque, margins included. The background is
  * made opaque whatever the theme gives (translucent, transparent, an unreadable syntax), the
  * canvas is filled with it first and the drawing goes on top. Checked on a pixel buffer with a
  * software canvas that composes like Canvas 2D (source-over, antialiased edges as partial alpha).
@@ -69,7 +69,7 @@ class SoftImage {
 
 const rgb = (c: Rgb) => rgbText(c);
 
-describe('v8 · opaque PNG of the diagram', () => {
+describe('opaque PNG of the diagram', () => {
   it('reads the colours a theme can give', () => {
     expect(parseCssColor('#f3f1ec')).toEqual({ r: 243, g: 241, b: 236, a: 1 });
     expect(parseCssColor('#fff')).toEqual({ r: 255, g: 255, b: 255, a: 1 });

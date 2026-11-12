@@ -1,9 +1,9 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
 import type { Messages } from '../src/index.ts';
-import { v8Messages } from './v8/index.ts';
-import { servicesErrors } from './v8/services.ts';
-import { serverErrors } from './v8/server.ts';
+import { areaMessages } from './areas/index.ts';
+import { servicesErrors } from './areas/services.ts';
+import { serverErrors } from './areas/server.ts';
 
 /**
  * French (Canada). Same keys as en_US (the base file); Quebec vocabulary (OQLF) and Canadian spacing: no space before ; ! ?
@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `La couleur ${q(p['value'])} de la ligne ${q(p['line'])} est le vert des objectifs, réservé aux objectifs\u00a0: la ligne reçoit une couleur proche.`,
     'checklist-empty': (p) => `Un point de la liste de ${q(p['step'])} n’a pas de texte\u00a0: il est ignoré.`,
     'checklist-ignored': (p) => `${q(p['step'])} se termine d’elle-même ou est une décision ou une note\u00a0: elle ne peut pas avoir de liste (elle est ignorée).`,
-    // v8 · fichiers, parties et limites
+    // v0.8.1 · fichiers, parties et limites
     'yaml-bytes-exceeded': (p) => `Le YAML de cette livraison compte ${f.number(Number(p['bytes']))} octets, et le maximum est de ${f.number(Number(p['max']))} octets (64 Mio) pour l’ensemble de ses fichiers${p['file'] ? ` (le plus gros est ${q(p['file'])})` : ''}. Retirez le contenu inutile ou livrez un plan plus petit.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} déclare ${f.number(Number(p['count']))} nœuds (étapes et groupes), et un fichier ou une partie peut en avoir au plus ${f.number(Number(p['max']))}. Divisez-le en plus de parties : une ligne peut continuer dans la partie suivante avec le même uid.`,
     'plan-nodes-exceeded': (p) => `Le plan aurait ${f.number(Number(p['count']))} nœuds en comptant chaque répétition de ${q('repeat')}, et le maximum est de ${f.number(Number(p['max']))}. Utilisez moins de répétitions ou divisez le plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} indique être la partie ${s(p['index'])}, donc son nom devrait être ${q(p['expected'])}. Renommez le fichier ou vérifiez son en-tête.`,
     'part-version-mixed': (p) => `${q(p['file'])} est au format ${q(p['found'])}, mais chaque partie doit être au format ${s(p['version'])}. Générez de nouveau les parties avec la même version.`,
     'part-count-mismatch': (p) => `Le pied de ${q(p['file'])} compte ${s(p['declared'])} ${p['what'] === 'lines' ? 'lignes' : 'étapes'}, mais le fichier en contient ${s(p['found'])} : la partie est incomplète ou a été modifiée à la main. Téléversez de nouveau la partie complète.`,
-    // v8 · une mise à jour ne supprime jamais par absence
+    // v0.8.1 · une mise à jour ne supprime jamais par absence
     'delete-unknown': (p) => (p['found'] ? `L’uid ${q(p['uid'])} à supprimer appartient à ${deleteKind(p['found']).a}, pas à ${deleteKind(p['kind']).a} : corrigez son ${q('kind')}.` : `Il n’y a ${deleteKind(p['kind']).none} avec l’uid ${q(p['uid'])} dans le plan actuel : vérifiez l’uid que vous voulez supprimer.`),
     'delete-kept': (p) => `L’uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) figure dans le fichier et aussi dans ${q('delete')} : gardez-le à un seul de ces deux endroits.`,
     'delete-mode': () => `${q('delete')} ne s’utilise qu’avec ${q('mode: update')}. Un plan complet (${q('mode: full')}) omet simplement ce qu’il ne garde pas.`,
-    // v8 · champs du format 8
+    // v0.8.1 · champs du format 8
     'zone-invalid': (p) => `${q(p['value'])} n’est pas un fuseau horaire. Utilisez un nom IANA comme ${q('America/Toronto')} ou ${q('Europe/Paris')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} est de type ${kindLabels[s(p['type'])] ?? s(p['type'])}, elle ne peut donc pas être ${q(p['status'])}. Utilisez un état que son type admet.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} n’admet qu’un seul parcours, mais ${q(p['chosen'])} sont choisies. Gardez-en une seule ou indiquez ${q('selection: multiple')}.`,
@@ -325,7 +325,7 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} est faite\u00a0: décochez-la avant de changer sa liste`,
     'checklist-saved': (p) => `${s(p['title'])}\u00a0: ${f.number(Number(p['done']))} sur ${f.number(Number(p['total']))} faits`,
     'checklist-unknown': () => 'Ce point de la liste n’existe plus',
-    // v8
+    // v0.8.1
     started: (p) => `Commencé : ${s(p['title'])}`,
     paused: (p) => `De retour à faire : ${s(p['title'])}`,
     cancelled: (p) => `Annulé : ${s(p['title'])}`,
@@ -345,6 +345,7 @@ export default function messages(f: Fmt): Messages {
     'occurrence-unknown': (p) => `Cette occurrence de ${q(p['title'])} n’existe pas`,
     'attempt-failed': (p) => `Tentative enregistrée comme échouée : ${s(p['title'])} (prochaine tentative : ${f.number(Number(p['attempt']))} sur ${f.number(Number(p['max']))})`,
     'attempts-exhausted': (p) => `${q(p['title'])} a utilisé toutes ses tentatives (${f.number(Number(p['max']))})`,
+    'entries-limit': (p) => `${q(p['title'])} contient déjà ${f.number(Number(p['max']))} entrées : supprimez-en ou regroupez-en avant d’en ajouter d’autres`,
     'blocked-event': (p) => (p['reason'] ? `Bloqué pendant qu’un événement est en cours : ${s(p['reason'])}` : 'Bloqué pendant qu’un événement est en cours'),
     'blocked-exclusive': () => 'Une autre étape occupe la même plage : celle-ci attend qu’elle se libère',
     'state-not-allowed': (p) => `${q(p['title'])} ne peut pas être ${s(p['status'])}`,
@@ -408,9 +409,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v8 services (storage, avatars, mail, password recovery)
+    // v0.8.1 services (storage, avatars, mail, password recovery)
     ...servicesErrors.fr_CA(f),
-    // v8 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // v0.8.1 API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.fr_CA(f),
     unauthorized: () => 'Votre session a expiré. Reconnectez-vous.',
     forbidden: () => 'Vous n’avez pas accès à ceci.',
@@ -483,6 +484,8 @@ export default function messages(f: Fmt): Messages {
     'backup-confirm': () => 'La confirmation ne correspond pas. Tapez le nom exactement comme il est affiché et réessayez.',
     'request-too-large': (p) => `Le téléversement dépasse ce que le serveur accepte (maximum ${f.bytes(Number(p['max']))}). Divisez le plan en parties plus petites ou utilisez un fichier plus petit, puis réessayez.`,
     'origin-not-allowed': () => 'Cette modification vient d’une adresse qui ne peut pas utiliser votre session. Ouvrez l’application à sa propre adresse et réessayez.',
+    'network-invalid': (p) => `La liste «\u00a0${String(p['field'] ?? '')}\u00a0» n’est pas valide\u00a0: ${String(p['reason'] ?? '')}`,
+    'network-locked': (p) => `Les adresses permises doivent inclure celle que vous utilisez maintenant (${String(p['host'] ?? '')}).`,
     'docs-timeout': () => 'La préparation du document Word a pris trop de temps et a été arrêtée. Votre texte est conservé et votre plan n’a pas changé\u00a0: réessayez dans un moment. Si cela se reproduit, avisez l’administrateur.',
     'op-applied': () => 'La modification a été faite, mais sa confirmation s’est perdue en route\u00a0: le plan a été mis à jour.',
     'upload-intent': (p) => (p['expected'] === 'replace' ? 'Ce fichier est un autre plan que le vôtre. Pour le charger, utilisez «\u00a0Remplacer tout le plan via l’IA ou un YAML\u00a0».' : 'Ce fichier ne change que certaines lignes d’un plan. Pour l’utiliser, choisissez «\u00a0Modifier le plan actuel via l’IA ou un YAML\u00a0».'),
@@ -1569,7 +1572,7 @@ export default function messages(f: Fmt): Messages {
       deletePlan: (p: { steps: number }) => `son plan et son avancement (${steps(p.steps)});`,
       deleteFiles: (p: { size: string }) => `ses fichiers (${p.size});`,
       deleteRest: 'ses onglets, clés d’accès et sessions ouvertes. La dernière sauvegarde du plan (YAML) reste dans la corbeille du serveur.',
-      logHint: (p: { n: number }) => `Ce que chaque compte a fait, du plus récent au plus ancien. Seules les ${f.number(p.n)} dernières entrées sont conservées.`,
+      logHint: (p: { admin: number; perUser: number }) => `Du plus récent au plus ancien\u00a0: les ${f.number(p.admin)} dernières actions de l’administration avec les ${f.number(p.perUser)} dernières de chaque compte.`,
       entries: (p: { n: number }) => f.plural(p.n, { one: '# entrée', other: '# entrées' }),
       showMore: (p: { n: number }) => `Afficher ${f.number(p.n)} de plus`,
       ipsHint: (p: { days: number }) => `Adresses qui ont fait des requêtes, avec les comptes qui les ont utilisées. Celles qui n’apparaissent pas pendant ${f.number(p.days)} jours sont supprimées.`,
@@ -1612,6 +1615,8 @@ export default function messages(f: Fmt): Messages {
         'admin-unfreeze': 'Compte dégelé',
         'admin-delete': 'Compte supprimé',
         'admin-trim': 'Base de données nettoyée',
+        'admin-plan-yaml': 'Plan d’un compte téléchargé (YAML)',
+        'network-settings': 'Paramètres réseau modifiés',
         'share-created': 'A créé un lien partagé',
         'share-revoked': 'A révoqué un lien partagé',
       },
@@ -2144,6 +2149,6 @@ export default function messages(f: Fmt): Messages {
     changes,
     errors,
     fieldName: field,
-    v8: v8Messages('fr_CA', f),
+    areas: areaMessages('fr_CA', f),
   };
 }

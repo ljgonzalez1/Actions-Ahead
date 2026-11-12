@@ -40,7 +40,7 @@ export type EditOp =
   | { op: 'step.move'; uid: string; line: string }
   /** `detach` removes the references other steps make to it (requirements, goals…) */
   | { op: 'step.delete'; uid: string; detach?: boolean }
-  /* ── v8 groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO) ── */
+  /* ── v0.8.1 groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO) ── */
   | { op: 'group.create'; uid?: string; group: NewGroup }
   /** Changes its fields; a new «parent» moves it (rejected when it would create a containment cycle) */
   | { op: 'group.update'; uid: string; set: GroupPatch }
@@ -280,7 +280,7 @@ export function detachKey(doc: PlanDocument, key: string, record: (c: DetachChan
         });
         record({ owner: s.id, what: 'date', field: 'expires' });
       }
-      // v8: retry exits and conditions, blocking targets
+      // v0.8.1: retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit?.includes(key)) {
           s.retry.exit = s.retry.exit.filter((x) => x !== key);

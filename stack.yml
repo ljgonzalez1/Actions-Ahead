@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan 8 · Docker Swarm stack (AP2_REPLICAS, AP2_ENTRADA_REDUNDANTE): independent
+#  Action Plan v0.8.1 · Docker Swarm stack (AP2_REPLICAS, AP2_ENTRADA_REDUNDANTE): independent
 #  replicas of the site and of the API that can be spread over several hosts. On one host,
 #  compose.yml is simpler. docs/swarm.md explains every step; nothing here was verified on a
 #  multi-host cluster (see docs/swarm.md, «What was verified»).
@@ -8,8 +8,8 @@
 #   1. Build the images with compose.yml (the tests run while they build) and push them to a
 #      registry every node can reach:   REGISTRY=registry.example.com/ in .env, then
 #        docker compose build && for s in gateway app backend s3; do
-#          docker tag action-plan-$s:8 registry.example.com/action-plan-$s:8
-#          docker push registry.example.com/action-plan-$s:8; done
+#          docker tag action-plan-$s:0.8.1 registry.example.com/action-plan-$s:0.8.1
+#          docker push registry.example.com/action-plan-$s:0.8.1; done
 #   2. Create the secrets (once; never in a file of the repository):
 #        printf '%s' 'the password' | docker secret create action_plan_db_password -
 #      action_plan_admin_password, action_plan_db_password, action_plan_s3_access_key,
@@ -76,7 +76,7 @@ x-backend-secrets: &backend-secrets
 
 services:
   gateway:
-    image: ${REGISTRY:-}action-plan-gateway:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-gateway:${IMAGE_TAG:-0.8.1}
     ports:
       # Published on every node by the routing mesh (ingress): the external load balancer (or the
       # virtual IP of keepalived) sends traffic to two or more nodes, and any node reaches a gateway
@@ -87,9 +87,12 @@ services:
       APP_UPSTREAM: tasks.app:3000
       GATEWAY_KEY_FILE: /run/secrets/action_plan_gateway_key
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # AP2_API_RUTA: the public path of the API (only in .env)
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
       GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
       GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
       GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-67s}
+      GATEWAY_MAIL_TIMEOUT: ${GATEWAY_MAIL_TIMEOUT:-27s}
       GATEWAY_CONNECT_TIMEOUT: ${GATEWAY_CONNECT_TIMEOUT:-6500ms}
       GATEWAY_CLIENT_BODY_TIMEOUT: ${GATEWAY_CLIENT_BODY_TIMEOUT:-39s}
       GATEWAY_CLIENT_HEADER_TIMEOUT: ${GATEWAY_CLIENT_HEADER_TIMEOUT:-19500ms}
@@ -121,13 +124,26 @@ services:
       <<: *update
 
   app:
-    image: ${REGISTRY:-}action-plan-app:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-app:${IMAGE_TAG:-0.8.1}
     environment:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      # AP2_API_CADENA, AP2_RED_PANEL: the site asks the API (through the gateway) for its identity,
+      # its addresses in force and the hosts the administration allows
+      API_INTERNAL_URL: http://gateway:8080
       SITE_NAME: ${SITE_NAME:-}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      # AP2_PORTADA_IDIOMA: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
+      SITE_NAME_ES: ${SITE_NAME_ES:-}
+      SITE_NAME_EN: ${SITE_NAME_EN:-}
+      SITE_NAME_PT: ${SITE_NAME_PT:-}
+      SITE_NAME_FR: ${SITE_NAME_FR:-}
+      SITE_DESCRIPTION_ES: ${SITE_DESCRIPTION_ES:-}
+      SITE_DESCRIPTION_EN: ${SITE_DESCRIPTION_EN:-}
+      SITE_DESCRIPTION_PT: ${SITE_DESCRIPTION_PT:-}
+      SITE_DESCRIPTION_FR: ${SITE_DESCRIPTION_FR:-}
       ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
       ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
       TZ: ${TZ:-UTC}
@@ -152,7 +168,7 @@ services:
   # One-shot job before the API (schema, administrator, first user, bucket). The API instances
   # wait until the migrations are applied (up to 3 minutes) before they listen.
   migrate:
-    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.1}
     command: ["node", "server.mjs", "migrate"]
     env_file:
       - .env
@@ -169,7 +185,7 @@ services:
         max_attempts: 10
 
   backend:
-    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.1}
     env_file:
       - .env
     environment:
@@ -197,7 +213,7 @@ services:
   # AP2_BACKUP_*: the separate backup process. One replica (a second one would wait as a standby
   # behind a lease in the database). No HTTP port: its health is the age of /tmp/plan-backup.alive.
   backup:
-    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.1}
     command: ["node", "server.mjs", "backup"]
     env_file:
       - .env
@@ -224,7 +240,7 @@ services:
   # The bundled file storage keeps its files in a folder of ONE node (S3_DATA_DIR). For several
   # hosts use an external S3 (AWS S3, R2, a MinIO or Garage cluster) and remove this service.
   s3:
-    image: ${REGISTRY:-}action-plan-s3:${IMAGE_TAG:-8}
+    image: ${REGISTRY:-}action-plan-s3:${IMAGE_TAG:-0.8.1}
     environment:
       ROOT_ACCESS_KEY_FILE: /run/secrets/action_plan_s3_access_key
       ROOT_SECRET_KEY_FILE: /run/secrets/action_plan_s3_secret_key

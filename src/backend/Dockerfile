@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan 8 · API (image «action-plan-backend»: the «backend» and «migrate» services)
+#  Action Plan v0.8.1 · API (image «action-plan-backend»: the «backend» and «migrate» services)
 #  Build context: src/ (the root of the npm workspace).
 #
 #  The automated suite runs BEFORE the product is built, in its own stage, and a failing test

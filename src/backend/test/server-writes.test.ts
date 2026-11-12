@@ -67,6 +67,25 @@ describe('two replicas editing at once', () => {
     expect(after.rev).toBe(base + 2);
     expect(after.document.lines[0]?.steps.map((s) => s.title)).toEqual(['Uno bis', 'Dos bis']);
   });
+  it('groups (AP2_SUBOBJ_MODELO): a group deleted on one device and a step put in it on the other never merge silently', async () => {
+    let base = (await plan()).rev;
+    await a.ok<EditResponse>(edit(a, base, [{ op: 'group.create', group: { id: 'CAJA', name: 'Caja' } }]));
+    const withGroup = await plan();
+    const groupUid = withGroup.document.groups?.find((g) => g.id === 'CAJA')?.uid ?? '';
+    expect(groupUid).not.toBe('');
+    base = withGroup.rev;
+    // A deletes the group; B, still on the same revision, puts a step in it
+    await a.ok<EditResponse>(edit(a, base, [{ op: 'group.delete', uid: groupUid }]));
+    const late = await edit(b, base, [{ op: 'step.update', uid: U.s1, set: { group: 'CAJA' } }]);
+    expect(late.statusCode).toBe(409);
+    expect(codeOf(late)).toBe('plan-conflict');
+    const after = await plan(b);
+    expect(after.document.groups ?? []).toEqual([]);
+    expect(after.document.lines[0]?.steps[0]?.group).toBeUndefined();
+    // A change elsewhere from the same old revision is still merged
+    const other = await b.ok<EditResponse>(edit(b, base, [{ op: 'step.update', uid: U.s2, set: { title: 'Dos, aparte' } }]));
+    expect(other.merged).toBe(true);
+  });
 });
 
 describe('failures around the commit', () => {

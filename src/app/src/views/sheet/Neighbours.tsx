@@ -23,7 +23,7 @@ const STATUS_ICON: Partial<Record<NonNullable<Neighbour['status']>, IconName>> =
 
 function List({ title, items, empty, id }: { title: string; items: Neighbour[]; empty: string; id: string }) {
   const { m } = useI18n();
-  const g = m.v8.diagram.neighbours;
+  const g = m.areas.diagram.neighbours;
   const plan = useStore((s) => s.data?.plan ?? null);
   return (
     <div className="neighbour-group">
@@ -66,7 +66,7 @@ function List({ title, items, empty, id }: { title: string; items: Neighbour[]; 
 
 export function Neighbours({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m } = useI18n();
-  const g = m.v8.diagram.neighbours;
+  const g = m.areas.diagram.neighbours;
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs);
   const outside = useOutsideTab();
@@ -95,7 +95,7 @@ export function Neighbours({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluat
       )}
       <List id={`nb-req-${node.uid}`} title={g.requires} items={requires} empty={query ? g.noMatch : g.noRequires} />
       <List id={`nb-next-${node.uid}`} title={g.successors} items={successors} empty={query ? g.noMatch : g.noSuccessors} />
-      <p className="field-hint">{m.v8.diagram.neighbours.hint}</p>
+      <p className="field-hint">{m.areas.diagram.neighbours.hint}</p>
     </section>
   );
 }

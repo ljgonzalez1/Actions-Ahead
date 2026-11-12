@@ -9,7 +9,7 @@ import { failure } from './failure.ts';
 import { checksumTable, chunkRows, createTableIn, currentSchema, insertJsonRows, REPLICATED_TABLES, schemaFingerprint, type TableSum } from './tables.ts';
 
 /**
- * A full, consistent clone of the main database into the backup (AP2_BACKUP_RECLONAR, and the
+ * A full, consistent clone of the main database into the backup (AP2_BACKUP_TOGGLE: turning it on, and the
  * initial clone of AP2_BACKUP_TOGGLE):
  *  1. the capture is already installed (the caller does it first), so every commit from now on is
  *     in the journal;

@@ -35,9 +35,9 @@ describe.skipIf(!hasRealServices)('real PostgreSQL and S3 (npm run test:docker)'
 
   it('AP2_INSTANCIA_NUEVA: «migrate» initializes an empty PostgreSQL with the single initial migration, and can run again', async () => {
     const first = await migrateInstance(realConfig());
-    expect(first).toEqual(['0001_v8_initial']);
+    expect(first).toEqual(['0001_initial']);
     const again = await migrateInstance(realConfig());
-    expect(again).toEqual(['0001_v8_initial']);
+    expect(again).toEqual(['0001_initial']);
     a = await startInstance();
     const v = await sql<{ v: string }>`select current_setting('server_version_num') as v`.execute(a.db.kysely);
     expect(Number(v.rows[0]?.v)).toBeGreaterThanOrEqual(180_000);

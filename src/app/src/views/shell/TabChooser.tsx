@@ -53,7 +53,7 @@ function linesOf(tab: TabInfo, plan: CompiledPlan, lineTabs: Readonly<Record<str
 
 export function TabChooser({ plan }: { plan: CompiledPlan }) {
   const { m } = useI18n();
-  const c = m.v8.views.chooser;
+  const c = m.areas.views.chooser;
   const waiting = useChooserWaiting();
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs);

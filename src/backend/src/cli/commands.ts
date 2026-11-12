@@ -1,4 +1,4 @@
-import { BACKUP, FILES, SERVER } from '@plan/config';
+import { BACKUP, EXAMPLE_LANGUAGES, FILES, SERVER } from '@plan/config';
 import { newUid } from '@plan/core';
 import { loadPlanText } from '@plan/core/file';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -92,16 +92,21 @@ async function migrate(): Promise<void> {
   }
 }
 
+/** The prompt.docx of every example, in every language folder (data/examples/<es|en|pt>/<example>) */
 async function docs(folder?: string): Promise<void> {
   const cfg = loadConfig();
   const root = folder ?? join(cfg.dataDir, FILES.examplesDir);
-  for (const name of readdirSync(root)) {
-    const yamlFile = join(root, name, 'tasks.yaml');
-    if (!existsSync(yamlFile)) continue;
-    const prompt = await buildExamplePrompt(name, readFileSync(yamlFile, 'utf8'));
-    if (!prompt) continue;
-    writeFileSync(join(root, name, 'prompt.docx'), prompt.data);
-    log.info(`Written ${join(name, 'prompt.docx')} (${prompt.mode}, ${prompt.data.length} bytes)`);
+  for (const lang of EXAMPLE_LANGUAGES) {
+    const dir = join(root, lang);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir)) {
+      const yamlFile = join(dir, name, 'tasks.yaml');
+      if (!existsSync(yamlFile)) continue;
+      const prompt = await buildExamplePrompt(name, readFileSync(yamlFile, 'utf8'), lang);
+      if (!prompt) continue;
+      writeFileSync(join(dir, name, 'prompt.docx'), prompt.data);
+      log.info(`Written ${join(lang, name, 'prompt.docx')} (${prompt.mode}, ${prompt.data.length} bytes)`);
+    }
   }
 }
 

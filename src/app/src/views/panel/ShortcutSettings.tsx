@@ -7,14 +7,14 @@ import { Icon } from '../ui/Icon.tsx';
 import { GROUP_ORDER, keysText, useCommandsVersion } from '../ui/KeyMapOverlay.tsx';
 
 /**
- * v8 request: the keyboard shortcuts of this device, from Settings. Each command shows its keys
+ * v0.8.1 request: the keyboard shortcuts of this device, from Settings. Each command shows its keys
  * now; «Change» records new keys (Escape cancels), refused with the reason when they are taken by
  * another command or kept by the browser or the system, or when they would get in the way of
  * typing. Escape and Enter are fixed. The choice is kept on this device only.
  */
 
 function problemText(m: ReturnType<typeof useI18n>['m'], p: BindingProblem): string {
-  const s = m.v8.diagram.shortcuts;
+  const s = m.areas.diagram.shortcuts;
   switch (p.kind) {
     case 'conflict':
       return s.conflict({ command: commandById(p.with)?.label() ?? p.with });
@@ -29,9 +29,9 @@ function problemText(m: ReturnType<typeof useI18n>['m'], p: BindingProblem): str
 
 function Row({ cmd, recording, onRecord }: { cmd: Command; recording: boolean; onRecord: (id: string | null) => void }) {
   const { m } = useI18n();
-  const s = m.v8.diagram.shortcuts;
+  const s = m.areas.diagram.shortcuts;
   const [error, setError] = useState<string | null>(null);
-  const keys = keysText(bindingsOf(cmd.id), m.v8.diagram.keyNames);
+  const keys = keysText(bindingsOf(cmd.id), m.areas.diagram.keyNames);
   const fixed = cmd.rebindable === false;
   const custom = isCustomBinding(cmd.id);
   const record = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -71,7 +71,7 @@ function Row({ cmd, recording, onRecord }: { cmd: Command; recording: boolean; o
               </kbd>
             ))
           ) : (
-            <span className="muted small">{m.v8.diagram.keymap.noKey}</span>
+            <span className="muted small">{m.areas.diagram.keymap.noKey}</span>
           )}
           {custom && <span className="tag tag-soft">{s.custom}</span>}
         </p>
@@ -115,7 +115,7 @@ function Row({ cmd, recording, onRecord }: { cmd: Command; recording: boolean; o
 
 export function ShortcutSettings({ compact }: { compact: boolean }) {
   const { m } = useI18n();
-  const s = m.v8.diagram.shortcuts;
+  const s = m.areas.diagram.shortcuts;
   useCommandsVersion();
   const [recording, setRecording] = useState<string | null>(null);
   useEffect(() => {
@@ -138,8 +138,8 @@ export function ShortcutSettings({ compact }: { compact: boolean }) {
         const list = commands.filter((c) => c.group === g);
         if (!list.length) return null;
         return (
-          <section key={g} aria-label={m.v8.diagram.keymap.groups[g]}>
-            <h4 className="section-label">{m.v8.diagram.keymap.groups[g]}</h4>
+          <section key={g} aria-label={m.areas.diagram.keymap.groups[g]}>
+            <h4 className="section-label">{m.areas.diagram.keymap.groups[g]}</h4>
             <ul className="card card-list shortcut-list">
               {list.map((c) => (
                 <Row key={c.id} cmd={c} recording={recording === c.id} onRecord={setRecording} />

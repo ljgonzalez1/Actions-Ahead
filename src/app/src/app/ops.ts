@@ -1,6 +1,6 @@
 import { OPS } from '@plan/config';
 import type { OpInfo, OpResponse } from '@plan/core';
-import { ackTime, ApiError, apiUrl, errorOf, noteContact, opTimes, readError, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, errorOf, noteContact, opTimes, readError, timeoutError, type AckSize } from './http.ts';
 
 /**
  * Changes that can be asked about (APP_TIMEOUT_FRONTEND, APP_TIMEOUT_ROLLBACK).
@@ -39,7 +39,7 @@ export interface Attempt {
 
 /** Sending a change again when the API never received it (same identifier) */
 const RESEND_MAX = 2;
-/** Asking about a change, and giving it up, take at most this long (AP2_TIMEOUT_AUMENTAR: v7 8 s × 1.3 = 10.4 s) */
+/** Asking about a change, and giving it up, take at most this long (AP2_TIMEOUT_AUMENTAR: 8 s × 1.3 = 10.4 s) */
 const ASK_TIMEOUT_MS = OPS.askTimeoutMs;
 
 const isOpBody = (v: unknown): v is OpResponse => typeof v === 'object' && v !== null && 'op' in v && typeof (v as OpResponse).op?.status === 'string';
@@ -93,7 +93,7 @@ const CUT = 'connection-cut';
 /**
  * The connection failed while sending a change and the caller asked not to wait (`failFast`): the
  * change may or may not have arrived. Its identifier is kept by the caller, which asks the server
- * for its receipt later (GET /api/ops/:id) and never applies it twice (v8 offline queue).
+ * for its receipt later (GET /api/ops/:id) and never applies it twice (v0.8.1 offline queue).
  */
 export const connectionCut = () => new ApiError(0, 'unavailable', 'The connection was cut while sending the change', { detail: CUT }, true);
 export const isConnectionCut = (e: unknown): boolean => e instanceof ApiError && e.extra.detail === CUT;
@@ -153,9 +153,8 @@ async function ask(path: string, method: 'GET' | 'POST'): Promise<Outcome | { ki
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), ASK_TIMEOUT_MS);
   try {
-    const res = await fetch(apiUrl(path), {
+    const res = await apiFetch(path, {
       method,
-      credentials: 'include',
       headers: { 'X-Requested-With': 'plan', ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
       body: method === 'POST' ? '{}' : undefined,
       cache: 'no-store',

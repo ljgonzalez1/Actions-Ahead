@@ -41,7 +41,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
   app.post<{ Params: { owner: string } }>('/api/steps/:owner/attachments', { bodyLimit: maxBytes, config: { op: true } }, upload('step'));
   app.post<{ Params: { owner: string } }>('/api/lines/:owner/attachments', { bodyLimit: maxBytes, config: { op: true } }, upload('line'));
 
-  app.get<{ Params: { uid: string }; Querystring: { inline?: string } }>('/api/attachments/:uid', async (req, reply) => {
+  app.get<{ Params: { uid: string }; Querystring: { inline?: string } }>('/api/attachments/:uid', { config: { media: true } }, async (req, reply) => {
     const me = userOf(req);
     const f = await deps.attachments.download(me.id, uid(req.params.uid));
     reply.header('Content-Type', f.meta.mime === 'text/plain' || f.meta.mime === 'text/markdown' ? `${f.meta.mime}; charset=utf-8` : f.meta.mime);
@@ -51,7 +51,7 @@ export function attachmentRoutes(app: FastifyInstance, deps: AppDeps, maxBytes: 
     return reply.send(f.data);
   });
 
-  app.get<{ Params: { uid: string } }>('/api/attachments/:uid/thumb', async (req, reply) => {
+  app.get<{ Params: { uid: string } }>('/api/attachments/:uid/thumb', { config: { media: true } }, async (req, reply) => {
     const me = userOf(req);
     const t = await deps.attachments.thumb(me.id, uid(req.params.uid));
     if (!t) return reply.code(404).send({ error: { code: 'not-found', message: 'No thumbnail' } });

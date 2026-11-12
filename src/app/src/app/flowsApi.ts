@@ -2,19 +2,19 @@ import { DOCX_GENERATION, UI_TIMING, type LocaleCode } from '@plan/config';
 import type { DraftInfo, DraftResponse, DraftSaveRequest, NoteResponse, NotesResponse, PlanChangeResponse, ShareInfo, SharesResponse, UploadIntent, UploadPreviewResponse } from '@plan/core';
 import type { DeletionReport } from '@plan/core/file';
 import { fileNameFrom } from '../lib/files.ts';
-import { ackTime, ApiError, apiUrl, errorFrom, noteContact, offlineError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, offlineError, openApiXhr, type AckSize } from './http.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 /**
  * HTTP client of the flows area (kept apart from api.ts so the areas do not collide): the whole
  * YAML of the plan (download and direct upload, multipart), the drafts of the assistant document,
- * the history of shared links and the archive of notes. Routes: docs/v8/contracts/server-api.md.
+ * the history of shared links and the archive of notes. Routes: docs/v0.8.1/contracts/server-api.md.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, «X-Ack-Timeout» and an
  * «X-Op-Id» for every change (a lost answer is asked about, never applied twice).
  */
 
 /**
- * v8 · an element a delivery deletes explicitly (AP2_ACTUALIZAR_SIN_BORRAR): the core's DeletionReport,
+ * v0.8.1 · an element a delivery deletes explicitly (AP2_ACTUALIZAR_SIN_BORRAR): the core's DeletionReport,
  * with its consequences — steps of a deleted line, content moved out of a group, references detached.
  */
 export type DeletionInfo = DeletionReport;
@@ -41,7 +41,7 @@ export interface ManifestInfo {
 }
 
 /**
- * The preview of an upload as v8 answers it: v7's response plus the explicit deletions, the canonical
+ * The preview of an upload as v0.8.1 answers it: the basic response plus the explicit deletions, the canonical
  * manifest of every change (by uid) and the revision it was made on. All optional, so an older answer
  * still works with the short summary.
  */
@@ -74,7 +74,7 @@ async function read(method: string, path: string, opts: { timeoutMs?: number } =
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? UI_TIMING.requestTimeoutMs);
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { method, credentials: 'include', headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal: ctrl.signal });
+    res = await apiFetch(path, { method, headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal: ctrl.signal });
   } catch {
     throw new ApiError(0, 'unavailable', ctrl.signal.aborted ? 'The server took too long to answer' : 'The server cannot be reached', {}, true);
   } finally {
@@ -96,7 +96,7 @@ async function readJson<T>(path: string): Promise<T> {
 
 function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
-  const outcome = fetch(apiUrl(path), { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
+  const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
     (): Outcome => ({ kind: 'lost', network: true }),
   );
@@ -118,13 +118,14 @@ function change<T>(method: string, path: string, body: unknown, size: AckSize): 
  */
 function formAttempt(path: string, headers: Record<string, string>, form: FormData, onProgress?: (fraction: number) => void): Attempt {
   const xhr = new XMLHttpRequest();
+  let aborted = false;
   let markSent: (t: number) => void = () => undefined;
   const sent = new Promise<number>((r) => {
     markSent = r;
   });
-  const outcome = new Promise<Outcome>((resolve) => {
-    xhr.open('POST', apiUrl(path));
-    xhr.withCredentials = true;
+  const outcome = ensureApi().then(() => new Promise<Outcome>((resolve) => {
+    if (aborted) return resolve({ kind: 'lost' });
+    openApiXhr(xhr, 'POST', path);
     xhr.responseType = 'text';
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => {
@@ -143,8 +144,15 @@ function formAttempt(path: string, headers: Record<string, string>, form: FormDa
     xhr.onerror = () => resolve({ kind: 'lost', network: true });
     xhr.onabort = () => resolve({ kind: 'lost' });
     xhr.send(form);
-  });
-  return { outcome, sent, abort: () => xhr.abort() };
+  }));
+  return {
+    outcome,
+    sent,
+    abort: () => {
+      aborted = true;
+      xhr.abort();
+    },
+  };
 }
 
 /** The multipart body of a preview: each file as it is (its bytes), or the pasted text as one file */
@@ -173,7 +181,7 @@ async function postForFile(path: string, body: unknown, fallback: string, timeou
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'plan', 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: ctrl.signal });
+    res = await apiFetch(path, { method: 'POST', headers: { 'X-Requested-With': 'plan', 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: ctrl.signal });
     if (!res.ok) throw await errorFrom(res, path);
     noteContact();
     return { blob: await res.blob(), fileName: fileNameFrom(res.headers.get('Content-Disposition'), fallback) };

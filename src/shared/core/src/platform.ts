@@ -1,7 +1,7 @@
 /**
- * Error codes of the v8 API platform (server area): identities, atomic rules, forced transitions,
+ * Error codes of the v0.8.1 API platform (server area): identities, atomic rules, forced transitions,
  * uploads and proposals, idempotency, drafts. Spread into API_ERROR_CODES; their sentences live in
- * `messages/v8/server.ts` (`serverErrors`), spread into every locale's `errors`.
+ * `messages/areas/server.ts` (`serverErrors`), spread into every locale's `errors`.
  */
 export const PLATFORM_ERROR_CODES = [
   /** Two elements of the plan would share an identity (the database refused it): nothing was saved */
@@ -14,6 +14,8 @@ export const PLATFORM_ERROR_CODES = [
   'plan-limit',
   /** The draft was saved elsewhere with a newer revision (params.revision; the answer carries both texts) */
   'draft-conflict',
+  /** The plan was replaced after this draft of a change was written: it is not filed under the new plan */
+  'draft-plan-changed',
   /** The situation changed between the preview of a forced state and its confirmation: review it again */
   'transition-reconfirm',
   /** The state cannot be forced: resolve its origin first (requirements, route, line, exclusive group) */

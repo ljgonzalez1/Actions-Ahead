@@ -31,8 +31,8 @@ const AgendaView = lazy(() => import('../agenda/AgendaView.tsx'));
  * the link is revoked or expires, the plan leaves the screen.
  */
 
-/** v8: the categories of core's classification hidden in the calendar of a shared link (this browser) */
-const FILTERS_KEY = 'ap:share-calendar-hide-v8';
+/** v0.8.1: the categories of core's classification hidden in the calendar of a shared link (this browser) */
+const FILTERS_KEY = 'ap:share-calendar-hide';
 
 function loadHidden(): EventCategory[] {
   try {

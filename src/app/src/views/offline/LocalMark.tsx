@@ -8,10 +8,10 @@ export function LocalMark({ uid }: { uid: string }) {
   const local = useStore((s) => s.offline.localUids[uid] === true);
   if (!local) return null;
   return (
-    <span className="local-mark" title={m.v8.offline.localHint}>
+    <span className="local-mark" title={m.areas.offline.localHint}>
       <Icon name="history" size="0.9em" />
-      {m.v8.offline.localMark}
-      <span className="sr-only">: {m.v8.offline.localHint}</span>
+      {m.areas.offline.localMark}
+      <span className="sr-only">: {m.areas.offline.localHint}</span>
     </span>
   );
 }

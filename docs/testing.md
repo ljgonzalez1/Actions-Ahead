@@ -1,4 +1,4 @@
-# Tests of Action Plan 8
+# Tests of Action Plan v0.8.1
 
 AP2_TEST_ENTORNO, AP2_TEST_CI, AP2_TEST_E2E, AP2_QA_COBERTURA and section 10 of the spec.
 
@@ -38,7 +38,7 @@ A test that fails stops `docker compose build` with a non-zero exit code and **n
 produced**: BuildKit cannot skip the `test` stage, because the build stage copies its marker.
 Building each target on its own (`docker build -f backend/Dockerfile .`, `docker build -f
 app/Dockerfile .`) keeps the same barrier. The proof (a throw-away copy with a deliberately failing
-test, no image produced) is recorded in `docs/v8/reports/infra.md`.
+test, no image produced) is recorded in `docs/v0.8.1/reports/infra.md`.
 
 **Resources.** Each backend test file starts its own in-process PostgreSQL (PGlite), so memory grows
 with the test workers: the images run them with `--maxWorkers=2` (`TEST_MAX_WORKERS`, a build
@@ -55,14 +55,14 @@ revision already passed). To force a fresh run: `--build-arg TEST_RUN_ID="$(date
 ```bash
 cd src && npm run test:e2e                 # builds the images (with their tests), then the browsers
 E2E_NO_BUILD=1 npm run test:e2e            # reuses images already built
-E2E_KEEP=1 npm run test:e2e                # leaves the throw-away stack «ap8e2e» running
+E2E_KEEP=1 npm run test:e2e                # leaves the throw-away stack «ape2e» running
 ```
 
-`run.sh` starts a throw-away Compose project `ap8e2e` with `src/app/e2e/e2e.env` (example values
+`run.sh` starts a throw-away Compose project `ape2e` with `src/app/e2e/e2e.env` (example values
 only) and a temporary S3 folder, runs the Playwright image inside the network of its gateway
 (`http://localhost:8080`, a secure context so the service worker works), writes the HTML report,
 the JSON results and the traces of failures to `src/app/e2e/out/`, and removes that project: its
-containers and its two volumes (`ap8e2e_pgdata`, `ap8e2e_gateway-key`), never those of an
+containers and its two volumes (`ape2e_pgdata`, `ape2e_gateway-key`), never those of an
 installation. The browsers come with the pinned image (`mcr.microsoft.com/playwright:v1.65.0-noble`,
 about 2.5 GB): nothing is downloaded at run time.
 

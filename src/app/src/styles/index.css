@@ -2087,7 +2087,7 @@
   }
 }
 
-/* ───────────── Shell (v5): side bar on the left, top bar with tabs, the view ───────────── */
+/* ───────────── Shell: side bar on the left, top bar with tabs, the view ───────────── */
 .app-shell {
   position: fixed;
   inset: 0;
@@ -6181,7 +6181,7 @@
   }
 }
 
-/* ───────────── Diagram (v5 additions) ───────────── */
+/* ───────────── Diagram ───────────── */
 /* The goal of a line: vivid green, discreet (an outline and a tint) until it is reached */
 .diagram .station.goal .body {
   stroke: var(--goal);
@@ -7473,7 +7473,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* ───────────── v8 · diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
+/* ───────────── v0.8.1 · diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
 
 /* AP2_MENU_PULSACION: a long press on the diagram opens its menu, never the system's callout */
 .diagram {
@@ -7538,7 +7538,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v8: the circle of a step completes it */
+/* v0.8.1: the circle of a step completes it */
 .diagram .check-hit {
   fill: transparent;
   cursor: pointer;
@@ -7550,7 +7550,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v8: several steps selected (Ctrl-click) */
+/* v0.8.1: several steps selected (Ctrl-click) */
 .diagram .multi-ring {
   fill: color-mix(in oklab, var(--md-primary) 10%, transparent);
   stroke: var(--md-primary);
@@ -7628,6 +7628,39 @@ html:not([data-motion]) #splash * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* AP2_CARGA_FLUIDA: the layout of a big plan is being prepared (nothing drawn yet) or updated */
+.diagram-layout-status {
+  position: absolute;
+  z-index: 24;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: calc(100% - 2rem);
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+}
+.diagram-layout-status > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diagram-layout-status.is-preparing {
+  top: 40%;
+  padding: 0.75rem 1.25rem;
+  font-size: calc(1rem * var(--tx));
+}
+.diagram-layout-status.is-updating {
+  top: calc(var(--top-h, 4rem) + 0.5rem);
+  padding: 0.25rem 0.875rem;
+  font-size: calc(0.8125rem * var(--tx));
+}
+.diagram-layout-status.is-updating.below-chip {
+  top: calc(var(--top-h, 4rem) + 3.25rem);
 }
 .map-controls .icon-btn.is-active {
   color: var(--md-primary);
@@ -7738,7 +7771,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v8 request: the shortcuts of this device, in Settings */
+/* v0.8.1 request: the shortcuts of this device, in Settings */
 .shortcut-list {
   padding: 0;
 }

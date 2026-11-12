@@ -6,10 +6,15 @@ Docker volume), so it is never deleted by Docker.
 
 ```
 s3/
-├── buckets/<S3_BUCKET>/users/<account uid>/<file uid>              the file (a zip archive)
-├── buckets/<S3_BUCKET>/users/<account uid>/<file uid>.thumb.webp   its square thumbnail
-└── meta/…                                                           S3 metadata (types, checksums)
+├── buckets/<S3_BUCKET>/<S3_PREFIX>users/<account uid>/documents/<sha256>-<timestamp>.<ext>    a file of a step or a line
+├── buckets/<S3_BUCKET>/<S3_PREFIX>users/<account uid>/thumbnails/<sha256>-<timestamp>.<ext>   its square thumbnail
+├── buckets/<S3_BUCKET>/<S3_PREFIX>users/<account uid>/avatars/<sha256>-<timestamp>.<ext>      a profile picture
+└── meta/…                                                                                       S3 metadata (types, checksums)
 ```
+
+`sha256` is the hash of the bytes of that very object and `timestamp` its creation time in UTC
+(`20261109T214531123Z`). Every key is reserved in PostgreSQL before the object is written, so two
+objects never share a key.
 
 - **Back it up together with the database**: the database lists the files, this folder holds
   their bytes. A copy of only one of them is incomplete.

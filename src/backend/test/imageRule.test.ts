@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANA, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Section 1 of the v8 spec («S3, objetos y avatares», last point): the pictures of the plan keep
- * v7's rule — inside a 2,048 × 2,048 box without enlarging, WebP quality 95, never a lower quality
+ * Section 1 of the v0.8.1 spec («S3, objetos y avatares», last point): the pictures of the plan keep
+ * The rule — inside a 2,048 × 2,048 box without enlarging, WebP quality 95, never a lower quality
  * in silence — and keep their orientation, their transparency, small files and their names when
  * they are opened from their step. The box, small files and names are also covered by
  * attachments.test.ts; this file adds orientation and transparency.
@@ -35,7 +35,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => t.close());
 
-describe('pictures of the plan keep v7’s rule (2048 × 2048, WebP 95)', () => {
+describe('pictures of the plan keep the rule (2048 × 2048, WebP 95)', () => {
   it('the rule itself is unchanged', () => {
     expect(IMAGE).toMatchObject({ maxWidth: 2048, maxHeight: 2048, serverQuality: 95 });
   });

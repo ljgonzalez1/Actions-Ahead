@@ -9,7 +9,7 @@ import '../../styles/services.css';
  */
 export function FileProblem({ failure, onRetry }: { failure: StorageFailure; onRetry?: () => void }) {
   const { m } = useI18n();
-  const t = m.v8.services.files;
+  const t = m.areas.services.files;
   return (
     <div className={`file-problem callout ${failure === 'temporary' ? 'callout-warn' : 'callout-error'}`} role="alert">
       <p>

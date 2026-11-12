@@ -224,7 +224,7 @@ export async function applyBatch(main: Db, backup: Db, live: string, expected: {
   try {
     outcome = await backup.kysely.transaction().execute(async (trx): Promise<ApplyOutcome> => {
       const cp = await readCheckpoint(trx, true);
-      if (!cp) throw failure('generation-mismatch', 'incompatible', { detail: 'the backup has no checkpoint: clone it again' });
+      if (!cp) throw failure('generation-mismatch', 'incompatible', { detail: 'the backup has no checkpoint: turn it off and on again to rebuild it' });
       if (cp.generation !== expected.generation) throw failure('generation-mismatch', 'incompatible', { detail: `the backup holds generation ${cp.generation}, not ${expected.generation}` });
       if (cp.commitSeq !== expected.seq) return { kind: 'moved', seq: cp.commitSeq };
       const missing = await missingInSchema(trx, live, REPLICATED_TABLES);

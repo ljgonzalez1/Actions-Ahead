@@ -1,5 +1,6 @@
 import type { AdminUser } from '@plan/core';
 import { t } from '../i18n/index.ts';
+import { saveBlob } from '../lib/files.ts';
 import { api } from './api.ts';
 import { getState, update } from './store.ts';
 import type { AdminState } from './types.ts';
@@ -11,7 +12,7 @@ import { changeFailed, errorText, showError, showSnack } from './ui.ts';
  * of the database. Every change waits for the server's confirmation before it shows.
  */
 
-const empty = (): AdminState => ({ users: [], audit: null, ips: null, trim: null, loading: false });
+const empty = (): AdminState => ({ users: [], audit: null, auditKeep: null, ips: null, trim: null, loading: false });
 
 function patch(p: Partial<AdminState>): void {
   update((s) => ({ admin: { ...(s.admin ?? empty()), ...p } }));
@@ -115,9 +116,23 @@ export const deleteUser = (u: AdminUser) =>
     },
   );
 
+/** AP2_ADMIN_YAML: the plan of an account as YAML (with its private sections when asked) */
+export async function downloadUserYaml(u: AdminUser, withPrivate = false): Promise<boolean> {
+  try {
+    const r = await api.adminUserYaml(u.id, withPrivate);
+    saveBlob(r.blob, r.fileName);
+    showSnack(t().areas.admin.planYamlDone({ name: u.username }));
+    return true;
+  } catch (e) {
+    showError(e, t().areas.admin.planYaml);
+    return false;
+  }
+}
+
 export async function loadAudit(): Promise<void> {
   try {
-    patch({ audit: (await api.audit()).entries });
+    const r = await api.audit();
+    patch({ audit: r.entries, auditKeep: r.keep });
   } catch (e) {
     showError(e, t().accounts.views.log);
   }

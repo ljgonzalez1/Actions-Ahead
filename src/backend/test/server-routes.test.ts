@@ -1,9 +1,10 @@
+import { PLATFORM } from '@plan/config';
 import type { DraftResponse, NoteInfo, NoteResponse, NotesResponse, PlanResponse, SearchResponse, ShareInfo, SharesResponse, UploadChangesResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Server area · the routes of the wave-2 contract (docs/v8/contracts/server-api.md) through the HTTP
+ * Server area · the routes of the wave-2 contract (docs/v0.8.1/contracts/server-api.md) through the HTTP
  * API: one complete YAML download and the private export with its re-import (owner's request
  * «Compartidos, notas, YAML y Word»), the share history, the notes archive, search
  * (AP2_BUSCADOR_INDICE), drafts (AP2_DOC_BORRADORES), deletions confirmed by uid
@@ -244,9 +245,16 @@ describe('AP2_DOC_BORRADORES · drafts per account, flow and plan, never overwri
     // The update draft belongs to the current plan
     const u = await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Agregar la visa', baseRevision: null }));
     expect(u.draft?.planUid).toBe(U.plan);
+    // Written for this plan: saved; written for a plan replaced since (or any other one): refused, never filed here
+    expect((await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Agregar la visa y el seguro', baseRevision: 1, planUid: U.plan }))).draft?.revision).toBe(2);
+    const other = await ana.put('/api/drafts/update', { text: 'Texto de otro plan', baseRevision: 2, planUid: 'x'.repeat(64) });
+    expect(other.statusCode).toBe(409);
+    expect(codeOf(other)).toBe('draft-plan-changed');
+    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/update'))).draft?.text).toBe('Agregar la visa y el seguro');
+    expect(codeOf(await ana.put('/api/drafts/update', { text: 'x', baseRevision: 2, planUid: 7 }))).toBe('invalid-body');
     expect(codeOf(await ana.put('/api/drafts/otro', { text: 'x', baseRevision: null }))).toBe('invalid-body');
     expect(codeOf(await ana.put('/api/drafts/create', { text: 5, baseRevision: 2 }))).toBe('invalid-body');
-    expect((await ana.put('/api/drafts/create', { text: 'x'.repeat(100_001), baseRevision: 2 })).statusCode).toBe(413);
+    expect((await ana.put('/api/drafts/create', { text: 'x'.repeat(PLATFORM.drafts.textMax + 1), baseRevision: 2 })).statusCode).toBe(413);
   });
 });
 

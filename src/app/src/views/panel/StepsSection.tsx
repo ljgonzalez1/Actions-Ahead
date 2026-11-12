@@ -156,7 +156,7 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
   };
   const filters: Array<{ id: Filter; label: string }> = [
     { id: 'available', label: m.status.available },
-    { id: 'doing', label: m.v8.core.categories.doing },
+    { id: 'doing', label: m.areas.core.categories.doing },
     { id: 'pending', label: m.status.locked },
     { id: 'all', label: m.common.all },
     { id: 'done', label: m.status.done },
@@ -362,7 +362,7 @@ function StepRow({ plan, ev, node, ne, showLine = false }: { plan: CompiledPlan;
           role="checkbox"
           aria-checked={ne.record.checked}
           aria-disabled={disabled}
-          aria-label={`${ne.record.checked ? m.sheet.uncheck : m.sheet.check}: ${node.title}${blockedLong ? ` (${m.v8.views.steps.blockedLong})` : ''}`}
+          aria-label={`${ne.record.checked ? m.sheet.uncheck : m.sheet.check}: ${node.title}${blockedLong ? ` (${m.areas.views.steps.blockedLong})` : ''}`}
           className="checkbox"
           aria-busy={busy || undefined}
           onClick={() => (disabled ? openNode(node.id, { sheet: true, from: 'next' }) : void toggle(node.id))}
@@ -395,7 +395,7 @@ function StepRow({ plan, ev, node, ne, showLine = false }: { plan: CompiledPlan;
 function LongBlocked({ plan, ev, ids }: { plan: CompiledPlan; ev: Evaluation; ids: readonly string[] }) {
   const { m } = useI18n();
   const [open, setOpen] = useState(false);
-  const s = m.v8.views.steps;
+  const s = m.areas.views.steps;
   return (
     <div className="long-blocked">
       <button type="button" className="btn btn-text btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

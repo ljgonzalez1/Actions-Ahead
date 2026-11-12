@@ -147,7 +147,7 @@ export default function AgendaView({
 
   const range = useMemo(() => prefetchRange(compact ? 'week' : view, place.cursor, weekStart), [compact, view, place.cursor, weekStart]);
   const data = useMemo(
-    () => buildCalendarData({ plan, ev, from: range.from, to: range.to, summary: place.summary, inTab: (n: PlanNode) => inOpenTab(n, outside), decideLabel: (title) => m.v8.core.decideFor({ title }) }),
+    () => buildCalendarData({ plan, ev, from: range.from, to: range.to, summary: place.summary, inTab: (n: PlanNode) => inOpenTab(n, outside), decideLabel: (title) => m.areas.core.decideFor({ title }) }),
     [plan, ev, range, place.summary, outside, m],
   );
 
@@ -246,7 +246,7 @@ export default function AgendaView({
   );
 
   const menuItems = (t: MenuTarget): MenuItem[] => {
-    const v = m.v8.views.calendar;
+    const v = m.areas.views.calendar;
     const items: MenuItem[] = [];
     if (t.kind === 'event') items.push({ icon: 'openInNew', label: v.openEvent, onSelect: () => onOpen(t.event) });
     const p = t.proposal;
@@ -266,7 +266,7 @@ export default function AgendaView({
           <DesktopAgenda plan={plan} ev={ev} weekStart={weekStart} view={view} place={place} change={change} onCreate={openCreate} />
         )}
       </div>
-      {menu && <Menu anchor={menu.at} items={menuItems(menu.target)} label={m.v8.views.calendar.menuLabel} onClose={() => setMenu(null)} returnFocus={menu.at instanceof HTMLElement ? menu.at : null} />}
+      {menu && <Menu anchor={menu.at} items={menuItems(menu.target)} label={m.areas.views.calendar.menuLabel} onClose={() => setMenu(null)} returnFocus={menu.at instanceof HTMLElement ? menu.at : null} />}
     </ShownContext.Provider>
   );
 }
@@ -371,7 +371,7 @@ function UndatedDecisions({ plan }: { plan: CompiledPlan }) {
   const { m } = useI18n();
   const { data, onOpen } = useShown();
   if (!data.undated.length) return null;
-  const v = m.v8.views.calendar;
+  const v = m.areas.views.calendar;
   return (
     <section className="card cal-undated" aria-label={v.undatedTitle}>
       <h3 className="card-title">
@@ -385,7 +385,7 @@ function UndatedDecisions({ plan }: { plan: CompiledPlan }) {
             <button type="button" className="event-row ev-decide" onClick={() => openDecision(plan, d, onOpen)}>
               <Icon name="callSplit" />
               <span className="event-main">
-                <span className="event-title">{m.v8.core.decideFor({ title: d.label })}</span>
+                <span className="event-title">{m.areas.core.decideFor({ title: d.label })}</span>
                 <span className="event-sub">{v.decisionOptions({ options: d.options.join(', '), decision: plan.nodes[d.decision]?.title ?? '' })}</span>
               </span>
             </button>
@@ -407,7 +407,7 @@ function openDecision(plan: CompiledPlan, d: DecisionEntry, onOpen: (e: AgendaEv
 
 function JumpControl({ view, cursor, onJump }: { view: CalendarView | 'phone'; cursor: Date; onJump: (d: Date) => void }) {
   const { m } = useI18n();
-  const v = m.v8.views.calendar;
+  const v = m.areas.views.calendar;
   const [text, setText] = useState(view === 'month' ? toIsoMonth(cursor) : toISODate(cursor));
   const [invalid, setInvalid] = useState(false);
   useEffect(() => setText(view === 'month' ? toIsoMonth(cursor) : toISODate(cursor)), [view, cursor]);
@@ -433,7 +433,7 @@ function JumpControl({ view, cursor, onJump }: { view: CalendarView | 'phone'; c
 
 function SummaryToggle({ value, onChange, compact }: { value: CalendarSummary; onChange: (v: CalendarSummary) => void; compact?: boolean }) {
   const { m } = useI18n();
-  const v = m.v8.views.calendar;
+  const v = m.areas.views.calendar;
   return (
     <Segmented
       label={v.summaryLabel}
@@ -464,7 +464,7 @@ function DesktopAgenda({ plan, ev, weekStart, view, place, change, onCreate }: P
   const shown = useShown();
   const { keep, filters, simple, readOnly, data } = shown;
   const cursor = place.cursor;
-  const v = m.v8.views.calendar;
+  const v = m.areas.views.calendar;
   const step = (dir: -1 | 1) => change({ cursor: stepCursor(view, cursor, dir) });
   const title = view === 'month' ? monthName(cursor.getFullYear(), cursor.getMonth()) : view === 'week' ? weekTitle(startOfWeek(cursor, weekStart), fmt.date) : cap(fmt.month(cursor.getFullYear(), cursor.getMonth()));
   const labels = {
@@ -529,7 +529,7 @@ function RangeEmpty({ from, days }: { from: Date; days: number }) {
   const { m } = useI18n();
   const { data, plan, ev, keep } = useShown();
   const any = agendaDays(from, days, data.entries, plan, ev, keep).length > 0;
-  return any ? null : <p className="agenda-none">{m.v8.views.calendar.emptyRange}</p>;
+  return any ? null : <p className="agenda-none">{m.areas.views.calendar.emptyRange}</p>;
 }
 
 /** Keeps the scroll of a part of the calendar while the page is open (back from the diagram: same place) */
@@ -702,7 +702,7 @@ function WeekGrid({ plan, ev, weekStart, cursor }: { plan: CompiledPlan; ev: Eva
                   data-cal-slot={`${d.iso}|${h}`}
                   data-slot-pos={`${i}-${h}`}
                   className={`week-grid-cell week-grid-slot ${d.today ? 'is-today' : ''}`}
-                  aria-label={m.v8.views.calendar.slotLabel({ day: cap(fmt.day(d.date)), time: fmt.time(new Date(2000, 0, 1, h)), n: evs.length })}
+                  aria-label={m.areas.views.calendar.slotLabel({ day: cap(fmt.day(d.date)), time: fmt.time(new Date(2000, 0, 1, h)), n: evs.length })}
                   onFocus={() => setActive({ day: i, hour: h })}
                 >
                   {evs.map((e) => (
@@ -757,11 +757,11 @@ function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boole
                   {decide && <Icon name="callSplit" />} {e.label}
                 </span>
                 <span className="event-sub">
-                  {decide ? m.v8.views.calendar.decision : m.calendar.kinds[e.kind]}
+                  {decide ? m.areas.views.calendar.decision : m.calendar.kinds[e.kind]}
                   {e.allDay ? (compact ? '' : ` · ${m.calendar.allDay}`) : ` · ${fmt.time(e.start)}`}
                   {dayIdx(e.end) > dayIdx(e.start) ? ` · ${fmt.date(e.start)} – ${fmt.date(e.end)}` : ''}
-                  {c && !decide ? ` · ${m.v8.core.categories[c]}` : ''}
-                  {e.key.includes('@') ? ` · ${m.v8.views.calendar.occurrence}` : ''}
+                  {c && !decide ? ` · ${m.areas.core.categories[c]}` : ''}
+                  {e.key.includes('@') ? ` · ${m.areas.views.calendar.occurrence}` : ''}
                   {e.impossible ? ` · ${m.status.impossible}` : e.risky ? ` · ${m.status.risk}` : shown.data.highlighted.has(e.key) ? ` · ${m.status.upcoming}` : ''}
                 </span>
               </span>
@@ -807,7 +807,7 @@ function PhoneAgenda({ plan, ev, weekStart, place, change, onCreate }: PartProps
   const next = useMemo(() => agendaDays(addDays(day, 1), CALENDAR_UI.phoneListDays, data.entries, plan, ev, keep), [day, data, plan, ev, keep]);
   const move = (weeks: number) => setDay(addDays(day, weeks * DAYS_PER_WEEK));
   const listRef = useRestoredScroll('phone');
-  const v = m.v8.views.calendar;
+  const v = m.areas.views.calendar;
   return (
     <div className="agenda-phone">
       <div

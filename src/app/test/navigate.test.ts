@@ -131,7 +131,7 @@ describe('AP2_NAVEGAR_AL_CREAR · navigation by uid', () => {
 
   it('a step that is gone, archived or outside a shared link is explained, never a blank screen', () => {
     expect(nav.navigateToUid('z'.repeat(64))).toEqual({ ok: false, reason: 'missing' });
-    expect(calls).toEqual([`notify:${localeSync('en_US').m.v8.diagram.navigate.missing}`]);
+    expect(calls).toEqual([`notify:${localeSync('en_US').m.areas.diagram.navigate.missing}`]);
     calls.length = 0;
     expect(nav.navigateToUid(uidOf('OLVIDO'))).toEqual({ ok: false, reason: 'archived' });
     expect(calls[0]).toBe('archive');

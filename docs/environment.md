@@ -1,19 +1,23 @@
-# Environment and addresses of Action Plan 8
+# Environment and addresses of Action Plan v0.8.1
 
-AP2_ENV_GUIA, AP2_ENV_EJEMPLO, AP2_URL_SERVICIOS and the owner's item «Completar y documentar el
-template de entorno».
+AP2_ENV_GUIA, AP2_ENV_EJEMPLO, AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA, AP2_RED_PANEL and the
+owner's item «Completar y documentar el template de entorno».
 
-- **`template.env`** (root of the delivery) documents every variable read by v8 and its deployment
+- **`template.env`** (root of the delivery) documents every variable read by v0.8.1 and its deployment
   services: purpose, default, allowed values and units, when it is required, when to fill it or
-  leave it empty, and the example credentials to replace (they all start with `change-this`).
-  Its base case is a working installation on one host; commented variants follow.
-- **`.env`** is the file of the installation: the same settings as the base case of `template.env`
-  with example values. Keep it `chmod 600`, keep your own copy somewhere safe, and protect copies
-  of either file once they hold real values.
+  leave it empty, at least two example values for every setting (every value when there are only
+  a few), and the example credentials to replace (they all start with `change-this`). Its base
+  case is a working installation on one host; commented variants follow.
+- **`.env`** is the file of the installation: every setting of the base case of `template.env`, and
+  any optional setting it turns on. The delivered copy holds **no credential** (placeholders that
+  start with `change-this`, or empty values generated at the first start). Keep it `chmod 600`, keep
+  your own copy somewhere safe, and protect copies of either file once they hold real values.
+  `.gitignore` keeps it out of the repository.
 - `src/backend/test/env-inventory.test.ts` scans the code, `compose.yml`, `stack.yml`, the gateway's
   template, the entrypoints and the Dockerfiles, and fails when a variable that is read is missing
-  from `template.env`, when `template.env` documents a variable nobody reads, or when `.env` and
-  `template.env` do not have the same settings.
+  from `template.env`, when `template.env` documents a variable nobody reads, when an example
+  credential of `template.env` could be a real one, or when `.env` misses a setting of the base case
+  or sets one that `template.env` does not document.
 
 ## Who reads what, and when
 
@@ -21,9 +25,9 @@ template de entorno».
 |---|---|---|
 | Docker Compose | `${…}` of `compose.yml` from the shell and then `.env` (or `--env-file`); `COMPOSE_PROFILES` | every `docker compose` command |
 | `backend`, `migrate` | the whole `.env` (`env_file`), plus `GATEWAY_KEY_FILE` and `GATEWAY_REQUIRED` set by compose.yml | at start (run time) |
-| `app` (site server) | `ALLOWED_HOSTS`, `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `SITE_NAME`, `SITE_DESCRIPTION`, `ALLOW_AI_CRAWLERS`, `ALLOW_INDEXING`, `TZ` (none of the passwords) | at start (run time) |
+| `app` (site server) | `ALLOWED_HOSTS`, `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `API_BASE_PATH`, `SITE_NAME`, `SITE_DESCRIPTION`, `SITE_NAME_ES/EN/PT/FR`, `SITE_DESCRIPTION_ES/EN/PT/FR`, `ALLOW_AI_CRAWLERS`, `ALLOW_INDEXING`, `TZ`, and `API_INTERNAL_URL` (internal: the gateway) — none of the passwords | at start (run time); the lists of the administration every minute through the API |
 | `app` image | `BUILD_ID` (build argument) | build time |
-| `gateway` | `GATEWAY_*`, `TRUSTED_PROXIES`, `TZ` (compose.yml passes them with defaults), `BACKEND_UPSTREAM`, `APP_UPSTREAM` (internal) | at start: `12-gateway-key.envsh` checks them, then the template is rendered |
+| `gateway` | `GATEWAY_*`, `API_BASE_PATH`, `TRUSTED_PROXIES`, `TZ` (compose.yml passes them with defaults), `BACKEND_UPSTREAM`, `APP_UPSTREAM` (internal) | at start: `12-gateway-key.envsh` checks them, then the template is rendered |
 | `s3` | `S3_ACCESS_KEY` → `ROOT_ACCESS_KEY`, `S3_SECRET_KEY` → `ROOT_SECRET_KEY`, `S3_REGION`, `PUID`, `PGID`, `TZ` | at start |
 | `db` | `DB_NAME`, `DB_USER`, `DB_PASSWORD` → `POSTGRES_*` | first start of an empty volume only |
 | Docker Swarm (`stack.yml`) | the `${…}` values rendered with `docker compose --env-file .env -f stack.yml config`; secrets from `docker secret` | at deploy time |
@@ -31,9 +35,17 @@ template de entorno».
 **Precedence.** For the `${…}` of `compose.yml`: a variable exported in the shell that runs
 `docker compose` wins over `.env`, and `.env` wins over the default written after `:-` in
 `compose.yml`. Inside `backend`/`migrate`, the `environment:` of compose.yml wins over `env_file`.
-In the API, an empty value means «not set» (the default applies); out-of-range numbers are kept
-inside their bounds; a value that cannot work stops the start with a message that names the
-setting. `NAME_FILE` (Docker secrets) replaces `NAME`; setting both stops the start.
+In the API, an empty value means «not set» (the default applies) unless the comment of
+`template.env` says otherwise (`IP_COUNTRY_FILE`); out-of-range numbers are kept inside their
+bounds; a value that cannot work stops the start with a message that names the setting.
+`NAME_FILE` (Docker secrets) replaces `NAME`; setting both stops the start.
+
+**What the administration can change (AP2_RED_PANEL).** Administration → Network edits three lists
+without touching `.env`: the allowed hosts (`ALLOWED_HOSTS`), the addresses of the API
+(`PUBLIC_API_URL`) and the CORS origins (`CORS_ORIGINS`). A list saved there replaces the one of
+`.env` until it is restored; every API replica reads it again within 15 s, and the site server
+learns it from the API. `API_BASE_PATH`, the trusted proxies of the gateway and the cookie stay in
+`.env` only: the API belongs to its database.
 
 The complete list with defaults is `template.env`; the timeouts are explained in
 [timeouts.md](timeouts.md).
@@ -43,50 +55,80 @@ The complete list with defaults is `template.env`; the timeouts are explained in
 | Kind | Settings | Seen by |
 |---|---|---|
 | Public address of the site | `PUBLIC_APP_URL` (`https://plan.example.com`, a path allowed) | browsers, e-mails, shared links `{PUBLIC_APP_URL}/shr/{token}`, robots/sitemap |
-| Public origin of the API | `PUBLIC_API_URL` (empty = the site's origin; else `https://api.example.com`, no path) | browsers (written into the page by the site server), external clients |
-| Hosts allowed | `ALLOWED_HOSTS` (must include both hosts; checked at start) | gateway → API and site (421 otherwise) |
-| Internal service hosts | `DB_HOST=db`, `S3_ENDPOINT=http://s3:7070`, `backend:3001`, `app:3000` (Swarm: `tasks.backend:3001`) | only the Docker networks |
+| Addresses of the API, in order | `PUBLIC_API_URL` (empty = `self`, the site's own origin; else a list such as `self,https://api.example.com,http://10.0.0.5:8080`, origins without a path, at most 16) | browsers (written into the page by the site server), external clients |
+| Path of the API | `API_BASE_PATH` (`/api/` by default, or a path below it such as `/api/beta/v1/`; only in `.env`) | every address of the API; the gateway rewrites it to the API's own `/api/` |
+| Hosts allowed | `ALLOWED_HOSTS` (must include every host above; checked at start) | API and site (421 otherwise) |
+| Internal service hosts | `DB_HOST=db`, `S3_ENDPOINT=http://s3:7070`, `backend:3001`, `app:3000` (Swarm: `tasks.backend:3001`), `http://gateway:8080` (the site server asking the API) | only the Docker networks |
 
-The site server writes `<meta name="ap-api-base" content="…">` and adds the API's origin to
-`connect-src` and `img-src` of its Content-Security-Policy; the browser sends every `/api/…`
-request there with `credentials: 'include'`. The same images work for every topology: the
-addresses are read at run time.
+The site server writes three tags into every page: `<meta name="ap-api-addresses">` (the list in
+force), `<meta name="ap-api-path">` (`API_BASE_PATH`) and `<meta name="ap-api-instance">` (the
+identity of this installation, derived from the session secret and a random identifier of the
+database). It adds every origin of the list to `connect-src` and `img-src` of its
+Content-Security-Policy. The same images work for every topology: the addresses are read at run time.
+
+### The fallback chain (AP2_API_CADENA)
+
+With one address on the page's own origin nothing changes: requests go to `API_BASE_PATH` with the
+session cookie. With several addresses, or one on another origin:
+
+1. the app asks every address «who are you?» (`GET {address}{API_BASE_PATH}instance`) at once and
+   uses the first one **in order** that answers as this same installation: its identity must be
+   the one written in the page, and when someone is signed in it must also sign a fresh challenge
+   with the key of that session (a proof no other installation can make — a staging copy, an old
+   server or a mistyped DNS record is never used);
+2. each address gets 3.9 s (`TIMEOUTS_MS.clientApiProbe`); an `http://` address is skipped on pages
+   opened over `https://` (browsers block mixed content, and the API warns about it at start);
+3. on an origin other than the page's, the session travels as `Authorization: Bearer` (a JWT handed
+   to the app at sign-in, kept on the device, forgotten at sign-out), never as a third-party
+   cookie; pictures and files carry a short signed key (`?media=`) instead;
+4. when the address in use stops answering, the chain is walked again.
 
 ### Same origin (base case: one proxy in front)
 
 ```
 PUBLIC_APP_URL=https://plan.example.com
 PUBLIC_API_URL=
+API_BASE_PATH=/api/
 SESSION_COOKIE_SAMESITE=lax
 ALLOWED_HOSTS=plan.example.com
 ```
 
 Everything (`/`, `/api/`, `/shr/`) goes to the gateway (`HOST_PORT`). CORS is not involved.
 
-### API on another origin of the same site
-
-```
-PUBLIC_APP_URL=https://plan.example.com
-PUBLIC_API_URL=https://api.example.com
-SESSION_COOKIE_SAMESITE=lax
-ALLOWED_HOSTS=plan.example.com,api.example.com
-```
-
-Both names reach the gateway (or two gateways). The cookie `SameSite=Lax` travels because both
-hosts are the same *site* (`example.com`).
-
-### API on another site
+### API on another origin (same site or another one)
 
 ```
 PUBLIC_APP_URL=https://plan.example.com
 PUBLIC_API_URL=https://api.example.net
-SESSION_COOKIE_SAMESITE=none
+SESSION_COOKIE_SAMESITE=lax
 ALLOWED_HOSTS=plan.example.com,api.example.net
 ```
 
-Browsers send cross-site cookies only with `SameSite=None; Secure`, so HTTPS is required on both
-(checked at start). With `lax` and different sites the start logs a warning (the session cookie
-would not reach the API).
+Both names reach the gateway (or two gateways of the same installation). The app keeps a Bearer
+session for that origin, so `lax` works even across registrable domains; `none` is needed only by
+another web site of yours that calls the API with the cookie from another site (HTTPS required,
+checked at start).
+
+### Several addresses (fallback)
+
+```
+PUBLIC_APP_URL=https://plan.example.com
+PUBLIC_API_URL=self,https://api.example.com,https://api.example.net,http://10.0.0.5:8080
+ALLOWED_HOSTS=plan.example.com,api.example.com,api.example.net,10.0.0.5
+```
+
+Each address must reach the same installation (the same database): the app checks it before using
+it. The last one serves pages opened over plain http inside the network.
+
+### The API under another path (AP2_API_RUTA)
+
+```
+API_BASE_PATH=/api/beta/v1/
+```
+
+The gateway answers the API only at that path on every address (`/api/` alone answers
+`404 not-found`), and gives the request to the API as its own `/api/…`. The app, the shared links
+and the service worker use it. It lives only in `.env` because the API belongs to its database.
 
 ### What browsers require, and what the API does
 
@@ -102,7 +144,7 @@ would not reach the API).
   `403 origin-not-allowed`, before anything is written. Requests with a Bearer token, and requests
   without `Origin` (curl, scripts), are not concerned.
 - **TLS.** Terminate it in front of the gateway (Nginx Proxy Manager, a load balancer, Cloudflare)
-  with the certificates of both names, send `X-Forwarded-Proto: https`, and list that proxy in
+  with the certificates of every name, send `X-Forwarded-Proto: https`, and list that proxy in
   `TRUSTED_PROXIES`. The gateway and the services speak plain HTTP inside the Docker networks.
 
 ### An external client
@@ -115,8 +157,23 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
      -H "X-Op-Id: $(uuidgen | tr -d -)" -d '{"rev": 12, "ops": []}' https://api.example.com/api/plan/edit
 ```
 
-The API contract (revisions, operations, errors, limits) is documented by the API area
-(AP2_API_GUIA).
+With `API_BASE_PATH=/api/beta/v1/` the same calls go to `https://api.example.com/api/beta/v1/plan`.
+The API contract (revisions, operations, errors, limits) is `src/backend/openapi/openapi.yaml`
+(AP2_API_GUIA, [docs/api](api/README.md)).
+
+## Site name and language (AP2_PORTADA_IDIOMA)
+
+The home page and the metadata of the site follow the visitor's language (Spanish, English,
+Portuguese, French), and the visitor can change it. For each language the site uses
+`SITE_NAME_<LANGUAGE>` / `SITE_DESCRIPTION_<LANGUAGE>` when set, otherwise `SITE_NAME` /
+`SITE_DESCRIPTION`, otherwise the app's own texts in that language.
+
+## Activity log (AP2_LOG_RODANTE)
+
+One rolling table: every account keeps its latest `ACTIVITY_LOG_USER_MAX` actions (700 by default,
+shown to the person in Settings); the administration keeps its latest `ACTIVITY_LOG_ADMIN_MAX`
+(1000); the administrator sees those together with the latest `ACTIVITY_LOG_ADMIN_PER_USER` (200) of
+every account. Older entries are deleted every 5 minutes.
 
 ## PostgreSQL: main and backup
 
@@ -124,9 +181,11 @@ The API contract (revisions, operations, errors, limits) is documented by the AP
   `DB_POOL_MAX`, or `DATABASE_URL` (wins over the separate fields). Bundled: profile `postgres`,
   host `db` on the internal network `data`. External: remove `postgres` from `COMPOSE_PROFILES`,
   point `DB_HOST` to it and choose `DB_SSL` (`require` with your CA, `aws-rds` for Amazon RDS).
-- Backup: a second, separate PostgreSQL with its own connection (`BACKUP_*`), defined by the backup
-  area; its variables join `template.env` with the same rules (the inventory test lists any that
-  are missing).
+- Backup: a second, separate PostgreSQL with its own connection (`BACKUP_DB_*` or
+  `BACKUP_DATABASE_URL`), bundled as `db-backup` (profile `backup-db`) or external. The backup
+  starts **disabled**; the administrator turns it on in Administration → Backup (typing
+  `BACKUP_DB_NAME` to confirm), which makes one full copy; after that only committed transactions
+  are copied, in commit order. The copy is rebuilt only by turning the backup off and on again.
 - PostgreSQL is the only engine: `DB_CLIENT=mysql|mariadb|sqlite` or a `mysql://` URL stops the
   start with the setting to change.
 
@@ -140,9 +199,10 @@ The API contract (revisions, operations, errors, limits) is documented by the AP
 
 ## Mail
 
-The mail settings move to the administration panel in v8 (saved and tested there by the
-administrator); `SMTP_*`, `MAIL_FROM*`, `ADMIN_EMAIL` and `PASSWORD_RESET_ENABLED` disappear from
-`template.env` when that change is merged (the inventory test makes sure both go together).
+E-mail is configured only in the administration panel (Administration → E-mail): server, port,
+security, user, password and sender, saved and tested there; nothing is sent to people until a test
+code sent from that configuration is confirmed. The SMTP password is stored encrypted with
+`SECRETS_KEY` (or the key «migrate» writes to `SECRETS_KEY_FILE`). There are no `SMTP_*` variables.
 
 ## Checking a configuration
 

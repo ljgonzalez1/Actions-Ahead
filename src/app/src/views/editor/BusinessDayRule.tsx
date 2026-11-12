@@ -13,7 +13,7 @@ import type { DateValue } from './model.ts';
  */
 export function BusinessDayRule({ plan, ev, self, value, onChange, fieldLabel }: { plan: CompiledPlan; ev: Evaluation | null; self: string | null; value: DateValue; onChange: (v: DateValue) => void; fieldLabel: string }) {
   const { m, fmt } = useI18n();
-  const x = m.v8.editor.bd;
+  const x = m.areas.editor.bd;
   const id = useId();
   const p = previewBusinessDayRule(plan, ev, self, value);
   const n = readBusinessDays(value.amount || '0');

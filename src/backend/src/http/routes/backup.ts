@@ -8,7 +8,8 @@ import { objectBody, RateLimiter } from '../input.ts';
  *   GET    /api/admin/backup                  state, last good copy, pending changes, stall, task
  *   POST   /api/admin/backup/enable           { confirmTarget }  turn on (full clone first; idempotent)
  *   POST   /api/admin/backup/disable          turn off (idempotent)
- *   POST   /api/admin/backup/reclone          { confirmTarget }  wipe and clone again
+ * The copy is rebuilt only by turning the backup off and on again: while it is on, only the
+ * committed transactions are copied.
  *   POST   /api/admin/backup/retry            retry a stalled batch now
  *   GET    /api/admin/backup/restore/preview  the point a restore goes back to and what it loses
  *   POST   /api/admin/backup/restore          { point, acknowledgeLoss: true, allowMissingObjects? }
@@ -33,10 +34,6 @@ export function backupRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/admin/backup/disable', admin, async (req) => {
     take(req);
     return svc.disable(actor(req), req.ip);
-  });
-  app.post('/api/admin/backup/reclone', admin, async (req) => {
-    take(req);
-    return svc.reclone(actor(req), objectBody(req.body), req.ip);
   });
   app.post('/api/admin/backup/retry', admin, async (req) => {
     take(req);

@@ -254,7 +254,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
           <LocalMark uid={node.uid} />
         </div>
         <IconButton icon="edit" label={s.edit} onClick={() => openEditor({ kind: 'step', uid: node.uid })} />
-        <IconButton icon="moreVert" label={m.v8.diagram.node.menu({ title: node.title })} aria-haspopup="menu" aria-expanded={!!more} onClick={(e) => setMore(e.currentTarget)} />
+        <IconButton icon="moreVert" label={m.areas.diagram.node.menu({ title: node.title })} aria-haspopup="menu" aria-expanded={!!more} onClick={(e) => setMore(e.currentTarget)} />
         <IconButton icon="close" label={s.close} onClick={closeSheet} />
       </div>
       {more && (

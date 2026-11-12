@@ -1,5 +1,5 @@
 import type { CompiledPlan, DateExpr, DateField, NodeRecord, PlanNode, ReqAtom, ReqExpr, Timing } from '../model.ts';
-import type { Evaluation } from '../engine/evaluate.ts';
+import { atomMet, type Evaluation } from '../engine/evaluate.ts';
 import { isoOf } from '../engine/consistency.ts';
 import { formatDateExpr } from '../expr/date.ts';
 import { formatReq, parseReqString } from '../expr/req.ts';
@@ -21,6 +21,11 @@ import type { LineDoc, PlanDocument, RequirementDoc, StepDoc, TimelineDoc } from
  *  · «suggested», «restarts», «annotates» and «shared_with» pointing outside are left out, and so are
  *    archived lines, the context dates of the plan that belong to no shared step, and the progress
  *    of everything else.
+ *  · v0.8.1 fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
+ *    its exits and its exit condition) name outside are left out or stand in anonymously, so the
+ *    viewer's copy never names them and still loads; a shared step that a blocking event outside
+ *    holds now is sent as blocked (without saying by what). Only the groups (boxes) that hold shared
+ *    steps travel, with their parents.
  * The result is a normal plan document: the viewer compiles and evaluates it like any other.
  */
 
@@ -167,14 +172,18 @@ export function shareDocument(input: ShareInput): ShareOutput {
   const hiddenKey = freshKey('EXT');
   const hidden: Array<{ key: string; uid: string; done: boolean; failed: boolean; failedAck: string | null; doneAt: string | null }> = [];
   const hiddenOf = new Map<string, string>();
-  /** The anonymous step that stands for an atom outside (one per step and option) */
+  /**
+   * The anonymous step that stands for an atom outside (one per step and condition: an option, a
+   * partial threshold, the money measure): done exactly when the engine holds the atom met for the
+   * owner (an option among several chosen, «ID>=40%», «ID.available»…), so the viewer sees the same.
+   */
   const standIn = (a: ReqAtom): string => {
-    const sig = `${a.id}\u0000${a.option ?? ''}`;
+    const sig = [a.id, a.option ?? '', a.min ? `${a.min.amount}${a.min.percent ? '%' : ''}` : '', a.measure ?? ''].join('\u0000');
     const known = hiddenOf.get(sig);
     if (known) return known;
     const key = freshKey(`EXT_${hidden.length + 1}`);
     const ne = ev.nodes[a.id];
-    const done = a.option ? ne?.choice === a.option : !!ne?.done;
+    const done = atomMet(ev, a);
     hidden.push({
       key,
       uid: deriveUid(input.seed, key),
@@ -241,6 +250,28 @@ export function shareDocument(input: ShareInput): ShareOutput {
     }
     if (s.restarts && outside.has(s.restarts)) delete out.restarts;
     if (s.annotates && outside.has(s.annotates)) delete out.annotates;
+    // v0.8.1: what a blocking event blocks, outside: left out (the viewer has nothing to block there)
+    if (s.blocks) {
+      const targets = (s.blocks.targets ?? []).filter((k) => shownLaneKeys.has(k) || inside.has(k));
+      if (targets.length) out.blocks = { ...s.blocks, targets };
+      else delete out.blocks;
+    }
+    // A blocking event outside that holds this step now: blocked for the viewer too, anonymously
+    if (s.blocked === undefined && node && (ev.nodes[node.id]?.blockedBy ?? []).some((b) => outside.has(b.controller))) out.blocked = true;
+    // v0.8.1: a retry loop keeps its exits inside, and its exit condition counts on anonymous steps
+    if (s.retry) {
+      const r = s.retry;
+      const exits = (Array.isArray(r.exit) ? r.exit : r.exit !== undefined && r.exit !== null ? [String(r.exit)] : []).filter((k) => !outside.has(k));
+      const until = r.until !== undefined ? rewriteReq(r.until) : undefined;
+      if (exits.length || until !== undefined) {
+        const copy = { ...r };
+        if (exits.length) copy.exit = exits;
+        else delete copy.exit;
+        if (until !== undefined) copy.until = until;
+        out.retry = copy;
+      } else delete out.retry;
+    }
+    if (s.group !== undefined && !groupsSent.has(s.group)) delete out.group;
     // Dates counted from steps outside: worked out here
     const t = node?.timing;
     const fix = <K extends 'not_before' | 'due' | 'deadline' | 'auto_complete'>(k: K, e: DateExpr | null | undefined) => {
@@ -300,9 +331,25 @@ export function shareDocument(input: ShareInput): ShareOutput {
     return out;
   };
 
+  /* v0.8.1: the groups that hold shared steps, and their parents (no other group of the plan) */
+  const groupsSent = new Set<string>();
+  {
+    const byId = new Map((doc.groups ?? []).map((g) => [g.id, g]));
+    for (const l of shownLines)
+      for (const st of l.steps) {
+        let g = st.group !== undefined ? byId.get(st.group) : undefined;
+        while (g && !groupsSent.has(g.id)) {
+          groupsSent.add(g.id);
+          g = g.parent !== undefined ? byId.get(g.parent) : undefined;
+        }
+      }
+  }
+  const groups = (doc.groups ?? []).filter((g) => groupsSent.has(g.id));
+
   const lines: LineDoc[] = shownLines.map((l) => {
     const out: LineDoc = { ...l, steps: l.steps.map((s) => stepOut(s, plan.nodes[s.id])) };
     delete out.tabs;
+    if (out.goal !== undefined && !inside.has(out.goal)) delete out.goal;
     return out;
   });
   if (hidden.length)
@@ -329,7 +376,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
   if (info.goal && !inside.has(info.goal)) delete info.goal;
   if (info.start && mentionsOutside(info.start)) delete info.start;
 
-  const out: PlanDocument = { format: doc.format, plan: info, lines, ...(timeline.length ? { timeline } : {}) };
+  const out: PlanDocument = { format: doc.format, plan: info, ...(groups.length ? { groups } : {}), lines, ...(timeline.length ? { timeline } : {}) };
 
   const recs: Record<string, NodeRecord> = {};
   for (const id of inside) {

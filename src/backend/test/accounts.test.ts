@@ -26,15 +26,15 @@ describe('the gateway and the routes', () => {
     expect(wrong.statusCode).toBe(403);
     const c = t.client();
     const cfg = await c.ok<{ ackMinorMs: number; ackMajorMs: number; registration: boolean; attachments: Array<{ kind: string; maxPerOwner: number }> }>(c.get('/api/config'));
-    // AP2_TIMEOUT_AUMENTAR: the v7 defaults (2 s, 30 s) × 1.3
+    // AP2_TIMEOUT_AUMENTAR: the reference defaults (2 s, 30 s) × 1.3
     expect(cfg.ackMinorMs).toBe(2600);
     expect(cfg.ackMajorMs).toBe(39000);
     expect(cfg.registration).toBe(true);
     expect(cfg.attachments.map((a) => a.kind)).toEqual(['image', 'pdf', 'markdown', 'text']);
     expect(cfg.attachments.every((a) => a.maxPerOwner === 32)).toBe(true);
-    // v7 limits: 64 MB of YAML (bytes) and 1 048 576 steps, from the server
+    // limits: 64 MiB of YAML (bytes) and 1 048 576 steps, from the server
     const full = await c.ok<{ yamlMaxBytes: number; stepsMax: number }>(c.get('/api/config'));
-    // v8 (AP2_LIMITE_YAML): 64 MiB in bytes (MAX_UPLOAD_BYTES), no longer 64 000 kB
+    // v0.8.1 (AP2_LIMITE_YAML): 64 MiB in bytes (MAX_UPLOAD_BYTES), no longer 64 000 kB
     expect(full.yamlMaxBytes).toBe(67_108_864);
     expect(full.stepsMax).toBe(1_048_576);
   });
@@ -43,7 +43,7 @@ describe('the gateway and the routes', () => {
     const c = t.client();
     const r = await c.get('/api/config', { origin: 'capacitor://localhost' });
     expect(r.headers['access-control-allow-origin']).toBe('capacitor://localhost');
-    // v8 (AP2_URL_SERVICIOS): with CORS_ORIGINS=* only exact origins get credentials (none is configured here)
+    // v0.8.1 (AP2_URL_SERVICIOS): with CORS_ORIGINS=* only exact origins get credentials (none is configured here)
     expect(r.headers['access-control-allow-credentials']).toBeUndefined();
     expect(r.headers['cache-control']).toBe('no-store');
     const pre = await c.send('OPTIONS', '/api/plan', undefined, { origin: 'https://app.example', 'access-control-request-method': 'POST' });
@@ -187,8 +187,8 @@ describe('the administrator', () => {
     expect(codeOf(await admin.post('/api/admin/users', { username: 'ana maría', password: 'x' }))).toBe('username-taken');
   });
 
-  it('writes nothing to the data folder, whatever the username (v8: no YAML copy per replica)', async () => {
-    // v8 deliberately removes v7's data/tasks.<user>.yaml mirror and data/trash/: the plan lives in PostgreSQL
+  it('writes nothing to the data folder, whatever the username (v0.8.1: no YAML copy per replica)', async () => {
+    // no data/tasks.<user>.yaml mirror and no data/trash/: the plan lives in PostgreSQL
     const admin = await t.login(ADMIN);
     await admin.ok(admin.post('/api/admin/users', { username: '../../etc/Ñandú', password: 'x' }));
     const c = await t.login({ username: '../../etc/Ñandú', password: 'x' });

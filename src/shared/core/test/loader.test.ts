@@ -99,7 +99,7 @@ describe('format 8: basic reading', () => {
     expect(bad.ok).toBe(false);
     const pairs = bad.issues.filter((i) => i.code === 'value-not-canonical').map((i) => [i.params['value'], i.params['expected']]);
     expect(pairs).toEqual(expect.arrayContaining([['alta', 'high'], ['sí', 'true'], ['tarea', 'task']]));
-    // v8 (AP2_PRIORIDAD_EDITAR): very_high, high, normal, low; the v7 values are named to explain the rejection
+    // AP2_PRIORIDAD_EDITAR: very_high, high, normal, low; older values are named to explain the rejection
     const good = loadYaml(planWith('  - { id: A, name: A, goal: A1, priority: low, steps: [{ id: A1, title: One, type: wait }] }\n'));
     expect(good.ok).toBe(true);
     expect(good.plan!.lanes.find((l) => l.id === 'A')?.priority).toBe('low');
@@ -320,9 +320,14 @@ describe('updating a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR)', () => 
 describe('project files', () => {
   const dir = dataDir();
   it.skipIf(!dir)('the examples load without blocking problems nor fixes', () => {
+    // One folder per language (es, en, pt), one folder per example inside
     const examples = join(dir ?? '', 'examples');
-    const files = existsSync(examples) ? readdirSync(examples).map((d) => join(examples, d, 'tasks.yaml')).filter(existsSync) : [];
-    expect(files.length).toBeGreaterThan(0);
+    const files = existsSync(examples)
+      ? readdirSync(examples)
+          .flatMap((lang) => readdirSync(join(examples, lang)).map((d) => join(examples, lang, d, 'tasks.yaml')))
+          .filter(existsSync)
+      : [];
+    expect(files.length).toBeGreaterThan(30);
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       const r = loadPlanText(text, { now: NOW });

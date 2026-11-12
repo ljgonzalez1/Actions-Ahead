@@ -59,7 +59,7 @@ async function signIn(page: Page): Promise<void> {
 /**
  * WebKit (Playwright 1.65.0, Linux image): the login page stops answering the automation a few
  * seconds after it loads (page.evaluate never returns; Chromium and Firefox pass). Recorded in
- * docs/v8/reports/infra.md for the views/PWA areas; remove this line once it passes in WebKit.
+ * docs/v0.8.1/reports/infra.md for the views/PWA areas; remove this line once it passes in WebKit.
  */
 test.fixme(({ browserName }) => browserName === 'webkit', 'WebKit: the page stops answering after load (under investigation, see the infra report)');
 

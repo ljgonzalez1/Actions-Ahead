@@ -1,6 +1,6 @@
 # Several hosts: Docker Swarm (AP2_REPLICAS, AP2_ENTRADA_REDUNDANTE)
 
-`stack.yml` deploys Action Plan 8 on a Docker Swarm cluster: independent replicas of the site
+`stack.yml` deploys Action Plan v0.8.1 on a Docker Swarm cluster: independent replicas of the site
 (`app`) and of the API (`backend`) that Swarm spreads over the nodes, two gateways, health checks,
 rolling updates with rollback, secrets, and `migrate` as a one-shot job. `compose.yml` stays the
 simpler choice for one host.
@@ -20,7 +20,7 @@ simpler choice for one host.
 | Accounts, sessions (JWT signed with the secret of the database or `JWT_SECRET`), plans, revisions, results of changes (`X-Op-Id`), shared links, notes | main PostgreSQL | yes |
 | Files and thumbnails | S3 (bundled versitygw on one node, or external) | yes |
 | Gateway key | Docker secret `action_plan_gateway_key` | yes |
-| Readable YAML backups per replica (v7 `./data/tasks.<user>.yaml`) | **removed in v8**: they could not stay aligned across hosts; the backup is the separate PostgreSQL of the backup area | — |
+| Readable YAML backups per replica (`./data/tasks.<user>.yaml`) | **not used**: they could not stay aligned across hosts; the backup is the separate PostgreSQL of the backup area | — |
 | Browser caches, offline queue | each device | — |
 
 Nothing is kept on the disk of an `app` or `backend` replica (their file systems are read only),
@@ -50,8 +50,8 @@ so a request can be answered by any replica and losing one loses nothing.
    ```bash
    docker compose build
    for s in gateway app backend s3; do
-     docker tag action-plan-$s:8 registry.example.com/action-plan-$s:8
-     docker push registry.example.com/action-plan-$s:8
+     docker tag action-plan-$s:0.8.1 registry.example.com/action-plan-$s:0.8.1
+     docker push registry.example.com/action-plan-$s:0.8.1
    done
    ```
 

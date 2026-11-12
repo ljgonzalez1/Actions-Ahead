@@ -62,12 +62,12 @@ export const ISSUE_CODES = [
   'part-conflict', 'part-duplicate',
   // edits
   'edit-not-found', 'edit-key-taken', 'edit-referenced', 'edit-line-not-empty', 'edit-invalid', 'edit-required', 'edit-field-unknown', 'edit-conflict',
-  // v8 · files, parts and limits (AP2_LIMITE_NODOS, AP2_LIMITE_YAML, AP2_YAML_PARTES_FORMATO, AP2_YAML_PARTES_IMPORTAR)
+  // v0.8.1 · files, parts and limits (AP2_LIMITE_NODOS, AP2_LIMITE_YAML, AP2_YAML_PARTES_FORMATO, AP2_YAML_PARTES_IMPORTAR)
   'yaml-bytes-exceeded', 'file-nodes-exceeded', 'plan-nodes-exceeded',
   'part-header-missing', 'part-header-invalid', 'part-footer-missing', 'part-footer-mismatch', 'part-foreign', 'part-missing', 'part-repeated', 'part-name-mismatch', 'part-version-mixed', 'part-count-mismatch',
-  // v8 · updates never delete by absence (AP2_ACTUALIZAR_SIN_BORRAR)
+  // v0.8.1 · updates never delete by absence (AP2_ACTUALIZAR_SIN_BORRAR)
   'delete-unknown', 'delete-kept', 'delete-mode',
-  // v8 · fields of format 8
+  // v0.8.1 · fields of format 8
   'zone-invalid', 'state-not-allowed', 'decision-selection-incompatible', 'decision-discard-overlap',
   'quantity-invalid', 'money-invalid', 'money-currency-mismatch', 'requires-threshold-invalid',
   'recurrence-invalid', 'count-goal-invalid',

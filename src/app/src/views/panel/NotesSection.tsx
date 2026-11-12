@@ -10,13 +10,13 @@ import { Busy } from '../ui/Lottie.tsx';
 /**
  * Notes (APP_NOTAS): plain-text notes of the person, as many as needed, each saved with its
  * floppy-disk button. They belong to no plan, tab, line or step: changing or replacing the plan
- * never touches them. v8: a note can be archived and restored, keeping its text and identity.
+ * never touches them. v0.8.1: a note can be archived and restored, keeping its text and identity.
  */
 export default function NotesSection() {
   const { m } = useI18n();
-  const t = m.v8.flows.notes;
+  const t = m.areas.flows.notes;
   const s = useNotes();
-  // v8: the active notes, or the archived ones (they keep their text and identity)
+  // v0.8.1: the active notes, or the archived ones (they keep their text and identity)
   const [view, setView] = useState<'active' | 'archived'>('active');
   useEffect(() => {
     void loadNotes();
@@ -104,7 +104,7 @@ export default function NotesSection() {
 /** An archived note: its text as it was, read only, and «Restore» */
 function ArchivedNoteCard({ note }: { note: NoteInfo }) {
   const { m, fmt } = useI18n();
-  const t = m.v8.flows.notes;
+  const t = m.areas.flows.notes;
   const s = useNotes();
   const moving = !!s.moving[note.uid];
   return (
@@ -183,8 +183,8 @@ function NoteCard({ note }: { note: NoteInfo }) {
             {status}
           </span>
           {saving ? <Busy /> : <IconButton icon="save" label={m.notes.save} tone={dirty ? 'tonal' : 'default'} disabled={!dirty || over} onClick={() => void saveNote(note.uid)} />}
-          {/* v8: archive keeps the text and the identity (what is typed is saved first) */}
-          {s.moving[note.uid] ? <Busy /> : <IconButton icon="archive" label={m.v8.flows.notes.archive} disabled={over} onClick={() => void archiveNote(note.uid)} />}
+          {/* v0.8.1: archive keeps the text and the identity (what is typed is saved first) */}
+          {s.moving[note.uid] ? <Busy /> : <IconButton icon="archive" label={m.areas.flows.notes.archive} disabled={over} onClick={() => void archiveNote(note.uid)} />}
           <IconButton icon="del" label={m.notes.delete} onClick={() => setAsking(true)} />
         </div>
       )}

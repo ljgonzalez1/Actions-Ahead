@@ -1,9 +1,15 @@
+import type { ExampleLanguage } from '@plan/config';
+import { SCENARIOS_EN } from './scenarios.en.ts';
+import { SCENARIOS_PT } from './scenarios.pt.ts';
+
 /**
- * Example requests (Part C of the prompt.docx of data/examples/). Every text is what a person would write
- * (in Spanish: the examples stay in Spanish); the tasks.yaml next to it is what an assistant should answer.
- * A plain text is a document of mode «create»; an object of mode «update» is an edit of the tasks.yaml of
- * its folder (its answer is the update.yaml next to it). Where a request is vague, the tasks.yaml says so
- * with an assumption or a missing-data comment.
+ * Example requests (Part C of the prompt.docx of data/examples/<language>/). Every text is what a person
+ * would write; the tasks.yaml next to it is what an assistant should answer. The Spanish ones are below;
+ * scenarios.en.ts and scenarios.pt.ts have the same requests in English and Portuguese, for the
+ * translated examples (keyed by the Spanish name of the example, as EXAMPLE_FOLDERS). A plain text is a
+ * document of mode «create»; an object of mode «update» is an edit of the tasks.yaml of its folder (its
+ * answer is the update.yaml next to it). Where a request is vague, the tasks.yaml says so with an
+ * assumption or a missing-data comment.
  */
 export type Scenario = string | { mode: 'update'; request: string; structure?: string };
 
@@ -116,7 +122,7 @@ Cierre: enviar la encuesta de satisfacción a los dos días hábiles, publicar l
 
 Separa en pestañas: Contenido (programa y difusión), Operación (sede, logística y cierre) y Finanzas (patrocinios y cierre). La sede y el programa son prioritarios; el cierre es opcional.`,
 
-  // v8 examples of the format (one feature each)
+  // v0.8.1 examples of the format (one feature each)
   'bloqueo-sala': `Coordino la temporada de ensayos en la sala comunal desde el lunes 2 de noviembre de 2026. El lunes 9 de noviembre, de 9:00 a 18:00, hay una mantención eléctrica de la sala: mientras dure, ni el grupo de teatro ni el coro pueden ensayar. El grupo de teatro primero reparte el libreto y después hace el ensayo general en la sala. El coro también ensaya en la sala, pero los dos grupos nunca pueden usarla a la vez. El estreno de la temporada es cuando los dos grupos hayan ensayado. La sala es lo prioritario; el ensayo del coro es de baja prioridad.`,
 
   'meta-caminar': `Desde el lunes 2 de noviembre de 2026 quiero retomar la caminata: 30 minutos todos los días a las 7:00 hasta el 27 de diciembre, y me basta con cumplir cinco de los siete días de cada semana. El jueves 5 de noviembre camino a las 19:30 en vez de las 7:00. Ya caminé el 2 y el 3 de noviembre. También quiero sacar la licencia de conducir: terminar las clases de manejo y dar el examen práctico; si lo repruebo, lo vuelvo a dar, como máximo tres veces. La licencia se retira cinco días hábiles después de aprobar el examen (el 8 de diciembre es feriado). La caminata es lo más importante.`,
@@ -134,3 +140,6 @@ Separa en pestañas: Contenido (programa y difusión), Operación (sede, logíst
     request: `Cambia «Archivar las boletas» por «Archivar las boletas por año». Agrega un paso «Escanear las boletas importantes» después de juntarlas. Elimina «Revisar los papeles viejos», que ya no hace falta. No toques nada más.`,
   },
 };
+
+/** The requests of every language, by example (its Spanish name) */
+export const SCENARIOS_BY_LANGUAGE: Readonly<Record<ExampleLanguage, Record<string, Scenario>>> = { es: SCENARIOS, en: SCENARIOS_EN, pt: SCENARIOS_PT };

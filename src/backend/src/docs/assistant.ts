@@ -349,7 +349,7 @@ export interface AssistantDocument {
 export function assistantDocument(o: AssistantOptions): AssistantDocument {
   const create = o.mode === 'create';
   const locale = uiLocale(o.locale);
-  const m = localeSync(locale).m.v8.docx;
+  const m = localeSync(locale).m.areas.docx;
   const words: Words = wordsFor(locale);
   const base = planFileBase(o.stamp);
   const file = `${base}.yaml`;

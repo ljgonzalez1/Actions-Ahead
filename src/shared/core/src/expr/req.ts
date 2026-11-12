@@ -10,9 +10,9 @@ import type { ReqAtom, ReqExpr, ReqThreshold } from '../model.ts';
  *   A, B or C              commas take the meaning of their group (here: any)
  *   CF and (E2 or E4)      parentheses; «and» binds tighter than «or»
  *   D3 and not D4          «not»: not done yet — also: !, ¬ (Spanish «no»). Meant for blocked_if
- *   SAVE>=60%  RUN>=40     v8 partial requirement: at least 60 % (or 40 units) of the quantity or
+ *   SAVE>=60%  RUN>=40     v0.8.1 partial requirement: at least 60 % (or 40 units) of the quantity or
  *                          money of SAVE (AP2_PARCIAL_MODELO); without a threshold the step must be done
- *   PAY.available          v8: the free money of PAY covers its amount, without paying it (AP2_DINERO_MODELO)
+ *   PAY.available          v0.8.1: the free money of PAY covers its amount, without paying it (AP2_DINERO_MODELO)
  *
  * In YAML also:  list = all · {all: [...]} · {any: [...]} · {step: CF, label: "valid ID", style: critical}
  */
@@ -137,7 +137,7 @@ function tokenize(src: string, lenient: boolean, skipped: string[]): Tok[] {
       const start = i;
       while (i < n && ID_CHARS.test(src[i] ?? '')) i++;
       let word = src.slice(start, i);
-      // v8: «ID.available» (money): a measure, not part of the key
+      // v0.8.1: «ID.available» (money): a measure, not part of the key
       let measure: 'available' | null = null;
       if (src[i] === '.' && /^available(?![\p{L}\p{N}_])/u.test(src.slice(i + 1))) {
         measure = 'available';
@@ -168,7 +168,7 @@ function tokenize(src: string, lenient: boolean, skipped: string[]): Tok[] {
       let option: string | null = null;
       let j = i;
       while (j < n && isWs(src[j])) j++;
-      // v8: «ID>=60%» / «ID >= 40» (AP2_PARCIAL_MODELO)
+      // v0.8.1: «ID>=60%» / «ID >= 40» (AP2_PARCIAL_MODELO)
       if (!measure && (src.startsWith('>=', j) || src[j] === '≥')) {
         j += src[j] === '≥' ? 1 : 2;
         while (j < n && isWs(src[j])) j++;

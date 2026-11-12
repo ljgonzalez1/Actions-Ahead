@@ -31,7 +31,7 @@ export function NodeMenu({ plan, ev, uid, x, y, readOnly, returnFocus, onClose }
   const node = plan.nodes[id];
   // Deleted meanwhile (another device): nothing to act on
   if (!node) return null;
-  const items: MenuItem[] = nodeActions({ plan, ev, id, readOnly, highlight: { active: lit === id, toggle: () => toggleHighlight(id) } }).map((a) => ({
+  const items: MenuItem[] = nodeActions({ plan, ev, id, readOnly, highlight: { active: lit === uid, toggle: () => toggleHighlight(uid) } }).map((a) => ({
     icon: a.icon,
     label: a.label,
     onSelect: a.run,
@@ -40,7 +40,7 @@ export function NodeMenu({ plan, ev, uid, x, y, readOnly, returnFocus, onClose }
     danger: a.danger,
     divider: a.divider,
   }));
-  return <Menu anchor={{ x, y }} label={m.v8.diagram.node.menu({ title: node.title })} title={node.title} items={items} onClose={onClose} returnFocus={returnFocus} />;
+  return <Menu anchor={{ x, y }} label={m.areas.diagram.node.menu({ title: node.title })} title={node.title} items={items} onClose={onClose} returnFocus={returnFocus} />;
 }
 
 export function EdgeMenu({
@@ -63,7 +63,7 @@ export function EdgeMenu({
   onClose: () => void;
 }) {
   const { m } = useI18n();
-  const d = m.v8.diagram.edge;
+  const d = m.areas.diagram.edge;
   // The same connection in the plan as it is now (null when it changed meanwhile)
   const e = findEdge(plan, edge);
   const from = e ? plan.nodes[e.from] : undefined;
@@ -109,7 +109,7 @@ export function BackgroundMenu({
   onClose: () => void;
 }) {
   const { m } = useI18n();
-  const d = m.v8.diagram.background;
+  const d = m.areas.diagram.background;
   const laneName = lane ? plan.lanes.find((l) => l.id === lane)?.name : undefined;
   const hasLines = plan.lanes.some((l) => !l.synthetic && !l.archived);
   const items: MenuItem[] = [];
@@ -139,7 +139,7 @@ export function OrderMenu({
   onClose: () => void;
 }) {
   const { m } = useI18n();
-  const o = m.v8.diagram.order;
+  const o = m.areas.diagram.order;
   const items: MenuItem[] = LANE_ORDERS.map((c) => ({ icon: 'sort', label: o.criteria[c], checked: current === c, hint: c === 'manual' ? o.manualHint : undefined, onSelect: () => onChoose(c) }));
   items.push({ icon: 'refresh', label: o.restore, onSelect: onRestore, divider: true, disabled: current === 'plan', hint: current === 'plan' ? o.alreadyPlan : undefined });
   return <Menu anchor={anchor} label={o.title} title={o.active({ criterion: o.criteria[current] })} items={items} onClose={onClose} returnFocus={returnFocus} />;

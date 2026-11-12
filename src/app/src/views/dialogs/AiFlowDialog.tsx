@@ -89,7 +89,7 @@ function safeStorage(): Storage | null {
 /** The flow's steps, on top: the ones done can be visited again */
 function Stepper({ step, onGo, canAnswer }: { step: Step; onGo: (s: Step) => void; canAnswer: boolean }) {
   const { m } = useI18n();
-  const a = m.v8.flows.ai;
+  const a = m.areas.flows.ai;
   const at = STEPS.indexOf(step);
   return (
     <ol className="flow-steps" aria-label={a.stepsLabel}>
@@ -115,7 +115,7 @@ function Stepper({ step, onGo, canAnswer }: { step: Step; onGo: (s: Step) => voi
 
 function ChooseStep({ route, onChoose, content }: { route: PlanRoute | null; onChoose: (r: PlanRoute) => void; content: ReturnType<typeof useContent> }) {
   const { m } = useI18n();
-  const a = m.v8.flows.ai;
+  const a = m.areas.flows.ai;
   const option = (r: PlanRoute, icon: 'editNote' | 'swapHoriz' | 'wand', title: string, hint: string, disabled = false, note?: string) => (
     <li>
       <button type="button" className={`flow-option ${route === r ? 'is-chosen' : ''}`} aria-pressed={route === r} disabled={disabled} onClick={() => onChoose(r)} data-autofocus={route === r || (!route && !disabled) ? '' : undefined}>
@@ -159,7 +159,7 @@ function RequestStep({
   setDownloaded: (v: boolean) => void;
 }) {
   const { m, locale } = useI18n();
-  const a = m.v8.flows.ai;
+  const a = m.areas.flows.ai;
   const d = useSyncExternalStore(draft.subscribe, draft.getState);
   const st = useSyncExternalStore(structure?.subscribe ?? noSubscribe, structure?.getState ?? noState);
   const flow = flowOf(route);
@@ -270,7 +270,7 @@ function useSessionBusy(session: ImportSession | null): boolean {
 
 function RequestDownloadButton({ busy, empty, onDownload }: { busy: boolean; empty: boolean; onDownload: () => void }) {
   const { m } = useI18n();
-  const a = m.v8.flows.ai;
+  const a = m.areas.flows.ai;
   return (
     <div className="stack-xs">
       <button type="button" className="btn btn-filled self-start" disabled={busy || empty} onClick={onDownload} aria-describedby={empty ? 'flow-empty-request' : undefined}>
@@ -287,7 +287,7 @@ function RequestDownloadButton({ busy, empty, onDownload }: { busy: boolean; emp
 }
 
 /**
- * The single AI flow (v8 request: «one global AI flow from a robot button in the sidebar»): the
+ * The single AI flow (v0.8.1 request: «one global AI flow from a robot button in the sidebar»): the
  * person chooses to edit the current plan or to replace it, writes what they want (kept as a draft,
  * with a suggestion in the empty box), downloads ONE Word document for the assistant and uploads the
  * YAML it answers with — validated and previewed before anything changes. Closing it before the end
@@ -295,7 +295,7 @@ function RequestDownloadButton({ busy, empty, onDownload }: { busy: boolean; emp
  */
 export function AiFlowDialog({ start = null }: { start?: PlanRoute | null }) {
   const { m } = useI18n();
-  const a = m.v8.flows.ai;
+  const a = m.areas.flows.ai;
   const content = useContent();
   const title = useStore((s) => s.data?.definition.title ?? '');
   const [route, setRoute] = useState<PlanRoute | null>(start ?? (content.any ? null : 'replace'));

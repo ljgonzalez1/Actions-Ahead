@@ -43,7 +43,7 @@ function useAge(iso: string | null): string | null {
 
 function OfflineNotice({ onOpen }: { onOpen: () => void }) {
   const { m } = useI18n();
-  const o = m.v8.offline;
+  const o = m.areas.offline;
   const off = useStore((s) => s.offline);
   const conn = useStore((s) => s.conn);
   const signedIn = useStore((s) => s.session?.role === 'user');
@@ -83,7 +83,7 @@ function OfflineNotice({ onOpen }: { onOpen: () => void }) {
 
 function Diff({ e }: { e: QueueEntry }) {
   const { m } = useI18n();
-  const p = m.v8.offline.panel;
+  const p = m.areas.offline.panel;
   const c = e.conflict;
   const keys = [...new Set([...Object.keys(c?.local ?? {}), ...Object.keys(c?.base ?? {})])].filter((k) => !k.endsWith('.intent'));
   if (!c || !keys.length) return null;
@@ -113,7 +113,7 @@ function Diff({ e }: { e: QueueEntry }) {
 
 function EntryRow({ e }: { e: QueueEntry }) {
   const { m, fmt } = useI18n();
-  const o = m.v8.offline;
+  const o = m.areas.offline;
   const plan = useStore(planOf);
   const elapsed = useStore((s) => s.offline.reviewElapsedMs);
   const target = e.targets[0];
@@ -172,7 +172,7 @@ function EntryRow({ e }: { e: QueueEntry }) {
 
 function PendingPanel({ onClose }: { onClose: () => void }) {
   const { m, fmt } = useI18n();
-  const o = m.v8.offline;
+  const o = m.areas.offline;
   const entries = useQueue();
   const plan = useStore(planOf);
   const conn = useStore((s) => s.conn);
@@ -265,8 +265,8 @@ export function OfflineHost() {
     if (queue === last.current) return;
     last.current = queue;
     // The first conflict or a review: told once, with the way to the list (the app stays usable)
-    if (queue === 'conflict') showSnack(m.v8.offline.conflictNotice, { label: m.v8.offline.banner.open, run: () => setOpen(true) }, 'warn');
-    else if (queue === 'review') showSnack(m.v8.offline.reviewNotice, { label: m.v8.offline.banner.open, run: () => setOpen(true) }, 'warn');
+    if (queue === 'conflict') showSnack(m.areas.offline.conflictNotice, { label: m.areas.offline.banner.open, run: () => setOpen(true) }, 'warn');
+    else if (queue === 'review') showSnack(m.areas.offline.reviewNotice, { label: m.areas.offline.banner.open, run: () => setOpen(true) }, 'warn');
   }, [queue, m]);
   // Nothing of an account stays open once it signed out
   const signedIn = useStore((s) => s.session?.role === 'user');

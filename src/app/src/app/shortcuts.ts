@@ -13,7 +13,7 @@ import { readDevicePref, writeDevicePref } from './devicePrefsAdapter.ts';
  *  · Repeat and IME composition never run a command; `preventDefault` is called only when a command
  *    runs (and the event is cancelable). Text fields keep their own keys unless a command says
  *    otherwise (Ctrl+S saves the form you are typing in).
- *  · Other areas add their commands with `registerCommand` (see docs/v8/contracts/diagram.md).
+ *  · Other areas add their commands with `registerCommand` (see docs/v0.8.1/contracts/diagram.md).
  */
 
 /* ───────────── Chords ───────────── */

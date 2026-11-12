@@ -131,7 +131,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
           {sections.map((s) => railButton(s, SECTION_ICONS[s], sectionLabel(m, s), panel === s, () => toggleSection(s), s === 'archive' ? archived : s === 'next' ? available : undefined))}
         </ul>
         <ul className="rail-group rail-bottom">
-          {/* v8: the single AI flow (edit or replace the plan with an assistant) */}
+          {/* v0.8.1: the single AI flow (edit or replace the plan with an assistant) */}
           <li>
             <button
               type="button"
@@ -141,13 +141,13 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
                 if (compact) onClose?.();
                 openDialog({ kind: 'ai' });
               }}
-              title={m.v8.flows.ai.railHint}
+              title={m.areas.flows.ai.railHint}
               data-section="ai"
             >
               <span className="rail-pill">
                 <Icon name="smartToy" />
               </span>
-              <span className="rail-label">{m.v8.flows.ai.rail}</span>
+              <span className="rail-label">{m.areas.flows.ai.rail}</span>
             </button>
           </li>
           {railButton('settings', 'settings', m.nav.settings, panel === 'settings', () => toggleSection('settings'))}

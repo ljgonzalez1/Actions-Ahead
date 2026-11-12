@@ -11,7 +11,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * The PostgreSQL backup (AP2_BACKUP_SYNC, AP2_BACKUP_RESTAURAR, AP2_BACKUP_RECLONAR,
+ * The PostgreSQL backup (AP2_BACKUP_SYNC, AP2_BACKUP_RESTAURAR,
  * AP2_BACKUP_ALERTAS, AP2_BACKUP_TOGGLE): its state at a glance, the last good copy and what is
  * waiting, a stalled batch with what to do, the running task with its progress, and the actions.
  * Deleting or recreating the backup tables asks for the name of the backup database; a restore
@@ -29,7 +29,7 @@ const HEALTH_ICON: Record<BackupStatus['health'], IconName> = {
   recovered: 'checkCircle',
 };
 
-type DialogState = { kind: 'target'; action: 'enable' | 'reclone' } | { kind: 'restore'; preview: BackupRestorePreview } | null;
+type DialogState = { kind: 'target' } | { kind: 'restore'; preview: BackupRestorePreview } | null;
 
 function useBackupStatus() {
   const [status, setStatus] = useState<BackupStatus | null>(null);
@@ -67,7 +67,7 @@ function useBackupStatus() {
 
 function TaskCard({ task }: { task: BackupTask }) {
   const { m, fmt } = useI18n();
-  const b = m.v8.backup;
+  const b = m.areas.backup;
   const phase = task.progress?.phase && task.progress.phase in b.task.phase ? b.task.phase[task.progress.phase as keyof typeof b.task.phase] : null;
   const running = task.status === 'pending' || task.status === 'running';
   return (
@@ -103,7 +103,7 @@ function TaskCard({ task }: { task: BackupTask }) {
 
 function IncidentCard({ incident }: { incident: BackupIncident }) {
   const { m } = useI18n();
-  const b = m.v8.backup;
+  const b = m.areas.backup;
   const operation = incident.operation && incident.operation in b.operation ? b.operation[incident.operation as keyof typeof b.operation] : null;
   return (
     <div className={`callout ${incident.confirmed ? 'callout-error' : 'callout-warn'}`} role="alert">
@@ -126,10 +126,10 @@ function IncidentCard({ incident }: { incident: BackupIncident }) {
   );
 }
 
-/** Enable or reclone: the administrator types the name of the backup database */
-function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 'reclone'; status: BackupStatus; onClose: () => void; onDone: (s: BackupStatus) => void }) {
+/** Turn on (a full clone): the administrator types the name of the backup database */
+function TargetDialog({ status, onClose, onDone }: { status: BackupStatus; onClose: () => void; onDone: (s: BackupStatus) => void }) {
   const { m } = useI18n();
-  const b = m.v8.backup;
+  const b = m.areas.backup;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,9 +142,9 @@ function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 
     setBusy(true);
     setError(null);
     try {
-      const r = action === 'enable' ? await backupApi.enable(typed) : await backupApi.reclone(typed);
+      const r = await backupApi.enable(typed);
       onDone(r.status);
-      showSnack(action === 'enable' ? b.done.enabled : b.done.recloning);
+      showSnack(b.done.enabled);
       onClose();
     } catch (e) {
       // The dialog stays open with what was typed
@@ -155,7 +155,7 @@ function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 
   };
   return (
     <Modal
-      title={action === 'enable' ? b.enableTitle : b.recloneTitle}
+      title={b.enableTitle}
       icon="refresh"
       tone="danger"
       onClose={onClose}
@@ -167,7 +167,7 @@ function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 
           </button>
           <button type="button" className="btn btn-danger" onClick={() => void run()} disabled={busy || !ok}>
             {busy && <Busy />}
-            {action === 'enable' ? b.actions.enable : b.actions.reclone}
+            {b.actions.enable}
           </button>
         </>
       }
@@ -179,7 +179,7 @@ function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 
           void run();
         }}
       >
-        <p>{action === 'enable' ? b.enableText : b.recloneText}</p>
+        <p>{b.enableText}</p>
         {status.target && <p className="text-strong">{b.target({ name: status.target })}</p>}
         <TextField label={b.confirmName({ name: status.targetName ?? '' })} value={typed} onChange={setTyped} autoComplete="off" spellCheck={false} maxLength={63} error={error} autoFocus />
       </form>
@@ -190,7 +190,7 @@ function TargetDialog({ action, status, onClose, onDone }: { action: 'enable' | 
 /** Restore: the point, what is lost, and an explicit confirmation */
 function RestoreDialog({ preview, status, onClose, onDone }: { preview: BackupRestorePreview; status: BackupStatus; onClose: () => void; onDone: (s: BackupStatus) => void }) {
   const { m } = useI18n();
-  const b = m.v8.backup;
+  const b = m.areas.backup;
   const [ack, setAck] = useState(false);
   const offerMissing = missingObjectsFailure(status);
   const [allowMissing, setAllowMissing] = useState(false);
@@ -264,7 +264,7 @@ function RestoreDialog({ preview, status, onClose, onDone }: { preview: BackupRe
 
 export function BackupPanel() {
   const { m, fmt } = useI18n();
-  const b = m.v8.backup;
+  const b = m.areas.backup;
   const { status, failed, load, setStatus } = useBackupStatus();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [busy, setBusy] = useState<BackupAction | 'discard' | null>(null);
@@ -292,7 +292,7 @@ export function BackupPanel() {
     }
   };
   const onAction = (a: BackupAction) => {
-    if (a === 'enable' || a === 'reclone') setDialog({ kind: 'target', action: a });
+    if (a === 'enable') setDialog({ kind: 'target' });
     else if (a === 'restore') void openRestore();
     else if (a === 'retry') void act('retry', backupApi.retry, b.done.retrying);
     else
@@ -313,7 +313,7 @@ export function BackupPanel() {
       onConfirm: () => act('discard', backupApi.discardReturnPoint, b.done.discarded),
     });
 
-  const ACTION_ICON: Record<BackupAction, IconName> = { enable: 'play', disable: 'pause', reclone: 'refresh', retry: 'refresh', restore: 'history' };
+  const ACTION_ICON: Record<BackupAction, IconName> = { enable: 'play', disable: 'pause', retry: 'refresh', restore: 'history' };
   const actions = status ? availableActions(status) : [];
   const recovered = status && !status.incident && status.lastIncident?.resolution === 'recovered' && status.health === 'recovered' ? status.lastIncident : null;
 
@@ -429,7 +429,7 @@ export function BackupPanel() {
         </>
       )}
 
-      {dialog?.kind === 'target' && status && <TargetDialog action={dialog.action} status={status} onClose={() => setDialog(null)} onDone={setStatus} />}
+      {dialog?.kind === 'target' && status && <TargetDialog status={status} onClose={() => setDialog(null)} onDone={setStatus} />}
       {dialog?.kind === 'restore' && status && <RestoreDialog preview={dialog.preview} status={status} onClose={() => setDialog(null)} onDone={setStatus} />}
     </section>
   );

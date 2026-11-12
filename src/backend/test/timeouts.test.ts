@@ -10,6 +10,8 @@ import {
   HEALTHCHECK_TIMEOUT,
   LAYER_MARGIN_MS,
   MAIL,
+  MAIL_OUTBOX,
+  MAIL_WAIT,
   NOTIFICATIONS,
   OFFLINE,
   OPS,
@@ -18,8 +20,8 @@ import {
   STORAGE,
   TIMEOUT_FACTOR,
   UI_TIMING,
-  V7_TIMEOUTS_MS,
-  V8_TIMEOUTS_MS,
+  REFERENCE_TIMEOUTS_MS,
+  TIMEOUTS_MS,
   dockerDuration,
   nginxTime,
   scaleTimeoutMs,
@@ -42,13 +44,13 @@ const read = (path: string): string | null => (existsSync(path) ? readFileSync(p
 const BASE = { ADMIN_USERNAME: 'root', ADMIN_PASSWORD: 'any password works here', DATA_DIR: '/tmp/plan-test-data', IP_COUNTRY_FILE: '' };
 
 describe('AP2_TIMEOUT_AUMENTAR · arithmetic', () => {
-  it('multiplies every v7 request and transfer timeout by 1.30', () => {
+  it('multiplies every reference request and transfer timeout by 1.30', () => {
     expect(TIMEOUT_FACTOR).toBe(1.3);
-    for (const [name, v7] of Object.entries(V7_TIMEOUTS_MS)) expect(V8_TIMEOUTS_MS[name as keyof typeof V7_TIMEOUTS_MS], name).toBe(Math.round(v7 * 1.3));
+    for (const [name, reference] of Object.entries(REFERENCE_TIMEOUTS_MS)) expect(TIMEOUTS_MS[name as keyof typeof REFERENCE_TIMEOUTS_MS], name).toBe(Math.round(reference * 1.3));
     // The examples of the spec: gateway 10 s → 13 s, ordinary client request 20 s → 26 s, S3 30 s → 39 s
-    expect(V8_TIMEOUTS_MS.gatewayProxy).toBe(13_000);
-    expect(V8_TIMEOUTS_MS.clientRequest).toBe(26_000);
-    expect(V8_TIMEOUTS_MS.s3Request).toBe(39_000);
+    expect(TIMEOUTS_MS.gatewayProxy).toBe(13_000);
+    expect(TIMEOUTS_MS.clientRequest).toBe(26_000);
+    expect(TIMEOUTS_MS.s3Request).toBe(39_000);
   });
 
   it('rounds to whole milliseconds and refuses nonsense', () => {
@@ -82,7 +84,7 @@ describe('AP2_TIMEOUT_AUMENTAR · arithmetic', () => {
     expect(OFFLINE_SYNC).toMatchObject({ bootPingTimeoutMs: 5200, bootSessionTimeoutMs: 10_400, bootWatchdogMs: 26_000 });
   });
 
-  it('intervals, margins and retries keep their v7 value (they are not timeouts of a request)', () => {
+  it('intervals, margins and retries keep their reference value (they are not timeouts of a request)', () => {
     expect(OPS.pollMs).toBe(1000);
     expect(CONNECTION.pingMs).toBe(5000);
     expect(CONNECTION.lostAfterMs).toBe(30_000);
@@ -116,11 +118,11 @@ describe('combinations of .env checked at start', () => {
 });
 
 describe('owner item «Ampliar el límite de generación del Word»', () => {
-  it('the DOCX generation gets 2.50 × the adjusted timeout = 3.25 × the v7 one (65 s)', () => {
+  it('the DOCX generation gets 2.50 × the adjusted timeout = 3.25 × the reference one (65 s)', () => {
     expect(DOCX_TIMEOUT_FACTOR).toBe(2.5);
     expect(DOCX_GENERATION_TIMEOUT_MS).toBe(65_000);
-    expect(DOCX_GENERATION_TIMEOUT_MS).toBe(Math.round(V8_TIMEOUTS_MS.clientRequest * 2.5));
-    expect(DOCX_GENERATION_TIMEOUT_MS).toBe(Math.round(V7_TIMEOUTS_MS.clientRequest * 3.25));
+    expect(DOCX_GENERATION_TIMEOUT_MS).toBe(Math.round(TIMEOUTS_MS.clientRequest * 2.5));
+    expect(DOCX_GENERATION_TIMEOUT_MS).toBe(Math.round(REFERENCE_TIMEOUTS_MS.clientRequest * 3.25));
   });
 
   it('API generation < gateway DOCX route < client download, each a layer margin apart', () => {
@@ -131,15 +133,27 @@ describe('owner item «Ampliar el límite de generación del Word»', () => {
   });
 });
 
+describe('finding «the gateway cuts the e-mails of the administration»: the mail routes get their own budget', () => {
+  it('the API waits 25 s for the mail server, the gateway 27 s on the mail routes, the browser 29 s', () => {
+    expect(MAIL_WAIT).toEqual({ apiMs: 25_000, gatewayTimeoutMs: 27_000, clientTimeoutMs: 29_000 });
+    expect(MAIL_OUTBOX.waitForResultMs).toBe(MAIL_WAIT.apiMs);
+    expect(GATEWAY_TIMEOUTS.mail).toBe('27s');
+    // The ordinary 13 s of the gateway would cut the answer of a test e-mail
+    expect(MAIL_WAIT.apiMs).toBeGreaterThan(TIMEOUTS_MS.gatewayProxy);
+    expect(MAIL_WAIT.apiMs).toBeLessThan(MAIL_WAIT.gatewayTimeoutMs);
+    expect(MAIL_WAIT.gatewayTimeoutMs).toBeLessThan(MAIL_WAIT.clientTimeoutMs);
+  });
+});
+
 describe('the layers are ordered: the inner one answers before the outer one closes', () => {
   it('ordinary requests and changes', () => {
     // The API answers «in progress» before the gateway's idle read cuts the request
-    expect(OPS.earlyReplyMs).toBeLessThan(V8_TIMEOUTS_MS.gatewayProxy);
+    expect(OPS.earlyReplyMs).toBeLessThan(TIMEOUTS_MS.gatewayProxy);
     // The gateway's 504 comes before the client's own watchdog of a read
-    expect(V8_TIMEOUTS_MS.gatewayProxy).toBeLessThan(UI_TIMING.requestTimeoutMs);
+    expect(TIMEOUTS_MS.gatewayProxy).toBeLessThan(UI_TIMING.requestTimeoutMs);
     // Asking for a change: the lock wait of the database ends before the client stops asking
     expect(OPS.abandonLockMs).toBeLessThan(OPS.askTimeoutMs);
-    expect(OPS.askTimeoutMs).toBeLessThan(V8_TIMEOUTS_MS.gatewayProxy);
+    expect(OPS.askTimeoutMs).toBeLessThan(TIMEOUTS_MS.gatewayProxy);
     // The browser keeps asking at least as long as the API keeps a change open
     expect(OPS.pollWindowMs).toBeGreaterThanOrEqual(OPS.flexMs);
     // A ping gives up before the next one is due… plus its own timeout
@@ -147,7 +161,7 @@ describe('the layers are ordered: the inner one answers before the outer one clo
     // An S3 request ends before a large change is given up (ACK major + flex)
     expect(STORAGE.requestTimeoutS * 1000).toBeLessThanOrEqual(ACK.majorMs + OPS.flexMs);
     // Requests in flight of a stopping API fit in the gateway's idle read
-    expect(SERVER.shutdownGraceMs).toBeLessThanOrEqual(V8_TIMEOUTS_MS.gatewayProxy);
+    expect(SERVER.shutdownGraceMs).toBeLessThanOrEqual(TIMEOUTS_MS.gatewayProxy);
   });
 
   it('the start: the request gives up no later than the watchdogs of the screen', () => {
@@ -172,6 +186,7 @@ describe('the gateway says the same as shared/config (nginx, compose.yml, stack.
     const docker = read(`${SRC}gateway/Dockerfile`) ?? '';
     expect(docker).toContain(`GATEWAY_PROXY_TIMEOUT=${GATEWAY_TIMEOUTS.proxy}`);
     expect(docker).toContain(`GATEWAY_DOCX_TIMEOUT=${GATEWAY_TIMEOUTS.docx}`);
+    expect(docker).toContain(`GATEWAY_MAIL_TIMEOUT=${GATEWAY_TIMEOUTS.mail}`);
     expect(docker).toContain(`GATEWAY_CONNECT_TIMEOUT=${GATEWAY_TIMEOUTS.connect}`);
     expect(docker).toContain(`GATEWAY_CLIENT_BODY_TIMEOUT=${GATEWAY_TIMEOUTS.clientBody}`);
     expect(docker).toContain(`GATEWAY_CLIENT_HEADER_TIMEOUT=${GATEWAY_TIMEOUTS.clientHeader}`);
@@ -185,7 +200,7 @@ describe('the gateway says the same as shared/config (nginx, compose.yml, stack.
 
   it.skipIf(!HAS_DEPLOY_FILES)('the template of the gateway uses the variables (no fixed timeout left)', () => {
     const conf = read(`${SRC}gateway/default.conf.template`) ?? '';
-    for (const v of ['GATEWAY_PROXY_TIMEOUT', 'GATEWAY_DOCX_TIMEOUT', 'GATEWAY_CONNECT_TIMEOUT', 'GATEWAY_CLIENT_BODY_TIMEOUT', 'GATEWAY_CLIENT_HEADER_TIMEOUT', 'GATEWAY_SEND_TIMEOUT']) expect(conf).toContain(`\${${v}}`);
+    for (const v of ['GATEWAY_PROXY_TIMEOUT', 'GATEWAY_DOCX_TIMEOUT', 'GATEWAY_MAIL_TIMEOUT', 'GATEWAY_CONNECT_TIMEOUT', 'GATEWAY_CLIENT_BODY_TIMEOUT', 'GATEWAY_CLIENT_HEADER_TIMEOUT', 'GATEWAY_SEND_TIMEOUT']) expect(conf).toContain(`\${${v}}`);
     // keepalive_timeout (an idle client connection, not a request) is the only fixed one
     expect(conf).not.toMatch(/(?<!keepalive)_timeout\s+\d/);
     expect(conf).toContain('keepalive_timeout 65s;');
@@ -198,6 +213,7 @@ describe('the gateway says the same as shared/config (nginx, compose.yml, stack.
       if (text === null) continue;
       expect(text, f).toContain(`\${GATEWAY_PROXY_TIMEOUT:-${GATEWAY_TIMEOUTS.proxy}}`);
       expect(text, f).toContain(`\${GATEWAY_DOCX_TIMEOUT:-${GATEWAY_TIMEOUTS.docx}}`);
+      expect(text, f).toContain(`\${GATEWAY_MAIL_TIMEOUT:-${GATEWAY_TIMEOUTS.mail}}`);
       for (const m of text.matchAll(/^\s+timeout:\s*(\S+)/gm)) expect(m[1], f).toBe(HEALTHCHECK_TIMEOUT);
     }
   });
@@ -237,7 +253,7 @@ describe('slow answers with the effective configuration (S3 client, AP2_TIMEOUT_
       timeoutMs: loadConfig({ ...BASE, S3_ENDPOINT: 'http://s3:7070', S3_BUCKET: 'action-plan', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's' } as NodeJS.ProcessEnv).s3?.timeoutMs ?? 0,
     });
 
-  it('an answer after 31 s (beyond v7 30 s) now arrives: the new budget is 39 s', async () => {
+  it('an answer after 31 s (beyond 30 s) now arrives: the new budget is 39 s', async () => {
     vi.useFakeTimers();
     const s = slowStorage(31_000);
     const got = store().get('users/a/file');

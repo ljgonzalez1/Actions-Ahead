@@ -5,15 +5,21 @@
 // The API is not served here: the gateway sends /api/ to the API instances. Only the hosts of
 // ALLOWED_HOSTS are answered. No dependencies: Node modules only.
 //
-// v8:
-//  · AP2_URL_SERVICIOS: PUBLIC_APP_URL is the public address of the site; PUBLIC_API_URL, when the
-//    API is on another origin, is written into the page (<meta name="ap-api-base">) and allowed by
-//    the Content-Security-Policy (connect-src, img-src). Both are read at run time, so the same image
-//    serves any topology.
+// v0.8.1:
+//  · AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA: PUBLIC_APP_URL is the public address of the
+//    site; PUBLIC_API_URL lists the addresses of the API in the order the app tries them («self»:
+//    the address the page is opened on) and API_BASE_PATH its path. They are written into the page
+//    (<meta name="ap-api-addresses">, «ap-api-path») with the identity of the API («ap-api-instance»,
+//    so the app can tell this API from another one) and allowed by the Content-Security-Policy
+//    (connect-src, img-src). With API_INTERNAL_URL (compose: the gateway) the server asks the API for
+//    its identity and the addresses in force (the administration may change them, AP2_RED_PANEL) and
+//    whether a host it does not know is allowed now; without it, .env decides. Everything is read at
+//    run time, so the same image serves any topology.
 //  · AP2_COMPARTIR_RUTA: /shr/{token} is the read-only view of a shared link: the page is served
 //    for it (opened directly or reloaded), never indexed, and the token never leaves in a Referer.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
 /* ───────────── Settings (.env) ───────────── */
@@ -22,17 +28,65 @@ const ROOT = resolve(process.argv[2] ?? new URL('../dist', import.meta.url).path
 const DEFAULT_PORT = 3000;
 const PORT = Number.parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10) || DEFAULT_PORT;
 const PUBLIC_URL = (process.env.PUBLIC_APP_URL ?? '').trim().replace(/\/+$/, '');
-/** Only a plain http(s) origin (scheme://host[:port]); anything else is ignored (the API stays on the same origin) */
-function apiOriginOf(raw) {
-  const v = String(raw ?? '').trim().replace(/\/+$/, '');
-  return v.length <= 300 && /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(v) ? v.toLowerCase() : '';
+/** An address of the API: «self» or a plain http(s) origin (scheme://host[:port]); anything else is left out */
+const API_ADDRESS = /^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$|^https?:\/\/\[[0-9A-Fa-f:.]+\](?::\d{1,5})?$/;
+const API_ADDRESSES_MAX = 16;
+function apiAddressesOf(raw) {
+  const out = [];
+  for (const part of (Array.isArray(raw) ? raw : String(raw ?? '').split(/[\s,]+/))) {
+    const v = String(part ?? '').trim().replace(/\/+$/, '').toLowerCase();
+    if (!v || out.includes(v)) continue;
+    if (v === 'self' || (v.length <= 300 && API_ADDRESS.test(v))) out.push(v);
+  }
+  return out.slice(0, API_ADDRESSES_MAX);
 }
-const API_ORIGIN = apiOriginOf(process.env.PUBLIC_API_URL);
+const ENV_API_ADDRESSES = apiAddressesOf(process.env.PUBLIC_API_URL);
+/** API_BASE_PATH (only in .env): «/api/» or a path below it; anything else is «/api/» (the gateway refuses to start with it) */
+function apiPathOf(raw) {
+  const v = String(raw ?? '').trim();
+  const p = v === '' ? '/api/' : v.endsWith('/') ? v : `${v}/`;
+  return p.length <= 120 && /^\/api\/(?:[A-Za-z0-9._~-]+\/)*$/.test(p) && !/\/\.{1,2}\//.test(p) ? p : '/api/';
+}
+const API_PATH = apiPathOf(process.env.API_BASE_PATH);
+/** Where this server reaches the API (compose: the gateway, http://gateway:8080); empty: never asked */
+const API_INTERNAL = (() => {
+  const v = String(process.env.API_INTERNAL_URL ?? '').trim().replace(/\/+$/, '');
+  return /^https?:\/\/[A-Za-z0-9.:[\]-]+$/.test(v) ? v : '';
+})();
+const API_REFRESH_MS = 60_000;
+const API_ASK_TIMEOUT_MS = 2_000;
+const HOST_CHECK_MS = 60_000;
+const HOST_CHECK_MAX = 512;
 /** Shared views (AP2_COMPARTIR_RUTA): the path is reserved for them */
 const SHARE_PREFIX = '/shr/';
 const TEXT_MAX = { name: 80, description: 300, host: 200, header: 300 };
 const SITE_NAME = clean(process.env.SITE_NAME, TEXT_MAX.name);
 const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.description);
+/**
+ * AP2_PORTADA_IDIOMA: the name and the description of the site follow the visitor's language. Each
+ * language may have its own (SITE_NAME_ES, SITE_NAME_EN, SITE_NAME_PT, SITE_NAME_FR and the same for
+ * SITE_DESCRIPTION_…); otherwise SITE_NAME / SITE_DESCRIPTION; otherwise the texts of the app in that
+ * language.
+ */
+// Read by name, one per language (template.env documents each of them)
+const SITE_NAMES = {
+  ES: clean(process.env.SITE_NAME_ES, TEXT_MAX.name),
+  EN: clean(process.env.SITE_NAME_EN, TEXT_MAX.name),
+  PT: clean(process.env.SITE_NAME_PT, TEXT_MAX.name),
+  FR: clean(process.env.SITE_NAME_FR, TEXT_MAX.name),
+};
+const SITE_DESCRIPTIONS = {
+  ES: clean(process.env.SITE_DESCRIPTION_ES, TEXT_MAX.description),
+  EN: clean(process.env.SITE_DESCRIPTION_EN, TEXT_MAX.description),
+  PT: clean(process.env.SITE_DESCRIPTION_PT, TEXT_MAX.description),
+  FR: clean(process.env.SITE_DESCRIPTION_FR, TEXT_MAX.description),
+};
+const languageOf = (code) => String(seo().locales[code]?.language ?? String(code).split('_')[0]).toUpperCase();
+/** The name of the site in a language (the app's own name when .env has none) */
+const siteName = (code, t) => SITE_NAMES[languageOf(code)] || SITE_NAME || t.name;
+const siteDescription = (code, t) => SITE_DESCRIPTIONS[languageOf(code)] || SITE_DESCRIPTION || t.description;
+/** Whether .env names the site in that language (the title then reads «name — tagline») */
+const namedIn = (code) => !!(SITE_NAMES[languageOf(code)] || SITE_NAME);
 const ALLOW_AI = !/^(0|false|no|off)$/i.test(process.env.ALLOW_AI_CRAWLERS ?? 'true');
 const ALLOW_INDEX = !/^(0|false|no|off)$/i.test(process.env.ALLOW_INDEXING ?? 'true');
 const YEAR_S = 31_536_000;
@@ -77,6 +131,87 @@ function hostAllowed(header) {
   if (HOSTS.any) return true;
   const host = cleanHost(header);
   return !!host && (HOSTS.exact.has(host) || HOSTS.suffixes.some((s) => host.endsWith(s)));
+}
+
+/* ───────────── The API, asked through the gateway (AP2_API_CADENA, AP2_RED_PANEL) ───────────── */
+
+/** A GET of the API with the given Host (the API answers only allowed hosts): { status, body } or null */
+function askApi(path, host) {
+  if (!API_INTERNAL) return Promise.resolve(null);
+  return new Promise((done) => {
+    let url;
+    try {
+      url = new URL(`${API_INTERNAL}${API_PATH}${path}`);
+    } catch {
+      return done(null);
+    }
+    const get = url.protocol === 'https:' ? httpsGet : httpGet;
+    const req = get(url, { headers: { host, accept: 'application/json' }, timeout: API_ASK_TIMEOUT_MS }, (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => {
+        if (data.length < 65_536) data += c;
+      });
+      res.on('end', () => {
+        let body = null;
+        try {
+          body = data ? JSON.parse(data) : null;
+        } catch {
+          body = null;
+        }
+        done({ status: res.statusCode ?? 0, body });
+      });
+      res.on('error', () => done(null));
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => done(null));
+  });
+}
+
+/** The identity of the API and its addresses in force (refreshed every minute, in the background) */
+const apiInfo = { instance: '', addresses: null, at: 0, tried: 0, asking: false };
+const INSTANCE = /^[A-Za-z0-9_-]{8,64}$/;
+const API_RETRY_MS = 10_000;
+function refreshApiInfo(host) {
+  const now = Date.now();
+  if (!API_INTERNAL || apiInfo.asking || now - apiInfo.at < API_REFRESH_MS || now - apiInfo.tried < API_RETRY_MS) return;
+  apiInfo.asking = true;
+  apiInfo.tried = now;
+  void askApi('instance', host)
+    .then((r) => {
+      if (r?.status !== 200 || !r.body || !INSTANCE.test(String(r.body.instance ?? ''))) return;
+      apiInfo.instance = String(r.body.instance);
+      const list = apiAddressesOf(Array.isArray(r.body.addresses) ? r.body.addresses : []);
+      apiInfo.addresses = list.length ? list : null;
+      apiInfo.at = Date.now();
+    })
+    .finally(() => {
+      apiInfo.asking = false;
+    });
+}
+const apiAddresses = () => apiInfo.addresses ?? (ENV_API_ADDRESSES.length ? ENV_API_ADDRESSES : ['self']);
+/** The origins of the API other than the page's own (for the Content-Security-Policy) */
+const apiOrigins = () => apiAddresses().filter((a) => a !== 'self');
+/** A host to ask with before any request came (the site's own address, or the first allowed one) */
+const defaultHost = () => (PUBLIC_URL ? cleanHost(PUBLIC_URL) : '') || [...HOSTS.exact][0] || 'localhost';
+
+/**
+ * Whether a host is allowed: the API decides (ALLOWED_HOSTS or the list of the administration,
+ * AP2_RED_PANEL), remembered for a minute; .env decides when the API cannot be asked.
+ */
+const hostVerdicts = new Map();
+async function hostAllowedNow(header) {
+  const host = cleanHost(header);
+  if (!host) return false;
+  if (!API_INTERNAL) return hostAllowed(header);
+  const hit = hostVerdicts.get(host);
+  if (hit && Date.now() - hit.at < HOST_CHECK_MS) return hit.ok;
+  const r = await askApi('ping', String(header).slice(0, TEXT_MAX.host));
+  const ok = r?.status === 204 ? true : r?.status === 421 ? false : null;
+  if (ok === null) return hostAllowed(header);
+  if (hostVerdicts.size >= HOST_CHECK_MAX) hostVerdicts.delete(hostVerdicts.keys().next().value);
+  hostVerdicts.set(host, { ok, at: Date.now() });
+  return ok;
 }
 
 /* ───────────── Build files ───────────── */
@@ -129,9 +264,9 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
-/** The Content-Security-Policy: the API's origin is added to connect-src and img-src when it is not the site's */
-function contentSecurityPolicy(apiOrigin = '') {
-  const api = apiOrigin ? ` ${apiOrigin}` : '';
+/** The Content-Security-Policy: the origins of the API are added to connect-src and img-src when they are not the site's */
+function contentSecurityPolicy(origins = []) {
+  const api = origins.length ? ` ${origins.join(' ')}` : '';
   return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:${api}; media-src 'self' blob:${api}; font-src 'self'; connect-src 'self'${api}; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`;
 }
 
@@ -141,7 +276,6 @@ const SECURITY = {
   'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': contentSecurityPolicy(API_ORIGIN),
 };
 
 /* ───────────── Language of the visitor (never in the address) ───────────── */
@@ -185,9 +319,9 @@ const base = (req) => PUBLIC_URL || `${req.headers['x-forwarded-proto'] === 'htt
 function page(req) {
   const code = localeOf(req);
   const t = textsOf(code);
-  const name = SITE_NAME || t.name;
-  const title = SITE_NAME ? `${SITE_NAME} — ${t.tagline}` : t.title;
-  const description = SITE_DESCRIPTION || t.description;
+  const name = siteName(code, t);
+  const title = namedIn(code) ? `${name} — ${t.tagline}` : t.title;
+  const description = siteDescription(code, t);
   const url = `${base(req)}/`;
   const ogLocale = t.bcp47.replace('-', '_');
   const jsonLd = {
@@ -225,8 +359,12 @@ function page(req) {
     `<meta name="twitter:description" content="${esc(description)}" />`,
     `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
   ].join('\n    ');
-  // AP2_URL_SERVICIOS: the API's public origin for the app (empty: the same origin)
-  const apiMeta = `<meta name="ap-api-base" content="${esc(API_ORIGIN)}" />`;
+  // AP2_API_CADENA: the addresses of the API in order, its path and its identity (the app checks every address with it)
+  const apiMeta = [
+    `<meta name="ap-api-addresses" content="${esc(apiAddresses().join(' '))}" />`,
+    `<meta name="ap-api-path" content="${esc(API_PATH)}" />`,
+    `<meta name="ap-api-instance" content="${esc(apiInfo.instance)}" />`,
+  ].join('\n    ');
   return indexHtml().replace(/<html lang="[^"]*"/, `<html lang="${esc(t.bcp47)}"`)
     .replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, `${meta}\n    ${apiMeta}`)
     .replace(/content="Action Plan"/g, `content="${esc(name)}"`)
@@ -243,13 +381,14 @@ const isDark = (req) => String(req.headers['sec-ch-prefers-color-scheme'] ?? '')
 function manifest(req) {
   const t = textsOf(localeOf(req));
   const file = manifestFile();
-  const name = SITE_NAME || t.name;
+  const code = localeOf(req);
+  const name = siteName(code, t);
   const theme = isDark(req) ? 'dark' : 'light';
   return JSON.stringify({
     ...file,
     name,
     short_name: name.length > 12 ? name.split(' ')[0] : name,
-    description: SITE_DESCRIPTION || t.description,
+    description: siteDescription(code, t),
     lang: t.bcp47,
     background_color: THEME[theme],
     theme_color: THEME[theme],
@@ -302,10 +441,10 @@ function aiTxt(req) {
 function llms(req) {
   const b = base(req);
   const t = textsOf(seo().fallback);
-  const name = SITE_NAME || t.name;
+  const name = siteName(seo().fallback, t);
   return `# ${name}
 
-> ${SITE_DESCRIPTION || t.description}
+> ${siteDescription(seo().fallback, t)}
 
 ${name} is an installable web application (PWA) that shows an action plan as a diagram, like a metro map: every line is an area or macro task with its own colour, goal and priority, lines are grouped in tabs by topic, and every step (task, wait, decision, milestone, document, uncertainty) is connected to the steps it depends on. Each user has their own plan, edited on the site (diagram or board) or uploaded as a YAML file (tasks.yaml); progress is saved in a database and synchronized between the user's devices. The interface is available in Spanish, English (United States and United Kingdom), French (Canada) and Portuguese (Brazil).
 
@@ -323,10 +462,10 @@ ${name} is an installable web application (PWA) that shows an action plan as a d
 function llmsFull(req) {
   const b = base(req);
   const t = textsOf(seo().fallback);
-  const name = SITE_NAME || t.name;
+  const name = siteName(seo().fallback, t);
   return `# ${name} — extended description
 
-> ${SITE_DESCRIPTION || t.description}
+> ${siteDescription(seo().fallback, t)}
 
 Site: ${b}
 Version: ${buildInfo().build || 'unknown'}
@@ -410,8 +549,9 @@ function send(req, res, status, type, body, extra = {}) {
 
 /* ───────────── Server ───────────── */
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
+  res.setHeader('Content-Security-Policy', contentSecurityPolicy(apiOrigins()));
   if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', `max-age=${YEAR_S}; includeSubDomains`);
   let path;
   try {
@@ -420,7 +560,8 @@ const server = createServer((req, res) => {
     return send(req, res, 400, 'text/plain; charset=utf-8', 'Bad request');
   }
   if (path === '/healthz') return send(req, res, 200, 'text/plain; charset=utf-8', 'ok');
-  if (!hostAllowed(req.headers.host)) return send(req, res, 421, 'text/html; charset=utf-8', hostPage(req), { Vary: 'Accept-Language, Cookie' });
+  if (!(await hostAllowedNow(req.headers.host))) return send(req, res, 421, 'text/html; charset=utf-8', hostPage(req), { Vary: 'Accept-Language, Cookie' });
+  refreshApiInfo(String(req.headers.host).slice(0, TEXT_MAX.host));
   // The API lives behind the gateway, never here
   if (path.startsWith('/api/')) return send(req, res, 404, 'application/json; charset=utf-8', JSON.stringify({ error: { code: 'not-found', message: 'Not found' } }));
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, 'text/plain; charset=utf-8', 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -458,4 +599,8 @@ const server = createServer((req, res) => {
 });
 
 server.keepAliveTimeout = 65_000;
-server.listen(PORT, () => console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')}`));
+server.listen(PORT, () => {
+  console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')} · API: ${apiAddresses().join(' ')} ${API_PATH}${API_INTERNAL ? ` (asked at ${API_INTERNAL})` : ''}`);
+  // The identity of the API before the first visitor (the gateway may still be starting: asked again later)
+  refreshApiInfo(defaultHost());
+});

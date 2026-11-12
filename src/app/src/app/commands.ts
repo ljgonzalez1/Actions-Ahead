@@ -14,7 +14,7 @@ import { redoLast, undoLast, type UndoOutcome } from './undo.ts';
 import { isCompactNow } from '../views/shell/useCompact.ts';
 
 /**
- * The commands of v8 (AP2_ATAJOS_DEFINIR, section 7 of the spec) and the global wiring: the
+ * The commands of v0.8.1 (AP2_ATAJOS_DEFINIR, section 7 of the spec) and the global wiring: the
  * keyboard dispatcher, the key map gesture (AP2_ATAJOS_CTRL) and the effects of the navigation
  * controller. `installAppCommands` is called once by the shell of a signed-in person.
  *
@@ -90,7 +90,7 @@ export const setRecordingKeys = (on: boolean): void => {
   if (on) setKeyMap(false);
 };
 
-/** The map never shows on the phone presentation, nor while a step is selected (v8: Ctrl-click on steps) */
+/** The map never shows on the phone presentation, nor while a step is selected (v0.8.1: Ctrl-click on steps) */
 export const keyMapSuppressed = (): boolean => {
   const s = getState();
   return recording || isCompactNow() || s.selected !== null || multiSelection().size > 0 || modalOpen();
@@ -115,7 +115,7 @@ export function commandContext(target: EventTarget | null): CommandContext {
 }
 
 function sayUndo(r: UndoOutcome, redo: boolean): void {
-  const m = t().v8.diagram.undo;
+  const m = t().areas.diagram.undo;
   if (r.ok) showSnack(redo ? m.redone({ what: r.label }) : m.undone({ what: r.label }));
   else if (r.reason === 'conflict') showSnack(m.conflict({ what: r.label ?? '', why: r.detail ?? '' }), undefined, 'warn');
   else if (r.reason === 'empty') showSnack(redo ? m.nothingToRedo : m.nothingToUndo);
@@ -128,11 +128,11 @@ function tabCycle(): Array<string | null> {
 
 let defaultsRegistered = false;
 
-/** The v8 commands (once): other areas add theirs with registerCommand */
+/** The v0.8.1 commands (once): other areas add theirs with registerCommand */
 export function registerDefaultCommands(): void {
   if (defaultsRegistered) return;
   defaultsRegistered = true;
-  const m = () => t().v8.diagram.commands;
+  const m = () => t().areas.diagram.commands;
   const signedIn = () => (getState().session ? { ok: true } : { ok: false, reason: m().needsSession });
   const editable = (ctx: CommandContext) => (ctx.readOnly ? { ok: false, reason: m().readOnly } : !planOf(getState()) ? { ok: false, reason: m().noPlan } : signedIn());
 

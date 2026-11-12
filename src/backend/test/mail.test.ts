@@ -3,6 +3,8 @@ import type { AdminMessagePreview, AdminMessageSendResponse, AdminUser, MailOutb
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { classifyMailFailure, describeMailError } from '../src/services/mailer.ts';
 import { SecretBox } from '../src/services/mail/secrets.ts';
+import { MailOutbox } from '../src/services/mail/outbox.ts';
+import type { Mailer } from '../src/services/mailer.ts';
 import { MailSettings } from '../src/services/mail/settings.ts';
 import { sendAdminAlert } from '../src/wiring.ts';
 import { ADMIN, ANA, codeOf, profile, quiet, SECRETS_KEY, startApp, type Client, type TestApp } from './helpers.ts';
@@ -10,7 +12,7 @@ import { decodedMail, sinkTransport, startSmtpSink, type SmtpSink } from './smtp
 
 /**
  * AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR, AP2_CORREO_CUENTAS, AP2_CORREO_MENSAJES, AP2_ADMIN_PERFIL
- * (alerts): e-mail is configured from the administration (v8 has no SMTP settings in .env). Every
+ * (alerts): e-mail is configured from the administration (v0.8.1 has no SMTP settings in .env). Every
  * e-mail goes to a small SMTP server on this machine (no e-mail leaves the tests); a real SMTP2Go
  * account is NOT exercised here (not verified).
  */
@@ -335,7 +337,7 @@ describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outb
     expect(await t.db.kysely.selectFrom('mail_outbox').select(['status', 'error_kind', 'attempts']).where('to_key', '=', 'persona24@example.com').executeTakeFirstOrThrow()).toEqual({ status: 'failed', error_kind: 'definitive', attempts: 1 });
   });
 
-  it('an address gets at most five e-mails a day (v7 limit), counted in the database', async () => {
+  it('an address gets at most five e-mails a day , counted in the database', async () => {
     const addr = 'limite@example.com';
     for (let i = 0; i < MAIL_OUTBOX.perAddressPerDay + 1; i++) {
       await t.deps.outbox.enqueue(t.db.kysely, { dedupeKey: `limit-test:${i}`, kind: 'alert', to: i % 2 ? addr.toUpperCase() : addr, locale: null, gate: 'users', message: { subject: 'Límite', text: 'x', html: '<p>x</p>' } });
@@ -428,6 +430,47 @@ describe('AP2_ADMIN_PERFIL · alerts to the administrator’s own address', () =
     await save({ enabled: false });
     expect(await sendAdminAlert(t.deps, 'backup-stuck:other', { subject: 's', text: 't' })).toEqual({ queued: false, reason: 'not-ready' });
     await save({ enabled: true });
+  });
+});
+
+describe('the outbox: one e-mail per claim, and a bounded wait for the result', () => {
+  const message = { subject: 'Aviso', text: 'hola', html: '<p>hola</p>' };
+  const okMailer = { send: async () => ({ ok: true as const, id: 'local' }) } as unknown as Mailer;
+
+  it('a run claims one row at a time: the rows after its limit stay pending, without a lease running', async () => {
+    const outbox = new MailOutbox(t.db, t.deps.mailSettings, okMailer, quiet);
+    const ids: number[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await outbox.enqueue(t.db.kysely, { dedupeKey: `one-per-claim:${i}`, kind: 'alert', to: `uno${i}@example.com`, locale: null, gate: 'admin', message })).id);
+    expect(await outbox.drain(1)).toBe(1);
+    const mine = await t.db.kysely.selectFrom('mail_outbox').select(['status', 'lease_until']).where('id', 'in', ids).execute();
+    // (an older e-mail may have been the one due first)
+    expect(mine.filter((r) => r.status === 'pending').length).toBeGreaterThanOrEqual(2);
+    expect(mine.some((r) => r.status === 'sending')).toBe(false);
+    expect(mine.filter((r) => r.status === 'pending').every((r) => r.lease_until === null)).toBe(true);
+    // The next runs send the rest
+    await outbox.drain();
+    await outbox.drain();
+    expect((await t.db.kysely.selectFrom('mail_outbox').select('status').where('id', 'in', ids).execute()).map((r) => r.status)).toEqual(['sent', 'sent', 'sent']);
+  });
+
+  it('«send now» answers within its wait even while an e-mail held for a retry waits (MAIL_WAIT)', async () => {
+    let holding = true;
+    let release: () => void = () => undefined;
+    const sleep = (): Promise<void> => (holding ? new Promise<void>((ok) => (release = ok)) : Promise.resolve());
+    const mailer = { send: async (_cfg: unknown, msg: { to: string }) => (msg.to === 'retenido@example.com' ? { ok: false as const, kind: 'transient' as const, error: 'busy' } : { ok: true as const, id: 'local' }) } as unknown as Mailer;
+    const outbox = new MailOutbox(t.db, t.deps.mailSettings, mailer, quiet, Date.now, Math.random, sleep);
+    // An e-mail with a secret, held by this instance: after a passing failure it waits for its retry
+    await outbox.enqueue(t.db.kysely, { dedupeKey: 'held-for-retry', kind: 'alert', to: 'retenido@example.com', locale: null, gate: 'admin', secret: '424242', message: { subject: 'Código {{secret}}', text: '{{secret}}', html: '<p>{{secret}}</p>' } });
+    const q = await outbox.enqueue(t.db.kysely, { dedupeKey: 'send-now-bounded', kind: 'alert', to: 'pronto@example.com', locale: null, gate: 'admin', message });
+    const started = Date.now();
+    const d = await outbox.deliverNow(q.id, 400);
+    expect(Date.now() - started).toBeLessThan(3_000);
+    expect(d.status).toBe('sent');
+    // The held one goes on by itself (here: its retries run out)
+    holding = false;
+    release();
+    await outbox.settle();
+    expect((await t.db.kysely.selectFrom('mail_outbox').select('status').where('dedupe_key', '=', 'held-for-retry').executeTakeFirstOrThrow()).status).toBe('failed');
   });
 });
 

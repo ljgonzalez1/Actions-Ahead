@@ -41,25 +41,25 @@ export interface RepeatDoc {
 }
 
 export interface StateDoc {
-  /** v8: pending | doing | done | cancelled | failed */
+  /** v0.8.1: pending | doing | done | cancelled | failed */
   status?: ProgressStatus;
   done?: boolean;
   at?: DateText;
-  /** v8: when it entered «doing» */
+  /** v0.8.1: when it entered «doing» */
   started_at?: DateText;
   choice?: string | null;
-  /** v8: decisions with «selection: multiple» */
+  /** v0.8.1: decisions with «selection: multiple» */
   chosen?: string[];
   discarded?: string[];
   closed?: boolean;
   value?: DateText | null;
-  /** v8 quantities and money */
+  /** v0.8.1 quantities and money */
   achieved?: number;
   contributions?: ContributionDoc[];
   money?: MoneyEntryDoc[];
-  /** v8 occurrences of a recurring step */
+  /** v0.8.1 occurrences of a recurring step */
   occurrences?: OccurrenceDoc[];
-  /** v8 attempts of a retry loop */
+  /** v0.8.1 attempts of a retry loop */
   attempts?: AttemptDoc[];
 }
 
@@ -165,7 +165,7 @@ export interface StepDoc {
   /** Optional checklist (the progress, «done», is kept in the database like «state») */
   checklist?: Array<string | ChecklistItemDoc>;
   state?: string | boolean | StateDoc;
-  /* ── v8 (format 8) ── */
+  /* ── v0.8.1 (format 8) ── */
   priority?: Priority;
   group?: string;
   selection?: DecisionSelection;
@@ -225,11 +225,11 @@ export interface PlanInfoDoc {
   goal?: string;
   workdays?: Array<string | number>;
   holidays?: DateText[];
-  /** v8: IANA zone */
+  /** v0.8.1: IANA zone */
   zone?: string;
 }
 
-/** v8 group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO) */
+/** v0.8.1 group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO) */
 export interface GroupDoc {
   uid: string;
   id: string;
@@ -239,7 +239,7 @@ export interface GroupDoc {
   order?: number;
 }
 
-/** v8 header of a part (AP2_YAML_PARTES_FORMATO) */
+/** v0.8.1 header of a part (AP2_YAML_PARTES_FORMATO) */
 export interface PartHeaderDoc {
   plan: string;
   delivery: string;
@@ -248,7 +248,7 @@ export interface PartHeaderDoc {
   total: number;
 }
 
-/** v8 footer of a part: the last key of the file */
+/** v0.8.1 footer of a part: the last key of the file */
 export interface PartFooterDoc {
   delivery: string;
   index: number;
@@ -257,7 +257,7 @@ export interface PartFooterDoc {
   lines?: number;
 }
 
-/** v8 explicit deletion of an update (AP2_ACTUALIZAR_SIN_BORRAR) */
+/** v0.8.1 explicit deletion of an update (AP2_ACTUALIZAR_SIN_BORRAR) */
 export interface DeleteDoc {
   uid: string;
   kind: DeleteKind;
@@ -266,7 +266,7 @@ export interface DeleteDoc {
 
 export interface PlanDocument {
   format: number;
-  /** Files of a delivery in parts only (v8) */
+  /** Files of a delivery in parts only (v0.8.1) */
   part?: PartHeaderDoc;
   /** Uploads only: «update» creates or changes what the file names and keeps what is absent */
   mode?: UploadMode;
@@ -275,13 +275,13 @@ export interface PlanDocument {
   plan: PlanInfoDoc;
   /** Files only (stored in the table tabs) */
   tabs?: TabDoc[];
-  /** v8 groups (boxes) */
+  /** v0.8.1 groups (boxes) */
   groups?: GroupDoc[];
   timeline?: TimelineDoc[];
   lines: LineDoc[];
-  /** v8: owner-only private sections of a full export (never part of the plan data) */
+  /** v0.8.1: owner-only private sections of a full export (never part of the plan data) */
   private?: Record<string, unknown>;
-  /** Files of a delivery in parts only (v8): the last key */
+  /** Files of a delivery in parts only (v0.8.1): the last key */
   end?: PartFooterDoc;
 }
 

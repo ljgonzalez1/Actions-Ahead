@@ -104,7 +104,8 @@ export async function fetchStoredFile(url: string, opts: FetchRecoveryOptions = 
     let code: string | null = null;
     let retryAfter: number | null = null;
     try {
-      const res = await doFetch(url, { credentials: 'include', cache: 'no-store', ...(opts.signal ? { signal: opts.signal } : {}) });
+      // Cookies only to the page's own origin: an API on another origin reads the short key of the address (AP2_API_CADENA)
+      const res = await doFetch(url, { credentials: 'same-origin', cache: 'no-store', ...(opts.signal ? { signal: opts.signal } : {}) });
       if (res.ok) return res;
       status = res.status;
       retryAfter = retryAfterMsOf(res.headers.get('Retry-After'));

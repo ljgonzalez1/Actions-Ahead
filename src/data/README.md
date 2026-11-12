@@ -2,7 +2,7 @@
 
 `tasks.yaml` describes a plan: its **tabs**, **groups**, **lines** and **steps**, what depends on what, dates, deadlines, decisions, priorities, quantities, money, recurrences and blocking events. The **progress** (what is done or in progress, which options were chosen or discarded, contributions, payments, results of occurrences) lives in the database, linked to every element by its `uid`; a downloaded file includes it as `state`, and a file you upload can declare it.
 
-Format 8 is the only format of Action Plan v8 (`format: 8`): there is no conversion of older formats. It is **strict**: every key (`title`, `requires`, `date`…) and every fixed value (`task`, `high`, `done`, `bd`, `and`…) is written **in English, in lowercase, exactly as in this manual**. Only the texts written for people (titles, names, descriptions, options, notes) are in your language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected, and the app tells you the exact text it expects (`«FORM + 8 días hábiles» → write «FORM + 8 bd»`). The examples in [`examples/`](#complete-examples) are in Spanish, with English keys. The [field reference](#field-reference-format-8) at the end lists every field with its type, whether it is required, its values and limits; it is generated from the same specification the importer uses (`npm run schema`), like the JSON Schema in `schema/tasks.schema.json`.
+Format 8 is the only format of Action Plan v0.8.1 (`format: 8`): there is no conversion of older formats. It is **strict**: every key (`title`, `requires`, `date`…) and every fixed value (`task`, `high`, `done`, `bd`, `and`…) is written **in English, in lowercase, exactly as in this manual**. Only the texts written for people (titles, names, descriptions, options, notes) are in your language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected, and the app tells you the exact text it expects (`«FORM + 8 días hábiles» → write «FORM + 8 bd»`). The examples in [`examples/`](#complete-examples) come in Spanish (`es/`), English (`en/`) and Portuguese (`pt/`), always with English keys. The [field reference](#field-reference-format-8) at the end lists every field with its type, whether it is required, its values and limits; it is generated from the same specification the importer uses (`npm run schema`), like the JSON Schema in `schema/tasks.schema.json`.
 
 **Contents**
 [Ways to change a plan](#ways-to-change-a-plan) ·
@@ -472,19 +472,24 @@ The same checks run when a plan is edited in the app.
 
 ## Complete examples
 
-All of them are in Spanish, with English keys. Each folder has its `tasks.yaml` (and, when generated, the `prompt.docx` that asks an assistant for a plan like it).
+One folder per language: `examples/es/` (Spanish), `examples/en/` (English, UK) and `examples/pt/` (Portuguese, Brazil). They are the same plans, translated: the same uids, keys, requirements, dates and progress; only the texts for people (titles, names, descriptions, options, notes, comments) change, and option names are translated wherever they are used (`DEC=«Yes»`). Each folder has its `tasks.yaml` (and, when generated, the `prompt.docx` that asks an assistant for a plan like it, written in the language of its folder: `npm run docs`).
 
-| Folder | Plan | Shows |
-|---|---|---|
-| `examples/la-marea-inversa/` | A complex fictional stage production (1,500 nodes) | The owner's example plan converted to format 8 keeping its uids: tabs, waits, decisions, loops, conditional blocks, inputs, checklists, progress |
-| `examples/bloqueo-sala/` | Rehearsals in a shared room | A blocking event with a window and an exclusive (XOR) group |
-| `examples/meta-caminar/` | Walking routine and driving licence | A recurrence with a 5-of-7 weekly goal and a moved exception, a retry loop with an exit, business days from a completion |
-| `examples/ahorro-matricula/` | Saving and enrolling | Money available, reserved, expected and paid; partial thresholds on money and on a quantity |
-| `examples/viaje-rutas/` | Travelling the south | A multiple decision with chosen and discarded options and a common destination |
-| `examples/cajas-mudanza/` | Packing the house | Groups inside groups, separate from requirements |
-| `examples/entrega-en-partes/` | A neighbourhood fair | A delivery in two parts with headers and footers (and the same plan in one file) |
-| `examples/actualizar-sin-borrar/` | Sorting papers | An update (`update.yaml`) that renames, adds and deletes explicitly by uid, keeping the rest |
-| `examples/mudanza/`, `lanzamiento-app/`, `postulacion-magister/`, `remodelacion-cocina/`, `organizar-conferencia/`, `demo-juan-pablo/` | The classic examples | Tabs, waits, decisions, series, loops, inputs, business days, timeline |
+| Spanish (`es/`) | English (`en/`) | Portuguese (`pt/`) | Plan | Shows |
+|---|---|---|---|---|
+| `la-marea-inversa/` | — | — | A complex fictional stage production (1,500 nodes) | The owner's example plan converted to format 8 keeping its uids: tabs, waits, decisions, loops, conditional blocks, inputs, checklists, progress (Spanish only: a scale test) |
+| `bloqueo-sala/` | `room-blocking/` | `bloqueio-sala/` | Rehearsals in a shared room | A blocking event with a window and an exclusive (XOR) group |
+| `meta-caminar/` | `walking-goal/` | `meta-caminhada/` | Walking routine and driving licence | A recurrence with a 5-of-7 weekly goal and a moved exception, a retry loop with an exit, business days from a completion |
+| `ahorro-matricula/` | `saving-for-tuition/` | `poupanca-matricula/` | Saving and enrolling | Money available, reserved, expected and paid; partial thresholds on money and on a quantity |
+| `viaje-rutas/` | `trip-routes/` | `viagem-rotas/` | Travelling the south | A multiple decision with chosen and discarded options and a common destination |
+| `cajas-mudanza/` | `moving-boxes/` | `caixas-mudanca/` | Packing the house | Groups inside groups, separate from requirements |
+| `entrega-en-partes/` | `delivery-in-parts/` | `entrega-em-partes/` | A neighbourhood fair | A delivery in two parts with headers and footers (and the same plan in one file) |
+| `actualizar-sin-borrar/` | `update-without-deleting/` | `atualizar-sem-apagar/` | Sorting papers | An update (`update.yaml`) that renames, adds and deletes explicitly by uid, keeping the rest |
+| `mudanza/` | `moving-house/` | `mudanca/` | Moving to another city | Tabs, waits, decisions, series, business days, timeline |
+| `lanzamiento-app/` | `app-launch/` | `lancamento-app/` | Launching an app | Series, loops, decisions with a detour |
+| `postulacion-magister/` | `masters-application/` | `candidatura-mestrado/` | Applying for a master's degree | Inputs, waits with expected answers, decisions |
+| `remodelacion-cocina/` | `kitchen-renovation/` | `reforma-cozinha/` | Renovating a kitchen | Uncertainty, conditional blocks, auto-completed waits |
+| `organizar-conferencia/` | `organising-a-conference/` | `organizar-conferencia/` | Organising a conference | Tabs, holidays, series, decisions, timeline |
+| `demo-juan-pablo/` | `demo-juan-pablo/` | `demo-juan-pablo/` | A year with everything | Almost every feature of the format (see the comment of each block) |
 
 <!-- format-reference:begin (generated by npm run schema: do not edit by hand) -->
 

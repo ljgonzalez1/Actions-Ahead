@@ -6,14 +6,13 @@ import { appendChange } from '../../services/changes.ts';
 import { badRequest } from '../../services/errors.ts';
 import { withAccount } from '../../db/util.ts';
 import { deadlineFor } from '../../services/ack.ts';
-import { sessionCookieOptions } from '../app.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { objectBody } from '../input.ts';
+import { sessionKeys, startSession, wantsBearer } from '../session.ts';
 
 const PREF_THEMES = ['system', 'light', 'dark'];
 const PREF_CALENDAR = ['month', 'week', 'list'];
 const PREF_PHONE = ['diagram', 'board', 'calendar'];
-const ACTIVITY_MAX = 100;
 
 /** Preferences received from the network: only known keys and values */
 export function readPrefs(input: unknown, current: UserPrefs): UserPrefs {
@@ -51,7 +50,11 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   // Read again (not from the few seconds of cache): with several instances, another one may have just
   // changed the preferences or the profile, and a reload must show them
-  app.get('/api/auth/me', any, async (req) => ({ user: toSessionUser((await deps.accounts.byId(userOf(req).id, true)) ?? userOf(req)) }) satisfies SessionResponse);
+  app.get('/api/auth/me', any, async (req) => {
+    const u = (await deps.accounts.byId(userOf(req).id, true)) ?? userOf(req);
+    // The app on another origin renews its keys with every reading of the session (AP2_API_CADENA)
+    return { user: toSessionUser(u), ...(wantsBearer(req) ? { session: await sessionKeys(deps, u) } : {}) } satisfies SessionResponse;
+  });
 
   app.put('/api/me/locale', any, async (req) => {
     const u = await deps.accounts.setLocale(userOf(req), objectBody(req.body)['locale']);
@@ -91,10 +94,9 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/me/password', any, async (req, reply) => {
     const b = objectBody(req.body);
     const u = await deps.accounts.changePassword(userOf(req), b['current'], b['next'], req.ip);
-    // The other sessions end; this one gets a new token
-    const { token, maxAgeS } = await deps.accounts.issueSession(u);
-    reply.setCookie(deps.accounts.cookieName, token, sessionCookieOptions(req, deps.cfg.cookieSameSite, maxAgeS));
-    return reply.code(204).send();
+    // The other sessions end; this one gets a new token (in the answer for the app on another origin)
+    const session = await startSession(req, reply, deps, u);
+    return session ? reply.code(200).send({ session }) : reply.code(204).send();
   });
 
   app.get('/api/me/tokens', async (req) => ({ tokens: await deps.accounts.listTokens(userOf(req)) }));
@@ -109,7 +111,8 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  app.get('/api/me/activity', async (req) => ({ entries: await deps.audit.list(ACTIVITY_MAX, userOf(req).id) }) satisfies ActivityResponse);
+  // AP2_LOG_RODANTE: the latest actions of the account (ACTIVITY_LOG_USER_MAX)
+  app.get('/api/me/activity', async (req) => ({ entries: await deps.audit.own(userOf(req).id) }) satisfies ActivityResponse);
 
   /* Push notifications */
   app.get('/api/push/key', async (_req, reply) => {
@@ -117,7 +120,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!k) return reply.code(503).send({ error: { code: 'push-disabled', message: 'Notifications are not available' } });
     return k;
   });
-  // v8 (AP2_PUSH_SUSCRIPCION): the device of the request (X-Device-Id, checked by the sync guards) owns it
+  // v0.8.1 (AP2_PUSH_SUSCRIPCION): the device of the request (X-Device-Id, checked by the sync guards) owns it
   app.post('/api/push/subscribe', async (req, reply) => {
     const device = typeof req.headers['x-device-id'] === 'string' && /^[0-9a-f-]{36}$/.test(req.headers['x-device-id']) ? req.headers['x-device-id'] : null;
     await deps.push.subscribe(userOf(req).id, req.body, device);

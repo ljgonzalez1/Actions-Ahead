@@ -78,7 +78,7 @@ export async function toggleWithUndo(id: string): Promise<void> {
   const after = evaluationOf(s)?.nodes[id]?.record.checked ?? false;
   if (after === before) return;
   const title = planOf(s)?.nodes[id]?.title ?? id;
-  const m = t().v8.diagram.undo;
+  const m = t().areas.diagram.undo;
   pushUndo({
     label: after ? m.checked({ title }) : m.unchecked({ title }),
     steps: [id],
@@ -114,7 +114,7 @@ export async function duplicateStep(id: string): Promise<boolean> {
   if (!plan || !node || !doc) return false;
   const found = findStep(doc, node.uid);
   if (!found) return false;
-  const m = t().v8.diagram;
+  const m = t().areas.diagram;
   const uid = newUid();
   const ops: EditOp[] = [{ op: 'step.create', uid, line: found.line.uid, step: duplicateFields(found.step, m.node.copyTitle({ title: node.title })) }];
   const r = await applyEdit(ops);
@@ -142,7 +142,7 @@ export function stepReference(uid: string, origin = typeof location === 'undefin
 export async function copyStepReference(id: string): Promise<void> {
   const node = planOf(getState())?.nodes[id];
   if (!node) return;
-  const m = t().v8.diagram.node;
+  const m = t().areas.diagram.node;
   const ok = await copyText(stepReference(node.uid));
   showSnack(ok ? m.referenceCopied({ title: node.title }) : m.referenceFailed, undefined, ok ? 'neutral' : 'error');
 }
@@ -154,7 +154,7 @@ export function nodeActions(ctx: NodeActionContext): NodeAction[] {
   const ne = ev.nodes[id];
   if (!node || !ne) return [];
   const m = t();
-  const d = m.v8.diagram.node;
+  const d = m.areas.diagram.node;
   const out: NodeAction[] = [{ id: 'open', icon: 'article', label: d.open, run: () => openNode(id, { sheet: true }) }];
   if (!readOnly && node.checkable) {
     if (ne.record.checked) out.push({ id: 'uncheck', icon: 'undo', label: m.sheet.uncheck, run: () => void toggleWithUndo(id) });
@@ -192,13 +192,13 @@ export function nodeActions(ctx: NodeActionContext): NodeAction[] {
     out.push({
       id: 'undo',
       icon: 'undo',
-      label: m.v8.diagram.commands.undo,
+      label: m.areas.diagram.commands.undo,
       disabled: !undoable,
       hint: undoable ? undefined : d.nothingToUndo,
       divider: true,
       run: () =>
         void undoLast(id).then((r) => {
-          const u = m.v8.diagram.undo;
+          const u = m.areas.diagram.undo;
           if (r.ok) showSnack(u.undone({ what: r.label }));
           else if (r.reason === 'conflict') showSnack(u.conflict({ what: r.label ?? '', why: r.detail ?? '' }), undefined, 'warn');
         }),

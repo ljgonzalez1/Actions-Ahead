@@ -147,12 +147,12 @@ export function warnStorage(): void {
 /* ───────────── The plan as a file ───────────── */
 
 /**
- * v8 · Options: the whole plan in ONE YAML file, whatever its size (also beyond the threshold of the
+ * v0.8.1 · Options: the whole plan in ONE YAML file, whatever its size (also beyond the threshold of the
  * deliveries in parts). `privateCopy` adds the owner-only sections (shared links, notes, S3 references).
  * Returns whether the file was saved (the caller keeps its own message on failure).
  */
 export async function downloadYaml(opts: { privateCopy?: boolean } = {}): Promise<boolean> {
-  const m = t().v8.flows.options;
+  const m = t().areas.flows.options;
   try {
     const r = await working(m.downloading, () => flowsApi.downloadYaml(opts));
     saveBlob(r.blob, r.fileName);
@@ -166,7 +166,7 @@ export async function downloadYaml(opts: { privateCopy?: boolean } = {}): Promis
 
 /**
  * The two routes of a whole plan (APP_RUTAS_REEMPLAZAR_MODIFICAR): «replace» loads a new plan in
- * place of the current one; «modify» updates the current plan. v8: both live in the AI flow (robot
+ * place of the current one; «modify» updates the current plan. v0.8.1: both live in the AI flow (robot
  * button) and in the direct YAML upload of Options (dialogs/AiFlowDialog.tsx, YamlImportDialog.tsx).
  */
 export type { PlanRoute } from './types.ts';

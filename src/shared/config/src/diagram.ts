@@ -1,5 +1,5 @@
 /**
- * v8 tunables of the diagram area: keyboard commands and the key map, context menus and the long
+ * v0.8.1 tunables of the diagram area: keyboard commands and the key map, context menus and the long
  * press, selection of several steps, staged drawing, the spatial index, labels when zoomed out,
  * neighbours of a step and navigation by uid.
  */
@@ -67,7 +67,7 @@ export const LABEL_ZOOM = {
   bigTitleLines: 2,
 } as const;
 
-/** v8 request: the circle of a step completes it; its touch area is larger than the icon (share of the icon's size, as a radius) */
+/** v0.8.1 request: the circle of a step completes it; its touch area is larger than the icon (share of the icon's size, as a radius) */
 export const CHECK_CIRCLE = {
   hitScale: 1.25,
 } as const;

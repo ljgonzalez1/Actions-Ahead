@@ -22,7 +22,7 @@ gesture, each event once, every outcome, the installed state).
 
 `src/app/src/app/installGuide.ts` guesses the browser from the user agent (only to choose the guide)
 and the dialog offers a picker when the guess is not sure. Guides (localized in
-`shared/i18n/messages/v8/flows.ts`, pictures drawn locally in `views/dialogs/install/GuideIcon.tsx`):
+`shared/i18n/messages/areas/flows.ts`, pictures drawn locally in `views/dialogs/install/GuideIcon.tsx`):
 Chrome Android, Samsung Internet, Edge, Firefox Android, Chrome desktop, Firefox Windows, Safari
 iPhone/iPad («Share → Add to Home Screen → Open as Web App»), other iOS browsers (their own Share →
 Add to Home Screen when offered, otherwise «copy the address» and open it in Safari), Safari Mac

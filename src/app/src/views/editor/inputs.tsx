@@ -70,7 +70,7 @@ export function DateInput({
   self: string | null;
   error?: string | null;
   modes?: DateMode[];
-  /** v8 AP2_FECHAS_HABILES_EDITOR: offer «N business days after completing a step» */
+  /** v0.8.1 AP2_FECHAS_HABILES_EDITOR: offer «N business days after completing a step» */
   businessDays?: { ev: Evaluation | null };
   id?: string;
 }) {
@@ -94,7 +94,7 @@ export function DateInput({
               {names[mm]}
             </option>
           ))}
-          {businessDays && <option value="bd">{m.v8.editor.bd.mode}</option>}
+          {businessDays && <option value="bd">{m.areas.editor.bd.mode}</option>}
         </select>
         <Icon name="expandMore" className="field-chevron" />
       </div>

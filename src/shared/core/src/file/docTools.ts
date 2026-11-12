@@ -147,7 +147,7 @@ export function renameStepKey(doc: PlanDocument, from: string, to: string): void
         if (s.input.max) s.input.max = renameInText(s.input.max, from, to);
       }
       if (s.options) s.options = s.options.map((o) => (typeof o === 'object' && o.expires ? { ...o, expires: renameInText(o.expires, from, to) } : o));
-      // v8: retry exits and conditions, blocking targets
+      // v0.8.1: retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit) s.retry.exit = s.retry.exit.map((x) => (x === from ? to : x));
         if (s.retry.until !== undefined) s.retry.until = renameInReq(s.retry.until, from, to);

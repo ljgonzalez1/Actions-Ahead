@@ -31,7 +31,7 @@ import { mergeUpdate, type UpdateReport } from './update.ts';
  * `ok` is true when there are no errors: uploads and edits are rejected otherwise, with every
  * problem (and its line and column, for YAML text).
  *
- * v8 delivery pipeline (the same for one file and for a set of parts, browser and API):
+ * v0.8.1 delivery pipeline (the same for one file and for a set of parts, browser and API):
  *   1. YAML bytes of the whole delivery ≤ FILE_LIMITS.yamlBytes (AP2_LIMITE_YAML), measured before
  *      anything is parsed (the API also measures the raw bytes before decoding them);
  *   2. every file read on its own (syntax, keys), names normalized (AP2_YAML_TXT);
@@ -75,7 +75,7 @@ export interface LoadResult {
   deletions: DeleteDoc[];
   /** Fixes applied to the document (to tell the user what changed) */
   fixes: DocFix[];
-  /** v8: the owner-only private sections of a full export (sanitized), null when the file has none */
+  /** v0.8.1: the owner-only private sections of a full export (sanitized), null when the file has none */
   privateSections: PrivateSections | null;
 }
 
@@ -215,9 +215,9 @@ function locateIssues(r: ReadResult, issues: readonly Issue[], translate: (path:
 const FAILED: Base = { ok: false, document: null, definition: null, plan: null, mode: 'full', deletions: [], fixes: [], privateSections: null };
 
 export interface UploadResult extends LoadResult {
-  /** With «mode: update»: what the file did to the current plan (v7 shape: names of lines) */
+  /** With «mode: update»: what the file did to the current plan (by names of lines) */
   merge: { replaced: string[]; added: string[]; removed: string[] } | null;
-  /** v8: what an update creates, changes, moves and deletes (with the consequences of every deletion) */
+  /** v0.8.1: what an update creates, changes, moves and deletes (with the consequences of every deletion) */
   update: UpdateReport | null;
   /** The mode the file declares (also when there is no plan to merge it into) */
   declaredMode: UploadMode;
@@ -235,7 +235,7 @@ export interface DeliveryResult extends UploadResult {
 const declared = (doc: Record<string, unknown> | null): UploadMode => (doc?.['mode'] === 'update' ? 'update' : 'full');
 
 /**
- * Upload of a plan in one file or in several (AP2_YAML_PARTES_IMPORTAR): the v8 pipeline described
+ * Upload of a plan in one file or in several (AP2_YAML_PARTES_IMPORTAR): the v0.8.1 pipeline described
  * at the top. Every problem of a delivery in parts names its file, with the line and column inside
  * it; problems in the untouched part of the plan (an update) are marked `existing`. One file without
  * a part header works as one plan, its problems without a file name. The current plan is never

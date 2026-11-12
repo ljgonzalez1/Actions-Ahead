@@ -1,6 +1,6 @@
 import { LOCALES } from '@plan/config';
 import { localeSync } from '@plan/i18n/all';
-import { DOC_SUGGESTIONS_PER_FLOW, pickSuggestion } from '@plan/i18n/messages/v8/docx';
+import { DOC_SUGGESTIONS_PER_FLOW, pickSuggestion } from '@plan/i18n/messages/areas/docx';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('suggestions of the request field (AP2_DOC_SUGERENCIAS)', () => {
   it.each(LOCALES.map((l) => l.code))('%s has 20 different suggestions for each flow', (code) => {
-    const s = localeSync(code).m.v8.docx.suggestions;
+    const s = localeSync(code).m.areas.docx.suggestions;
     for (const flow of [s.create, s.update]) {
       expect(flow).toHaveLength(DOC_SUGGESTIONS_PER_FLOW);
       expect(new Set(flow).size).toBe(DOC_SUGGESTIONS_PER_FLOW);
@@ -24,8 +24,8 @@ describe('suggestions of the request field (AP2_DOC_SUGERENCIAS)', () => {
   });
 
   it('en-GB has its own suggestions, not the American ones', () => {
-    const gb = localeSync('en_GB').m.v8.docx.suggestions;
-    const us = localeSync('en_US').m.v8.docx.suggestions;
+    const gb = localeSync('en_GB').m.areas.docx.suggestions;
+    const us = localeSync('en_US').m.areas.docx.suggestions;
     expect(gb.create.filter((x, i) => x !== us.create[i]).length).toBeGreaterThan(5);
     expect(gb.update.filter((x, i) => x !== us.update[i]).length).toBeGreaterThan(5);
   });
@@ -42,9 +42,9 @@ describe('suggestions of the request field (AP2_DOC_SUGERENCIAS)', () => {
     expect(pickSuggestion(list, () => Number.NaN)).toBe('a');
     expect(pickSuggestion([], () => 0.5)).toBe('');
     // Every suggestion can be chosen, and the default source is random
-    const seen = new Set(Array.from({ length: 20 }, (_, i) => pickSuggestion(localeSync('es_CL').m.v8.docx.suggestions.create, () => i / 20)));
+    const seen = new Set(Array.from({ length: 20 }, (_, i) => pickSuggestion(localeSync('es_CL').m.areas.docx.suggestions.create, () => i / 20)));
     expect(seen.size).toBe(20);
-    const random = localeSync('pt_BR').m.v8.docx.suggestions.update;
+    const random = localeSync('pt_BR').m.areas.docx.suggestions.update;
     expect(random).toContain(pickSuggestion(random));
   });
 });

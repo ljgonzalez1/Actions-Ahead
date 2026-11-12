@@ -222,7 +222,7 @@ describe('header and footer of every part (AP2_YAML_PARTES_FORMATO, AP2_YAML_PAR
     expect(codesOf(loadPlanParts(misnamed, null, { now: NOW }))).toContain('part-name-mismatch@otro.part1.yaml');
   });
 
-  it('several files without headers are refused (a v8 delivery in parts always has them)', () => {
+  it('several files without headers are refused (a v0.8.1 delivery in parts always has them)', () => {
     const r = loadPlanParts(
       [PART1, PART2].map((text, i) => ({ name: `plan.part${i + 1}.yaml`, text })),
       null,

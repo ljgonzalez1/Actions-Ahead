@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 8 · parte 1 de 2. Cada parte es un YAML válido con su encabezado («part») y su pie («end»),
+# que debe ser la última clave: si el archivo llega cortado, el pie falta y la entrega se rechaza.
+format: 8
+part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 1, total: 2 }
+
+plan:
+  uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"
+  title: "Preparar la feria del barrio"
+  start: 2026-11-02
+  goal: FER_INICIO
+
+lines:
+  - uid: "lyB0eDKAya383ynoiM3YCidLlGoKxQwzJdUJ9txJbI1X97qVuZVRiqo3Ibs54dtU"
+    id: FER
+    name: "Feria"
+    goal: FER_AVISO
+    steps:
+      - uid: "czT2AOIl95FHvJth3eqEkuDWTLWYsWiqq0BJVCmG7adWVFp3rNfKBWQinSlbC0d5"
+        id: FER_PERMISO
+        title: "Pedir el permiso municipal"
+      - uid: "u4pStD8G7gQZ7xnhDINUAQC84ry0vbnibwEFzYA5wXF8RP09B6WjzOWbOdLjdLZu"
+        id: FER_PUESTOS
+        title: "Asignar los puestos"
+        requires: FER_PERMISO
+
+end: { delivery: feriabarrio2026entrega01, index: 1, total: 2, steps: 2, lines: 1 }

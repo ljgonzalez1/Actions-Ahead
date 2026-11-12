@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Format 8: an update. It changes the title of PAP_ARCHIVAR (same uid), adds a step and
+# deletes PAP_VIEJOS explicitly by its uid. What does not appear (PAP_JUNTAR, PAP_LISTO) is kept.
+format: 8
+mode: update
+
+delete:
+  - { uid: "uCbCpgptGPFAWfcuu7HvRDUIey9FPGbQYIHnV087zAaekYhmE3GDKusmVOggn17p", kind: step, id: PAP_VIEJOS }
+
+lines:
+  - uid: "875jADMIOmlIBYLPykQapsUpZEvNdGB3tNLh9gizvARIEDeq4PdEgoJ8UaiofDpn"
+    id: PAP
+    name: "Papers"
+    steps:
+      - uid: "7yMxrftAvx1Dnfn37gvueypSf954CUzkn4Y4AyOMpJWIVwejkX4liT5FetFiHy59"
+        id: PAP_ARCHIVAR
+        title: "File the receipts by year"
+      - uid: "Wu97YOmhcP47Hi7uO9fyoDv8p2vGw5pGgwnAYSHAJmjh3KZXUpwwKEBTpkeHYxEW"
+        id: PAP_ESCANEAR
+        title: "Scan the important receipts"
+        requires: PAP_JUNTAR

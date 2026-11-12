@@ -3,7 +3,7 @@ import type { LocaleHintResponse } from '@plan/core';
 import { detectLocale, isLocale, loadLocale, type HourCycle, type LoadedLocale, type LocaleSource } from '@plan/i18n';
 import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '@plan/i18n/browser';
 import { useSyncExternalStore } from 'react';
-import { apiUrl } from '../app/http.ts';
+import { apiFetch } from '../app/http.ts';
 
 /**
  * The interface language in the browser. Only the messages of the language shown are
@@ -50,7 +50,7 @@ async function hint(): Promise<LocaleHintResponse | null> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), HINT_TIMEOUT_MS);
   try {
-    const res = await fetch(apiUrl('/api/locale-hint'), { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' });
+    const res = await apiFetch('/api/locale-hint', { credentials: 'omit', signal: ctrl.signal, cache: 'no-store' }, { session: false });
     return res.ok ? ((await res.json()) as LocaleHintResponse) : null;
   } catch {
     return null;

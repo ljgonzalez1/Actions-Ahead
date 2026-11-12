@@ -1,5 +1,5 @@
 import { FALLBACK_LOCALE, LOCALES, PLATFORM, type LocaleCode } from '@plan/config';
-import { buildOccurrenceKey, expandOccurrences, type CompiledPlan, type NodeRecord } from '@plan/core';
+import { buildOccurrenceKey, evaluatePlan, expandOccurrences, type CompiledPlan, type NodeRecord } from '@plan/core';
 import { localeSync } from '@plan/i18n/all';
 import { sql, type Transaction } from 'kysely';
 import { createHash } from 'node:crypto';
@@ -46,12 +46,25 @@ export interface ReminderJob {
   dueAt: string;
 }
 
-/** The reminders a plan should have in [from, to): one per pending occurrence of every series */
-export function listReminders(plan: CompiledPlan, states: Readonly<Record<string, NodeRecord | undefined>>, from: Date, to: Date, leadMinutes: number = PLATFORM.reminders.defaultLeadMinutes): ReminderJob[] {
+/**
+ * The reminders a plan should have in [from, to): one per pending occurrence of every series that is
+ * still on its way. A series cancelled (by itself or with its line, AP2_CANCELAR_NODO), marked as
+ * failed, left off the route by a decision, or in an archived line reminds of nothing: its pending
+ * reminders are withdrawn by the next write, and one already claimed is dropped just before sending.
+ */
+export function listReminders(plan: CompiledPlan, states: Readonly<Record<string, NodeRecord | undefined>>, from: Date, to: Date, leadMinutes: number = PLATFORM.reminders.defaultLeadMinutes, now: Date = from): ReminderJob[] {
   const out: ReminderJob[] = [];
   const leadMs = leadMinutes * 60_000;
-  for (const n of Object.values(plan.nodes)) {
+  const series = Object.values(plan.nodes).filter((n) => !!n.recurrence);
+  if (!series.length) return out;
+  const archived = new Set(plan.lanes.filter((l) => l.archived || l.cancelled).map((l) => l.id));
+  const byKey: Record<string, NodeRecord | undefined> = {};
+  for (const n of Object.values(plan.nodes)) byKey[n.id] = states[n.uid];
+  const ev = evaluatePlan(plan, byKey, now);
+  for (const n of series) {
     if (!n.recurrence) continue;
+    const st = ev.nodes[n.id]?.status;
+    if (archived.has(n.lane) || st === 'cancelled' || st === 'failed' || st === 'excluded' || states[n.uid]?.phase === 'cancelled' || states[n.uid]?.phase === 'failed') continue;
     const results = states[n.uid]?.occurrences ?? {};
     for (const o of expandOccurrences(n.recurrence, new Date(from.getTime() + leadMs), new Date(to.getTime() + leadMs)).occurrences) {
       if (o.cancelled) continue;
@@ -93,12 +106,24 @@ export class Reminders {
   private async save(trx: Transaction<Database>, userId: number, jobs: readonly ReminderJob[], existing: ReadonlyArray<{ reminder_key: string; due_at: string; status: string }>): Promise<void> {
     const nowIso = new Date(this.now()).toISOString();
     const open = new Map(existing.map((e) => [e.reminder_key, e]));
+    // Withdrawn earlier and due again (a series or an occurrence cancelled and then brought back):
+    // the same reminder is scheduled again (one sent, or dropped as stale, stays as it is)
+    const listed = jobs.filter((j) => !open.has(j.key)).map((j) => j.key);
+    const withdrawn = new Set<string>();
+    for (let i = 0; i < listed.length; i += 1000) {
+      const rows = await trx.selectFrom('reminder_jobs').select('reminder_key').where('user_id', '=', userId).where('status', '=', 'cancelled').where('last_error', 'in', ['withdrawn', 'not-due']).where('reminder_key', 'in', listed.slice(i, i + 1000)).execute();
+      for (const r of rows) withdrawn.add(r.reminder_key);
+    }
     for (const j of jobs) {
       const e = open.get(j.key);
       if (e && e.due_at === j.dueAt) continue;
       if (e) {
         // Moved (an exception, the series, the zone): the pending reminder follows its occurrence
         await trx.updateTable('reminder_jobs').set({ due_at: j.dueAt, next_attempt_at: j.dueAt, status: 'pending', lease_until: null, updated_at: nowIso }).where('user_id', '=', userId).where('reminder_key', '=', j.key).where('status', 'in', ['pending', 'sending']).execute();
+        continue;
+      }
+      if (withdrawn.has(j.key)) {
+        await trx.updateTable('reminder_jobs').set({ due_at: j.dueAt, next_attempt_at: j.dueAt, status: 'pending', attempts: 0, last_error: null, lease_until: null, updated_at: nowIso }).where('user_id', '=', userId).where('reminder_key', '=', j.key).where('status', '=', 'cancelled').execute();
         continue;
       }
       await trx
@@ -151,7 +176,8 @@ export class Reminders {
     if (!n?.recurrence) return null;
     const states = await readStates(this.db.kysely, userId);
     const now = new Date(this.now());
-    const occ = listReminders({ ...(c.plan as CompiledPlan), nodes: { [n.id]: n } }, states, new Date(now.getTime() - PLATFORM.reminders.staleMs - PLATFORM.reminders.horizonMs), new Date(now.getTime() + PLATFORM.reminders.horizonMs)).find((j) => j.occKey === occKey);
+    // The whole plan (a cancelled line or a decision may have taken the series off its way)
+    const occ = listReminders(c.plan as CompiledPlan, states, new Date(now.getTime() - PLATFORM.reminders.staleMs - PLATFORM.reminders.horizonMs), new Date(now.getTime() + PLATFORM.reminders.horizonMs), PLATFORM.reminders.defaultLeadMinutes, now).find((j) => j.nodeUid === nodeUid && j.occKey === occKey);
     if (!occ) return null;
     return { title: n.title, start: new Date(Date.parse(occ.dueAt) + PLATFORM.reminders.defaultLeadMinutes * 60_000) };
   }
@@ -179,7 +205,7 @@ export class Reminders {
           continue;
         }
         const { m } = localeSync(localeOf(user.locale));
-        const payload = { title: m.v8.server.push.reminderTitle({ title: due.title.slice(0, 120) }), body: m.v8.server.push.reminderAt({ date: due.start.toISOString() }), tag: j.reminder_key, url: `/?step=${j.node_uid}&occurrence=${encodeURIComponent(j.occ_key)}` };
+        const payload = { title: m.areas.server.push.reminderTitle({ title: due.title.slice(0, 120) }), body: m.areas.server.push.reminderAt({ date: due.start.toISOString() }), tag: j.reminder_key, url: `/?step=${j.node_uid}&occurrence=${encodeURIComponent(j.occ_key)}` };
         const r = await this.push.deliver(j.user_id, payload, topicOf(j.reminder_key));
         if (r.delivered > 0 || (r.devices > 0 && r.transient === 0)) {
           await this.finish(j.user_id, j.reminder_key, r.delivered > 0 ? 'sent' : 'skipped', r.delivered > 0 ? null : 'no-device');

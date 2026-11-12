@@ -44,7 +44,7 @@ export const SEARCH_COMMAND_ID = 'search.open';
 
 /** Registers the search command (UserApp, once); returns how to remove it */
 export function registerSearchCommand(): () => void {
-  const m = () => t().v8.views.commands;
+  const m = () => t().areas.views.commands;
   return registerCommand({
     id: SEARCH_COMMAND_ID,
     group: 'general',
@@ -52,7 +52,7 @@ export function registerSearchCommand(): () => void {
     alternative: () => m().searchAlt,
     keys: ['Mod+Shift+KeyF'],
     allowInText: true,
-    available: () => (planOf(getState()) ? { ok: true } : { ok: false, reason: t().v8.diagram.commands.noPlan }),
+    available: () => (planOf(getState()) ? { ok: true } : { ok: false, reason: t().areas.diagram.commands.noPlan }),
     run: () => openSearch(),
   });
 }

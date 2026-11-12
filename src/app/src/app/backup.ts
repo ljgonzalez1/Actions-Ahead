@@ -18,7 +18,6 @@ export const backupApi = {
   status: () => json<BackupStatus>('GET', '/api/admin/backup'),
   enable: (confirmTarget: string) => json<BackupTaskResponse>('POST', '/api/admin/backup/enable', { confirmTarget: cleanTargetName(confirmTarget) }, { ack: 'major' }),
   disable: () => json<BackupTaskResponse>('POST', '/api/admin/backup/disable', {}, { ack: 'major' }),
-  reclone: (confirmTarget: string) => json<BackupTaskResponse>('POST', '/api/admin/backup/reclone', { confirmTarget: cleanTargetName(confirmTarget) }, { ack: 'major' }),
   retry: () => json<BackupTaskResponse>('POST', '/api/admin/backup/retry', {}, { ack: 'major' }),
   preview: () => json<BackupRestorePreview>('GET', '/api/admin/backup/restore/preview'),
   restore: (body: BackupRestoreRequest) => json<BackupTaskResponse>('POST', '/api/admin/backup/restore', body, { ack: 'major' }),
@@ -35,7 +34,7 @@ export function pollDelayMs(s: BackupStatus | null): number {
   return isTaskActive(s.task) || s.maintenance.active || s.mode === 'rebuilding' || s.health === 'pending' ? BACKUP_POLL.busyMs : BACKUP_POLL.idleMs;
 }
 
-export type BackupAction = 'enable' | 'disable' | 'reclone' | 'retry' | 'restore';
+export type BackupAction = 'enable' | 'disable' | 'retry' | 'restore';
 
 /** The buttons the state allows (the server checks them again) */
 export function availableActions(s: BackupStatus): BackupAction[] {
@@ -48,9 +47,9 @@ export function availableActions(s: BackupStatus): BackupAction[] {
       // A failed clone is retried by turning it on again
       return busy ? ['disable'] : ['enable', 'disable'];
     case 'available': {
+      // The copy is rebuilt only by turning it off and on again
       const out: BackupAction[] = [];
       if (s.incident) out.push('retry');
-      if (!busy) out.push('reclone');
       if (s.restore.allowed) out.push('restore');
       out.push('disable');
       return out;

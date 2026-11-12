@@ -2,7 +2,7 @@ import { localeLabel } from '@plan/config';
 import type { AccountStatus } from '@plan/config';
 import type { AdminUser } from '@plan/core';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { approveUser, freezeUser, loadAdmin, setApiAccess } from '../../app/admin.ts';
+import { approveUser, downloadUserYaml, freezeUser, loadAdmin, setApiAccess } from '../../app/admin.ts';
 import { useStore } from '../../app/store.ts';
 import { confirmAction } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
@@ -73,6 +73,8 @@ function AccountCard({ u, onForm }: { u: AdminUser; onForm: (f: Form) => void })
     { icon: 'edit', label: m.common.edit, onSelect: () => onForm({ kind: 'edit', user: u }) },
     { icon: 'key', label: m.admin.setPassword, onSelect: () => onForm({ kind: 'password', user: u }), disabled: u.status === 'pending' },
     { icon: 'install', label: u.apiAccess ? m.accounts.appsBlock : m.accounts.appsAllow, onSelect: () => void run(() => setApiAccess(u, !u.apiAccess)), disabled: u.status === 'pending' },
+    { icon: 'download', label: m.areas.admin.planYaml, onSelect: () => void run(() => downloadUserYaml(u)), disabled: u.status === 'pending' },
+    { icon: 'lock', label: m.areas.admin.planYamlPrivate, onSelect: () => void run(() => downloadUserYaml(u, true)), disabled: u.status === 'pending' },
     u.status === 'frozen'
       ? { icon: 'play', label: m.accounts.unfreeze, onSelect: () => void run(() => freezeUser(u.id, false)) }
       : { icon: 'snowflake', label: m.accounts.freeze, onSelect: freeze, disabled: u.status === 'pending' },
@@ -82,7 +84,7 @@ function AccountCard({ u, onForm }: { u: AdminUser; onForm: (f: Form) => void })
   return (
     <li className={`account-card status-${u.status}`} aria-busy={busy || undefined}>
       <div className="account-head">
-        <AvatarImage url={u.avatar?.url ?? null} initials={initials(u)} alt={m.v8.services.avatar.alt({ name: name || u.username })} />
+        <AvatarImage url={u.avatar?.url ?? null} initials={initials(u)} alt={m.areas.services.avatar.alt({ name: name || u.username })} />
         <div className="account-names">
           <p className="account-name">{name || u.username}</p>
           <p className="account-user">

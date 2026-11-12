@@ -37,11 +37,11 @@ const exact = (v: number): number => Number(v.toFixed(QUANTITY_DECIMALS));
 
 function Effects({ plan, p }: { plan: CompiledPlan; p: AmountPreview }) {
   const { m } = useI18n();
-  const x = m.v8.editor.progress;
+  const x = m.areas.editor.progress;
   const lines: string[] = [];
   if (!p.metBefore && p.metAfter) lines.push(x.meets);
   if (p.metBefore && !p.metAfter) lines.push(x.stopsMeeting);
-  if (p.opened.length) lines.push(m.v8.editor.effects.available({ steps: listTitles(plan, p.opened, m) }));
+  if (p.opened.length) lines.push(m.areas.editor.effects.available({ steps: listTitles(plan, p.opened, m) }));
   if (p.closed.length) lines.push(x.closes({ steps: listTitles(plan, p.closed, m) }));
   if (!lines.length) return null;
   return (
@@ -68,7 +68,7 @@ function useSimulate(plan: CompiledPlan, ev: Evaluation) {
 
 function MoneyPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m, fmt } = useI18n();
-  const x = m.v8.editor.progress;
+  const x = m.areas.editor.progress;
   const ne = ev.nodes[node.id];
   const money = ne?.money;
   const readOnly = useStore((s) => s.share !== null);
@@ -89,11 +89,11 @@ function MoneyPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; no
   const preview = intent ? simulate(intent) : null;
   const figures: Array<{ key: string; label: string; value: number; tone?: string }> = [
     { key: 'required', label: x.required, value: money.requiredMinor },
-    { key: 'available', label: m.v8.editor.progress.kinds.available, value: money.availableMinor },
-    { key: 'reserved', label: m.v8.editor.progress.kinds.reserved, value: money.reservedMinor },
+    { key: 'available', label: m.areas.editor.progress.kinds.available, value: money.availableMinor },
+    { key: 'reserved', label: m.areas.editor.progress.kinds.reserved, value: money.reservedMinor },
     { key: 'free', label: x.free, value: money.freeMinor },
-    { key: 'paid', label: m.v8.editor.progress.kinds.paid, value: money.paidMinor, tone: 'is-paid' },
-    ...(money.expectedMinor ? [{ key: 'expected', label: m.v8.editor.progress.kinds.expected, value: money.expectedMinor }] : []),
+    { key: 'paid', label: m.areas.editor.progress.kinds.paid, value: money.paidMinor, tone: 'is-paid' },
+    ...(money.expectedMinor ? [{ key: 'expected', label: m.areas.editor.progress.kinds.expected, value: money.expectedMinor }] : []),
     ...(missing > 0 ? [{ key: 'missing', label: money.mode === 'payment' ? x.missingToPay : x.missingFunds, value: missing, tone: 'is-missing' }] : []),
   ];
   const entries = ne.record.money ?? [];
@@ -122,20 +122,20 @@ function MoneyPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; no
           <div className="choice-grid" role="radiogroup" aria-label={x.kind}>
             {KINDS.map((k) => (
               <button key={k} type="button" role="radio" aria-checked={kind === k} className={`choice ${kind === k ? 'choice-on' : ''}`} onClick={() => setKind(k)}>
-                {m.v8.editor.progress.kinds[k]}
+                {m.areas.editor.progress.kinds[k]}
               </button>
             ))}
           </div>
           <p className="field-hint">{x.kindHints[kind]}</p>
           <AmountControl
-            label={x.amountToRecord({ kind: m.v8.editor.progress.kinds[kind] })}
+            label={x.amountToRecord({ kind: m.areas.editor.progress.kinds[kind] })}
             value={amount}
             onChange={setAmount}
             scale={scale}
             target={target > 0 ? target : null}
             read={(t) => {
               const r = readAmount(t, cur);
-              return r.ok ? { ok: true, value: r.minor } : { ok: false, error: m.v8.editor.progress.amountErrors[r.error]({ n: r.decimals, currency: cur }) };
+              return r.ok ? { ok: true, value: r.minor } : { ok: false, error: m.areas.editor.progress.amountErrors[r.error]({ n: r.decimals, currency: cur }) };
             }}
             write={(v) => writeAmount(v, cur)}
             show={show}
@@ -171,12 +171,12 @@ function MoneyPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; no
           {entries.map((e) => (
             <li key={e.id} className="ledger-row">
               <span className="flex-1">
-                <strong>{m.v8.editor.progress.kinds[e.kind]}</strong> · {show(e.amountMinor)}
+                <strong>{m.areas.editor.progress.kinds[e.kind]}</strong> · {show(e.amountMinor)}
                 {e.note && <span className="muted"> · {e.note}</span>}
                 {e.at && <span className="muted small"> · {fmt.dateTime(e.at)}</span>}
               </span>
               {!readOnly && (
-                <button type="button" className="btn btn-text btn-sm" disabled={busy} onClick={() => remove(e.id)} aria-label={`${m.common.remove}: ${m.v8.editor.progress.kinds[e.kind]} ${show(e.amountMinor)}`}>
+                <button type="button" className="btn btn-text btn-sm" disabled={busy} onClick={() => remove(e.id)} aria-label={`${m.common.remove}: ${m.areas.editor.progress.kinds[e.kind]} ${show(e.amountMinor)}`}>
                   <Icon name="close" />
                   {m.common.remove}
                 </button>
@@ -204,7 +204,7 @@ function MoneyPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; no
 
 function QuantityPanel({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m, fmt } = useI18n();
-  const x = m.v8.editor.progress;
+  const x = m.areas.editor.progress;
   const ne = ev.nodes[node.id];
   const q = ne?.quantity;
   const readOnly = useStore((s) => s.share !== null);

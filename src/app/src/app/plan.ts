@@ -17,7 +17,7 @@ export function compile(document: PlanDocument, issues: PlanResponse['issues']):
 }
 
 /*
- * The confirmed copy and what the screen shows (v8, AP2_OFFLINE_COLA). The server-confirmed state of
+ * The confirmed copy and what the screen shows (v0.8.1, AP2_OFFLINE_COLA). The server-confirmed state of
  * the plan is kept apart (`confirmed`); the store shows it plus the changes saved on this device and
  * not confirmed yet (the projection of the offline queue, see offline/queue.ts). With nothing
  * pending both are the same objects. Every confirmed change (a snapshot, an edit, progress, lines,

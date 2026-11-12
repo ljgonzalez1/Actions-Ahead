@@ -1,4 +1,4 @@
-import { V8_TIMEOUTS_MS } from './timeouts.ts';
+import { TIMEOUTS_MS } from './timeouts.ts';
 import { MB, MIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
@@ -28,13 +28,13 @@ export const UI_TIMING = {
   versionCheckMs: 30 * MINUTE_MS,
   /**
    * Requests that read (not changes) give up after this long: a stalled connection never hangs the
-   * screen (AP2_TIMEOUT_AUMENTAR: v7 20 s × 1.3 = 26 s)
+   * screen (AP2_TIMEOUT_AUMENTAR: 20 s × 1.3 = 26 s)
    */
-  requestTimeoutMs: V8_TIMEOUTS_MS.clientRequest,
-  /** GET /api/locale-hint before the first render (v7 1.5 s × 1.3 = 1.95 s): without an answer the language is guessed from the device */
-  localeHintTimeoutMs: V8_TIMEOUTS_MS.clientLocaleHint,
-  /** A new version of the service worker is downloaded and installed (v7 10 s × 1.3 = 13 s) */
-  serviceWorkerInstallTimeoutMs: V8_TIMEOUTS_MS.clientServiceWorkerInstall,
+  requestTimeoutMs: TIMEOUTS_MS.clientRequest,
+  /** GET /api/locale-hint before the first render (1.5 s × 1.3 = 1.95 s): without an answer the language is guessed from the device */
+  localeHintTimeoutMs: TIMEOUTS_MS.clientLocaleHint,
+  /** A new version of the service worker is downloaded and installed (10 s × 1.3 = 13 s) */
+  serviceWorkerInstallTimeoutMs: TIMEOUTS_MS.clientServiceWorkerInstall,
 } as const;
 
 /** APP_LOTTIES, APP_ANIMAR_MENUS, APP_ANIMAR_TABS: small movements of the interface, kept discreet */
@@ -70,8 +70,8 @@ export const ERRORS = {
   /** Code of an older version that cannot be downloaded: the page reloads, at most once every… */
   chunkReloadEveryMs: MINUTE_MS,
   chunkReloadKey: 'ap:chunk-reload',
-  /** The start gives up waiting after this long and offers to try again (v7 20 s × 1.3 = 26 s) */
-  bootWatchdogMs: V8_TIMEOUTS_MS.clientBootWatchdog,
+  /** The start gives up waiting after this long and offers to try again (20 s × 1.3 = 26 s) */
+  bootWatchdogMs: TIMEOUTS_MS.clientBootWatchdog,
 } as const;
 
 export const ZOOM = {
@@ -137,7 +137,7 @@ export const TEXT_SIZES: SizeScale = {
 /**
  * Size of the interface by kind (APP_UI_MOVIL_CINCO, APP_UI_PC_CINCO): bars, buttons, spacing and
  * icons, as a percent of the same base as the text. Computers start a little smaller than until
- * v6, when text and interface shared one size of 87.5 % (APP_UI_ESCRITORIO: 81.25 % now); phones
+ * earlier, when text and interface shared one size of 87.5 % (APP_UI_ESCRITORIO: 81.25 % now); phones
  * keep 93.75 %. The diagram follows the text size only (its drawing is measured from the text).
  */
 export const UI_SIZES: SizeScale = {
@@ -175,7 +175,7 @@ export type HourCyclePref = (typeof HOUR_CYCLES)[number];
 /**
  * First steps of a new account, after the language (APP_ALTA_TEXTO, APP_ALTA_UI, APP_TUTORIAL): the
  * sizes of the text and of the interface, then the tutorial. Kept in the account, so a step left
- * half done comes back on the next visit; accounts made before v7 have none (nothing is asked).
+ * half done comes back on the next visit; accounts without one are not asked.
  */
 export const SETUP_STEPS = ['sizes', 'tutorial', 'done'] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -224,8 +224,8 @@ export const OFFLINE = {
   thumbCacheMaxEntries: 400,
   /** Versioned cache names (old versions are deleted on update) */
   cachePrefix: 'action-plan',
-  /** Opening a page: the network is waited for this long, then the kept copy is used (offline; v7 4 s × 1.3 = 5.2 s) */
-  navigationTimeoutMs: V8_TIMEOUTS_MS.clientNavigation,
+  /** Opening a page: the network is waited for this long, then the kept copy is used (offline; 4 s × 1.3 = 5.2 s) */
+  navigationTimeoutMs: TIMEOUTS_MS.clientNavigation,
 } as const;
 
 /** Diagram details */
@@ -350,8 +350,8 @@ export const SPLASH = {
   lottieFadeMs: 220,
   /** Fade of the background into the site */
   backgroundFadeMs: 460,
-  /** After this long the site is shown even if something is still loading (v7 20 s × 1.3 = 26 s) */
-  maxWaitMs: V8_TIMEOUTS_MS.clientSplash,
+  /** After this long the site is shown even if something is still loading (20 s × 1.3 = 26 s) */
+  maxWaitMs: TIMEOUTS_MS.clientSplash,
 } as const;
 
 /** Countdowns of the steps (D:HH:MM) are refreshed on every minute boundary */
@@ -372,6 +372,20 @@ export const DIAGRAM_PERF = {
   cullMarginScreens: 0.6,
   /** Plans with fewer stations are always drawn whole (culling has a cost too) */
   cullMinNodes: 120,
+  /**
+   * AP2_CARGA_FLUIDA: archiving or bringing back a line animates through extra layouts of the whole
+   * plan; from this many stations the new layout is shown at once (each extra layout of a plan with
+   * thousands of steps would keep the page busy)
+   */
+  animateLayoutMaxNodes: 400,
+  /**
+   * AP2_CARGA_FLUIDA: from this many visible steps the layout is computed in slices of about
+   * sliceLayoutMs, giving the browser a turn between them, so the page keeps answering (it never asks
+   * to wait or to close the tab) while a plan with thousands of steps is laid out. Meanwhile the
+   * diagram keeps its previous layout, or says that it is being prepared the first time.
+   */
+  sliceLayoutNodes: 300,
+  sliceLayoutMs: 12,
   /** Below this zoom, stations are drawn as their outline only (their badge, icon and texts would be specks) */
   farTextZoom: 0.32,
   /**

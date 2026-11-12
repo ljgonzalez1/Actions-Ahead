@@ -12,14 +12,14 @@ import { LeaveQuestion, useFlowExit } from './FlowExit.tsx';
 import { ImportActions, YamlImporter } from './importer/YamlImporter.tsx';
 
 /**
- * The direct upload of YAML from Options (v8 request: «Ofrecer una carga directa de YAML en
+ * The direct upload of YAML from Options (v0.8.1 request: «Ofrecer una carga directa de YAML en
  * Opciones»), independent of the download and of the AI flow: the file (or the pasted text) is
  * validated and previewed before anything changes, on the route chosen here — update the current
- * plan or replace it (with the replacement safeguards of v7, checked again by the server).
+ * plan or replace it (with the replacement safeguards, checked again by the server).
  */
 export function YamlImportDialog({ route: initial = null }: { route?: PlanRoute | null }) {
   const { m } = useI18n();
-  const t = m.v8.flows.options;
+  const t = m.areas.flows.options;
   const hasContent = useStore((s) => (s.data?.document.lines.length ?? 0) > 0 || s.attachments.length > 0);
   const title = useStore((s) => s.data?.definition.title ?? '');
   const completeRef = useRef<() => void>(() => undefined);

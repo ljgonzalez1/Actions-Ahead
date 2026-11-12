@@ -38,9 +38,8 @@ export const ATTACHMENT_KINDS: Readonly<Record<AttachmentKind, AttachmentKindSpe
   image: {
     kind: 'image',
     thumbPriority: 0,
-    /** v7: 16 → 32 (v5: 5) */
     maxPerOwner: 32,
-    /** A WebP of quality 95 at 2048 × 2048 px reaches 6–10 MiB with detailed photos (v7: 5 → 16 MiB) */
+    /** A WebP of quality 95 at 2048 × 2048 px reaches 6–10 MiB with detailed photos  */
     maxBytes: 16 * MIB,
     mime: 'image/webp',
     ext: 'webp',
@@ -52,7 +51,7 @@ export const ATTACHMENT_KINDS: Readonly<Record<AttachmentKind, AttachmentKindSpe
     kind: 'pdf',
     thumbPriority: 1,
     maxPerOwner: 32,
-    /** Scanned documents (v7: 5 → 32 MiB; the worker that checks them has more memory too) */
+    /** Scanned documents  */
     maxBytes: 32 * MIB,
     mime: 'application/pdf',
     ext: 'pdf',
@@ -64,7 +63,6 @@ export const ATTACHMENT_KINDS: Readonly<Record<AttachmentKind, AttachmentKindSpe
     kind: 'markdown',
     thumbPriority: 2,
     maxPerOwner: 32,
-    /** v7: 700 KiB → 4 MiB */
     maxBytes: 4 * MIB,
     mime: 'text/markdown',
     ext: 'md',
@@ -76,7 +74,6 @@ export const ATTACHMENT_KINDS: Readonly<Record<AttachmentKind, AttachmentKindSpe
     kind: 'text',
     thumbPriority: 3,
     maxPerOwner: 32,
-    /** v7: 700 KiB → 4 MiB */
     maxBytes: 4 * MIB,
     mime: 'text/plain',
     ext: 'txt',
@@ -96,7 +93,7 @@ export const DOCUMENT_ACCEPT = (['pdf', 'markdown', 'text'] as const).map((k) =>
 
 /**
  * Storage per account (every file of every step and line, as stored after processing). Defaults of
- * STORAGE_QUOTA_MB and STORAGE_WARN_MB (v7: 5 → 10 GiB, warning 4.5 → 9 GiB)
+ * STORAGE_QUOTA_MB and STORAGE_WARN_MB 
  */
 export const USER_QUOTA_BYTES = 10 * GIB;
 /** From this usage on, the app warns on every load and every refresh */
@@ -104,7 +101,7 @@ export const USER_QUOTA_WARN_BYTES = 9 * GIB;
 
 /** Names of the files */
 export const ATTACHMENT_NAMES = {
-  /** Longest name kept for display (the extension is always preserved) (v7: 120 → 200) */
+  /** Longest name kept for display (the extension is always preserved)  */
   displayMax: 200,
   /** Stored names (used for downloads) only contain these characters */
   storedPattern: /^[A-Za-z0-9., _-]+$/,
@@ -124,17 +121,17 @@ export const IMAGE = {
   /**
    * WebP quality used by the browser (0–1). Still lossy (WebP 95 is not the original), but no lower
    * quality is ever tried: a photo that does not fit in maxBytes at this quality is refused, with a
-   * message (v7: 0.86 with automatic fallbacks → 0.95 without)
+   * message 
    */
   clientQuality: 0.95,
-  /** WebP quality used by the server when it re-encodes (1–100), with no fallbacks either (v7: 86 → 95) */
+  /** WebP quality used by the server when it re-encodes (1–100), with no fallbacks either  */
   serverQuality: 95,
   /** WebP encoder effort on the server (0–6): higher is smaller and slower */
   serverEffort: 4,
-  /** Largest original photo accepted before processing it (v7: 40 → 100 MiB; below GATEWAY_BODY_MAX) */
+  /** Largest original photo accepted before processing it  */
   maxInputBytes: 100 * MIB,
   /**
-   * Protection against «decompression bombs» (width × height of the decoded image). v7: 80 → 120
+   * Protection against «decompression bombs» (width × height of the decoded image).
    * million (108 MP phone cameras, scans of 12 000 × 10 000 px; a format that cannot be shrunk while
    * decoding needs up to 4 bytes per pixel, some 480 MB)
    */
@@ -142,7 +139,7 @@ export const IMAGE = {
 } as const;
 
 export const PDF = {
-  /** PDFs with more pages are rejected (v7: 500 → 2000) */
+  /** PDFs with more pages are rejected  */
   maxPages: 2000,
   /** Viewer zoom */
   minScale: 0.5,
@@ -160,7 +157,7 @@ export const THUMBNAIL = {
   quality: 80,
   /** Side (rem) of the square a thumbnail takes inside a step or a line of the diagram */
   nodeSize: 3.25,
-  /** Rendering of documents on the server: time and memory of the worker thread (v7: 256 → 512 MB, for PDFs of 32 MiB) */
+  /** Rendering of documents on the server: time and memory of the worker thread  */
   renderTimeoutMs: 10_000,
   workerHeapMb: 512,
   /** The worker thread is stopped after this long without work */

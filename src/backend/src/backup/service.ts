@@ -144,7 +144,11 @@ export class BackupService {
     return { task: publicTask(task), status: await this.status() };
   }
 
-  /** Turn on (AP2_BACKUP_TOGGLE): a full clone first. Pressing it again while it clones (or when on) changes nothing */
+  /**
+   * Turn on (AP2_BACKUP_TOGGLE): a full clone first, then only the committed transactions are copied.
+   * This is the only way the copy is rebuilt from scratch: turned off and on again. Pressing it again
+   * while it clones (or when on) changes nothing.
+   */
   async enable(actor: Actor, body: Record<string, unknown>, ip: string | null): Promise<BackupTaskResponse> {
     this.checkTarget(body);
     const at = this.at();
@@ -177,23 +181,6 @@ export class BackupService {
     });
     if (changed) await this.audit.log(actor, 'backup-disable', 'Backup turned off', ip);
     return this.answer(null);
-  }
-
-  /** Wipe and clone again (AP2_BACKUP_RECLONAR): restore stays blocked until the new copy is verified */
-  async reclone(actor: Actor, body: Record<string, unknown>, ip: string | null): Promise<BackupTaskResponse> {
-    this.checkTarget(body);
-    const at = this.at();
-    const { task, created } = await this.db.kysely.transaction().execute(async (trx) => {
-      const st = await lockState(trx, at);
-      if (st.mode === 'disabled') throw backupConflict('disabled');
-      const active = await activeTask(trx);
-      if (active && active.kind !== 'restore') return { task: active, created: false };
-      if (active) throw backupConflict('busy');
-      await setMode(trx, 'rebuilding', at);
-      return { task: await createTask(trx, 'reclone', actor.username, {}, at), created: true };
-    });
-    if (created) await this.audit.log(actor, 'backup-reclone', 'Backup clone requested', ip);
-    return this.answer(task);
   }
 
   /** Retry a stalled batch now (it resumes from the same checkpoint) */

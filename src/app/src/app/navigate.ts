@@ -135,7 +135,7 @@ export function navigateToUid(uid: string, opts: NavigateOptions = {}): Navigate
   const m = t();
   if (!r.ok) {
     if (r.reason === 'archived') fx?.openArchive();
-    if (r.reason !== 'no-plan') fx?.notify(m.v8.diagram.navigate[r.reason]);
+    if (r.reason !== 'no-plan') fx?.notify(m.areas.diagram.navigate[r.reason]);
     return r;
   }
   if (!fx) return r;
@@ -164,7 +164,7 @@ export function navigateToUid(uid: string, opts: NavigateOptions = {}): Navigate
 export function navigateToKey(id: string, opts: NavigateOptions = {}): NavigateResult {
   const uid = planOf(getState())?.nodes[id]?.uid;
   if (!uid) {
-    effects?.notify(t().v8.diagram.navigate.missing);
+    effects?.notify(t().areas.diagram.navigate.missing);
     return { ok: false, reason: 'missing' };
   }
   return navigateToUid(uid, opts);

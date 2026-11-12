@@ -278,7 +278,7 @@ const RAW = {
   timer: faStopwatch,
   tune: faSliders,
   undo: faArrowRotateLeft,
-  // v8 diagram area: shortcuts, ordering, connections, redo
+  // v0.8.1 diagram area: shortcuts, ordering, connections, redo
   redo: faArrowRotateRight,
   keyboard: faKeyboard,
   sort: faArrowDownWideShort,

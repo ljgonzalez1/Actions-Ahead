@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Server area · progress persistence and atomic rules: the v8 fields of NodeRecord in PostgreSQL
+ * Server area · progress persistence and atomic rules: the v0.8.1 fields of NodeRecord in PostgreSQL
  * (AP2_HACIENDO_MODELO, AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_REC_CUMPLIMIENTO),
  * forced states with their audit (AP2_FORZAR_ESTADO), XOR occupancy (AP2_BLOQUEO_EVAL), timers
  * completed by the server (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR) and the identity projection by uid
@@ -151,7 +151,7 @@ describe('AP2_UID_DB · the identity projection follows every write', () => {
   });
 });
 
-describe('v8 progress fields are persisted (AP2_HACIENDO_MODELO and the other v8 records)', () => {
+describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other records)', () => {
   it('doing, contributions, money and occurrences survive a reload; occurrences are one row each', async () => {
     await ana.ok(intent({ type: 'start', nodeId: U.sol }));
     await ana.ok(intent({ type: 'contribute', nodeId: U.lib, contribution: { id: 'octubre', amount: 4 } }));
@@ -184,7 +184,7 @@ describe('v8 progress fields are persisted (AP2_HACIENDO_MODELO and the other v8
     await ana.ok(intent({ type: 'money', nodeId: U.pago, entry: { id: 'viaje', kind: 'reserved', amountMinor: 150000, currency: 'CLP' } }));
   });
 
-  it('a file that declares v8 progress applies it with the same merge as the core', async () => {
+  it('a file that declares v0.8.1 progress applies it with the same merge as the core', async () => {
     const p = await plan();
     const text = yaml().replace(`{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA }`, `{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA, state: cancelled }`);
     await upload(text, 'modify');

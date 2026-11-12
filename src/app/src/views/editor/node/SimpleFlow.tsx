@@ -36,7 +36,7 @@ import {
 
 export function SimpleStepper({ session, onStage, mark }: { session: EditorSession; onStage: (s: SimpleStage) => void; mark: (s: SimpleStage) => 'error' | 'warning' | null }) {
   const { m } = useI18n();
-  const x = m.v8.editor.stages;
+  const x = m.areas.editor.stages;
   const index = SIMPLE_STAGES.indexOf(session.stage);
   return (
     <ScrollRow as="ol" className="wizard-steps" aria-label={m.wizard.progress}>
@@ -47,7 +47,7 @@ export function SimpleStepper({ session, onStage, mark }: { session: EditorSessi
             <button type="button" className={`wizard-step ${s === session.stage ? 'is-current' : i < index ? 'is-done' : ''} ${mk ? `has-${mk}` : ''}`} aria-current={s === session.stage ? 'step' : undefined} onClick={() => onStage(s)}>
               <span className="wizard-dot">{mk === 'error' ? <Icon name="error" /> : i < index ? <Icon name="check" /> : i + 1}</span>
               <span className="wizard-step-label">{x.names[s]}</span>
-              {mk && <span className="sr-only">{mk === 'error' ? m.v8.editor.review.hasErrors : m.v8.editor.review.hasWarnings}</span>}
+              {mk && <span className="sr-only">{mk === 'error' ? m.areas.editor.review.hasErrors : m.areas.editor.review.hasWarnings}</span>}
             </button>
           </li>
         );
@@ -58,7 +58,7 @@ export function SimpleStepper({ session, onStage, mark }: { session: EditorSessi
 
 export function SimpleFlow(p: FieldsProps & { session: EditorSession; onStage: (s: SimpleStage) => void; problems: readonly DraftProblem[]; issueTexts: readonly string[] }) {
   const { m } = useI18n();
-  const x = m.v8.editor.stages;
+  const x = m.areas.editor.stages;
   const { d, session } = p;
   const props: FieldsProps = { d: p.d, set: p.set, ctx: p.ctx, err: p.err, guided: true };
   return (
@@ -86,7 +86,7 @@ export function SimpleFlow(p: FieldsProps & { session: EditorSession; onStage: (
             <DateFields {...props} />
           </FieldGroup>
           {d.type !== 'decision' && d.type !== 'note' && (
-            <FieldGroup title={m.v8.editor.sections.amounts} id="g-amounts">
+            <FieldGroup title={m.areas.editor.sections.amounts} id="g-amounts">
               <AmountFields {...props} />
             </FieldGroup>
           )}
@@ -110,7 +110,7 @@ export function SimpleFlow(p: FieldsProps & { session: EditorSession; onStage: (
             <RequirementFields {...props} />
           </FieldGroup>
           {d.type !== 'note' && (
-            <FieldGroup title={m.v8.editor.sections.rules} hint={m.v8.editor.rules.intro} id="g-rules">
+            <FieldGroup title={m.areas.editor.sections.rules} hint={m.areas.editor.rules.intro} id="g-rules">
               <RuleFields {...props} />
             </FieldGroup>
           )}
@@ -124,15 +124,15 @@ export function SimpleFlow(p: FieldsProps & { session: EditorSession; onStage: (
 /** What will be saved, by stage, with a way back to each one; what is missing or contradictory */
 function Review({ plan, d, groups, problems, issueTexts, onStage }: { plan: CompiledPlan; d: NodeDraft; groups: Parameters<typeof groupPath>[0]; problems: readonly DraftProblem[]; issueTexts: readonly string[]; onStage: (s: SimpleStage) => void }) {
   const { m } = useI18n();
-  const x = m.v8.editor.review;
+  const x = m.areas.editor.review;
   const lane = plan.lanes.find((l) => l.uid === d.line);
   const date = dateToDoc(d.date);
   const rows: Array<{ stage: SimpleStage; label: string; value: string }> = [
     { stage: 'type', label: m.editor.title, value: d.title || '—' },
     { stage: 'type', label: m.editor.type, value: m.stepTypes[d.type].name },
     { stage: 'location', label: m.editor.line, value: lane?.name ?? '—' },
-    { stage: 'location', label: m.v8.editor.group.label, value: d.newGroup.on ? d.newGroup.name || '—' : d.group ? groupPath(groups, d.group) : m.v8.editor.group.none },
-    { stage: 'properties', label: m.priority.label, value: d.priority === 'inherit' ? m.v8.editor.priority.inherit({ level: m.priority.names[lane?.priority ?? 'normal'] }) : m.priority.names[d.priority] },
+    { stage: 'location', label: m.areas.editor.group.label, value: d.newGroup.on ? d.newGroup.name || '—' : d.group ? groupPath(groups, d.group) : m.areas.editor.group.none },
+    { stage: 'properties', label: m.priority.label, value: d.priority === 'inherit' ? m.areas.editor.priority.inherit({ level: m.priority.names[lane?.priority ?? 'normal'] }) : m.priority.names[d.priority] },
     { stage: 'properties', label: m.editor.date, value: date ? (Array.isArray(date) ? date.join('; ') : date) + (d.dateRange && dateToDoc(d.dateTo) ? ` → ${String(dateToDoc(d.dateTo))}` : '') : m.editor.dateNone },
     ...(d.type === 'decision'
       ? [
@@ -144,12 +144,12 @@ function Review({ plan, d, groups, problems, issueTexts, onStage }: { plan: Comp
                 .filter((o) => o.name.trim())
                 .map((o) => o.name)
                 .join(', ') || '—'
-            } · ${d.selection === 'multiple' ? m.v8.editor.decisionEdit.multiple : m.v8.editor.decisionEdit.single}`,
+            } · ${d.selection === 'multiple' ? m.areas.editor.decisionEdit.multiple : m.areas.editor.decisionEdit.single}`,
           },
         ]
       : []),
-    ...(d.money.on ? [{ stage: 'properties' as const, label: m.v8.editor.amounts.amount, value: `${d.money.amount} ${d.money.currency}` }] : []),
-    ...(d.quantity.on && !d.money.on ? [{ stage: 'properties' as const, label: m.v8.editor.amounts.required, value: `${d.quantity.required} ${d.quantity.unit}` }] : []),
+    ...(d.money.on ? [{ stage: 'properties' as const, label: m.areas.editor.amounts.amount, value: `${d.money.amount} ${d.money.currency}` }] : []),
+    ...(d.quantity.on && !d.money.on ? [{ stage: 'properties' as const, label: m.areas.editor.amounts.required, value: `${d.quantity.required} ${d.quantity.unit}` }] : []),
     {
       stage: 'requirements',
       label: m.editor.requires,
@@ -159,9 +159,9 @@ function Review({ plan, d, groups, problems, issueTexts, onStage }: { plan: Comp
           : d.req.items
               .filter((i) => i.step)
               .map((i) => plan.nodes[i.step]?.title ?? i.step)
-              .join(d.req.mode === 'any' ? ` ${m.v8.editor.explain.or} ` : ', ') || '—',
+              .join(d.req.mode === 'any' ? ` ${m.areas.editor.explain.or} ` : ', ') || '—',
     },
-    ...(d.blocks.on ? [{ stage: 'requirements' as const, label: m.v8.editor.rules.blocksOn, value: String(d.blocks.targets.length) }] : []),
+    ...(d.blocks.on ? [{ stage: 'requirements' as const, label: m.areas.editor.rules.blocksOn, value: String(d.blocks.targets.length) }] : []),
   ];
   return (
     <div className="stack">
@@ -186,7 +186,7 @@ function Review({ plan, d, groups, problems, issueTexts, onStage }: { plan: Comp
           {problems.map((pr, i) => (
             <li key={`p${i}`} className={pr.severity === 'error' ? 'issue-error' : 'issue-warning'}>
               <Icon name={pr.severity === 'error' ? 'error' : 'warning'} />
-              <span className="flex-1">{m.v8.editor.problems[pr.code](pr.params)}</span>
+              <span className="flex-1">{m.areas.editor.problems[pr.code](pr.params)}</span>
               <button type="button" className="btn btn-text btn-sm" onClick={() => onStage(FIELD_PLACE[pr.field].stage)}>
                 {x.change}
               </button>

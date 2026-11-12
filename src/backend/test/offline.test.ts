@@ -12,7 +12,7 @@ import { SyncAnchors } from '../src/services/syncAnchor.ts';
 import { ADMIN, ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * v8 · offline, server side: devices (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH), their own view
+ * v0.8.1 · offline, server side: devices (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH), their own view
  * preferences (AP2_VISTA_DISPOSITIVO), the anchor of the six-hour rule and the hello
  * (AP2_OFFLINE_SINCRONIZAR), the epoch guard of a restore, receipts of commands whose answer was
  * lost, conflicts (AP2_OFFLINE_CONFLICTO) and the isolation between accounts (AP2_DISPOSITIVOS_QA).
@@ -472,7 +472,17 @@ describe('the rule of what an edit touches is the same in the browser and the AP
         { op: 'step.update', uid: U.a, set: { title: 'x' } },
         { op: 'step.update', uid: U.b, set: { title: 'y' } },
       ],
+      [{ op: 'step.update', uid: U.a, set: { group: 'CAJA' } }],
+      [{ op: 'group.create', uid: uid('grupo'), group: { name: 'Caja' } }],
+      [{ op: 'group.update', uid: uid('grupo'), set: { name: 'Caja grande' } }],
+      [{ op: 'group.update', uid: uid('grupo'), set: { id: 'CAJA_2' } }],
+      [{ op: 'group.reorder', parent: null, order: [uid('grupo')] }],
+      [{ op: 'group.delete', uid: uid('grupo') }],
     ];
     for (const ops of cases) expect([...touchedByEdit(ops)].sort()).toEqual([...touchedBy(ops)].sort());
+    // Every change of the tree of groups, and of the group of a step, meets the others
+    expect(touchedByEdit([{ op: 'step.update', uid: U.a, set: { group: 'CAJA' } }]).has('groups')).toBe(true);
+    expect(touchedByEdit([{ op: 'group.delete', uid: uid('grupo') }])).toEqual(new Set([uid('grupo'), 'groups', 'plan']));
+    expect(touchedByEdit([{ op: 'group.update', uid: uid('grupo'), set: { name: 'Solo el nombre' } }])).toEqual(new Set([uid('grupo')]));
   });
 });

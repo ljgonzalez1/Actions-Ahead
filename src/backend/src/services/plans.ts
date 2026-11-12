@@ -14,6 +14,7 @@ import type {
 } from '@plan/core';
 import { applyDeclaredState, applyOps, blockingIssues, checklistLeaves, evaluatePlan, newUid, planIntent, summarizeChanges, type CompiledPlan, type DeclaredState, type Issue, type LineState, type NodeRecord, type Op, type PlanDefinition } from '@plan/core';
 import { checkEditOps, planEdit, type EditOp } from '@plan/core/edit';
+import { touchedByEdit } from '@plan/core/offline';
 import { PLATFORM } from '@plan/config';
 import { loadPlanDocument, loadPlanParts, mergePrivateSections, renderYaml, renderYamlChunks, sanitizeId, splitDocument, stepUidsOf, type DeletionReport, type LoadResult, type PartFile, type PlanDocument, type PrivateMergeReport, type TabDoc } from '@plan/core/file';
 import type { Transaction } from 'kysely';
@@ -43,7 +44,7 @@ export interface UploadApplyInput {
   deletions?: readonly string[];
   /** Digest of the manifest the person approved (required for an assistant's proposal) */
   approve?: string;
-  /** The same files again (v7 clients): they must be byte for byte the previewed ones */
+  /** The same files again (clients that send them twice): they must be byte for byte the previewed ones */
   upload?: UploadFiles;
   intent?: UploadIntent | null;
 }
@@ -813,7 +814,7 @@ export class Plans implements OwnerLookup {
 
   /**
    * Progress declared in a file («state»): applied to those steps with the same merge as the core
-   * (applyDeclaredState: v7 fields and every v8 field — phase, decisions, contributions, money,
+   * (applyDeclaredState: the basic fields and every progress field — phase, decisions, contributions, money,
    * occurrences, attempts); the steps the file does not declare keep theirs.
    */
   private async applyDeclared(trx: Transaction<Database>, userId: number, declared: Record<string, DeclaredState>, def: PlanDefinition): Promise<void> {
@@ -912,7 +913,7 @@ export class Plans implements OwnerLookup {
       'devices',
       'device_prefs',
       'sync_anchors',
-      // v8 · server area
+      // v0.8.1 · server area
       'occurrence_results',
       'goal_periods',
       'state_audit',
@@ -947,47 +948,12 @@ function intentAnswer(head: Head, records: Record<string, Record2>, r: ReturnTyp
   };
 }
 
-/** Uids an edit refers to (to merge it with edits made elsewhere when they do not meet) */
+/**
+ * What an edit touches, to merge it with edits made on another device in between: the same rule as
+ * the browser's offline queue (core touchedByEdit), so both always agree (groups included).
+ */
 export function touchedBy(ops: readonly EditOp[]): Set<string> {
-  const out = new Set<string>();
-  for (const op of ops) {
-    switch (op.op) {
-      case 'plan.update':
-      case 'timeline.replace':
-        out.add('plan');
-        break;
-      case 'line.reorder':
-        out.add('order');
-        break;
-      case 'line.create':
-        if (op.uid) out.add(op.uid);
-        out.add('order');
-        break;
-      case 'line.update':
-        out.add(op.uid);
-        break;
-      case 'line.delete':
-        out.add(op.uid);
-        if (op.target) out.add(op.target);
-        out.add('order');
-        break;
-      case 'step.create':
-        if (op.uid) out.add(op.uid);
-        out.add(op.line);
-        break;
-      case 'step.update':
-      case 'step.delete':
-        out.add(op.uid);
-        break;
-      case 'step.move':
-        out.add(op.uid);
-        out.add(op.line);
-        break;
-    }
-  }
-  // Steps refer to each other by key: any structural change of keys counts as touching the plan
-  if (ops.some((o) => o.op === 'step.delete' || o.op === 'line.delete' || ((o.op === 'step.update' || o.op === 'line.update') && 'id' in o.set))) out.add('plan');
-  return out;
+  return touchedByEdit(ops);
 }
 
 /** Compact text of the problems of a file, to paste into an assistant */

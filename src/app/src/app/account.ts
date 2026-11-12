@@ -62,7 +62,7 @@ export function toggleFolder(folder: SettingsFolder): void {
 }
 
 /**
- * Opens a tab (null = the main tab, with every line). v8: a preference of THIS device for this plan
+ * Opens a tab (null = the main tab, with every line). v0.8.1: a preference of THIS device for this plan
  * (AP2_VISTA_DISPOSITIVO): it never moves the other devices of the account.
  */
 export const openTab = (tab: string | null): void => void setDevicePref('tab', tab);
@@ -163,7 +163,7 @@ export async function replaceAvatar(file: Blob, crop: AvatarCrop | null, onProgr
   try {
     const r = await servicesApi.replaceAvatar(file, crop, shownAvatarRev(), onProgress);
     update({ session: r.user });
-    showSnack(t().v8.services.avatar.saved);
+    showSnack(t().areas.services.avatar.saved);
     return null;
   } catch (e) {
     return errorText(e);
@@ -174,7 +174,7 @@ export async function removeAvatar(): Promise<string | null> {
   try {
     const r = await servicesApi.removeAvatar(shownAvatarRev());
     update({ session: r.user });
-    showSnack(t().v8.services.avatar.removed);
+    showSnack(t().areas.services.avatar.removed);
     return null;
   } catch (e) {
     return errorText(e);

@@ -28,7 +28,7 @@ export function StepCommandHost() {
 export function EffectsList({ plan, preview }: { plan: CompiledPlan; preview: TransitionPreview }) {
   const { m } = useI18n();
   const lines = describeEffects(plan, preview.effects, m);
-  if (!lines.length) return <p className="muted small">{m.v8.editor.effects.none}</p>;
+  if (!lines.length) return <p className="muted small">{m.areas.editor.effects.none}</p>;
   return (
     <ul className="effects-list">
       {lines.map((l) => (
@@ -47,10 +47,10 @@ function CommandDialog({ plan }: { plan: CompiledPlan }) {
   const digest = d?.preview?.digest ?? '';
   useEffect(() => setUnderstood(false), [digest]);
   if (!d) return null;
-  const f = m.v8.editor.force;
+  const f = m.areas.editor.force;
   const forced = d.command.confirm === 'exception';
   const p = d.preview;
-  const states = m.v8.core.states;
+  const states = m.areas.core.states;
   const canConfirm = !d.busy && (!forced || (understood && !!p && !p.forbidden.length && p.allowed));
   return (
     <Modal

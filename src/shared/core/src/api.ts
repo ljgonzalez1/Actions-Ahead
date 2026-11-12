@@ -40,9 +40,9 @@ import { PLATFORM_ERROR_CODES } from './platform.ts';
 /* ───────────── Errors ───────────── */
 
 export const API_ERROR_CODES = [
-  // v8 services (storage, avatars, mail, password recovery): shared/core/src/services.ts
+  // v0.8.1 services (storage, avatars, mail, password recovery): shared/core/src/services.ts
   ...SERVICES_ERROR_CODES,
-  // v8 API platform (identities, atomic rules, transitions, proposals, idempotency, drafts): shared/core/src/platform.ts
+  // v0.8.1 API platform (identities, atomic rules, transitions, proposals, idempotency, drafts): shared/core/src/platform.ts
   ...PLATFORM_ERROR_CODES,
   'unauthorized',
   'forbidden',
@@ -93,7 +93,6 @@ export const API_ERROR_CODES = [
   'feature-disabled',
   'server-error',
   'unavailable',
-  // v7
   'op-abandoned',
   'op-unknown',
   /** (the app) a change was made but its answer was lost: the plan was brought up to date */
@@ -115,7 +114,7 @@ export const API_ERROR_CODES = [
   'share-invalid',
   'checklist-pending',
   'checklist-invalid',
-  // v8 · offline (AP2_OFFLINE_SINCRONIZAR, AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO)
+  // v0.8.1 · offline (AP2_OFFLINE_SINCRONIZAR, AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO)
   /** The write was prepared on another generation of the data (a restore or a new instance) */
   'epoch-mismatch',
   /** The device identifier belongs to another account */
@@ -125,7 +124,7 @@ export const API_ERROR_CODES = [
   'device-limit',
   /** The view preferences were saved from another tab of the same device in the meantime */
   'device-prefs-conflict',
-  // v8 · backup (AP2_BACKUP_*)
+  // v0.8.1 · backup (AP2_BACKUP_*)
   /** Writes are paused while a restore replaces the database (503, Retry-After, params.retryMs): keep the change and try again */
   'maintenance',
   /** The backup is not configured, its database cannot be reached, or the action is not possible right now (params.reason) */
@@ -134,12 +133,16 @@ export const API_ERROR_CODES = [
   'backup-conflict',
   /** The confirmation does not match (the typed database name, the acknowledged loss) */
   'backup-confirm',
-  // v8 · infra
+  // v0.8.1 · infra
   /** The gateway refused a body larger than GATEWAY_BODY_MAX (AP2_LIMITE_NGINX), before the API saw it; params.max in bytes */
   'request-too-large',
   /** A change signed in with the session cookie came from an origin that may not use it (CSRF, AP2_URL_SERVICIOS) */
   'origin-not-allowed',
-  // v8 · docx
+  /** A list of the network settings is not valid (params.field, params.reason; AP2_RED_PANEL) */
+  'network-invalid',
+  /** The allowed hosts would leave out the address the administrator is using (params.host) */
+  'network-locked',
+  // v0.8.1 · docx
   /** The Word document for an assistant took longer than DOCX_GENERATION.timeoutMs and was stopped (503, params.timeoutMs): nothing changed, try again */
   'docs-timeout',
 ] as const;
@@ -274,12 +277,48 @@ export interface SessionUser {
   profileIncomplete: boolean;
   apiAccess: boolean;
   prefs: UserPrefs;
-  /** v8 (AP2_AVATAR_AJUSTES): the profile picture (absent or null: none) */
+  /** v0.8.1 (AP2_AVATAR_AJUSTES): the profile picture (absent or null: none) */
   avatar?: AvatarInfo | null;
+}
+
+/**
+ * v0.8.1 (AP2_API_CADENA): the session handed to the app in the answer when the API is on another
+ * origin than the page (it asked with «X-Session-Transport: bearer»): no third-party cookie is
+ * involved; the app sends «Authorization: Bearer <token>» to every address of the API.
+ */
+export interface SessionGrant {
+  /** The session (absent when only the keys are renewed, as /api/auth/me does) */
+  token?: string;
+  /** Seconds the session lasts */
+  maxAgeS?: number;
+  /** Key of the addresses of pictures and files («?media=…»), renewed with every /api/auth/me */
+  media: string;
+  /** Key with which the app checks that another address of the API is this same API (/api/instance) */
+  proofKey: string;
 }
 
 export interface SessionResponse {
   user: SessionUser;
+  /** Only with «X-Session-Transport: bearer» (AP2_API_CADENA) */
+  session?: SessionGrant;
+}
+
+/**
+ * v0.8.1 (AP2_API_CADENA): GET /api/instance?nonce&user — who this API is. Public, never cached.
+ * The app asks each address of PUBLIC_API_URL in order and uses the first one that answers as the
+ * same API: the same `instance` (the site writes it in the page) and, for a signed-in account, a
+ * `proof` of the challenge made with the key of its session.
+ */
+export interface ApiInstanceResponse {
+  /** Identifier of this installation (the session secret and the database), the same on every replica */
+  instance: string;
+  version: string;
+  /** API_BASE_PATH: the public path of the API on every address */
+  path: string;
+  /** The addresses of the API in force (PUBLIC_API_URL or the administration), «self» included */
+  addresses: string[];
+  /** HMAC of «proof:» + nonce with the proofKey of the account `user` (only when both were given) */
+  proof?: string;
 }
 
 export interface RegisterRequest extends ProfileFields {
@@ -350,12 +389,47 @@ export interface AdminUser {
   lastSeenAt: string | null;
   storageBytes: number;
   steps: number;
-  /** v8 (AP2_AVATAR_ALTA): the profile picture of the account or request (absent or null: none) */
+  /** v0.8.1 (AP2_AVATAR_ALTA): the profile picture of the account or request (absent or null: none) */
   avatar?: AvatarInfo | null;
 }
 
 export interface AdminUsersResponse {
   users: AdminUser[];
+}
+
+/** v0.8.1 (AP2_RED_PANEL): one list of the network settings */
+export interface NetworkListView {
+  /** As .env has it */
+  env: string[];
+  /** As the administration saved it (null: the one of .env is in force) */
+  custom: string[] | null;
+  /** In force */
+  effective: string[];
+}
+
+/** v0.8.1 (AP2_RED_PANEL): GET/PUT /api/admin/network */
+export interface NetworkSettingsView {
+  /** ALLOWED_HOSTS: domains and IP addresses the site and the API answer to («*.» for subdomains) */
+  allowedHosts: NetworkListView;
+  /** PUBLIC_API_URL: the addresses of the API, tried in order («self»: the address of the site) */
+  apiAddresses: NetworkListView;
+  /** CORS_ORIGINS: «*» or origins */
+  corsOrigins: NetworkListView;
+  /** API_BASE_PATH: only in .env */
+  apiBasePath: string;
+  /** PUBLIC_APP_URL: only in .env */
+  publicUrl: string | null;
+  /** The host of the request: the allowed hosts must keep it */
+  currentHost: string;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+/** A list left out keeps its value; null restores the one of .env */
+export interface NetworkSettingsSaveRequest {
+  allowedHosts?: string[] | null;
+  apiAddresses?: string[] | null;
+  corsOrigins?: string[] | null;
 }
 
 export interface AdminCreateUserRequest extends ProfileFields {
@@ -638,16 +712,16 @@ export interface UploadPreviewResponse {
    */
   replace: { confirm: boolean; lines: number; steps: number; files: number } | null;
   /**
-   * v8 (AP2_ACTUALIZAR_SIN_BORRAR): every element the delivery deletes, with its consequences (steps of
+   * v0.8.1 (AP2_ACTUALIZAR_SIN_BORRAR): every element the delivery deletes, with its consequences (steps of
    * a line, content moved out of a group, references detached). Applying needs `deletions` with all of
    * their uids. Empty for a replacement (covered by REPLACE_CONFIRMATIONS).
    */
   deletions?: import('./file/update.ts').DeletionReport[];
-  /** v8 (AP2_DOCX_VALIDAR_CAMBIOS): the canonical manifest of the changes (by uid, operation, field) */
+  /** v0.8.1 (AP2_DOCX_VALIDAR_CAMBIOS): the canonical manifest of the changes (by uid, operation, field) */
   manifest?: UploadManifest;
-  /** v8: what the private sections of a full export would do (null: the file has none) */
+  /** v0.8.1: what the private sections of a full export would do (null: the file has none) */
   private?: import('./file/private.ts').PrivateMergeReport | null;
-  /** v8: the revision the preview was made on and until when its token can be applied */
+  /** v0.8.1: the revision the preview was made on and until when its token can be applied */
   rev?: number;
   expiresAt?: string;
 }
@@ -682,16 +756,16 @@ export interface UploadManifest {
 }
 
 /**
- * POST /api/plan/upload/apply. v8: the token is enough (the server keeps the previewed files); older
+ * POST /api/plan/upload/apply. v0.8.1: the token is enough (the server keeps the previewed files); older
  * clients may send the same files again (they must be byte for byte the previewed ones).
  */
 export interface UploadApplyRequest extends Partial<UploadPreviewRequest> {
   token: string;
   /** Both, when replacing a plan with content (REPLACE_CONFIRMATIONS) */
   confirmations?: string[];
-  /** v8: the uids of every element of `deletions` of the preview (explicit, one by one) */
+  /** v0.8.1: the uids of every element of `deletions` of the preview (explicit, one by one) */
   deletions?: string[];
-  /** v8: the manifest digest the person approved (required for an assistant's proposal) */
+  /** v0.8.1: the manifest digest the person approved (required for an assistant's proposal) */
   approve?: string;
 }
 
@@ -713,7 +787,7 @@ export type ChangeBody = Change extends infer C ? (C extends { seq: number } ? O
 
 /**
  * GET /api/sync?seq=&hash= — `seq` is the monotonic number of the change channel; `reset: true` means a
- * gap (pruned, foreign or unknown head): read the snapshot again (GET /api/plan). v8: `rev` is the
+ * gap (pruned, foreign or unknown head): read the snapshot again (GET /api/plan). v0.8.1: `rev` is the
  * content revision of the plan at that head (AP2_SYNC_CONTENIDO). View preferences never travel here.
  */
 export type SyncResponse = (Head & { reset: false; changes: Change[]; rev?: number }) | (Head & { reset: true; rev?: number });
@@ -729,6 +803,22 @@ export interface AttachmentUploadResponse extends Head {
 
 export interface ActivityResponse {
   entries: AuditEntry[];
+}
+
+/** v0.8.1 (AP2_LOG_RODANTE): what the rolling activity log keeps */
+export interface ActivityKeep {
+  /** Actions of each account (its own history) */
+  userKeep: number;
+  /** Actions of the administration */
+  adminKeep: number;
+  /** Of each account, those the administrator sees with the administration's */
+  adminPerUser: number;
+}
+
+/** GET /api/admin/audit: the administration and the latest actions of every account, together, newest first */
+export interface AuditResponse {
+  entries: AuditEntry[];
+  keep: ActivityKeep;
 }
 
 export interface PushKeyResponse {
@@ -778,7 +868,7 @@ const bad = <T>(field: string): Checked<T> => ({ ok: false, field: field.slice(0
 const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MONEY_KINDS = ['available', 'reserved', 'paid', 'expected'] as const;
 
-/** Checks a progress intent (check, uncheck, choose, value, accept a failure, and the v8 intents) */
+/** Checks a progress intent (check, uncheck, choose, value, accept a failure, and the v0.8.1 intents) */
 export function validateIntent(input: unknown): Checked<IntentRequest> {
   if (!isRecordLike(input)) return bad('body');
   const { intent, version } = input;
@@ -817,7 +907,7 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
       if (typeof intent['done'] !== 'boolean') return bad('done');
       return { ok: true, value: { version, intent: { type, nodeId, item, done: intent['done'] } } };
     }
-    /* ── v8 intents: every value is checked (and sanitized) before it is interpreted ── */
+    /* ── v0.8.1 intents: every value is checked (and sanitized) before it is interpreted ── */
     case 'start':
     case 'pause':
     case 'cancel':
@@ -903,7 +993,7 @@ export interface NoteInfo {
   position: number;
   createdAt: string;
   updatedAt: string;
-  /** v8: archived standalone notes keep their text and identity (null or absent: active) */
+  /** v0.8.1: archived standalone notes keep their text and identity (null or absent: active) */
   archivedAt?: string | null;
 }
 
@@ -935,11 +1025,11 @@ export interface ShareInfo {
   lastSeenAt: string | null;
   /** The link to give, «{PUBLIC_APP_URL}/shr/{token}» (AP2_COMPARTIR_RUTA); null when PUBLIC_APP_URL is not set (the site builds it) */
   url?: string | null;
-  /** v8: computed by the server from revokedAt / expiresAt (the history keeps every link) */
+  /** v0.8.1: computed by the server from revokedAt / expiresAt (the history keeps every link) */
   status?: ShareStatus;
 }
 
-/** v8 · the state of a shared link in the list (active, expired or revoked: never deleted from the history) */
+/** v0.8.1 · the state of a shared link in the list (active, expired or revoked: never deleted from the history) */
 export type ShareStatus = 'active' | 'expired' | 'revoked';
 
 export interface ShareCreateRequest {
@@ -1006,7 +1096,7 @@ export function cleanField(v: unknown, max: number): string | null {
 
 export type { TabDoc };
 
-/* ───────────── v8 · server API contract of wave 2 (docs/v8/contracts/server-api.md) ───────────── */
+/* ───────────── v0.8.1 · server API contract of wave 2 (docs/v0.8.1/contracts/server-api.md) ───────────── */
 
 /** GET /api/search: one node that matched, with where it is and the field that matched (AP2_BUSCADOR_UI) */
 export interface SearchResult {
@@ -1045,9 +1135,15 @@ export interface DraftSaveRequest {
   text: string;
   /** The revision the client started from (null: none yet) */
   baseRevision: number | null;
+  /**
+   * «update» drafts: the plan the text was written for. When the account's plan is another one now
+   * (it was replaced meanwhile), the save is refused with 409 «draft-plan-changed» instead of filing
+   * the text under the new plan. Absent: the current plan (older clients).
+   */
+  planUid?: string | null;
 }
 
-/* ───────────── v8 · forced states and timer actions (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR) ───────────── */
+/* ───────────── v0.8.1 · forced states and timer actions (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR) ───────────── */
 
 /** What a forced transition does, keyed by step uids (the API's identities) */
 export interface TransitionPreviewInfo {

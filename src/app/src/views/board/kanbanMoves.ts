@@ -86,9 +86,9 @@ export function describeRefusal(msg: IntentMessage, rules: readonly BrokenRule[]
   const m = t();
   const params = { ...msg.params };
   const status = params['status'];
-  if (typeof status === 'string' && status in m.v8.core.states) params['status'] = m.v8.core.states[status as ProgressStatus];
+  if (typeof status === 'string' && status in m.areas.core.states) params['status'] = m.areas.core.states[status as ProgressStatus];
   const base = m.intents[msg.code](params);
-  const extra = [...new Set(rules)].map((r) => m.v8.core.rules[r]).filter(Boolean);
+  const extra = [...new Set(rules)].map((r) => m.areas.core.rules[r]).filter(Boolean);
   return extra.length ? `${base}. ${extra.join('. ')}` : base;
 }
 
@@ -100,11 +100,11 @@ export async function moveCard(nodeId: string, to: KanbanColumn, deps: MoveDeps 
   const s = deps.getState();
   const plan = planOf(s);
   const ev = evaluationOf(s);
-  if (!plan || !ev) return { ok: false, reason: m.v8.views.kanban.noPlan, openDetail: false };
+  if (!plan || !ev) return { ok: false, reason: m.areas.views.kanban.noPlan, openDetail: false };
   const node = plan.nodes[nodeId];
   if (!node) return { ok: false, reason: m.intents['step-unknown']({}), openDetail: false };
-  if (s.share) return { ok: false, reason: m.v8.views.kanban.readOnly, openDetail: false };
-  if (moving.has(node.uid) || s.busy[node.uid]) return { ok: false, reason: m.v8.views.kanban.busy({ title: node.title }), openDetail: false };
+  if (s.share) return { ok: false, reason: m.areas.views.kanban.readOnly, openDetail: false };
+  if (moving.has(node.uid) || s.busy[node.uid]) return { ok: false, reason: m.areas.views.kanban.busy({ title: node.title }), openDetail: false };
   const plan2: KanbanMove = planKanbanMove({ plan, ev, state: stateByKey(plan, s.nodes), lineStates: linesByKey(plan, s.lines) }, nodeId, to);
   if (plan2.kind === 'none') return { ok: true };
   if (plan2.kind === 'reject') return { ok: false, reason: describeRefusal(plan2.msg, plan2.rules), openDetail: plan2.rules.length > 0 || !!plan2.preview?.explanation };
@@ -112,15 +112,15 @@ export async function moveCard(nodeId: string, to: KanbanColumn, deps: MoveDeps 
   try {
     if (plan2.kind === 'force') {
       const handler = deps.forced();
-      const rules = plan2.preview.exceptionsNeeded.map((r) => m.v8.core.rules[r]).join('. ');
-      if (!handler) return { ok: false, reason: m.v8.views.kanban.needsException({ title: node.title, rules }), openDetail: true };
+      const rules = plan2.preview.exceptionsNeeded.map((r) => m.areas.core.rules[r]).join('. ');
+      if (!handler) return { ok: false, reason: m.areas.views.kanban.needsException({ title: node.title, rules }), openDetail: true };
       const r = await handler({ nodeId, to: PROGRESS_OF_COLUMN[to], preview: plan2.preview });
-      return r === 'done' ? { ok: true } : { ok: false, reason: m.v8.views.kanban.notConfirmed, openDetail: false };
+      return r === 'done' ? { ok: true } : { ok: false, reason: m.areas.views.kanban.notConfirmed, openDetail: false };
     }
     if (plan2.kind === 'confirm') {
-      const rules = plan2.rules.map((r) => m.v8.core.rules[r]).join('. ');
-      const go = await deps.confirm(m.v8.views.kanban.confirmTitle({ title: node.title }), m.v8.views.kanban.confirmMessage({ rules }), m.v8.views.kanban.confirmButton);
-      if (!go) return { ok: false, reason: m.v8.views.kanban.notConfirmed, openDetail: false };
+      const rules = plan2.rules.map((r) => m.areas.core.rules[r]).join('. ');
+      const go = await deps.confirm(m.areas.views.kanban.confirmTitle({ title: node.title }), m.areas.views.kanban.confirmMessage({ rules }), m.areas.views.kanban.confirmButton);
+      if (!go) return { ok: false, reason: m.areas.views.kanban.notConfirmed, openDetail: false };
     }
     for (const intent of plan2.intents) {
       const before = deps.getState();
@@ -128,16 +128,16 @@ export async function moveCard(nodeId: string, to: KanbanColumn, deps: MoveDeps 
       const after = deps.getState();
       if (after.dialog && DIALOGS.has(after.dialog.kind)) return { ok: 'dialog' };
       // Nothing changed: the intent was refused (runIntent already said why) or it failed
-      if (after.nodes === before.nodes && after.offline.pending === before.offline.pending) return { ok: false, reason: m.v8.views.kanban.notMoved({ title: node.title }), openDetail: false };
+      if (after.nodes === before.nodes && after.offline.pending === before.offline.pending) return { ok: false, reason: m.areas.views.kanban.notMoved({ title: node.title }), openDetail: false };
     }
     const end = deps.getState();
     const p = planOf(end);
     const e = evaluationOf(end);
     const zone = p && e ? zoneOfNode(p, e, nodeId) : null;
     if (zone === to) return end.offline.localUids[node.uid] ? { ok: true, queued: true } : { ok: true };
-    return { ok: false, reason: m.v8.views.kanban.notMoved({ title: node.title }), openDetail: true };
+    return { ok: false, reason: m.areas.views.kanban.notMoved({ title: node.title }), openDetail: true };
   } catch {
-    return { ok: false, reason: m.v8.views.kanban.notMoved({ title: node.title }), openDetail: false };
+    return { ok: false, reason: m.areas.views.kanban.notMoved({ title: node.title }), openDetail: false };
   } finally {
     moving.delete(node.uid);
   }

@@ -38,7 +38,7 @@ const CODES = LOCALES.map((l) => l.code);
 
 describe('one document per operation, in the language of the person where it is for the person', () => {
   it.each(CODES)('%s: Part 0 (heading and every instruction) is in the active language, in both documents', async (code) => {
-    const m = localeSync(code).m.v8.docx;
+    const m = localeSync(code).m.areas.docx;
     for (const mode of ['create', 'update'] as const) {
       const d = await build({ locale: code, mode, stamp: '2026-11-07_14.30' });
       const names = { path: uploadPath(code, mode), file: 'plan.2026-11-07_14.30.yaml', base: 'plan.2026-11-07_14.30' };
@@ -57,7 +57,7 @@ describe('one document per operation, in the language of the person where it is 
       // The person's runs carry their language (spelling in Word), the rest is English
       expect(strFrom(d.files['word/styles.xml'])).toContain(`w:val="${LOCALES.find((l) => l.code === code)?.bcp47}"`);
       expect(strFrom(d.files['word/styles.xml'])).toContain('w:val="en-US"');
-      if (code !== 'en_US' && code !== 'en_GB') expect(m.part0.heading).not.toBe(localeSync('en_US').m.v8.docx.part0.heading);
+      if (code !== 'en_US' && code !== 'en_GB') expect(m.part0.heading).not.toBe(localeSync('en_US').m.areas.docx.part0.heading);
     }
   });
 
@@ -208,7 +208,7 @@ describe('one document per operation, in the language of the person where it is 
     expect(d.xml).toMatch(/<w:bookmarkStart w:id="1" w:name="part_1"\/>/);
     const toc = d.paras.filter((p) => p.style === 'Toc1' || p.style === 'Toc2').map((p) => p.text);
     expect(toc).toContain(TECH.partB.limitsHeading);
-    expect(toc).toContain(localeSync('fr_CA').m.v8.docx.part0.heading);
+    expect(toc).toContain(localeSync('fr_CA').m.areas.docx.part0.heading);
   });
 
   it('nothing of format 7 is left (mode: lines, remove_lines, free uids, secondary/optional priorities) except as a mistake', async () => {
@@ -230,7 +230,7 @@ describe('one document per operation, in the language of the person where it is 
 
   it('a suggestion of the empty field never reaches the document (AP2_DOC_SUGERENCIAS)', async () => {
     for (const code of CODES) {
-      const m = localeSync(code as LocaleCode).m.v8.docx;
+      const m = localeSync(code as LocaleCode).m.areas.docx;
       const d = await build({ locale: code, request: '' });
       for (const s of [...m.suggestions.create, ...m.suggestions.update]) expect(d.text).not.toContain(s);
       expect(d.text).toContain(TECH.partC.emptyCreate);

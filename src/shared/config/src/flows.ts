@@ -1,7 +1,7 @@
 import { SECOND_MS } from './units.ts';
 
 /**
- * Tunables of the flows area (v8): the AI flow, the YAML importer and exporter, the drafts of the
+ * Tunables of the flows area (v0.8.1): the AI flow, the YAML importer and exporter, the drafts of the
  * assistant document.
  */
 
@@ -10,10 +10,10 @@ export const ASSISTANT_FLOW = {
   draftSaveDebounceMs: 1200,
   /** A draft that could not be sent (no connection, a server error) is tried again after this long */
   draftRetryMs: 8 * SECOND_MS,
-  /** Longest request for the assistant (characters, after cleaning), as v7 */
-  requestMax: 20_000,
-  /** Longest optional structure request of an edit (Part C.2), as v7 */
-  structureMax: 10_000,
+  /** Longest request for the assistant (characters, after cleaning); the server checks the same limit */
+  requestMax: 1_000_000,
+  /** Longest optional structure request of an edit (Part C.2); the server checks the same limit */
+  structureMax: 500_000,
 } as const;
 
 export const YAML_IMPORT = {

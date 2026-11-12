@@ -53,7 +53,7 @@ const clip = (s: string): string => (s.length > LABEL_CHARS ? `${s.slice(0, LABE
 /** Labels: the name, the progress, and the button that collapses or opens the box */
 export const GroupLabels = memo(function GroupLabels({ boxes, collapsed, evals, layout }: { boxes: readonly GroupBox[]; collapsed: ReadonlySet<string>; evals: Readonly<Record<string, GroupEval>>; layout: DiagramLayout }) {
   const { m } = useI18n();
-  const g = m.v8.views.groups;
+  const g = m.areas.views.groups;
   const R = layout.rem;
   const h = GROUP_BOXES.labelRem * R;
   return (

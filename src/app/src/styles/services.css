@@ -1,5 +1,5 @@
 /*
- * v8 services: profile pictures (picker, crop preview) and the administration panels of mail,
+ * v0.8.1 services: profile pictures (picker, crop preview) and the administration panels of mail,
  * messages, storage and the own profile. Kept apart from index.css (hand-formatted) and loaded by
  * the components that use it. Colours and radii come from the tokens of index.css.
  */

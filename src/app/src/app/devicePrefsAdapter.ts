@@ -4,7 +4,7 @@ import { OFFLINE } from '@plan/config';
  * Preferences of THIS device used by the diagram area (shortcut bindings, order of the lines):
  * they never travel to the account (AP2_VISTA_DISPOSITIVO: another device keeps its own).
  *
- * Integration point: the offline area builds the per-device preferences of v8 (a stable device
+ * Integration point: the offline area builds the per-device preferences of v0.8.1 (a stable device
  * UUID, stored with the account). Until then this adapter keeps them in localStorage; swapping the
  * backend is one call to `setDevicePrefsBackend` and nothing else changes for the callers.
  */

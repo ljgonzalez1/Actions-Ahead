@@ -24,7 +24,7 @@ export function ChangeCounters({ items, active, onToggle }: { items: readonly Ch
   const kinds = CHANGE_KINDS.filter((k) => counts[k] > 0);
   if (!kinds.length) return null;
   return (
-    <div className="chip-row change-counters" role={onToggle ? 'group' : undefined} aria-label={m.v8.flows.importer.countersLabel}>
+    <div className="chip-row change-counters" role={onToggle ? 'group' : undefined} aria-label={m.areas.flows.importer.countersLabel}>
       {kinds.map((k) =>
         onToggle ? (
           <button key={k} type="button" className="tag tag-toggle" aria-pressed={active?.has(k) ?? false} onClick={() => onToggle(k)}>
@@ -48,7 +48,7 @@ function RowText({ row }: { row: ChangeRow }) {
     return (
       <>
         <Icon name="layers" className="text-muted" />
-        <span className="change-group-label">{m.v8.flows.importer.groupHeading({ target: m.v8.flows.importer.targets[row.target], label: row.label, count: row.count })}</span>
+        <span className="change-group-label">{m.areas.flows.importer.groupHeading({ target: m.areas.flows.importer.targets[row.target], label: row.label, count: row.count })}</span>
       </>
     );
   return (
@@ -89,7 +89,7 @@ export function CompactChanges({ items }: { items: readonly ChangeItem[] }) {
  */
 export function ChangeList({ items, complete, rowPx = YAML_IMPORT.changeRowPx, initialViewportPx = 360 }: { items: readonly ChangeItem[]; complete: boolean; rowPx?: number; initialViewportPx?: number }) {
   const { m } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const id = useId();
   const [kinds, setKinds] = useState<ReadonlySet<ChangeKind> | null>(null);
   const rows = useMemo(() => buildChangeRows(items, kinds), [items, kinds]);
@@ -211,7 +211,7 @@ const MANIFEST_KIND: Record<ManifestItem['op'], ChangeKind> = { create: 'create'
 
 /** The sentence of one element of the manifest: what happens to it, and which fields change */
 function manifestText(m: ReturnType<typeof useI18n>['m'], it: ManifestItem): string {
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const p = { kind: t.targets[it.kind], title: it.title || it.id || it.uid, fields: it.fields.join(', ') };
   return it.op === 'update' && !it.fields.length ? t.manifest.updateNoFields(p) : t.manifest[it.op](p);
 }
@@ -237,7 +237,7 @@ export function ManifestList({
   load?: (offset: number, limit: number) => Promise<{ items: readonly ManifestItem[] }>;
 }) {
   const { m } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const id = useId();
   const list = useMemo(() => createPagedList<ManifestItem>({ total: manifest.total, first: manifest.items, pageSize: CHANGES_PAGE, load: load ?? ((o, l) => flowsApi.uploadChanges(token, o, l)) }), [manifest, token, load]);
   useSyncExternalStore(list.subscribe, list.version);

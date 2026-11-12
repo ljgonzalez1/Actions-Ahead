@@ -72,7 +72,7 @@ export function Extra({ guided, children }: { guided: boolean; children: ReactNo
   if (!guided) return <>{children}</>;
   return (
     <details className="ed-extra span-2">
-      <summary>{m.v8.editor.moreOptions}</summary>
+      <summary>{m.areas.editor.moreOptions}</summary>
       <div className="form-grid">{children}</div>
     </details>
   );
@@ -122,7 +122,7 @@ export function groupPath(groups: readonly GroupDoc[], uid: string): string {
 
 export function LocationFields(p: FieldsProps) {
   const { m } = useI18n();
-  const x = m.v8.editor;
+  const x = m.areas.editor;
   const { d, set, ctx, err } = p;
   const tab = useStore((s) => s.prefs.tab);
   const lineTabs = useStore((s) => s.lineTabs);
@@ -185,7 +185,7 @@ export function LocationFields(p: FieldsProps) {
 
 export function PriorityField(p: FieldsProps) {
   const { m } = useI18n();
-  const x = m.v8.editor.priority;
+  const x = m.areas.editor.priority;
   const { d, set, ctx } = p;
   const lane = ctx.plan.lanes.find((l) => l.uid === d.line);
   const lineLevel = lane?.priority ?? 'normal';
@@ -225,7 +225,7 @@ export function KeyField(p: FieldsProps) {
       label={m.editor.key}
       value={p.d.key}
       onChange={(v) => p.set({ key: v.toUpperCase().replace(/[^A-Z0-9_]/g, '_') })}
-      hint={p.d.kind === 'create' ? m.v8.editor.keyAuto : m.editor.keyHint}
+      hint={p.d.kind === 'create' ? m.areas.editor.keyAuto : m.editor.keyHint}
       maxLength={STEP_KEY_MAX}
       spellCheck={false}
       error={p.err('key')}
@@ -239,7 +239,7 @@ export function KeyField(p: FieldsProps) {
 export function DecisionFields(p: FieldsProps) {
   const { m } = useI18n();
   const e = m.editor;
-  const x = m.v8.editor.decisionEdit;
+  const x = m.areas.editor.decisionEdit;
   const { d, set, ctx, err } = p;
   const key = selfKey(p);
   const node = key ? ctx.plan.nodes[key] : undefined;
@@ -344,7 +344,7 @@ const deviceZone = (): string | null => {
 export function DateFields(p: FieldsProps) {
   const { m } = useI18n();
   const e = m.editor;
-  const x = m.v8.editor.dates;
+  const x = m.areas.editor.dates;
   const { d, set, ctx, err } = p;
   const key = selfKey(p);
   const zone = useMemo(deviceZone, []);
@@ -417,7 +417,7 @@ export function DateFields(p: FieldsProps) {
 
 export function AmountFields(p: FieldsProps) {
   const { m } = useI18n();
-  const x = m.v8.editor.amounts;
+  const x = m.areas.editor.amounts;
   const { d, set, err } = p;
   const digits = isCurrencyCode(d.money.currency.toUpperCase()) ? getCurrencyMinorDigits(d.money.currency.toUpperCase()) : null;
   return (
@@ -484,7 +484,7 @@ export function AmountFields(p: FieldsProps) {
 export function RequirementFields(p: FieldsProps) {
   const { m } = useI18n();
   const e = m.editor;
-  const x = m.v8.editor;
+  const x = m.areas.editor;
   const { d, set, ctx, err } = p;
   const key = selfKey(p);
   const plan = ctx.plan;
@@ -521,7 +521,7 @@ export function RequirementFields(p: FieldsProps) {
 export function RuleFields(p: FieldsProps) {
   const { m } = useI18n();
   const e = m.editor;
-  const x = m.v8.editor.rules;
+  const x = m.areas.editor.rules;
   const { d, set, ctx, err } = p;
   const plan = ctx.plan;
   // Targets by uid: the lines and the steps (never itself nor its own line)

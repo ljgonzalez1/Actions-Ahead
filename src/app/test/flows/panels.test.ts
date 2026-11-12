@@ -83,7 +83,7 @@ describe('shared links: the history', () => {
     view = await mount(createElement(DialogHost));
     await act(async () => store.update({ dialog: { kind: 'share', tab: null } }));
     await flush();
-    const t = i18n.t().v8.flows.shares;
+    const t = i18n.t().areas.flows.shares;
     const rows = () => [...document.querySelectorAll('.share-row')];
     expect(rows().map((r) => r.className.match(/is-(\w+)/)?.[1])).toEqual(['active', 'expired', 'revoked']);
     // Filters with counts
@@ -113,7 +113,7 @@ describe('shared links: the history', () => {
     view = await mount(createElement(DialogHost));
     await act(async () => store.update({ dialog: { kind: 'share', tab: null } }));
     await flush();
-    expect(document.querySelector('.share-history [role="alert"]')?.textContent).toContain(i18n.t().v8.flows.shares.loadFailed);
+    expect(document.querySelector('.share-history [role="alert"]')?.textContent).toContain(i18n.t().areas.flows.shares.loadFailed);
     await click(buttonByText(i18n.t().common.retry, document.querySelector('.share-history') ?? undefined));
     await flush();
     expect(document.querySelectorAll('.share-row')).toHaveLength(1);
@@ -178,7 +178,7 @@ describe('notes: archive and restore (the same uid, the same text)', () => {
     api.notes.mockResolvedValue({ notes: [note('n9', 'Idea archivada', '2026-11-09T00:00:00Z')] });
     const NotesSection = (await import('../../src/views/panel/NotesSection.tsx')).default;
     view = await mount(createElement(NotesSection));
-    const t = i18n.t().v8.flows.notes;
+    const t = i18n.t().areas.flows.notes;
     await click(buttonByText(t.archivedTab));
     await flush();
     expect(document.querySelector('.note-archived-text')?.textContent).toBe('Idea archivada');
@@ -192,7 +192,7 @@ describe('AP2_APARIENCIA_ICONOS · computer, sun and moon', () => {
     view = await mount(createElement(AppearancePicker));
     const radios = () => [...document.querySelectorAll('.appearance-group [role="radio"]')] as HTMLButtonElement[];
     const t = i18n.t();
-    expect(radios().map((r) => r.textContent)).toEqual([`${t.settings.themes.system}${t.v8.flows.appearance.selected}`, t.settings.themes.light, t.settings.themes.dark]);
+    expect(radios().map((r) => r.textContent)).toEqual([`${t.settings.themes.system}${t.areas.flows.appearance.selected}`, t.settings.themes.light, t.settings.themes.dark]);
     expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     expect(radios().map((r) => r.tabIndex)).toEqual([0, -1, -1]);
     expect(radios()[0]?.querySelector('.icon')).not.toBeNull();
@@ -202,7 +202,7 @@ describe('AP2_APARIENCIA_ICONOS · computer, sun and moon', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(JSON.parse(localStorage.getItem(OFFLINE.settingsKey) ?? '{}').theme).toBe('light');
     expect(document.activeElement).toBe(radios()[1]);
-    expect(radios()[1]?.textContent).toContain(t.v8.flows.appearance.selected);
+    expect(radios()[1]?.textContent).toContain(t.areas.flows.appearance.selected);
     await key(radios()[1], 'ArrowRight');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     await key(radios()[2], 'ArrowRight');
@@ -220,7 +220,7 @@ describe('AP2_APARIENCIA_ICONOS · computer, sun and moon', () => {
     view = await mount(createElement(AppearancePicker));
     await act(async () => media.set('(prefers-color-scheme: dark)', true));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(document.querySelector('.appearance .field-hint')?.textContent).toContain(i18n.t().v8.flows.appearance.darkWord);
+    expect(document.querySelector('.appearance .field-hint')?.textContent).toContain(i18n.t().areas.flows.appearance.darkWord);
     await act(async () => media.set('(prefers-color-scheme: dark)', false));
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     // A fixed choice ignores the system
@@ -245,7 +245,7 @@ describe('AP2_PUSH_SUSCRIPCION · states', () => {
     expect(pushHelpPlace('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1')).toBe('ios');
     expect(pushHelpPlace('Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36 Edg/130.0')).toBe('edge');
     expect(pushHelpPlace('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.1 Safari/605.1.15')).toBe('safari-mac');
-    for (const place of ['ios', 'android', 'chrome', 'edge', 'firefox', 'safari-mac', 'other'] as const) expect(i18n.t().v8.flows.push.where[place].length).toBeGreaterThan(10);
+    for (const place of ['ios', 'android', 'chrome', 'edge', 'firefox', 'safari-mac', 'other'] as const) expect(i18n.t().areas.flows.push.where[place].length).toBeGreaterThan(10);
   });
 });
 
@@ -260,9 +260,9 @@ describe('AP2_DOC_SUGERENCIAS · the picker', () => {
     expect(pickSuggestion([], () => 0.3)).toBeNull();
   });
 
-  it('uses the 20 + 20 suggestions of the documents area when they exist, else the example of v7', () => {
+  it('uses the 20 + 20 suggestions of the documents area when they exist, else the box’s own example', () => {
     const m = i18n.t();
-    const withList = { ...m, v8: { ...m.v8, docx: { suggestions: { create: ['Plan A', ' ', 'Plan B'], update: [] } } } };
+    const withList = { ...m, areas: { ...m.areas, docx: { suggestions: { create: ['Plan A', ' ', 'Plan B'], update: [] } } } };
     expect(suggestionsOf(withList, 'create')).toEqual(['Plan A', 'Plan B']);
     expect(suggestionsOf(withList, 'update')).toEqual([m.docs.tasksPlaceholder]);
   });

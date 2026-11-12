@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 8: una decisión de varias rutas (selection: multiple) con una opción descartada que no
+# cierra la decisión, y un destino común a las rutas elegidas.
+format: 8
+
+plan:
+  uid: "YTfI35qmaZAUtogeNEHDosxbxrRvdphOGjLSnQdSRbVz4xzCSBXEVKjaFZhqot22"
+  title: "Recorrer el sur en vacaciones"
+  start: 2026-11-02
+  goal: VIA_LISTO
+
+lines:
+  - uid: "fKGctq1iKOhYThtbvREDnmFRt0VtTuyoDz7NO4JkXFBFMKZHB8KLYspuLiV6Dm4v"
+    id: VIA
+    name: "Viaje"
+    goal: VIA_LISTO
+    steps:
+      - uid: "Rk3isTNWog7QwcThQD07J0o0W698B11vC2JKuqulKaMS6gmfMdRdPVY8POpgAR54"
+        id: VIA_RUTAS
+        type: decision
+        title: "¿Cómo nos movemos?"
+        description: "Se pueden elegir varias formas de viajar. El avión quedó descartado, pero la decisión sigue abierta para el auto."
+        selection: multiple
+        options: [Bus, Tren, Auto arrendado, Avión]
+        state:
+          chosen: [Bus, Tren]
+          discarded: [Avión]
+      - uid: "7HxZeSkaOzNzg14yp8RCb25UBvsOQm5oVot114AaYp6TrKOm2LZl43lRH3VpVUHc"
+        id: VIA_BUS
+        title: "Comprar los pasajes de bus"
+        requires: "VIA_RUTAS=«Bus»"
+      - uid: "A4R2vEiiT281BZ6MjOxCGLqRYAHEDRIF3bZ42uS7U9ND2mheWHkF3dTY1bxbHZwi"
+        id: VIA_TREN
+        title: "Comprar los pasajes de tren"
+        requires: "VIA_RUTAS=«Tren»"
+      - uid: "5GBQsb1v934dkEzm0nXMqVRen34v1vmo77OjeVALkaCVIEQwvyPfUg8ZqriRfQlJ"
+        id: VIA_AUTO
+        title: "Arrendar el auto"
+        requires: "VIA_RUTAS=«Auto arrendado»"
+      - uid: "s3isFxhD1LEIWbtZRLFYADrNbsg1cwOqN6X658aR4Es09rUq3yiEmJt7MHgpq2NR"
+        id: VIA_AVION
+        title: "Comprar los pasajes de avión"
+        requires: "VIA_RUTAS=«Avión»"
+      - uid: "KiGoIbA6MzZZy016bOhrOlLG00YD8cQufhuNDj9IsWLMiN2rmY6Xkfl5ffKVAN34"
+        id: VIA_LISTO
+        type: milestone
+        title: "Transporte resuelto"
+        requires: VIA_BUS or VIA_TREN or VIA_AUTO or VIA_AVION

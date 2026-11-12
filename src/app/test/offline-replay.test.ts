@@ -399,4 +399,29 @@ describe('isolation: a copy of another account', () => {
     expect(sent()).toBe(0);
     expect(server.titleOf(STEP_A)).toBe('Comprar pintura');
   });
+  it('a run belongs to its scope: signing out in the middle stops it before the next command', async () => {
+    await connect(ACCOUNT);
+    goOffline();
+    await submitEdit(edit(STEP_A, { title: 'Primera' }), { size: 'minor' });
+    await submitEdit(edit(STEP_C, { title: 'Segunda' }), { size: 'minor' });
+    goOnline();
+    const real = server.fetch;
+    let closed = false;
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const res = await real(input, init);
+      // The answer of the first command arrives after the person signed out (the queue closed)
+      if (!closed && String(input).endsWith('/api/plan/edit')) {
+        closed = true;
+        queue.closeQueue();
+      }
+      return res;
+    });
+    expect(await reconcileQueue()).toBe('offline');
+    expect(sent()).toBe(1);
+    expect(server.titleOf(STEP_A)).toBe('Primera');
+    expect(server.titleOf(STEP_C)).toBe('Limpiar');
+    // The second command is still kept on the device for its own account and plan
+    const stored = await (await vault()).listQueue(scopeKey(ACCOUNT.uid, PLAN_UID));
+    expect(stored.map((e) => e.order)).toEqual([2]);
+  });
 });

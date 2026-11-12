@@ -72,7 +72,7 @@ const isFixed = (v: DateValue | null | undefined): boolean => !!v && (v.mode ===
 
 export function DateRangeControl({ label, kind, from, to = null, anchor = null, onChange, limits = [], resolvedFrom = null, zone = null }: Props) {
   const { m, fmt } = useI18n();
-  const x = m.v8.editor.slider;
+  const x = m.areas.editor.slider;
   const id = useId();
   const [stop, setStop] = useState<RangeStop>(null);
   /** The value before the last change made with the slider («back to the previous value») */

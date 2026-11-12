@@ -1,6 +1,6 @@
 import { SEARCH_UI } from '@plan/config';
 import type { SearchResponse, SearchResult } from '@plan/core';
-import { ApiError, apiUrl, errorFrom } from '../../app/http.ts';
+import { ApiError, apiFetch, errorFrom } from '../../app/http.ts';
 import { cleanLine } from '../../lib/sanitize.ts';
 import type { SearchQuery } from './localIndex.ts';
 
@@ -33,7 +33,7 @@ export function searchPath(query: SearchQuery): string {
 /** The server's search (no retry: a newer query or the local index answer instead) */
 export const serverSearch: SearchSource = async (query, signal) => {
   const path = searchPath(query);
-  const res = await fetch(apiUrl(path), { method: 'GET', credentials: 'include', headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal });
+  const res = await apiFetch(path, { method: 'GET', headers: { 'X-Requested-With': 'plan' }, cache: 'no-store', signal });
   if (!res.ok) throw await errorFrom(res, path);
   const body = (await res.json()) as unknown;
   if (!isSearchResponse(body)) throw new ApiError(res.status, 'server-error', 'The search answered something unexpected', {}, false);

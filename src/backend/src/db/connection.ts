@@ -6,7 +6,7 @@ import type { DbConfig } from '../config/env.ts';
 import type { Database } from './schema.ts';
 
 /**
- * Database connection with Kysely (typed query builder, no native dependencies). v8 only runs on
+ * Database connection with Kysely (typed query builder, no native dependencies). v0.8.1 only runs on
  * PostgreSQL (AP2_POSTGRES), local (the bundled container) or managed (AWS RDS / Aurora PostgreSQL).
  *
  * SSL:

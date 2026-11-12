@@ -113,7 +113,7 @@ describe('diagram', () => {
     expect(l.stubs.some((s) => plan.edges[s.index]?.to === 'B1')).toBe(true);
   });
 
-  it('every track carries its length (the moving marks of v7 are gone: static tracks, v8 request)', () => {
+  it('every track carries its length (no moving marks: static tracks)', () => {
     const l = layoutDiagram(plan, { rem: REM, measure });
     const toB1 = l.edges.find((e) => plan.edges[e.index]?.to === 'B1')!;
     expect(toB1.length).toBeGreaterThan(0);

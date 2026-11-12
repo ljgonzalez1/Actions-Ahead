@@ -1,4 +1,4 @@
-import { RATE_LIMITS } from '@plan/config';
+import { PLATFORM, RATE_LIMITS, SERVER } from '@plan/config';
 import type { DraftResponse } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { isDraftFlow, type DraftFlow } from '../../services/drafts.ts';
@@ -6,8 +6,8 @@ import { invalidBody } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { objectBody, RateLimiter } from '../input.ts';
 
-/** Changes that can be asked about (X-Op-Id) */
-const OP = { config: { op: true } } as const;
+/** Changes that can be asked about (X-Op-Id); a whole draft fits in the body (its length is checked by the service) */
+const OP = { config: { op: true }, bodyLimit: PLATFORM.drafts.textMax * SERVER.jsonBytesPerChar + SERVER.jsonBodyLimitBytes } as const;
 
 /** Drafts of the assistant document (AP2_DOC_BORRADORES): read when the flow opens, saved while typing */
 export function draftRoutes(app: FastifyInstance, deps: AppDeps): void {

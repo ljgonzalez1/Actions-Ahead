@@ -16,11 +16,11 @@ export function pickSuggestion(list: readonly string[], random: () => number = M
 
 /**
  * The suggestions of a flow in the current language. The 20 + 20 texts per language belong to the
- * documents area (`m.v8.docx.suggestions.create|update`); until they exist, the box keeps its
- * v7 idea as the only suggestion.
+ * documents area (`m.areas.docx.suggestions.create|update`); until they exist, the box keeps its
+ * own example as the only suggestion.
  */
-export function suggestionsOf(messages: { v8: { docx: object }; docs: { createPlaceholder: string; tasksPlaceholder: string } }, flow: SuggestionFlow): readonly string[] {
-  const docx = messages.v8.docx as { suggestions?: Partial<Record<SuggestionFlow, unknown>> };
+export function suggestionsOf(messages: { areas: { docx: object }; docs: { createPlaceholder: string; tasksPlaceholder: string } }, flow: SuggestionFlow): readonly string[] {
+  const docx = messages.areas.docx as { suggestions?: Partial<Record<SuggestionFlow, unknown>> };
   const list = docx.suggestions?.[flow];
   if (Array.isArray(list)) {
     const texts = list.filter((s): s is string => typeof s === 'string' && s.trim().length > 0);

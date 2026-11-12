@@ -18,7 +18,7 @@ import { GuideIcon } from './GuideIcon.tsx';
  */
 export function InstallDialog({ reason }: { reason?: 'installed' | 'unavailable' | 'error' }) {
   const { m } = useI18n();
-  const t = m.v8.flows.install;
+  const t = m.areas.flows.install;
   const id = useId();
   const guess = useMemo(() => guessInstallGuide(navigator.userAgent, navigator.maxTouchPoints ?? 0), []);
   const [guide, setGuide] = useState<GuideId>(guess.guide);

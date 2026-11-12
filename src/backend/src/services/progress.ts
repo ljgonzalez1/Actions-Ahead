@@ -6,26 +6,26 @@ import { nowIso, parseJson, toBool, type Q } from '../db/util.ts';
 
 /**
  * Persistence of the progress of every step (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO,
- * AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_BUCLE_SALIDA, AP2_REC_CUMPLIMIENTO): the v7
- * columns of `node_state`, the v8 fields of `NodeRecord` in one JSON column (`progress_v8`) and the
+ * AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_BUCLE_SALIDA, AP2_REC_CUMPLIMIENTO): the basic
+ * columns of `node_state`, the other fields of `NodeRecord` in one JSON column (`progress_json`) and the
  * result of every occurrence of a series in its own row of `occurrence_results` (one row per account +
  * step uid + occurrence key: recording the same result again never makes a second one).
  */
 
 export type StoredRecord = NodeRecord & { version: number };
 
-/** The v8 fields kept in `progress_v8` (occurrences have their own table) */
-const V8_FIELDS = ['phase', 'startedAt', 'phaseAt', 'chosen', 'discarded', 'closed', 'contributions', 'money', 'attempts', 'exception'] as const;
-type V8Field = (typeof V8_FIELDS)[number];
-type V8Part = Pick<NodeRecord, V8Field>;
+/** The progress fields kept in `progress_json` (occurrences have their own table) */
+const PROGRESS_FIELDS = ['phase', 'startedAt', 'phaseAt', 'chosen', 'discarded', 'closed', 'contributions', 'money', 'attempts', 'exception'] as const;
+type ProgressField = (typeof PROGRESS_FIELDS)[number];
+type ProgressPart = Pick<NodeRecord, ProgressField>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const PHASES = new Set(['doing', 'cancelled', 'failed']);
 
-/** The v8 fields of a record as stored (null when it has none) */
-export function packProgressV8(rec: NodeRecord): string | null {
+/** The v0.8.1 fields of a record as stored (null when it has none) */
+export function packProgress(rec: NodeRecord): string | null {
   const out: Record<string, unknown> = {};
-  for (const k of V8_FIELDS) {
+  for (const k of PROGRESS_FIELDS) {
     const v = rec[k];
     if (v === undefined || v === null || (Array.isArray(v) && !v.length) || v === false) continue;
     out[k] = v;
@@ -33,11 +33,11 @@ export function packProgressV8(rec: NodeRecord): string | null {
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
-/** The v8 fields read back (only well-typed values: a broken column never breaks the plan) */
-export function unpackProgressV8(text: string | null | undefined): Partial<V8Part> {
+/** The v0.8.1 fields read back (only well-typed values: a broken column never breaks the plan) */
+export function unpackProgress(text: string | null | undefined): Partial<ProgressPart> {
   const raw = parseJson<unknown>(text, null);
   if (!isObject(raw)) return {};
-  const out: Partial<V8Part> = {};
+  const out: Partial<ProgressPart> = {};
   if (typeof raw['phase'] === 'string' && PHASES.has(raw['phase'])) out.phase = raw['phase'] as NonNullable<NodeRecord['phase']>;
   if (typeof raw['startedAt'] === 'string') out.startedAt = raw['startedAt'];
   if (typeof raw['phaseAt'] === 'string') out.phaseAt = raw['phaseAt'];
@@ -55,7 +55,7 @@ export function unpackProgressV8(text: string | null | undefined): Partial<V8Par
 
 const isStatus = (v: string): v is OccurrenceStatus => (OCCURRENCE_STATUSES as readonly string[]).includes(v);
 
-/** Every stored record of an account, by step uid (v7 columns + v8 fields + occurrence results) */
+/** Every stored record of an account, by step uid (basic columns + progress fields + occurrence results) */
 export async function readStates(q: Q, userId: number): Promise<Record<string, StoredRecord>> {
   const [rows, occ] = await Promise.all([
     q.selectFrom('node_state').selectAll().where('user_id', '=', userId).execute(),
@@ -80,7 +80,7 @@ export async function readStates(q: Q, userId: number): Promise<Record<string, S
       updatedAt: r.updated_at,
       version: Number(r.version ?? 1),
       ...(r.checklist ? { checklist: parseJson<string[]>(r.checklist, []).filter((x) => typeof x === 'string') } : {}),
-      ...unpackProgressV8(r.progress_v8),
+      ...unpackProgress(r.progress_json),
     };
     const o = byNode.get(r.node_uid);
     if (o) rec.occurrences = o;
@@ -107,7 +107,7 @@ export async function writeState(trx: Transaction<Database>, userId: number, nod
     version,
     updated_at: rec.updatedAt ?? nowIso(),
     checklist: rec.checklist?.length ? JSON.stringify(rec.checklist) : null,
-    progress_v8: packProgressV8(rec),
+    progress_json: packProgress(rec),
   };
   const { user_id: _u, node_uid: _n, ...set } = row;
   void _u;

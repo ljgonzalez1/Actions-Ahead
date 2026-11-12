@@ -1,4 +1,4 @@
-import { ACK, DATABASE, FILE_LIMITS, FILES, IP_COUNTRY, JWT_SECRET_MIN, LOGIN_PASSWORD_MAX, MIB, OPS, PLAN_STEPS_DEFAULT, SECOND_MS, SECRETS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, STORAGE, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
+import { ACK, API_ROUTE, AUDIT_LOG, DATABASE, FILE_LIMITS, FILES, IP_COUNTRY, JWT_SECRET_MIN, LOGIN_PASSWORD_MAX, MIB, OPS, PLAN_STEPS_DEFAULT, SECOND_MS, SECRETS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, STORAGE, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY, normalizeApiBasePath, parseApiAddresses } from '@plan/config';
 import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileFields } from '@plan/core/policy';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { isHostAllowed, parseAllowedHosts, type AllowedHosts } from './hosts.ts'
  * operational values the .env may override). An invalid value stops the start with a clear message.
  */
 
-/** v8 (AP2_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
+/** v0.8.1 (AP2_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
 export type DbClient = 'postgres';
 export type DbSsl = 'off' | 'on' | 'require' | 'aws-rds';
 
@@ -63,13 +63,19 @@ export interface ServerConfig {
   sessionDays: number;
   db: DbConfig;
   logLevel: string;
-  /** Data folder: examples and schema (read only; v8 writes no plan copies there) */
+  /** Data folder: examples and schema (read only; v0.8.1 writes no plan copies there) */
   dataDir: string;
   /** PUBLIC_APP_URL: the public address of the site (links of e-mails and shared links, AP2_URL_SERVICIOS) */
   publicUrl: string | null;
-  /** PUBLIC_API_URL: the public origin of the API when it is not the site's (null: same origin, under /api/) */
-  publicApiUrl: string | null;
-  /** SameSite of the session cookie (SESSION_COOKIE_SAMESITE): «none» only for an API on another site, over HTTPS */
+  /**
+   * PUBLIC_API_URL (AP2_API_CADENA): the addresses browsers try for the API, in this order: «self»
+   * (the address the site is opened on) and origins (scheme://host[:port]). Default: ['self'].
+   * The administration may replace the list (AP2_RED_PANEL, services/network.ts).
+   */
+  apiAddresses: string[];
+  /** API_BASE_PATH (AP2_API_RUTA): the public path of the API on every address («/api/»); only in .env */
+  apiBasePath: string;
+  /** SameSite of the session cookie (SESSION_COOKIE_SAMESITE); the app on another origin uses «Authorization: Bearer» instead */
   cookieSameSite: CookieSameSite;
   /**
    * Origins that may call the API from a browser WITH the session cookie (CORS with credentials
@@ -103,6 +109,8 @@ export interface ServerConfig {
   quota: { bytes: number; warnBytes: number };
   /** The sign-in screen offers to ask for an account */
   registration: boolean;
+  /** The rolling activity log (AP2_LOG_RODANTE): ACTIVITY_LOG_USER_MAX, ACTIVITY_LOG_ADMIN_MAX, ACTIVITY_LOG_ADMIN_PER_USER */
+  activityLog: { userKeep: number; adminKeep: number; adminPerUser: number };
   /** Origins allowed by CORS: «*» (any) or a list */
   corsOrigins: '*' | string[];
   /** Key the gateway (nginx) adds to every request (null: read from keyFile, or not checked) */
@@ -119,7 +127,7 @@ export interface ServerConfig {
   share: { baseUrl: string | null };
   /**
    * The key that encrypts the secrets kept in the database (the SMTP password of the mail panel,
-   * AP2_CORREO_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. v8 has
+   * AP2_CORREO_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. v0.8.1 has
    * no mail settings in .env: the administration panel configures e-mail.
    */
   secrets: { key: string | null; keyFile: string };
@@ -136,8 +144,8 @@ export class ConfigError extends Error {
 /** Largest port number */
 const PORT_MAX = 65_535;
 /**
- * Bounds of MAX_UPLOAD_BYTES (AP2_LIMITE_YAML): from 16 000 bytes to 512 MiB. The default is the v8 limit
- * of 64 MiB = 67 108 864 bytes (FILE_LIMITS.yamlBytes); v7's MAX_UPLOAD_KB (kB of 1000 B) is gone.
+ * Bounds of MAX_UPLOAD_BYTES (AP2_LIMITE_YAML): from 16 000 bytes to 512 MiB. The default is the v0.8.1 limit
+ * of 64 MiB = 67 108 864 bytes (FILE_LIMITS.yamlBytes).
  * Above 64 MiB raise GATEWAY_BODY_MAX too (twice the value, for a JSON upload: SERVER.yamlRequestFactor).
  */
 const UPLOAD_BYTES_MIN = 16_000;
@@ -158,7 +166,7 @@ export function parseBodySize(raw: string | undefined, fallback: number): number
 /** Bounds of PLAN_STEPS_MAX */
 const STEPS_MIN = 1;
 const STEPS_MAX = 16_777_216;
-/** Largest storage quota accepted from .env, in MiB (v7: 1 TiB → 16 TiB) */
+/** Largest storage quota accepted from .env, in MiB  */
 const QUOTA_MB_MAX = 16_777_216;
 /** Folders above the working directory where data/ is looked for (development) */
 const DATA_SEARCH_DEPTH = 8;
@@ -199,7 +207,7 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
     secretKey,
     forcePathStyle: bool(env['S3_FORCE_PATH_STYLE'], true),
     prefix: prefixRaw && !prefixRaw.endsWith('/') ? `${prefixRaw}/` : prefixRaw,
-    // AP2_TIMEOUT_AUMENTAR: 39 s by default (v7 30 s × 1.3); a value set in .env is kept
+    // AP2_TIMEOUT_AUMENTAR: 39 s by default (30 s × 1.3); a value set in .env is kept
     timeoutMs: int(env['S3_TIMEOUT_S'], STORAGE.requestTimeoutS, STORAGE.requestTimeoutMinS, STORAGE.requestTimeoutMaxS) * SECOND_MS,
     conditional: conditionalFrom(env['S3_CONDITIONAL_WRITES']),
   };
@@ -230,19 +238,19 @@ function bool(v: string | undefined, def: boolean): boolean {
   return /^(1|true|yes|on)$/i.test(v.trim());
 }
 
-/** Engines offered by earlier versions: v8 refuses to start with them and says what to change */
+/** Engines offered by earlier versions: v0.8.1 refuses to start with them and says what to change */
 const RETIRED_ENGINES = /^(mysql|aurora-mysql|aurora|mariadb|sqlite|sqlite3)$/;
 
 /**
- * The database engine. v8 only supports PostgreSQL (AP2_POSTGRES): a retired engine in DB_CLIENT or
+ * The database engine. v0.8.1 only supports PostgreSQL (AP2_POSTGRES): a retired engine in DB_CLIENT or
  * in the scheme of DATABASE_URL stops the start before any request is accepted.
  */
 export function clientFrom(raw: string | undefined, url: string | null, variable = 'DB_CLIENT', urlVariable = 'DATABASE_URL'): DbClient {
   const value = (raw ?? '').trim().toLowerCase();
-  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan 8 only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
+  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan v0.8.1 only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
   if (value && !/^(postgres|postgresql|pg|aurora-postgresql)$/.test(value)) throw new ConfigError(`${variable}=«${raw}» is not valid: use postgres (or leave it empty)`);
   const scheme = url ? (url.split(':')[0] ?? '').toLowerCase() : '';
-  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// or postgresql:// (Action Plan 8 only runs on PostgreSQL); «${scheme}://» is not supported`);
+  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// or postgresql:// (Action Plan v0.8.1 only runs on PostgreSQL); «${scheme}://» is not supported`);
   return 'postgres';
 }
 
@@ -271,13 +279,16 @@ function findDataDir(from: string): string | null {
 
 declare const __APP_VERSION__: string | undefined;
 
+/** The version when neither the bundle nor package.json says it */
+const APP_VERSION_FALLBACK = '0.8.1';
+
 function readVersion(): string {
   if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__) return __APP_VERSION__;
   try {
     const p = new URL('../../package.json', import.meta.url);
-    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? '5');
+    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? APP_VERSION_FALLBACK);
   } catch {
-    return process.env['APP_VERSION'] ?? '5';
+    return process.env['APP_VERSION'] ?? APP_VERSION_FALLBACK;
   }
 }
 
@@ -378,9 +389,7 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
   const syncS = int(env['SYNC_INTERVAL_S'], SYNC.intervalMs / SECOND_MS, SYNC.intervalMinMs / SECOND_MS, SYNC.intervalMaxMs / SECOND_MS);
   const quotaMb = int(env['STORAGE_QUOTA_MB'], Math.round(USER_QUOTA_BYTES / MIB), 1, QUOTA_MB_MAX);
   const warnMb = int(env['STORAGE_WARN_MB'], Math.round(USER_QUOTA_WARN_BYTES / MIB), 1, quotaMb);
-  const corsRaw = (env['CORS_ORIGINS'] ?? '*').trim();
-  const corsOrigins: '*' | string[] = corsRaw === '' || corsRaw === '*' ? '*' : corsRaw.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
-  for (const o of corsOrigins === '*' ? [] : corsOrigins) if (!/^https?:\/\/[^\s/]+$/.test(o) && !/^[a-z][a-z0-9+.-]*:\/\/[^\s]*$/.test(o)) throw new ConfigError(`CORS_ORIGINS: «${o}» is not an origin (scheme://host[:port])`);
+  const corsOrigins = corsOriginsFrom(env['CORS_ORIGINS'], 'CORS_ORIGINS');
   const gatewaySecret = env['GATEWAY_SECRET']?.trim() || null;
   if (gatewaySecret && gatewaySecret.length < JWT_SECRET_MIN) throw new ConfigError(`GATEWAY_SECRET must have at least ${JWT_SECRET_MIN} characters (or leave it empty to have one generated)`);
   // The gateway writes it into its configuration: only characters that cannot change its meaning
@@ -416,7 +425,8 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
     logLevel: env['LOG_LEVEL'] || 'info',
     dataDir: env['DATA_DIR'] ? resolve(env['DATA_DIR']) : (findDataDir(process.cwd()) ?? '/app/data'),
     publicUrl: urls.app,
-    publicApiUrl: urls.api,
+    apiAddresses: urls.api,
+    apiBasePath: urls.apiPath,
     cookieSameSite: urls.sameSite,
     credentialedOrigins: urls.credentialed,
     warnings: urls.warnings,
@@ -441,6 +451,7 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
     syncIntervalMs: syncS * SECOND_MS,
     quota: { bytes: quotaMb * MIB, warnBytes: warnMb * MIB },
     registration: bool(env['REGISTRATION_ENABLED'], true),
+    activityLog: activityLogConfig(env),
     corsOrigins,
     gatewaySecret,
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
@@ -450,6 +461,28 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
     secrets: secretsConfig(env),
     backup: loadBackupConfig(env, db),
   };
+}
+
+/**
+ * CORS_ORIGINS (or the list of the administration): «*» (any origin, without credentials) or origins
+ * separated by commas (scheme://host[:port]; app schemes such as capacitor://localhost too).
+ */
+export function corsOriginsFrom(raw: string | undefined, name: string): '*' | string[] {
+  const v = (raw ?? '*').trim();
+  if (v === '' || v === '*') return '*';
+  const list = [...new Set(v.split(/[\s,]+/).map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean))];
+  if (list.includes('*')) return '*';
+  for (const o of list) if (o.length > 300 || (!/^https?:\/\/[^\s/]+$/.test(o) && !/^[a-z][a-z0-9+.-]*:\/\/[^\s]*$/.test(o))) throw new ConfigError(`${name}: «${o.slice(0, 300)}» is not an origin (scheme://host[:port])`);
+  return list;
+}
+
+/** AP2_LOG_RODANTE: how many actions the rolling activity log keeps (of each account, of the administration) */
+export function activityLogConfig(env: NodeJS.ProcessEnv): { userKeep: number; adminKeep: number; adminPerUser: number } {
+  const userKeep = int(env['ACTIVITY_LOG_USER_MAX'], AUDIT_LOG.userKeep, AUDIT_LOG.keepMin, AUDIT_LOG.keepMax);
+  const adminKeep = int(env['ACTIVITY_LOG_ADMIN_MAX'], AUDIT_LOG.adminKeep, AUDIT_LOG.keepMin, AUDIT_LOG.keepMax);
+  const adminPerUser = int(env['ACTIVITY_LOG_ADMIN_PER_USER'], Math.min(AUDIT_LOG.adminPerUser, userKeep), 0, AUDIT_LOG.keepMax);
+  if (adminPerUser > userKeep) throw new ConfigError(`ACTIVITY_LOG_ADMIN_PER_USER=${adminPerUser} is more than ACTIVITY_LOG_USER_MAX=${userKeep}: an account keeps only that many actions`);
+  return { userKeep, adminKeep, adminPerUser };
 }
 
 /** An nginx time («13s», «19500ms», «1m», «1h», a bare number is seconds) in ms; null when empty or not understood */
@@ -473,48 +506,56 @@ function hostOfUrl(url: string): string {
 }
 
 /**
- * The registrable part of a host, approximately (the last two labels; IP addresses and single
- * labels as they are). Only used for a warning: browsers decide «same site» with the public suffix list.
- */
-function siteOf(host: string): string {
-  const h = host.replace(/:\d+$/, '');
-  if (/^[\d.]+$/.test(h) || h.startsWith('[') || !h.includes('.')) return h;
-  return h.split('.').slice(-2).join('.');
-}
-
-/**
  * AP2_URL_SERVICIOS: the public addresses (what browsers and other clients use), apart from the
  * internal ones of the services (db, s3, backend…, which never leave the Docker networks).
  *   PUBLIC_APP_URL   the site, e.g. https://plan.example.com (shared links: …/shr/{token})
- *   PUBLIC_API_URL   the API when it is on another origin, e.g. https://api.example.com (the API
- *                    always lives under /api/ of that origin). Empty: the same origin as the site.
- *   SESSION_COOKIE_SAMESITE  lax (default) | strict | none (an API on another site, HTTPS only)
+ *   PUBLIC_API_URL   AP2_API_CADENA: the addresses of the API, tried in this order until one of them
+ *                    answers as this same API (checked with its identity): «self» (the address the
+ *                    site is opened on) and origins such as https://api.example.com or
+ *                    http://10.0.0.5:8080. Empty: «self». On another origin the app keeps its session
+ *                    as «Authorization: Bearer» (no third-party cookie involved).
+ *   API_BASE_PATH    AP2_API_RUTA: the path of the API on every address, «/api/» or below it
+ *                    («/api/beta/v1/»). Only in .env: the API belongs to its database.
+ *   SESSION_COOKIE_SAMESITE  lax (default) | strict | none (HTTPS only)
  * Invalid combinations stop the start with a message that names the setting to change.
  */
-export function publicUrls(env: NodeJS.ProcessEnv, allowedHosts: AllowedHosts, corsOrigins: '*' | string[]): { app: string | null; api: string | null; sameSite: CookieSameSite; credentialed: string[]; warnings: string[] } {
+export function publicUrls(env: NodeJS.ProcessEnv, allowedHosts: AllowedHosts, corsOrigins: '*' | string[]): { app: string | null; api: string[]; apiPath: string; sameSite: CookieSameSite; credentialed: string[]; warnings: string[] } {
   const warnings: string[] = [];
-  const read = (name: string, allowPath: boolean): string | null => {
-    const v = env[name]?.trim().replace(/\/+$/, '') || null;
-    if (!v) return null;
-    const pattern = allowPath ? /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~%/-]*)?$/i : /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/i;
-    if (!pattern.test(v)) throw new ConfigError(`${name}=«${v}» must be an address like ${allowPath ? 'https://plan.example.com (a path is allowed: https://example.com/plan)' : 'https://api.example.com (only scheme, host and port: the API lives under /api/)'}, without query or fragment`);
-    if (!allowedHosts.any && !isHostAllowed(allowedHosts, hostOfUrl(v))) throw new ConfigError(`${name}=«${v}»: its host is not in ALLOWED_HOSTS, so every request to it would be refused. Add «${hostOfUrl(v)}» to ALLOWED_HOSTS`);
-    return v;
-  };
-  const app = read('PUBLIC_APP_URL', true);
-  let api = read('PUBLIC_API_URL', false);
-  if (api && app && originOf(api) === originOf(app)) api = null;
-  if (api && !app) throw new ConfigError('PUBLIC_API_URL is set but PUBLIC_APP_URL is empty: with the API on another origin, the API must know the exact origin of the site to accept its session cookie. Set PUBLIC_APP_URL (or leave PUBLIC_API_URL empty to serve both from the same origin)');
+  const v = env['PUBLIC_APP_URL']?.trim().replace(/\/+$/, '') || null;
+  if (v) {
+    if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~%/-]*)?$/i.test(v)) throw new ConfigError(`PUBLIC_APP_URL=«${v}» must be an address like https://plan.example.com (a path is allowed: https://example.com/plan), without query or fragment`);
+    if (!allowedHosts.any && !isHostAllowed(allowedHosts, hostOfUrl(v))) throw new ConfigError(`PUBLIC_APP_URL=«${v}»: its host is not in ALLOWED_HOSTS, so every request to it would be refused. Add «${hostOfUrl(v)}» to ALLOWED_HOSTS`);
+  }
+  const app = v;
+  const api = apiAddressesFrom(env['PUBLIC_API_URL'], allowedHosts, 'PUBLIC_API_URL');
+  const apiPath = normalizeApiBasePath(env['API_BASE_PATH']);
+  if (apiPath === null) throw new ConfigError(`API_BASE_PATH=«${env['API_BASE_PATH']}» must be /api/ or a path below it made of letters, digits, «.», «_», «-» or «~» (for example /api/beta/v1/), at most ${API_ROUTE.basePathMax} characters`);
+  // Browsers never call an http:// address from a page opened over https:// (mixed content)
+  if (app?.startsWith('https://')) {
+    const plain = api.filter((a) => a.startsWith('http://') && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(a));
+    if (plain.length) warnings.push(`PUBLIC_API_URL: ${plain.join(', ')} ${plain.length === 1 ? 'is' : 'are'} http:// while PUBLIC_APP_URL is https://: browsers skip ${plain.length === 1 ? 'it' : 'them'} on pages opened over https (mixed content). They still serve pages opened over http`);
+  }
 
   const rawSameSite = (env['SESSION_COOKIE_SAMESITE']?.trim().toLowerCase() || 'lax') as CookieSameSite;
   if (!['lax', 'strict', 'none'].includes(rawSameSite)) throw new ConfigError(`SESSION_COOKIE_SAMESITE=«${env['SESSION_COOKIE_SAMESITE']}» must be lax, strict or none`);
-  if (rawSameSite === 'none') {
-    // Browsers only keep «SameSite=None» cookies marked Secure, which travel only over HTTPS
-    if (!app?.startsWith('https://') || (api !== null && !api.startsWith('https://'))) throw new ConfigError('SESSION_COOKIE_SAMESITE=none needs PUBLIC_APP_URL (and PUBLIC_API_URL, when set) with https://: browsers drop SameSite=None cookies that are not Secure');
-  }
-  if (api && app && rawSameSite !== 'none' && siteOf(hostOfUrl(api)) !== siteOf(hostOfUrl(app)))
-    warnings.push(`PUBLIC_API_URL (${originOf(api)}) looks like another site than PUBLIC_APP_URL (${originOf(app)}): with SESSION_COOKIE_SAMESITE=${rawSameSite} browsers do not send the session cookie to it. Use SESSION_COOKIE_SAMESITE=none (HTTPS), or put both under the same domain`);
+  // Browsers only keep «SameSite=None» cookies marked Secure, which travel only over HTTPS
+  if (rawSameSite === 'none' && !app?.startsWith('https://')) throw new ConfigError('SESSION_COOKIE_SAMESITE=none needs PUBLIC_APP_URL with https://: browsers drop SameSite=None cookies that are not Secure');
   // The site's origin is always credentialed: it never has to be repeated in CORS_ORIGINS
   const credentialed = [...new Set([...(app ? [originOf(app)] : []), ...(corsOrigins === '*' ? [] : corsOrigins.map((o) => o.toLowerCase()))])];
-  return { app, api, sameSite: rawSameSite, credentialed, warnings };
+  return { app, api, apiPath, sameSite: rawSameSite, credentialed, warnings };
+}
+
+/**
+ * The addresses of the API of a list (PUBLIC_API_URL or the administration): «self» and origins, at
+ * most API_ROUTE.addressesMax, each of them on an allowed host. Empty: ['self'].
+ */
+export function apiAddressesFrom(raw: string | undefined, allowedHosts: AllowedHosts, name: string): string[] {
+  const { addresses, invalid } = parseApiAddresses(raw);
+  if (invalid.length) throw new ConfigError(`${name}: «${invalid[0]}» is not «self» nor an address like https://api.example.com or http://10.0.0.5:8080 (only scheme, host and port: the path is API_BASE_PATH)`);
+  if (addresses.length > API_ROUTE.addressesMax) throw new ConfigError(`${name} lists ${addresses.length} addresses: at most ${API_ROUTE.addressesMax}`);
+  for (const a of addresses) {
+    if (a === API_ROUTE.self || allowedHosts.any) continue;
+    if (!isHostAllowed(allowedHosts, hostOfUrl(a))) throw new ConfigError(`${name}: the host of «${a}» is not in ALLOWED_HOSTS, so every request to it would be refused. Add «${hostOfUrl(a)}» to ALLOWED_HOSTS`);
+  }
+  return addresses.length ? addresses : [API_ROUTE.self];
 }

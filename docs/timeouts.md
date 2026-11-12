@@ -1,18 +1,16 @@
-# Timeouts of Action Plan 8
+# Timeouts of Action Plan v0.8.1
 
 AP2_TIMEOUT_AUMENTAR and the owner's items «Aumentar 30 % los timeouts predeterminados» and
 «Ampliar el límite de generación del Word».
 
-- Every **default** timeout of v7 that covers a request or a transfer is multiplied by **1.30**.
-  Intervals, margins, retries and processing limits keep their v7 value (they are not request
-  timeouts).
-- Values **set explicitly** in the `.env` of v7 are kept: `ACK_MINOR_MS=4000`, `ACK_MAJOR_MS=45000`
-  and `OPS_POLL_MS=1500`. Values of that `.env` that only restated a v7 default
-  (`OPS_EARLY_REPLY_MS=8000`, `OPS_FLEX_MS=10000`, `OPS_POLL_WINDOW_MS=10000`,
-  `GATEWAY_PROXY_TIMEOUT=10s`, `S3_TIMEOUT_S=30`) take the new default: `template.env` leaves them
-  commented (or writes the new default).
-- The DOCX generation (replace and edit) gets **2.50 × the adjusted timeout = 3.25 × the v7 one**.
-- The single source is `src/shared/config/src/timeouts.ts` (`V7_TIMEOUTS_MS`, `V8_TIMEOUTS_MS`,
+- Every **reference** timeout that covers a request or a transfer is multiplied by **1.30** (the
+  «Reference» column below). Intervals, margins, retries and processing limits keep their reference
+  value (they are not request timeouts).
+- Values **set explicitly** in `.env` are kept as they are (only the defaults are derived): the
+  example `.env` sets `ACK_MINOR_MS=4000`, `ACK_MAJOR_MS=45000` and `OPS_POLL_MS=1500`; settings left
+  commented take the adjusted default.
+- The DOCX generation (replace and edit) gets **2.50 × the adjusted timeout = 3.25 × the reference one**.
+- The single source is `src/shared/config/src/timeouts.ts` (`REFERENCE_TIMEOUTS_MS`, `TIMEOUTS_MS`,
   `DOCX_GENERATION`, `GATEWAY_TIMEOUTS`); the defaults of the gateway (`src/gateway/Dockerfile`,
   `compose.yml`, `stack.yml`) and the health checks of every image are checked against it by
   `src/backend/test/timeouts.test.ts`.
@@ -35,13 +33,13 @@ stop of an API     requests in flight 13 s  <  stop_grace_period 20 s (compose a
 Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GATEWAY_DOCX_TIMEOUT`
 (67 s), or it becomes the first limit of the DOCX download.
 
-## Inventory (v7 → v8)
+## Inventory 
 
 «First limit» is the limit that ends the operation first with the default values.
 
 ### Browser (`src/app`)
 
-| Operation | v7 | v8 | Unit | Where (variable / constant) | First limit with v8 defaults |
+| Operation | Reference | v0.8.1 | Unit | Where (variable / constant) | First limit with v0.8.1 defaults |
 |---|---|---|---|---|---|
 | Ordinary request that reads (`send()` without ack) | 20 s | **26 s** | ms | `UI_TIMING.requestTimeoutMs` | the gateway's 13 s idle read (504), then this |
 | Confirmation of a small change | 2 s | **2.6 s** (`.env`: 4 s kept) | ms | `ACK_MINOR_MS` → `ACK.minorMs` | this, then the window of asking |
@@ -52,17 +50,19 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 | `GET /api/ping` | 4 s | **5.2 s** | ms | `CONNECTION.pingTimeoutMs` | this |
 | «Lost connection» notice | 30 s | 30 s | ms | `CONNECTION.lostAfterMs` | — (a detection threshold, unchanged) |
 | `GET /api/locale-hint` before the first render | 1.5 s | **1.95 s** | ms | `UI_TIMING.localeHintTimeoutMs` | this (the language is then guessed from the device) |
+| Each address of `PUBLIC_API_URL` asked «who are you?» before the next one is used (AP2_API_CADENA) | 3 s | **3.9 s** | ms | `API_ROUTE.probeTimeoutMs` (`TIMEOUTS_MS.clientApiProbe`) | this (then the next address of the chain) |
 | Service worker: network before the kept copy of a page | 4 s | **5.2 s** | ms | `OFFLINE.navigationTimeoutMs` | this (then the cached page) |
 | Download and install of a new service worker | 10 s | **13 s** | ms | `UI_TIMING.serviceWorkerInstallTimeoutMs` | this |
 | Start watchdog (offers to try again) | 20 s | **26 s** | ms | `ERRORS.bootWatchdogMs`, `OFFLINE_SYNC.bootWatchdogMs` | the request timeouts above end first or at the same time |
 | Start: network check / session check (offline area, AP2_OFFLINE_ABRIR) | 4 s / 8 s | **5.2 s / 10.4 s** | ms | `OFFLINE_SYNC.bootPingTimeoutMs`, `bootSessionTimeoutMs` | the local copy is shown meanwhile |
 | Splash: show the site anyway | 20 s | **26 s** | ms | `SPLASH.maxWaitMs` | idem |
 | DOCX for an assistant (create / edit) | 20 s (the ordinary request) | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` | the API's 65 s generation limit |
-| Download of the whole plan as YAML | 20 s | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` (same budget) | the gateway DOCX route (67 s) |
+| Download of the whole plan as YAML (also the administrator's download of an account, AP2_ADMIN_YAML) | 20 s | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` (same budget) | the gateway DOCX route (67 s) |
+| Test e-mail or message of the administration (AP2_CORREO_PANEL) | 20 s (the ordinary request) | **29 s** | ms | `MAIL_WAIT.clientTimeoutMs` | the API answers «queued» at 25 s |
 
 ### API (`src/backend`)
 
-| Operation | v7 | v8 | Unit | Where | First limit |
+| Operation | Reference | v0.8.1 | Unit | Where | First limit |
 |---|---|---|---|---|---|
 | «In progress» (202) answer of a change still running | 8 s | **10.4 s** | ms | `OPS_EARLY_REPLY_MS` → `OPS.earlyReplyMs` | this (below the gateway's 13 s; checked at start) |
 | Extra time of a change with an identifier | 10 s | **13 s** | ms | `OPS_FLEX_MS` → `OPS.flexMs` | ACK + this − 0.4 s margin |
@@ -70,7 +70,8 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 | PostgreSQL `lock_timeout` while a change is given up | 5 s | **6.5 s** | ms | `OPS.abandonLockMs` | this |
 | One request to S3 | 30 s | **39 s** (`.env` value kept when set) | s | `S3_TIMEOUT_S` → `STORAGE.requestTimeoutS` | this, then 2 retries (150 ms, 600 ms) |
 | Health check of S3 | 3 s | **3.9 s** | ms | `STORAGE.healthTimeoutMs` | this |
-| SMTP connection / greeting / socket | 10 / 10 / 30 s | **13 / 13 / 39 s** | ms | `MAIL.*TimeoutMs` (the mail settings move to the administration panel) | this |
+| SMTP connection / greeting / socket | 10 / 10 / 30 s | **13 / 13 / 39 s** | ms | `MAIL.*TimeoutMs` (the mail settings live in the administration panel) | this |
+| Waiting for a test e-mail or a message before answering «queued» | — | **25 s** | ms | `MAIL_WAIT.apiMs` | this (the e-mail stays in the outbox) |
 | One request to a push service | 10 s | **13 s** | ms | `NOTIFICATIONS.pushTimeoutMs` | this |
 | Requests in flight of a stopping instance | 10 s | **13 s** | ms | `SERVER.shutdownGraceMs` | `stop_grace_period` 20 s |
 | DOCX generation (create / edit) | none (bounded by the client 20 s and the gateway 10 s) | **65 s** | ms | `DOCX_GENERATION.timeoutMs` = `DOCX_GENERATION_TIMEOUT_MS` (applied by the Word area) | this |
@@ -79,10 +80,11 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Gateway (`src/gateway`, nginx)
 
-| Directive | v7 | v8 | Variable (default) | Notes |
+| Directive | Reference | v0.8.1 | Variable (default) | Notes |
 |---|---|---|---|---|
 | `proxy_read_timeout`, `proxy_send_timeout` | 10 s | **13 s** | `GATEWAY_PROXY_TIMEOUT` (`13s`) | idle time between two reads or writes, not the whole request |
-| idem on `/api/docs/` and `/api/plan/yaml` | 10 s | **67 s** | `GATEWAY_DOCX_TIMEOUT` (`67s`) | = 65 s of generation + 2 s |
+| idem on `/api/docs/`, `/api/plan/yaml` and `/api/admin/users/{id}/plan/yaml` | 10 s | **67 s** | `GATEWAY_DOCX_TIMEOUT` (`67s`) | = 65 s of generation + 2 s |
+| idem on `/api/admin/mail/` | 10 s | **27 s** | `GATEWAY_MAIL_TIMEOUT` (`27s`) | = 25 s of waiting for the mail server + 2 s |
 | `proxy_connect_timeout` | 5 s | **6.5 s** | `GATEWAY_CONNECT_TIMEOUT` (`6500ms`) | |
 | `client_body_timeout` | 30 s | **39 s** | `GATEWAY_CLIENT_BODY_TIMEOUT` (`39s`) | between two reads of an upload |
 | `client_header_timeout` | 15 s | **19.5 s** | `GATEWAY_CLIENT_HEADER_TIMEOUT` (`19500ms`) | |
@@ -92,14 +94,14 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Containers
 
-| Check | v7 | v8 | Where |
+| Check | Reference | v0.8.1 | Where |
 |---|---|---|---|
 | `HEALTHCHECK --timeout` of every image, `healthcheck.timeout` of compose.yml and stack.yml | 5 s | **6.5 s** | Dockerfiles, `compose.yml`, `stack.yml` (`HEALTHCHECK_TIMEOUT`) |
 | Intervals, start periods, retries | unchanged | unchanged | idem |
 
 ## What the tests prove
 
-- `src/backend/test/timeouts.test.ts`: every v8 value is v7 × 1.3 (13 s, 26 s, 39 s…); the DOCX
+- `src/backend/test/timeouts.test.ts`: every v0.8.1 value is the reference × 1.3 (13 s, 26 s, 39 s…); the DOCX
   limit is 65 s = 2.5 × 26 s = 3.25 × 20 s; the layers are ordered; the defaults of the gateway's
   Dockerfile, its template, compose.yml and stack.yml are the ones of shared/config; values set in
   `.env` are kept; an S3 answer after 31 s now arrives and one after 40 s is aborted at 39 s (fake
@@ -107,6 +109,6 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 - `src/app/test/timeouts.test.ts`: an ordinary request answered after 21 s arrives and one after 27 s
   is given up at 26 s with a recoverable error; a DOCX generated in 66 s arrives and one that takes
   longer than 69 s is given up.
-- `src/app/test/ops.test.ts` (v7) keeps covering late, «in progress», lost and retried changes.
-- Through the deployed gateway (docs/v8/reports/infra.md): the DOCX route answers through
+- `src/app/test/ops.test.ts` keeps covering late, «in progress», lost and retried changes.
+- Through the deployed gateway (docs/v0.8.1/reports/infra.md): the DOCX route answers through
   `/api/docs/assistant`, and `nginx -T` shows every value above.

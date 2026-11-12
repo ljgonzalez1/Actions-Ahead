@@ -31,7 +31,7 @@ const CATEGORY_ICONS: Record<EventCategory, IconName> = {
  */
 export function StepState({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m } = useI18n();
-  const x = m.v8.editor.state;
+  const x = m.areas.editor.state;
   const nodes = useStore((s) => s.nodes);
   const lines = useStore((s) => s.lines);
   const nowMs = useStore((s) => s.nowMs);
@@ -52,7 +52,7 @@ export function StepState({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluati
         {category && (
           <span className={`state-badge is-${category}`}>
             <Icon name={CATEGORY_ICONS[category]} />
-            {m.v8.core.categories[category]}
+            {m.areas.core.categories[category]}
           </span>
         )}
         {ne.doing && ne.startedAt && <span className="muted small">{x.since({ when: dayTime(ne.startedAt) })}</span>}

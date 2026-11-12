@@ -1,4 +1,4 @@
-import { PLAN_LIMITS, TAB_LIMITS } from '@plan/config';
+import { ASSISTANT_FLOW, PLAN_LIMITS, SERVER, TAB_LIMITS } from '@plan/config';
 import { validateIntent, validateUidList } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { Readable } from 'node:stream';
@@ -13,6 +13,8 @@ import { RATE_LIMITS } from '@plan/config';
 const UID = /^[A-Za-z0-9]{64}$/;
 /** Changes that can be asked about (X-Op-Id) */
 const OP = { config: { op: true } } as const;
+/** The request of the assistant document (and its structure) fits whole; its length is checked by the service */
+const DOCS_BODY = { bodyLimit: (ASSISTANT_FLOW.requestMax + ASSISTANT_FLOW.structureMax) * SERVER.jsonBytesPerChar + SERVER.jsonBodyLimitBytes } as const;
 
 /** The plan of the signed-in user: snapshot, synchronization, edits, progress, tabs, files of the plan */
 export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
@@ -87,7 +89,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/plan/restore', OP, async (req) => deps.plans.restore(userOf(req), deadlineFor(req, deps.cfg, 'major'), req.ip));
 
   /* Document for an assistant (create / update): ONE .docx per operation, written as a stream, bounded by DOCX_GENERATION.timeoutMs */
-  app.post('/api/docs/assistant', async (req, reply) => {
+  app.post('/api/docs/assistant', DOCS_BODY, async (req, reply) => {
     const me = userOf(req);
     docs.take(String(me.id));
     // The person left before the document was ready: stop building it

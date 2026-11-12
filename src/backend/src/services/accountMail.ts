@@ -150,7 +150,7 @@ export class AccountMail {
   /** The code of a test of the settings (allowed before they are verified; bound to the revision tested) */
   async testCode(q: Q, attempt: MailTestAttempt, adminLocale: string | null): Promise<Enqueued> {
     const { m, locale, site } = await this.parts(q, adminLocale);
-    const t = m.v8.services.mail.code;
+    const t = m.areas.services.mail.code;
     const subject = t.subject({ site });
     const minutes = Math.round(MAIL_SETTINGS.code.ttlMs / 60_000);
     return this.outbox.enqueue(q, {
@@ -169,7 +169,7 @@ export class AccountMail {
   async passwordReset(q: Q, r: { resetId: number; token: string; to: string; username: string; firstNames: string | null; locale: string | null }): Promise<Enqueued> {
     if (!this.cfg.publicUrl) return NOTHING;
     const { m, locale, site } = await this.parts(q, r.locale);
-    const t = m.v8.services.mail.reset;
+    const t = m.areas.services.mail.reset;
     const subject = t.subject({ site });
     const url = `${this.cfg.publicUrl}/#${PASSWORD_RECOVERY.linkFragment}=${SECRET_PLACEHOLDER}`;
     return this.outbox.enqueue(q, {
@@ -199,7 +199,7 @@ export class AccountMail {
           .split(/\n{2,}/)
           .map((p) => p.trim())
           .filter(Boolean),
-        notes: [m.v8.services.mail.message.signature({ site })],
+        notes: [m.areas.services.mail.message.signature({ site })],
       }),
     });
   }
@@ -214,7 +214,7 @@ export class AccountMail {
         .split(/\n{2,}/)
         .map((p) => p.trim())
         .filter(Boolean),
-      notes: [m.v8.services.mail.message.signature({ site })],
+      notes: [m.areas.services.mail.message.signature({ site })],
     });
     return { subject: c.subject, text: c.text };
   }
@@ -230,7 +230,7 @@ export class AccountMail {
     const admin = await this.settings.adminAddress(q);
     if (!admin.email) return { queued: false, reason: 'no-address' };
     const { m, locale, site } = await this.parts(q, admin.locale);
-    const subject = m.v8.services.mail.alert.subject({ site, subject: alert.subject });
+    const subject = m.areas.services.mail.alert.subject({ site, subject: alert.subject });
     const r = await this.outbox.enqueue(q, { dedupeKey: `alert:${key}`, kind: 'alert', to: admin.email, locale, gate: 'users', message: composeMail(m, locale, site, { subject, name: null, paragraphs: alert.text.split(/\n{2,}/).filter(Boolean) }) });
     if (r.created) this.outbox.kick();
     return { queued: r.created, reason: r.created ? 'queued' : 'duplicate' };

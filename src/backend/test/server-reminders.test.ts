@@ -139,4 +139,21 @@ describe('AP2_REC_NOTIFICAR · one job per occurrence, following the series', ()
     expect(sent).toHaveLength(0);
     expect((await jobs()).find((x) => x.occ_key === keyOf(occ(4)))).toMatchObject({ status: 'cancelled', last_error: 'stale' });
   });
+  it('a cancelled series (AP2_CANCELAR_NODO) reminds of nothing; brought back, its reminders are scheduled again', async () => {
+    const future = (await jobs()).filter((x) => Date.parse(x.due_at) > clock);
+    expect(future.some((x) => x.status === 'pending')).toBe(true);
+    let p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
+    await ana.ok(ana.post('/api/state/intent', { intent: { type: 'cancel', nodeId: SERIES }, version: p.nodes[SERIES]?.version ?? 0 }));
+    const after = (await jobs()).filter((x) => Date.parse(x.due_at) > clock);
+    expect(after.filter((x) => x.status === 'pending')).toEqual([]);
+    expect(after.some((x) => x.status === 'cancelled' && x.last_error === 'withdrawn')).toBe(true);
+    // A claimed one is dropped just before sending too
+    sent.length = 0;
+    clock = Date.parse(future[0]?.due_at ?? '') + 1000;
+    await t.deps.reminders.runDue();
+    expect(sent).toHaveLength(0);
+    p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
+    await ana.ok(ana.post('/api/state/intent', { intent: { type: 'uncancel', nodeId: SERIES }, version: p.nodes[SERIES]?.version ?? 0 }));
+    expect((await jobs()).some((x) => x.status === 'pending' && Date.parse(x.due_at) > clock)).toBe(true);
+  });
 });

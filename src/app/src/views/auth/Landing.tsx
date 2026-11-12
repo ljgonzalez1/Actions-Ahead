@@ -88,7 +88,7 @@ function Section({ id, icon, title, text, points, figure, figureLabel, flip = fa
 
 export function LandingSections({ onSignIn, onRegister, registration }: { onSignIn: () => void; onRegister: () => void; registration: boolean }) {
   const { m } = useI18n();
-  const l = m.v8.flows.landing;
+  const l = m.areas.flows.landing;
   return (
     <div className="landing-sections" id="landing-more">
       <Section id="landing-map" icon="route" title={l.map.title} text={l.map.text} points={l.map.points} figure={<MapFigure />} figureLabel={l.map.figure} />

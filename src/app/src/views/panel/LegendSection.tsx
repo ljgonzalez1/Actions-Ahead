@@ -39,19 +39,19 @@ export function LegendSection({ plan }: { plan: CompiledPlan }) {
       )}
       {/* The eight categories of core's classification: the same names, icons and colours (tokens --cat-*) in every view */}
       <section>
-        <h3 className="section-label">{m.v8.views.legend.categories}</h3>
+        <h3 className="section-label">{m.areas.views.legend.categories}</h3>
         <ul className="legend-categories">
           {EVENT_CATEGORIES.map((c) => (
             <li key={c} className={`legend-row legend-category ${categoryClass(c)}`}>
               <span className="cat-chip">
                 <Icon name={CATEGORY_ICON[c]} />
-                {m.v8.core.categories[c]}
+                {m.areas.core.categories[c]}
               </span>
-              <span className="muted small">{m.v8.views.categoryHints[c]}</span>
+              <span className="muted small">{m.areas.views.categoryHints[c]}</span>
             </li>
           ))}
         </ul>
-        <p className="field-hint">{m.v8.views.legend.categoriesNote}</p>
+        <p className="field-hint">{m.areas.views.legend.categoriesNote}</p>
       </section>
       <section>
         <h3 className="section-label">{m.nav.steps}</h3>

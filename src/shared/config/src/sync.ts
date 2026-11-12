@@ -1,4 +1,4 @@
-import { V8_TIMEOUTS_MS } from './timeouts.ts';
+import { TIMEOUTS_MS } from './timeouts.ts';
 import { DAY_MS, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
@@ -10,10 +10,10 @@ import { DAY_MS, MINUTE_MS, SECOND_MS } from './units.ts';
  * The values below are defaults; ACK_MINOR_MS, ACK_MAJOR_MS and SYNC_INTERVAL_S in .env replace them.
  */
 export const ACK = {
-  /** Small changes: checking a step, editing a field, moving a line, a tab… (v7 2 s × 1.3 = 2.6 s) */
-  minorMs: V8_TIMEOUTS_MS.ackMinor,
-  /** Large changes: replacing the plan with a YAML, restoring a backup, deleting many things (v7 30 s × 1.3 = 39 s) */
-  majorMs: V8_TIMEOUTS_MS.ackMajor,
+  /** Small changes: checking a step, editing a field, moving a line, a tab… (2 s × 1.3 = 2.6 s) */
+  minorMs: TIMEOUTS_MS.ackMinor,
+  /** Large changes: replacing the plan with a YAML, restoring a backup, deleting many things (30 s × 1.3 = 39 s) */
+  majorMs: TIMEOUTS_MS.ackMajor,
   /** The server stops this long before the client gives up (network round trip) */
   serverMarginMs: 400,
   /** Bounds accepted from .env */
@@ -52,18 +52,18 @@ export const SYNC = {
  * OPS_EARLY_REPLY_MS, OPS_FLEX_MS, OPS_POLL_MS and OPS_POLL_WINDOW_MS in .env replace these values.
  */
 export const OPS = {
-  /** v7 8 s × 1.3 = 10.4 s: still below the gateway's idle read of 13 s (GATEWAY_PROXY_TIMEOUT) */
-  earlyReplyMs: V8_TIMEOUTS_MS.opsEarlyReply,
-  /** v7 10 s × 1.3 = 13 s */
-  flexMs: V8_TIMEOUTS_MS.opsFlex,
+  /** 8 s × 1.3 = 10.4 s: still below the gateway's idle read of 13 s (GATEWAY_PROXY_TIMEOUT) */
+  earlyReplyMs: TIMEOUTS_MS.opsEarlyReply,
+  /** 10 s × 1.3 = 13 s */
+  flexMs: TIMEOUTS_MS.opsFlex,
   /** An interval, not a timeout: unchanged (1 s) */
   pollMs: SECOND_MS,
-  /** v7 10 s × 1.3 = 13 s (at least flexMs) */
-  pollWindowMs: V8_TIMEOUTS_MS.opsPollWindow,
-  /** The browser asks for the result of a change, or gives it up, waiting this long for each answer (v7 8 s × 1.3 = 10.4 s) */
-  askTimeoutMs: V8_TIMEOUTS_MS.clientOpAsk,
-  /** PostgreSQL lock_timeout while a change is given up (v7 5 s × 1.3 = 6.5 s, below askTimeoutMs) */
-  abandonLockMs: V8_TIMEOUTS_MS.dbAbandonLock,
+  /** 10 s × 1.3 = 13 s (at least flexMs) */
+  pollWindowMs: TIMEOUTS_MS.opsPollWindow,
+  /** The browser asks for the result of a change, or gives it up, waiting this long for each answer (8 s × 1.3 = 10.4 s) */
+  askTimeoutMs: TIMEOUTS_MS.clientOpAsk,
+  /** PostgreSQL lock_timeout while a change is given up (5 s × 1.3 = 6.5 s, below askTimeoutMs) */
+  abandonLockMs: TIMEOUTS_MS.dbAbandonLock,
   /** Bounds accepted from .env */
   minMs: 200,
   maxMs: 5 * MINUTE_MS,
@@ -84,8 +84,8 @@ export const OPS = {
  */
 export const CONNECTION = {
   pingMs: 5 * SECOND_MS,
-  /** v7 4 s × 1.3 = 5.2 s */
-  pingTimeoutMs: V8_TIMEOUTS_MS.clientPing,
+  /** 4 s × 1.3 = 5.2 s */
+  pingTimeoutMs: TIMEOUTS_MS.clientPing,
   lostAfterMs: 30 * SECOND_MS,
   recoveredShowMs: 5 * SECOND_MS,
   /** Hidden tab: one ping every so often is enough */

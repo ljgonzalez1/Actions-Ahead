@@ -1,5 +1,5 @@
-import { AUDIT_LOG, MAIL_SETTINGS, RATE_LIMITS } from '@plan/config';
-import type { MailOutboxResponse, MailTestResponse, SessionResponse } from '@plan/core';
+import { MAIL_SETTINGS, RATE_LIMITS } from '@plan/config';
+import type { AuditResponse, MailOutboxResponse, MailTestResponse, SessionResponse } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { toSessionUser } from '../../services/accounts.ts';
 import { invalidBody } from '../../services/errors.ts';
@@ -8,7 +8,7 @@ import { objectBody, RateLimiter } from '../input.ts';
 
 /**
  * The administrator: accounts and requests, activity log, IP addresses and database trimming; and in
- * v8 its own profile (AP2_ADMIN_PERFIL), the mail settings with their test and verification, the
+ * v0.8.1 its own profile (AP2_ADMIN_PERFIL), the mail settings with their test and verification, the
  * outbox and messages to users (AP2_CORREO_*), and the storage: inventory, purge, reconciliation and
  * the deletion log (AP2_S3_RECORTAR, AP2_S3_REFERENCIAS).
  */
@@ -64,7 +64,8 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  app.get('/api/admin/audit', admin, async () => ({ entries: await deps.audit.list(AUDIT_LOG.keep) }));
+  // AP2_LOG_RODANTE: the administration and the latest actions of every account, together
+  app.get('/api/admin/audit', admin, async () => ({ entries: await deps.audit.adminView(), keep: deps.audit.keep }) satisfies AuditResponse);
   app.get('/api/admin/ips', admin, async () => {
     await deps.ipStats.flush();
     return { rows: await deps.ipStats.list() };
@@ -81,6 +82,14 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
     take(req);
     const u = await deps.accounts.setAdminProfile(userOf(req), objectBody(req.body), req.ip);
     return { user: toSessionUser(u) } satisfies SessionResponse;
+  });
+
+  /* ───────── network: allowed hosts, addresses of the API, CORS (AP2_RED_PANEL) ───────── */
+
+  app.get('/api/admin/network', admin, async (req) => deps.network.panel(req.headers.host));
+  app.put('/api/admin/network', admin, async (req) => {
+    take(req);
+    return deps.network.save(userOf(req), objectBody(req.body), req.headers.host, req.ip);
   });
 
   /* ───────── mail settings, test, verification, outbox (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR) ───────── */

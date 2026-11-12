@@ -11,7 +11,7 @@ import { errorSentence } from '../errorSentence.ts';
 
 /** Where a problem is: the file of a split plan, its line and its column (AP2_YAML_ERROR_MODAL) */
 export function issuePlace(m: ReturnType<typeof useI18n>['m'], i: Pick<Issue, 'file' | 'line' | 'col'>): string {
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   if (i.file && i.line) return t.whereFile({ file: i.file, line: i.line, col: i.col ?? 1 });
   if (i.line) return t.where({ line: i.line, col: i.col ?? 1 });
   if (i.file) return i.file;
@@ -42,7 +42,7 @@ export function IssuePanel({
   onCloseDetail: () => void;
 }) {
   const { m } = useI18n();
-  const t = m.v8.flows.importer;
+  const t = m.areas.flows.importer;
   const issues = (error.issues ?? []).filter((i) => i.code !== 'format-english');
   const english = (error.issues ?? []).some((i) => i.code === 'format-english');
   const detail = useRef<HTMLDivElement>(null);

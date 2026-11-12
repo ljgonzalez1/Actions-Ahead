@@ -11,7 +11,7 @@ import { readEditorMode } from './draft/draft.ts';
  */
 export function EditorModeSetting() {
   const { m } = useI18n();
-  const x = m.v8.editor.setting;
+  const x = m.areas.editor.setting;
   const advanced = readEditorMode(useDevicePref('editorMode')) === 'advanced';
   return (
     <div className="card card-list">

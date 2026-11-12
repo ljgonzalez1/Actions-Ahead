@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan 8 · Docker Compose (one host). For several hosts use stack.yml (Docker Swarm).
+#  Action Plan v0.8.1 · Docker Compose (one host). For several hosts use stack.yml (Docker Swarm).
 #
 #  Services (one folder of src/ per image, each with its own Dockerfile):
 #    gateway  → src/gateway, nginx: the only published port (HOST_PORT). Balances the
@@ -19,7 +19,7 @@
 #    db-backup→ PostgreSQL 18, the bundled backup database (profile «backup-db»)
 #  With an external database (AWS RDS…) remove «postgres» from COMPOSE_PROFILES and fill the
 #  DB_* settings (or DATABASE_URL) in .env. With an external S3 (AWS S3, Cloudflare R2…) remove
-#  «s3» and fill the S3_* settings. PostgreSQL is the only database engine of v8 (AP2_POSTGRES).
+#  «s3» and fill the S3_* settings. PostgreSQL is the only database engine of v0.8.1 (AP2_POSTGRES).
 #
 #  Networks: only the gateway faces outside. app and backend live in «app» (internal); the
 #  database lives in «data» and the file storage in «storage» (both internal: only backend and
@@ -41,7 +41,7 @@ x-backend: &backend
   build:
     context: ./src
     dockerfile: backend/Dockerfile
-  image: action-plan-backend:${IMAGE_TAG:-8}
+  image: action-plan-backend:${IMAGE_TAG:-0.8.1}
   env_file:
     - .env
   environment:
@@ -66,7 +66,7 @@ services:
     build:
       context: ./src
       dockerfile: gateway/Dockerfile
-    image: action-plan-gateway:${IMAGE_TAG:-8}
+    image: action-plan-gateway:${IMAGE_TAG:-0.8.1}
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-8080}:8080"
@@ -74,9 +74,12 @@ services:
     environment:
       GATEWAY_SECRET: ${GATEWAY_SECRET:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # AP2_API_RUTA: the public path of the API (only in .env)
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
       GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
       GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
       GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-67s}
+      GATEWAY_MAIL_TIMEOUT: ${GATEWAY_MAIL_TIMEOUT:-27s}
       GATEWAY_CONNECT_TIMEOUT: ${GATEWAY_CONNECT_TIMEOUT:-6500ms}
       GATEWAY_CLIENT_BODY_TIMEOUT: ${GATEWAY_CLIENT_BODY_TIMEOUT:-39s}
       GATEWAY_CLIENT_HEADER_TIMEOUT: ${GATEWAY_CLIENT_HEADER_TIMEOUT:-19500ms}
@@ -106,7 +109,7 @@ services:
       dockerfile: app/Dockerfile
       args:
         BUILD_ID: ${BUILD_ID:-}
-    image: action-plan-app:${IMAGE_TAG:-8}
+    image: action-plan-app:${IMAGE_TAG:-0.8.1}
     restart: unless-stopped
     deploy:
       replicas: ${APP_REPLICAS:-1}
@@ -115,8 +118,21 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      # AP2_API_CADENA, AP2_RED_PANEL: the site asks the API (through the gateway) for its identity,
+      # its addresses in force and the hosts the administration allows
+      API_INTERNAL_URL: http://gateway:8080
       SITE_NAME: ${SITE_NAME:-}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      # AP2_PORTADA_IDIOMA: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
+      SITE_NAME_ES: ${SITE_NAME_ES:-}
+      SITE_NAME_EN: ${SITE_NAME_EN:-}
+      SITE_NAME_PT: ${SITE_NAME_PT:-}
+      SITE_NAME_FR: ${SITE_NAME_FR:-}
+      SITE_DESCRIPTION_ES: ${SITE_DESCRIPTION_ES:-}
+      SITE_DESCRIPTION_EN: ${SITE_DESCRIPTION_EN:-}
+      SITE_DESCRIPTION_PT: ${SITE_DESCRIPTION_PT:-}
+      SITE_DESCRIPTION_FR: ${SITE_DESCRIPTION_FR:-}
       ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
       ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
       TZ: ${TZ:-UTC}
@@ -190,7 +206,7 @@ services:
     build:
       context: ./src
       dockerfile: s3/Dockerfile
-    image: action-plan-s3:${IMAGE_TAG:-8}
+    image: action-plan-s3:${IMAGE_TAG:-0.8.1}
     profiles: [s3]
     restart: unless-stopped
     # Only the keys of the storage (none of the other passwords of .env)

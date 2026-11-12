@@ -10,7 +10,11 @@ import { ADMIN_ACTOR, BACKUP_DB_NAME, createHarness, noteUid, type Harness } fro
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_TOGGLE and AP2_BACKUP_RECLONAR: turning the backup off and on, and cloning it again */
+/**
+ * AP2_BACKUP_TOGGLE: turning the backup off and on. While it is on only the committed transactions are
+ * copied; the copy is rebuilt from scratch only when it is turned off and on again (there is no other
+ * way to clone it again).
+ */
 
 let h: Harness;
 afterEach(async () => {
@@ -51,8 +55,9 @@ describe('AP2_BACKUP_TOGGLE · states disabled, rebuilding, available', () => {
     await expect(h.service.enable(ADMIN_ACTOR, { confirmTarget: 'plan' }, null)).rejects.toMatchObject({ code: 'backup-confirm' });
     await expect(h.service.enable(ADMIN_ACTOR, {}, null)).rejects.toMatchObject({ code: 'backup-confirm' });
     await h.enable();
-    await expect(h.service.reclone(ADMIN_ACTOR, { confirmTarget: ` ${BACKUP_DB_NAME}x` }, null)).rejects.toMatchObject({ code: 'backup-confirm' });
-    expect((await h.service.status()).mode).toBe('available');
+    await h.service.disable(ADMIN_ACTOR, null);
+    await expect(h.service.enable(ADMIN_ACTOR, { confirmTarget: ` ${BACKUP_DB_NAME}x` }, null)).rejects.toMatchObject({ code: 'backup-confirm' });
+    expect((await h.service.status()).mode).toBe('disabled');
   });
 
   it('turning it off in the middle of a batch stops at a consistent point (the batch is rolled back)', async () => {
@@ -138,7 +143,7 @@ describe('AP2_BACKUP_TOGGLE · states disabled, rebuilding, available', () => {
   });
 });
 
-describe('AP2_BACKUP_RECLONAR · wipe and clone again', () => {
+describe('AP2_BACKUP_TOGGLE · rebuilding the copy (only by turning it off and on again)', () => {
   it('copies a consistent snapshot, then replays the writes made during the clone: none is lost', async () => {
     let writeDuringClone = false;
     h = await createHarness({
@@ -158,12 +163,14 @@ describe('AP2_BACKUP_RECLONAR · wipe and clone again', () => {
     await h.enable();
     for (let i = 1; i <= 3; i++) await h.addNote(noteUid(i), `n${i}`);
     await h.flush();
-    // The backup was damaged by hand: the reclone fixes it
+    // The backup was damaged by hand: turning it off and on again rebuilds it
     await sql`delete from ${sql.id(BACKUP.schemas.live, 'notes')}`.execute(h.backup.kysely);
+    await h.service.disable(ADMIN_ACTOR, null);
+    expect((await h.tick()).action).toBe('disabled');
     writeDuringClone = true;
-    const r = await h.service.reclone(ADMIN_ACTOR, confirm, null);
+    const r = await h.service.enable(ADMIN_ACTOR, confirm, null);
     expect(r.status.mode).toBe('rebuilding');
-    expect(await h.tick()).toMatchObject({ action: 'task', kind: 'reclone', status: 'done' });
+    expect(await h.tick()).toMatchObject({ action: 'task', kind: 'enable', status: 'done' });
     const position = (await readCheckpoint(h.backup.kysely))?.commitSeq ?? 0;
     expect((await h.liveRows<{ uid: string }>('notes', 'uid')).map((x) => x.uid)).toEqual([noteUid(1), noteUid(2), noteUid(3)]);
     // The writes made during the clone come after its capture position and are copied next
@@ -173,13 +180,18 @@ describe('AP2_BACKUP_RECLONAR · wipe and clone again', () => {
     expect((await readState(h.main.kysely)).generation).toBe(2);
   });
 
-  it('cannot clone a backup that is off, and pressing it twice gives the same task', async () => {
+  it('while it is on only the committed transactions are copied: pressing «turn on» again does not clone it again', async () => {
     h = await createHarness();
-    await expect(h.service.reclone(ADMIN_ACTOR, confirm, null)).rejects.toMatchObject({ code: 'backup-conflict', extra: { params: { reason: 'disabled' } } });
     await h.enable();
-    const a = await h.service.reclone(ADMIN_ACTOR, confirm, null);
-    const b = await h.service.reclone(ADMIN_ACTOR, confirm, null);
-    expect(b.task?.id).toBe(a.task?.id);
+    await h.addNote(noteUid(1), 'a');
+    await h.flush();
+    const generation = (await readState(h.main.kysely)).generation;
+    // Pressing «turn on» again while it is on changes nothing (no new clone)
+    expect((await h.service.enable(ADMIN_ACTOR, confirm, null)).task).toBeNull();
+    await h.addNote(noteUid(2), 'b');
+    expect(await h.flush()).toMatchObject({ action: 'applied' });
+    expect((await readState(h.main.kysely)).generation).toBe(generation);
+    expect(await h.main.kysely.selectFrom('backup_tasks').select('id').execute()).toHaveLength(1);
   });
 
   it('a clone interrupted before the new generation is swapped in leaves the previous copy intact', async () => {
@@ -198,12 +210,14 @@ describe('AP2_BACKUP_RECLONAR · wipe and clone again', () => {
     await h.flush();
     const before = await readCheckpoint(h.backup.kysely);
     fail = true;
-    await h.service.reclone(ADMIN_ACTOR, confirm, null);
+    await h.service.disable(ADMIN_ACTOR, null);
+    await h.tick();
+    await h.service.enable(ADMIN_ACTOR, confirm, null);
     expect(await h.tick()).toMatchObject({ action: 'task', status: 'failed' });
     expect(await readCheckpoint(h.backup.kysely)).toEqual(before);
     expect((await h.liveRows<{ uid: string }>('notes')).map((x) => x.uid)).toEqual([noteUid(1)]);
     fail = false;
-    await h.service.reclone(ADMIN_ACTOR, confirm, null);
+    await h.service.enable(ADMIN_ACTOR, confirm, null);
     expect(await h.tick()).toMatchObject({ action: 'task', status: 'done' });
     expect(await schemaExists(h.backup.kysely, BACKUP.schemas.staging)).toBe(false);
     expect(await h.sameData()).toEqual([]);

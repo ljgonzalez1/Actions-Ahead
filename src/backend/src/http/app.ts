@@ -1,13 +1,14 @@
 import cookie from '@fastify/cookie';
-import { IMAGE, KIB, SERVER } from '@plan/config';
+import { API_ROUTE, IMAGE, KIB, SERVER } from '@plan/config';
 import type { ApiErrorBody } from '@plan/core';
 import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import type { CookieSameSite } from '../config/env.ts';
-import { isHostAllowed } from '../config/hosts.ts';
+import { isHostAllowed, type AllowedHosts } from '../config/hosts.ts';
 import { sameSecret } from '../db/util.ts';
 import { AppError, forbidden, unauthorized } from '../services/errors.ts';
 import { asMaintenanceError, installMaintenanceGate } from '../services/maintenance.ts';
 import type { AppDeps } from './context.ts';
+import { sameHostAsOrigin } from './origins.ts';
 import { accountRoutes } from './routes/account.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { backupRoutes } from './routes/backup.ts';
@@ -33,14 +34,17 @@ import { draftRoutes } from './routes/drafts.ts';
  *
  *  · Requests must come through the gateway: it adds a secret header (x-gateway-key) that the API
  *    checks (the health check excepted, used by Docker inside the container).
- *  · Only the hosts of ALLOWED_HOSTS are answered.
- *  · CORS (AP2_URL_SERVICIOS): CORS_ORIGINS (default «*»: any origin may call the API). Browsers
- *    only send cookies with CORS to exact origins, so credentials are allowed only for the origin of
- *    the site (PUBLIC_APP_URL) and the origins listed in CORS_ORIGINS; any other origin gets the
- *    answer without credentials (an app uses «Authorization: Bearer» instead). The session travels
- *    in a cookie (SameSite=SESSION_COOKIE_SAMESITE, Lax by default) or as «Authorization: Bearer».
+ *  · Only the hosts of ALLOWED_HOSTS (or of the administration, AP2_RED_PANEL) are answered.
+ *  · CORS (AP2_URL_SERVICIOS): CORS_ORIGINS (default «*»: any origin may call the API); the site
+ *    itself, opened on any allowed host, is always answered. Browsers only send cookies with CORS
+ *    to exact origins, so credentials are allowed only for the origin of the site (PUBLIC_APP_URL)
+ *    and the origins listed in CORS_ORIGINS; any other origin gets the answer without credentials.
+ *    The session travels in a cookie (the site on the API's own address, SameSite=
+ *    SESSION_COOKIE_SAMESITE) or as «Authorization: Bearer» (the app talking to an address of
+ *    PUBLIC_API_URL on another origin, AP2_API_CADENA, and other clients). Pictures and files read
+ *    by an address also accept a short key «?media=» (routes marked media).
  *  · CSRF: a change (POST, PUT, PATCH, DELETE) signed in with the cookie whose «Origin» is neither
- *    the API's own origin nor a credentialed one is refused (403 origin-not-allowed).
+ *    the API's own origin (host and port) nor a credentialed one is refused (403 origin-not-allowed).
  *  · Everything needs a session except the routes marked public. User routes refuse the
  *    administrator (who has no plan) and admin routes refuse users.
  *  · Errors answer { error: { code, params?, message, detail?, llm?, issues? } }.
@@ -60,18 +64,20 @@ const normalizeOrigin = (o: string): string => o.replace(/\/+$/, '').toLowerCase
  * cookie (the site's and those of CORS_ORIGINS); with «*», other origins are answered without
  * Access-Control-Allow-Credentials, so a browser never reads an answer made with someone's cookie.
  */
-export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[], credentialed: readonly string[] = []): void {
+export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[], credentialed: readonly string[] = [], siteHosts: AllowedHosts | null = null): void {
   const origin = req.headers.origin;
   if (typeof origin === 'string' && origin.length < ORIGIN_MAX) {
     const o = normalizeOrigin(origin);
     const withCredentials = credentialed.includes(o);
-    if (allowed !== '*' && !withCredentials && !allowed.map(normalizeOrigin).includes(o)) return;
+    // The site opened on a host of an explicit ALLOWED_HOSTS calls the API with «Authorization: Bearer» (no cookie)
+    const ownSite = siteHosts !== null && !siteHosts.any && /^https?:\/\//.test(o) && isHostAllowed(siteHosts, o.replace(/^https?:\/\//, ''));
+    if (allowed !== '*' && !withCredentials && !ownSite && !allowed.map(normalizeOrigin).includes(o)) return;
     reply.header('Access-Control-Allow-Origin', origin);
     reply.header('Vary', 'Origin');
     if (withCredentials) reply.header('Access-Control-Allow-Credentials', 'true');
   } else if (allowed === '*') reply.header('Access-Control-Allow-Origin', '*');
   reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id, X-Device-Id, X-Sync-Epoch, If-Match, If-None-Match');
+  reply.header('Access-Control-Allow-Headers', `Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id, X-Device-Id, X-Sync-Epoch, If-Match, If-None-Match, ${API_ROUTE.transportHeader}`);
   reply.header('Access-Control-Expose-Headers', 'Content-Disposition, Retry-After, X-Op-Replay, ETag, X-Plan-Rev');
   reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
 }
@@ -100,10 +106,24 @@ export function originAllowedForCookie(req: FastifyRequest, credentialed: readon
   const o = normalizeOrigin(origin);
   if (o === 'null') return false;
   if (credentialed.includes(o)) return true;
-  // The API's own host (same-origin deployments). Only the host is compared: a TLS proxy in front
-  // that does not say «X-Forwarded-Proto: https» must not turn every change of the site into a refusal
-  const host = typeof req.headers.host === 'string' ? req.headers.host.toLowerCase() : '';
-  return host !== '' && o.replace(/^[a-z][a-z0-9+.-]*:\/\//, '') === host;
+  return sameHostAsOrigin(o, req.headers.host) || sameHostAsOrigin(o, forwardedHost(req));
+}
+
+/** X-Forwarded-Host of the gateway (its first value) */
+function forwardedHost(req: FastifyRequest): string | undefined {
+  const h = req.headers['x-forwarded-host'];
+  const v = Array.isArray(h) ? h[0] : h;
+  return typeof v === 'string' ? v.split(',')[0]?.trim() : undefined;
+}
+
+/** The account of a short key «?media=» (AP2_API_CADENA): signed by this API, not expired, of the current session version */
+async function mediaUser(deps: AppDeps, req: FastifyRequest) {
+  const raw = (req.query as Record<string, unknown> | undefined)?.[API_ROUTE.mediaParam];
+  const id = deps.identity.mediaAccount(raw);
+  if (id === null) return null;
+  const u = await deps.accounts.byId(id);
+  if (!u || u.status !== 'active' || !deps.identity.mediaValid(String(raw), u)) return null;
+  return u;
 }
 
 export function sessionToken(req: FastifyRequest, cookieName: string): string | null {
@@ -126,7 +146,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(cookie);
 
   app.addHook('onRequest', async (req, reply) => {
-    applyCors(req, reply, deps.cfg.corsOrigins, deps.cfg.credentialedOrigins);
+    // The lists in force: .env, or those of the administration (AP2_RED_PANEL)
+    const net = deps.network.current();
+    applyCors(req, reply, net.corsOrigins, net.credentialed, net.allowedHosts);
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('X-Frame-Options', 'DENY');
@@ -140,7 +162,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         return reply.code(403).send(body);
       }
     }
-    if (!isHostAllowed(deps.cfg.allowedHosts, req.headers.host)) {
+    if (!isHostAllowed(net.allowedHosts, req.headers.host)) {
       const body: ApiErrorBody = { error: { code: 'host-not-allowed', message: 'This address is not allowed', params: { host: String(req.headers.host ?? '').slice(0, ORIGIN_MAX) } } };
       return reply.code(421).send(body);
     }
@@ -155,14 +177,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     // Unknown addresses answer 404 (without asking for a session first)
     if (req.routeOptions.url === undefined) return;
     const token = sessionToken(req, deps.accounts.cookieName);
-    if (token && !originAllowedForCookie(req, deps.cfg.credentialedOrigins))
+    if (token && !originAllowedForCookie(req, deps.network.current().credentialed))
       throw new AppError(403, 'origin-not-allowed', 'Changes signed in with the session cookie must come from the site itself (or an origin of CORS_ORIGINS)', { params: { origin: String(req.headers.origin ?? '').slice(0, ORIGIN_MAX) } });
     if (config.public) {
       // Public routes still know who is signed in (for the statistics)
       if (token) req.user = await deps.accounts.verify(token);
       return;
     }
-    const user = await deps.accounts.verify(token);
+    const user = token ? await deps.accounts.verify(token) : config.media ? await mediaUser(deps, req) : null;
     if (!user) throw unauthorized();
     const allowed = config.roles ?? 'user';
     if (allowed !== 'any' && user.role !== allowed) throw forbidden();
@@ -188,7 +210,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Routes of changes ({ config: { op: true } }) can be asked about (X-Op-Id): before the routes
   installOps(app, deps);
-  // v8 · offline: the device of a request belongs to its account; writes of another epoch are refused
+  // v0.8.1 · offline: the device of a request belongs to its account; writes of another epoch are refused
   installSyncGuards(app, deps);
 
   void app.register(async (api) => {

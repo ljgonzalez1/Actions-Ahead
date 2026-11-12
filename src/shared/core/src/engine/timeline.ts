@@ -22,7 +22,7 @@ export interface TimelineEntry {
   field: TimelineField | null;
   /** Original expression (e.g. «MEETING - 1 h»), to explain where the date comes from */
   src: string | null;
-  /** v8: occurrence key of a recurring step (its original local start), AP2_REC_CALENDARIO */
+  /** v0.8.1: occurrence key of a recurring step (its original local start), AP2_REC_CALENDARIO */
   occurrence?: string;
 }
 

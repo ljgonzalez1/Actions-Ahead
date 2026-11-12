@@ -60,12 +60,12 @@ export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evalu
     <div className={`board ${compact ? 'board-compact' : ''} board-${inner}`}>
       <div className="board-toolbar">
         <Segmented
-          label={m.v8.views.board.innerLabel}
+          label={m.areas.views.board.innerLabel}
           value={inner}
           onChange={(v) => remember({ inner: v })}
           options={[
-            { value: 'kanban', label: m.v8.views.board.kanban, icon: 'board' },
-            { value: 'lines', label: m.v8.views.board.lines, icon: 'list' },
+            { value: 'kanban', label: m.areas.views.board.kanban, icon: 'board' },
+            { value: 'lines', label: m.areas.views.board.lines, icon: 'list' },
           ]}
         />
         {inner === 'lines' && (

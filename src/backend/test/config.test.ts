@@ -56,8 +56,8 @@ describe('settings (.env)', () => {
     expect(fails({ ...BASE, DB_CLIENT: 'oracle' })).toMatch(/DB_CLIENT/);
   });
 
-  it('refuses the engines retired in v8 before accepting requests, saying what to change (AP2_POSTGRES)', () => {
-    for (const engine of ['mysql', 'mariadb', 'sqlite', 'aurora-mysql']) expect(fails({ ...BASE, DB_CLIENT: engine })).toMatch(/no longer supported: Action Plan 8 only runs on PostgreSQL/);
+  it('refuses the engines retired in v0.8.1 before accepting requests, saying what to change (AP2_POSTGRES)', () => {
+    for (const engine of ['mysql', 'mariadb', 'sqlite', 'aurora-mysql']) expect(fails({ ...BASE, DB_CLIENT: engine })).toMatch(/no longer supported: Action Plan v0\.8\.0 only runs on PostgreSQL/);
     expect(fails({ ...BASE, DATABASE_URL: 'mysql://u:p@h/db' })).toMatch(/DATABASE_URL must start with postgres/);
     expect(fails({ ...BASE, DATABASE_URL: 'mariadb://u:p@h/db' })).toMatch(/DATABASE_URL/);
     expect(fails({ ...BASE, DB_SSL: 'maybe' })).toMatch(/DB_SSL/);
@@ -67,7 +67,7 @@ describe('settings (.env)', () => {
   });
 
   it('reads the limits of plans: 64 MiB of YAML in bytes and 1 048 576 steps (AP2_LIMITE_YAML, AP2_LIMITE_NODOS)', () => {
-    // v8 deliberately changes the unit: MAX_UPLOAD_BYTES in bytes (v7's MAX_UPLOAD_KB of 1000 B is gone)
+    // MAX_UPLOAD_BYTES is in bytes (not kB of 1000 B)
     const d = load({});
     expect(d.maxUploadBytes).toBe(67_108_864);
     expect(d.transportMaxBytes).toBe(134_217_728);
@@ -88,12 +88,12 @@ describe('settings (.env)', () => {
 
   it('reads confirmation times, storage, registration, CORS and the gateway', () => {
     const d = load({});
-    // AP2_TIMEOUT_AUMENTAR: v7 2 s and 30 s × 1.3
+    // AP2_TIMEOUT_AUMENTAR: 2 s and 30 s × 1.3
     expect(d.ack).toEqual({ minorMs: 2600, majorMs: 39000 });
     expect(d.quota.bytes).toBe(10 * 1024 ** 3);
     expect(d.quota.warnBytes).toBe(9 * 1024 ** 3);
     expect(d.registration).toBe(true);
-    // v8: PASSWORD_RESET_ENABLED and the SMTP_* settings are gone (the mail panel decides, AP2_CORREO_PANEL)
+    // v0.8.1: PASSWORD_RESET_ENABLED and the SMTP_* settings are gone (the mail panel decides, AP2_CORREO_PANEL)
     expect('passwordReset' in d).toBe(false);
     expect('mail' in d).toBe(false);
     expect(d.corsOrigins).toBe('*');
@@ -117,7 +117,7 @@ describe('settings (.env)', () => {
       secretKey: 'plan-secret-key-0123456789abcdef',
       forcePathStyle: true,
       prefix: '',
-      // AP2_TIMEOUT_AUMENTAR: v7 30 s × 1.3 (S3_TIMEOUT_S unset)
+      // AP2_TIMEOUT_AUMENTAR: 30 s × 1.3 (S3_TIMEOUT_S unset)
       timeoutMs: 39_000,
       // AP2_S3_CONFIG: the self-check finds out whether the store honours conditional writes and deletes
       conditional: 'auto',

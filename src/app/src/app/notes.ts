@@ -31,7 +31,7 @@ export interface NotesState {
   saving: Readonly<Record<string, boolean>>;
   /** A note just created (its text gets the focus) */
   fresh: string | null;
-  /** v8 · archived notes (null: not read yet); they keep their text and uid, read only until restored */
+  /** v0.8.1 · archived notes (null: not read yet); they keep their text and uid, read only until restored */
   archived: NoteInfo[] | null;
   archivedLoading: boolean;
   archivedFailed: boolean;
@@ -85,10 +85,10 @@ export async function loadNotes(): Promise<void> {
     const known = new Set(r.notes.map((n) => n.uid));
     const drafts = Object.fromEntries(Object.entries(state.drafts).filter(([uid]) => known.has(uid)));
     set({ list: r.notes, loading: false, drafts });
-    // v8: kept with the offline copy of the plan
+    // v0.8.1: kept with the offline copy of the plan
     keepNotes(r.notes);
   } catch {
-    // v8 offline: the notes kept on this device (read only until the connection is back)
+    // v0.8.1 offline: the notes kept on this device (read only until the connection is back)
     const kept = cachedNotes();
     if (kept && state.owner === owner) set({ list: kept, loading: false, failed: false });
     else set({ loading: false, failed: true });
@@ -163,7 +163,7 @@ export async function removeNote(uid: string): Promise<void> {
   showSnack(t().notes.deleted);
 }
 
-/* ───────────── v8 · archive and restore (the same uid, the same text) ───────────── */
+/* ───────────── v0.8.1 · archive and restore (the same uid, the same text) ───────────── */
 
 const byNewest = (a: NoteInfo, b: NoteInfo): number => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
 
@@ -191,7 +191,7 @@ export async function archiveNote(uid: string): Promise<boolean> {
   if (state.drafts[uid] !== undefined) {
     await saveNote(uid);
     if (state.drafts[uid] !== undefined) {
-      showSnack(t().v8.flows.notes.saveFirst, undefined, 'warn');
+      showSnack(t().areas.flows.notes.saveFirst, undefined, 'warn');
       return false;
     }
   }
@@ -200,7 +200,7 @@ export async function archiveNote(uid: string): Promise<boolean> {
     const r = await flowsApi.archiveNote(uid);
     const note = { ...r.note, archivedAt: r.note.archivedAt ?? new Date().toISOString() };
     set({ list: (state.list ?? []).filter((n) => n.uid !== uid), archived: state.archived ? [note, ...state.archived.filter((n) => n.uid !== uid)].sort(byNewest) : null });
-    showSnack(t().v8.flows.notes.archived, { label: t().v8.flows.notes.undo, run: () => void restoreNote(uid) });
+    showSnack(t().areas.flows.notes.archived, { label: t().areas.flows.notes.undo, run: () => void restoreNote(uid) });
     return true;
   } catch (e) {
     if (errorInfo(e).code === 'note-not-found') set({ list: (state.list ?? []).filter((n) => n.uid !== uid) });
@@ -219,7 +219,7 @@ export async function restoreNote(uid: string): Promise<boolean> {
     const r = await flowsApi.restoreNote(uid);
     const note = { ...r.note, archivedAt: null };
     set({ archived: state.archived ? state.archived.filter((n) => n.uid !== uid) : null, list: state.list ? [note, ...state.list.filter((n) => n.uid !== uid)] : null });
-    showSnack(t().v8.flows.notes.restored);
+    showSnack(t().areas.flows.notes.restored);
     return true;
   } catch (e) {
     if (errorInfo(e).code === 'note-not-found') set({ archived: (state.archived ?? []).filter((n) => n.uid !== uid) });

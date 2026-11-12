@@ -39,6 +39,12 @@ export interface StepCommandDialog {
   uid: string;
   title: string;
   preview: TransitionPreview | null;
+  /**
+   * Version of the step's record the preview shows (the server's when it is the server's preview):
+   * the commit is for that version, so a change made meanwhile is a 409 that is reviewed again,
+   * never confirmed in the person's name (and a copy that lags behind the server cannot loop)
+   */
+  version?: number;
   /** The situation changed since the first preview: review it again */
   reconfirm: boolean;
   busy: boolean;
@@ -50,7 +56,7 @@ export type StepCommandNote = { kind: 'rejected'; text: string } | { kind: 'queu
 
 /** A forced transition as the server receives it (integration point with the server area) */
 /**
- * The server's routes of a forced transition (server area, `docs/v8/contracts/server-api.md`):
+ * The server's routes of a forced transition (server area, `docs/v0.8.1/contracts/server-api.md`):
  * `POST /api/state/transition/preview` and `POST /api/state/transition` (an op route). The types
  * are the server's `TransitionPreviewInfo` / `TransitionCommitRequest` / `TransitionCommitResponse` of
  * `shared/core/src/api.ts`.
@@ -91,13 +97,14 @@ export function previewFromServer(plan: CompiledPlan, p: ServerTransitionPreview
 }
 
 /** The current preview of the server (the authority after a «review it again»); the local one when it cannot be read */
-async function serverPreview(d: StepCommandDialog): Promise<TransitionPreview | null> {
+async function serverPreview(d: StepCommandDialog): Promise<{ preview: TransitionPreview | null; version: number }> {
   const plan = planOf(getState());
   try {
-    const r = await requestJson<{ preview: ServerTransitionPreview }>('POST', '/api/state/transition/preview', { nodeId: d.uid, to: d.command.to }, { device: currentDevice()?.registered ? currentDevice()?.uuid : null });
-    return plan && r?.preview ? previewFromServer(plan, r.preview) : previewNow(d);
+    const r = await requestJson<{ preview: ServerTransitionPreview; version?: number }>('POST', '/api/state/transition/preview', { nodeId: d.uid, to: d.command.to }, { device: currentDevice()?.registered ? currentDevice()?.uuid : null });
+    if (plan && r?.preview) return { preview: previewFromServer(plan, r.preview), version: typeof r.version === 'number' ? r.version : localVersion(d) };
+    return { preview: previewNow(d), version: localVersion(d) };
   } catch {
-    return previewNow(d);
+    return { preview: previewNow(d), version: localVersion(d) };
   }
 }
 
@@ -164,7 +171,7 @@ export function requestStepCommand(id: string, cmd: StepCommand): void {
     void runNormalCommand(id, cmd);
     return;
   }
-  const d: StepCommandDialog = { command: cmd, nodeId: id, uid: node.uid, title: node.title, preview: cmd.preview, reconfirm: false, busy: false, error: null };
+  const d: StepCommandDialog = { command: cmd, nodeId: id, uid: node.uid, title: node.title, preview: cmd.preview, version: getState().nodes[node.uid]?.version ?? 0, reconfirm: false, busy: false, error: null };
   // «Mark as failed» computes its effects when its dialog opens
   setDialog(d.preview ? d : { ...d, preview: previewNow(d) });
 }
@@ -179,7 +186,7 @@ export function requestForcedTransition(req: { nodeId: string; to: ProgressStatu
   const plan = planOf(s);
   const node = plan?.nodes[req.nodeId];
   if (!plan || !node || s.share !== null) return Promise.resolve('cancelled');
-  const c = t().v8.editor.commands;
+  const c = t().areas.editor.commands;
   const cmd: StepCommand = {
     id: req.to === 'doing' ? 'force-start' : 'complete-forced',
     to: req.to,
@@ -192,7 +199,7 @@ export function requestForcedTransition(req: { nodeId: string; to: ProgressStatu
   };
   if (waiting) waiting('cancelled');
   return new Promise((resolve) => {
-    const d: StepCommandDialog = { command: cmd, nodeId: node.id, uid: node.uid, title: node.title, preview: cmd.preview, reconfirm: false, busy: false, error: null };
+    const d: StepCommandDialog = { command: cmd, nodeId: node.id, uid: node.uid, title: node.title, preview: cmd.preview, version: s.nodes[node.uid]?.version ?? 0, reconfirm: false, busy: false, error: null };
     dialog = d.preview ? d : { ...d, preview: previewNow(d) };
     waiting = resolve;
     emit();
@@ -238,17 +245,17 @@ export async function runNormalCommand(id: string, cmd: StepCommand): Promise<vo
     const ev = evaluationOf(s);
     const plan = planOf(s);
     const fresh = plan && ev ? listStepCommands({ plan, ev, state: stateByKey(plan, s.nodes), lines: linesByKey(plan, s.lines), now: new Date(s.nowMs), id, readOnly: false, m: t() }).find((c) => c.id === cmd.id) : null;
-    setNote(node.uid, { kind: 'rejected', text: fresh?.hint && fresh.disabled ? fresh.hint : t().v8.editor.commands.notApplied });
+    setNote(node.uid, { kind: 'rejected', text: fresh?.hint && fresh.disabled ? fresh.hint : t().areas.editor.commands.notApplied });
     return;
   }
   const back = inverseIntent(intent);
-  const m = t().v8.editor.undo;
+  const m = t().areas.editor.undo;
   showSnack(m.done({ what: cmd.label, title: node.title }), back ? { label: t().history.undo, run: () => void runIntent(back, { quiet: true }) } : undefined);
   if (back)
     pushUndo({
       label: m.done({ what: cmd.label, title: node.title }),
       steps: [id],
-      conflict: () => ((evaluationOf(getState())?.nodes[id]?.progress ?? null) === after ? null : t().v8.diagram.undo.changedSince),
+      conflict: () => ((evaluationOf(getState())?.nodes[id]?.progress ?? null) === after ? null : t().areas.diagram.undo.changedSince),
       undo: async () => {
         await runIntent(back, { quiet: true });
         return (evaluationOf(getState())?.nodes[id]?.progress ?? null) === before;
@@ -257,9 +264,12 @@ export async function runNormalCommand(id: string, cmd: StepCommand): Promise<vo
         await runIntent(intent, { quiet: true });
         return (evaluationOf(getState())?.nodes[id]?.progress ?? null) === after;
       },
-      redoConflict: () => ((evaluationOf(getState())?.nodes[id]?.progress ?? null) === before ? null : t().v8.diagram.undo.changedSince),
+      redoConflict: () => ((evaluationOf(getState())?.nodes[id]?.progress ?? null) === before ? null : t().areas.diagram.undo.changedSince),
     });
 }
+
+/** The version of the step's record in this copy */
+const localVersion = (d: Pick<StepCommandDialog, 'uid'>): number => getState().nodes[d.uid]?.version ?? 0;
 
 /** The preview of the dialog's transition on the current state */
 function previewNow(d: StepCommandDialog): TransitionPreview | null {
@@ -271,7 +281,7 @@ function previewNow(d: StepCommandDialog): TransitionPreview | null {
 
 /** Sends a forced transition; the server revalidates it with the revision it holds */
 async function commitForced(d: StepCommandDialog, reason: string | null): Promise<void> {
-  const m = t().v8.editor.force;
+  const m = t().areas.editor.force;
   // An exception is revalidated on the current revision: it needs the server
   if (knownOffline()) {
     setDialog({ ...d, error: m.needsConnection });
@@ -280,20 +290,20 @@ async function commitForced(d: StepCommandDialog, reason: string | null): Promis
   // The local copy changed while the dialog was open: show the new situation first
   const now = previewNow(d);
   if (!now || !d.preview) {
-    setDialog({ ...d, preview: now, reconfirm: true, error: null });
+    setDialog({ ...d, preview: now, version: localVersion(d), reconfirm: true, error: null });
     return;
   }
   if (now.forbidden.length || !now.allowed || d.preview.forbidden.length) {
-    setDialog({ ...d, preview: now, error: m.forbidden });
+    setDialog({ ...d, preview: now, version: localVersion(d), error: m.forbidden });
     return;
   }
   // A preview of this copy that differs from the one shown (and that is not the server's): review again
   if (now.digest !== d.preview.digest && !d.reconfirm) {
-    setDialog({ ...d, preview: now, reconfirm: true, error: null });
+    setDialog({ ...d, preview: now, version: localVersion(d), reconfirm: true, error: null });
     return;
   }
-  const s = getState();
-  const body: TransitionCommitBody & TransitionCommitRequest = { nodeId: d.uid, to: d.command.to, confirmed: [...d.preview.exceptionsNeeded], digest: d.preview.digest, version: s.nodes[d.uid]?.version ?? 0, reason };
+  // The version the preview shown was made on (not this copy's latest one)
+  const body: TransitionCommitBody & TransitionCommitRequest = { nodeId: d.uid, to: d.command.to, confirmed: [...d.preview.exceptionsNeeded], digest: d.preview.digest, version: d.version ?? localVersion(d), reason };
   setDialog({ ...d, busy: true, error: null });
   setBusy(d.uid, 'check');
   try {
@@ -305,8 +315,8 @@ async function commitForced(d: StepCommandDialog, reason: string | null): Promis
   } catch (e) {
     const code = e instanceof ApiError ? String(e.code) : '';
     // The situation changed on the server (another device, the clock): its preview, confirmed again
-    if (code === 'transition-reconfirm' || code === 'state-conflict') setDialog({ ...d, preview: await serverPreview(d), reconfirm: true, busy: false, error: null });
-    else if (code === 'transition-forbidden' || code === 'transition-not-allowed' || code === 'exclusive-occupied') setDialog({ ...d, preview: await serverPreview(d), busy: false, error: m.forbidden });
+    if (code === 'transition-reconfirm' || code === 'state-conflict') setDialog({ ...d, ...(await serverPreview(d)), reconfirm: true, busy: false, error: null });
+    else if (code === 'transition-forbidden' || code === 'transition-not-allowed' || code === 'exclusive-occupied') setDialog({ ...d, ...(await serverPreview(d)), busy: false, error: m.forbidden });
     else {
       setDialog({ ...d, busy: false, error: m.failed });
       failedWithRetry(e, t().sync.saveFailed, null);

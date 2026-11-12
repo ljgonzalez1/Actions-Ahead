@@ -343,7 +343,49 @@ interface Net {
   channel: number;
 }
 
+/**
+ * The layout of a plan (synchronous: tests, the server, small plans). The same computation as
+ * layoutDiagramSliced, which gives the browser a turn now and then (AP2_CARGA_FLUIDA).
+ */
 export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): DiagramLayout {
+  const steps = layoutSteps(plan, options);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * AP2_CARGA_FLUIDA: the layout of a big plan in slices of about `sliceMs`, with `pause` (the browser
+ * paints and answers the person) between them, so a plan with thousands of steps never freezes the
+ * page. null when `signal.aborted` became true during a pause (the inputs changed). Same result as
+ * layoutDiagram.
+ */
+export async function layoutDiagramSliced(
+  plan: CompiledPlan,
+  options: LayoutOptions,
+  slicing: { sliceMs: number; pause: () => Promise<void>; signal?: { readonly aborted: boolean }; now?: () => number },
+): Promise<DiagramLayout | null> {
+  const now = slicing.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+  const steps = layoutSteps(plan, options);
+  let since = now();
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    if (now() - since < slicing.sliceMs) continue;
+    await slicing.pause();
+    if (slicing.signal?.aborted) return null;
+    since = now();
+  }
+}
+
+/** A layout with nothing in it (what a diagram shows while the layout of a big plan is being prepared) */
+export function emptyLayout(rem: number, metrics?: Partial<LayoutMetrics>): DiagramLayout {
+  return { width: 0, height: 0, rem, metrics: { ...DEFAULT_METRICS, ...metrics }, nodes: {}, edges: [], stubs: [], lanes: [], rows: [], columns: [] };
+}
+
+/** The layout as steps: it yields between pieces of work (a station, an edge, a column of a sweep, a gap…) */
+function* layoutSteps(plan: CompiledPlan, options: LayoutOptions): Generator<void, DiagramLayout, undefined> {
   const M: LayoutMetrics = { ...DEFAULT_METRICS, ...options.metrics };
   const R = options.rem;
   const px = (v: number): number => v * R;
@@ -443,8 +485,15 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   }
   const geo = new Map<string, Geo>();
   let order = 0;
+  /*
+   * AP2_CARGA_FLUIDA: the layout pauses between pieces of work. Loops over every item (a long track is
+   * one item per row it crosses: a plan with thousands of steps may have a million) pause once every
+   * 256 turns, loops over cells, rows or tracks once every 16, the heavier ones every turn.
+   */
+  let beat = 0;
   const thumbMax = options.thumbMax ?? { w: 7, h: 4.5 };
   for (const id of plan.topo) {
+    yield;
     const n = plan.nodes[id];
     if (!n || !visibleNode(id)) continue;
     const f = factorOf(n.lane);
@@ -542,6 +591,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     return c;
   };
   for (const e of realEdges) {
+    yield;
     const a = items.get(e.from);
     const b = items.get(e.to);
     if (!a || !b) continue;
@@ -587,6 +637,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   const cells = new Map<string, Item[]>();
   const cellKey = (c: number, r: number): string => `${c}|${r}`;
   for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
     if (it.col < 0) continue;
     const k = cellKey(it.col, it.rank);
     const arr = cells.get(k);
@@ -594,7 +645,10 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     else cells.set(k, [it]);
   }
   let maxRank = 0;
-  for (const it of items.values()) maxRank = Math.max(maxRank, it.rank);
+  for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
+    maxRank = Math.max(maxRank, it.rank);
+  }
 
   const sep = (a: Item, b: Item): number => {
     const g = !a.node && !b.node ? M.gapDummy : !a.node || !b.node ? M.gapMixed : M.gapCard;
@@ -603,17 +657,32 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   };
   const sideBias = px(M.cardW) * T.sideBiasCards;
 
+  /*
+   * AP2_CARGA_FLUIDA: the neighbours of an item in its column, found once (the items, their columns and
+   * their links do not change while they are placed; only their x do)
+   */
+  const neighbourCache = { down: new Map<Item, Item[]>(), up: new Map<Item, Item[]>() };
+  const neighbours = (it: Item, dir: 'down' | 'up'): Item[] => {
+    const cache = neighbourCache[dir];
+    let neigh = cache.get(it);
+    if (!neigh) {
+      neigh = [];
+      for (const k of dir === 'down' ? it.preds : it.succs) {
+        const n = items.get(k);
+        if (n && n.col === it.col) neigh.push(n);
+      }
+      cache.set(it, neigh);
+    }
+    return neigh;
+  };
+
   const desiredFrom = (it: Item, dir: 'down' | 'up', blend: boolean): number => {
     const anchor = it.node ? noteAnchor.get(it.node) : undefined;
     if (anchor) {
       const a = items.get(anchor);
       if (a) return a.x + 1;
     }
-    const neigh: Item[] = [];
-    for (const k of dir === 'down' ? it.preds : it.succs) {
-      const n = items.get(k);
-      if (n && n.col === it.col) neigh.push(n);
-    }
+    const neigh = neighbours(it, dir);
     if (!neigh.length) {
       if (!blend) return it.side ? it.side * sideBias : 0;
       return it.x;
@@ -641,33 +710,52 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     });
   };
 
-  const sweep = (dir: 'down' | 'up', blend: boolean, reorder: boolean): void => {
+  // Sweeps down and up, column by column
+  const SWEEPS: ReadonlyArray<readonly ['down' | 'up', boolean, boolean]> = [
+    ['down', false, true],
+    ['up', true, false],
+    ['down', true, false],
+    ['up', true, false],
+    ['down', true, false],
+  ];
+  for (const [dir, blend, reorder] of SWEEPS) {
     for (let c = 0; c < nCols; c++) {
       for (let i = 0; i <= maxRank; i++) {
+        if ((++beat & 15) === 0) yield;
         const r = dir === 'down' ? i : maxRank - i;
         const cell = cells.get(cellKey(c, r));
         if (cell?.length) placeCell(cell, dir, blend, reorder);
       }
     }
-  };
-  sweep('down', false, true);
-  sweep('up', true, false);
-  sweep('down', true, false);
-  sweep('up', true, false);
-  sweep('down', true, false);
+  }
 
   /* Long tracks go straight down their lane whenever their neighbours leave room */
-  for (const cell of cells.values()) cell.sort((a, b) => a.x - b.x || a.order - b.order);
+  // AP2_CARGA_FLUIDA: the place of every item in its cell is kept (only the x change from here on)
+  const slot = new Map<Item, { cell: Item[]; i: number }>();
+  for (const cell of cells.values()) {
+    if ((++beat & 15) === 0) yield;
+    cell.sort((a, b) => a.x - b.x || a.order - b.order);
+    cell.forEach((it, i) => slot.set(it, { cell, i }));
+  }
+  /** The neighbours of an item in its cell (none when it has no cell) */
+  const besides = (d: Item): { l: Item | undefined; r: Item | undefined } | null => {
+    const s = slot.get(d);
+    const cell = s?.cell ?? cells.get(cellKey(d.col, d.rank));
+    if (!cell) return null;
+    const i = s ? s.i : cell.indexOf(d);
+    return { l: cell[i - 1], r: cell[i + 1] };
+  };
   const fits = (d: Item, x: number): boolean => {
-    const cell = cells.get(cellKey(d.col, d.rank));
-    if (!cell) return true;
-    const i = cell.indexOf(d);
-    const l = cell[i - 1];
-    const r = cell[i + 1];
+    const b = besides(d);
+    if (!b) return true;
+    const { l, r } = b;
     return (!l || x - l.x >= sep(l, d) - EPS_X) && (!r || r.x - x >= sep(d, r) - EPS_X);
   };
+  /** Far enough from the bounds that rounding cannot change the answer of «fits» */
+  const SURE_X = 1e-6;
   for (let pass = 0; pass < T.straightenPasses; pass++)
     for (const chain of chains.values()) {
+      yield;
       let i = 1;
       while (i < chain.length - 1) {
         const first = items.get(chain[i] ?? '');
@@ -685,8 +773,17 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
         if (run.length > 1) {
           const xs = run.map((d) => d.x).sort((a, b) => a - b);
           const median = xs[Math.floor(xs.length / 2)] ?? first.x;
+          // Where every item of the run fits: most candidates are decided by these bounds alone
+          let lo = -Infinity;
+          let hi = Infinity;
+          for (const d of run) {
+            const b = besides(d);
+            if (b?.l) lo = Math.max(lo, b.l.x + sep(b.l, d) - EPS_X);
+            if (b?.r) hi = Math.min(hi, b.r.x - sep(d, b.r) + EPS_X);
+          }
           for (const x of [median, ...xs]) {
-            if (run.every((d) => fits(d, x))) {
+            if (x < lo - SURE_X || x > hi + SURE_X) continue;
+            if ((x > lo + SURE_X && x < hi - SURE_X) || run.every((d) => fits(d, x))) {
               for (const d of run) d.x = x;
               break;
             }
@@ -703,10 +800,14 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     loopsByCol.set(c, (loopsByCol.get(c) ?? 0) + 1);
   }
   const byCol: Item[][] = Array.from({ length: nCols }, () => []);
-  for (const it of items.values()) if (it.col >= 0) byCol[it.col]?.push(it);
+  for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
+    if (it.col >= 0) byCol[it.col]?.push(it);
+  }
   const columns: DiagramLayout['columns'] = [];
   let cursor = px(M.colGap);
   for (let c = 0; c < nCols; c++) {
+    yield;
     const cf = colFactor[c] ?? { collapse: 0, vanish: 0 };
     const its = byCol[c] ?? [];
     let minX = Infinity;
@@ -732,7 +833,10 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     const need = start.w + 2 * px(M.colGap);
     if (need > width) {
       const shift = (need - width) / 2;
-      for (const it of items.values()) if (it.col >= 0) it.x += shift;
+      for (const it of items.values()) {
+        if ((++beat & 255) === 0) yield;
+        if (it.col >= 0) it.x += shift;
+      }
       for (const col of columns) col.x += shift;
       width = need;
     }
@@ -812,11 +916,13 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
       else m.set(id, [v]);
     };
     for (const [ei, chain] of chains) {
+      if ((++beat & 255) === 0) yield;
       const next = items.get(chain[1] ?? '');
       if (next) push(wantsOut, chain[0] ?? '', { key: portKeyEdge(ei), x: next.x });
     }
     for (const l of loops) push(wantsOut, l.tail, { key: portKeyLoop(l.edge), x: Number.POSITIVE_INFINITY });
     for (const [id, wants] of wantsOut) {
+      if ((++beat & 15) === 0) yield;
       const it = items.get(id);
       if (it) outPorts.set(id, assign(it, wants, 'bottom'));
     }
@@ -827,6 +933,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     };
     const wantsIn = new Map<string, Array<{ key: string; x: number }>>();
     for (const [ei, chain] of chains) {
+      if ((++beat & 255) === 0) yield;
       const last = chain[chain.length - 1] ?? '';
       const prevKey = chain[chain.length - 2] ?? '';
       const prev = items.get(prevKey);
@@ -839,6 +946,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
       if (it) push(wantsIn, e.to, { key: portKeyStub(e.index), x: it.x });
     }
     for (const [id, wants] of wantsIn) {
+      if ((++beat & 15) === 0) yield;
       const it = items.get(id);
       if (it) inPorts.set(id, assign(it, wants, 'top'));
     }
@@ -864,6 +972,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     else nets.set(gap, [net]);
   };
   for (const [ei, chain] of chains) {
+    yield;
     for (let i = 0; i + 1 < chain.length; i++) {
       const a = items.get(chain[i] ?? '');
       const b = items.get(chain[i + 1] ?? '');
@@ -889,6 +998,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   const channelCount = new Map<number, number>();
   const netByKey = new Map<string, Net>();
   for (const [gap, list] of nets) {
+    yield;
     for (const n of list) netByKey.set(n.key, n);
     const routed = list.filter((n) => n.hi - n.lo > EPS);
     if (!routed.length) continue;
@@ -899,38 +1009,74 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     const mustAbove = (a: Net, b: Net) => a.tops.some((x) => b.bottoms.some((y) => same(x, y)));
     // Crossings caused by putting «a» above «b»
     const cost = (a: Net, b: Net) => a.bottoms.filter((x) => inside(x, b)).length + b.tops.filter((x) => inside(x, a)).length;
-    const remaining = new Set(routed);
+    /*
+     * Greedy order: the next track is the one that causes the fewest crossings with those still to
+     * place (and that no other must go above). AP2_CARGA_FLUIDA: the score of every track against the
+     * others is computed once and updated as tracks are placed, O(k²) instead of O(k³) for the k tracks
+     * of a gap (a plan with thousands of steps was laid out in seconds, freezing the page); the order,
+     * and so the drawing, is the same.
+     */
+    const k = routed.length;
+    const score = new Array<number>(k).fill(0);
+    const blockers = new Array<number>(k).fill(0);
+    /** For each track, the overlapping ones: its score part from them, and who must go above whom */
+    const near: Array<Array<{ j: number; d: number; blockedByJ: boolean; blocksJ: boolean }>> = Array.from({ length: k }, () => []);
+    for (let a = 0; a < k; a++) {
+      if ((++beat & 15) === 0) yield;
+      const n = routed[a] as Net;
+      for (let b = a + 1; b < k; b++) {
+        const m = routed[b] as Net;
+        if (!overlaps(n, m)) continue;
+        const nAboveM = mustAbove(n, m);
+        const mAboveN = mustAbove(m, n);
+        // score(n) adds cost(m, n) − cost(n, m); score(m) adds the opposite
+        const d = cost(m, n) - cost(n, m);
+        const mBlocksN = mAboveN && !nAboveM;
+        const nBlocksM = nAboveM && !mAboveN;
+        near[a]?.push({ j: b, d, blockedByJ: mBlocksN, blocksJ: nBlocksM });
+        near[b]?.push({ j: a, d: -d, blockedByJ: nBlocksM, blocksJ: mBlocksN });
+        score[a] = (score[a] ?? 0) + d;
+        score[b] = (score[b] ?? 0) - d;
+        if (mBlocksN) blockers[a] = (blockers[a] ?? 0) + 1;
+        if (nBlocksM) blockers[b] = (blockers[b] ?? 0) + 1;
+      }
+    }
+    const alive = new Array<boolean>(k).fill(true);
+    let left = k;
     const placed: Net[] = [];
-    while (remaining.size) {
-      let best: Net | null = null;
+    while (left > 0) {
+      if ((++beat & 15) === 0) yield;
+      let bi = -1;
       let bestScore = -Infinity;
-      for (const n of remaining) {
-        let blocked = false;
-        let score = 0;
-        for (const m of remaining) {
-          if (m === n || !overlaps(n, m)) continue;
-          if (mustAbove(m, n) && !mustAbove(n, m)) {
-            blocked = true;
-            break;
-          }
-          score += cost(m, n) - cost(n, m);
-        }
-        if (blocked) continue;
-        if (score > bestScore || (score === bestScore && best && (n.hi - n.lo > best.hi - best.lo || (n.hi - n.lo === best.hi - best.lo && n.key < best.key)))) {
-          best = n;
-          bestScore = score;
+      for (let a = 0; a < k; a++) {
+        if (!alive[a] || (blockers[a] ?? 0) > 0) continue;
+        const n = routed[a] as Net;
+        const sc = score[a] ?? 0;
+        const cur = bi >= 0 ? (routed[bi] as Net) : null;
+        if (sc > bestScore || (sc === bestScore && cur && (n.hi - n.lo > cur.hi - cur.lo || (n.hi - n.lo === cur.hi - cur.lo && n.key < cur.key)))) {
+          bi = a;
+          bestScore = sc;
         }
       }
       // Two tracks that would overlap in any order: the arriving end of one moves half a track
-      if (!best) {
-        best = [...remaining].sort((a, b) => (a.key < b.key ? -1 : 1))[0] ?? null;
-        if (!best) break;
-        best.x2 += TG / 2;
-        best.bottoms = best.bottoms.map((x) => x + TG / 2);
-        best.lo = Math.min(best.x1, best.x2);
-        best.hi = Math.max(best.x1, best.x2);
+      if (bi < 0) {
+        for (let a = 0; a < k; a++) if (alive[a] && (bi < 0 || (routed[a] as Net).key < (routed[bi] as Net).key)) bi = a;
+        if (bi < 0) break;
+        const moved = routed[bi] as Net;
+        moved.x2 += TG / 2;
+        moved.bottoms = moved.bottoms.map((x) => x + TG / 2);
+        moved.lo = Math.min(moved.x1, moved.x2);
+        moved.hi = Math.max(moved.x1, moved.x2);
       }
-      remaining.delete(best);
+      const best = routed[bi] as Net;
+      alive[bi] = false;
+      left--;
+      // The others no longer count it
+      for (const e of near[bi] ?? []) {
+        if (!alive[e.j]) continue;
+        score[e.j] = (score[e.j] ?? 0) + e.d;
+        if (e.blocksJ) blockers[e.j] = (blockers[e.j] ?? 0) - 1;
+      }
       let minCh = 0;
       for (const p of placed) if (overlaps(p, best) && (mustAbove(p, best) || cost(p, best) < cost(best, p))) minCh = Math.max(minCh, p.channel + 1);
       let ch = minCh;
@@ -945,6 +1091,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   const laneFirstRank = new Map<string, number>();
   const laneLastRank = new Map<string, number>();
   for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
     if (!it.node || it.col < 0) continue;
     const lane = plan.nodes[it.node]?.lane ?? '';
     laneFirstRank.set(lane, Math.min(laneFirstRank.get(lane) ?? Infinity, it.rank));
@@ -960,7 +1107,10 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     return band;
   };
   const byRank: Item[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const it of items.values()) byRank[it.rank]?.push(it);
+  for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
+    byRank[it.rank]?.push(it);
+  }
   const rowCollapse = (r: number): number => {
     let min = 1;
     let any = false;
@@ -982,6 +1132,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   const gapTop = new Map<number, number>();
   let y = px(M.topPad);
   for (let r = 0; r <= maxRank; r++) {
+    if ((++beat & 15) === 0) yield;
     const its = byRank[r] ?? [];
     let hgt = px(M.dot);
     for (const i of its) hgt = Math.max(hgt, i.h);
@@ -1005,6 +1156,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   /* Output nodes */
   const outNodes: Record<string, LayoutNode> = {};
   for (const it of items.values()) {
+    if ((++beat & 255) === 0) yield;
     if (!it.node) continue;
     const g = geo.get(it.node);
     const n = plan.nodes[it.node];
@@ -1119,6 +1271,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   };
 
   for (const [ei, chain] of chains) {
+    yield;
     const e = plan.edges[ei];
     if (!e) continue;
     const first = items.get(chain[0] ?? '');
@@ -1168,6 +1321,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   }
 
   for (const l of loops) {
+    if ((++beat & 15) === 0) yield;
     const e = plan.edges[l.edge];
     const t = items.get(l.tail);
     const h = items.get(l.head);
@@ -1203,6 +1357,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
 
   // Annotation edges (note ↔ step)
   for (const e of plan.edges) {
+    if ((++beat & 255) === 0) yield;
     if (e.kind !== 'link') continue;
     const a = items.get(e.from);
     const b = items.get(e.to);
@@ -1242,6 +1397,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
     const hits = (b: { x0: number; x1: number; y0: number; y1: number }) => placed.some((p) => b.x0 < p.x1 + gap && b.x1 > p.x0 - gap && b.y0 < p.y1 + gap && b.y1 > p.y0 - gap);
     const labeled = outEdges.filter((e) => e.label).sort((a, b) => (a.label?.y ?? 0) - (b.label?.y ?? 0) || (a.label?.x ?? 0) - (b.label?.x ?? 0));
     for (const e of labeled) {
+      if ((++beat & 15) === 0) yield;
       const l = e.label;
       if (!l) continue;
       let b = boxOf(l);
@@ -1264,6 +1420,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
   /* Tracks coming from archived (or hidden) lines */
   const stubs: LayoutStub[] = [];
   for (const e of stubEdges) {
+    if ((++beat & 255) === 0) yield;
     const b = items.get(e.to);
     if (!b) continue;
     const p = inPorts.get(e.to)?.get(portKeyStub(e.index));

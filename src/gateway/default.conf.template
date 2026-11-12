@@ -32,6 +32,22 @@ map $http_x_forwarded_proto $forwarded_proto {
   https https;
 }
 
+# The host as the browser wrote it, with its port («localhost:8080»): the API compares it with the
+# «Origin» of a change (CSRF) and the site builds its addresses with it. Without a Host header (HTTP/1.0)
+# the name of this server.
+map $http_host $forwarded_host {
+  "" $host;
+  default $http_host;
+}
+
+# AP2_API_RUTA: API_BASE_PATH (only in .env) is the public path of the API («${API_BASE_PATH}»). The
+# API itself serves /api/: another path is rewritten to it below, and /api/ without it answers 404.
+map $request_uri $bare_api {
+  "~^${API_BASE_PATH_REGEX}" 0;
+  "~^/+api/" 1;
+  default 0;
+}
+
 server {
   listen 8080 default_server;
   server_name _;
@@ -44,7 +60,7 @@ server {
   client_max_body_size ${GATEWAY_BODY_MAX_BYTES};
   error_page 413 = @request_too_large;
 
-  # AP2_TIMEOUT_AUMENTAR (v7 × 1.3): time to receive the request headers and, between two reads, the body
+  # AP2_TIMEOUT_AUMENTAR (× 1.3): time to receive the request headers and, between two reads, the body
   client_header_timeout ${GATEWAY_CLIENT_HEADER_TIMEOUT};
   client_body_timeout ${GATEWAY_CLIENT_BODY_TIMEOUT};
   # Between two writes of the answer to the client
@@ -56,15 +72,15 @@ server {
   # What every instance receives (the locations below do not redefine headers, so they inherit these)
   proxy_http_version 1.1;
   proxy_set_header Connection "";
-  proxy_set_header Host $host;
-  proxy_set_header X-Forwarded-Host $host;
+  proxy_set_header Host $forwarded_host;
+  proxy_set_header X-Forwarded-Host $forwarded_host;
   # Never the X-Forwarded-For a client sent: the address of the connection (or of a trusted proxy, see TRUSTED_PROXIES)
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Real-IP $remote_addr;
   proxy_set_header X-Forwarded-Proto $forwarded_proto;
   proxy_set_header X-Gateway-Key "${GATEWAY_KEY}";
   proxy_connect_timeout ${GATEWAY_CONNECT_TIMEOUT};
-  # GATEWAY_PROXY_TIMEOUT (13 s by default, v7 10 s × 1.3): longest pause without reading from or
+  # GATEWAY_PROXY_TIMEOUT (13 s by default, 10 s × 1.3): longest pause without reading from or
   # writing to an instance (not a limit of the whole request). The API answers before it (a change
   # still running is answered «in progress» after OPS_EARLY_REPLY_MS = 10.4 s and the browser asks
   # for its result), so a 504 from here means an instance that stopped answering.
@@ -75,6 +91,18 @@ server {
   proxy_next_upstream_tries 2;
   proxy_request_buffering on;
   proxy_hide_header X-Powered-By;
+
+  # AP2_API_RUTA: the API answers only at API_BASE_PATH, rewritten to the /api/ of the API
+  if ($bare_api) {
+    rewrite ^ /__api_not_found last;
+  }
+  ${API_PATH_REWRITE}
+  location = /__api_not_found {
+    internal;
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    return 404 '{"error":{"code":"not-found","message":"That API address does not exist"}}';
+  }
 
   # Health of the gateway itself (Docker, Swarm, an external balancer)
   location = /gateway-health {
@@ -122,6 +150,15 @@ server {
     proxy_pass http://backend_pool;
   }
 
+  # AP2_CORREO_PANEL: a test e-mail or a message waits for its result (25 s) before answering, so the
+  # mail routes of the administration get GATEWAY_MAIL_TIMEOUT (27 s); the browser waits 29 s
+  location ^~ /api/admin/mail/ {
+    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+    proxy_read_timeout ${GATEWAY_MAIL_TIMEOUT};
+    proxy_send_timeout ${GATEWAY_MAIL_TIMEOUT};
+    proxy_pass http://backend_pool;
+  }
+
   location ^~ /api/ {
     limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
     proxy_pass http://backend_pool;
@@ -132,6 +169,15 @@ server {
     location ~ ^/api/(plan/upload/|steps/[^/]+/attachments$|lines/[^/]+/attachments$) {
       client_max_body_size ${GATEWAY_BODY_MAX_BYTES};
       limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+      proxy_pass http://backend_pool;
+    }
+
+    # AP2_ADMIN_YAML: the plan of an account downloaded by the administrator takes as long as the
+    # account's own download (/api/plan/yaml above)
+    location ~ ^/api/admin/users/[0-9]+/plan/yaml$ {
+      limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+      proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+      proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
       proxy_pass http://backend_pool;
     }
   }

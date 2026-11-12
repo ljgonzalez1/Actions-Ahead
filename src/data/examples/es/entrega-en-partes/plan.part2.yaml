@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 8 · parte 2 de 2. La línea FER continúa aquí con el mismo uid; LOG_TOLDOS requiere un paso
+# de la parte 1 (las referencias entre partes se resuelven al unirlas).
+format: 8
+part: { plan: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J", delivery: feriabarrio2026entrega01, name: plan, index: 2, total: 2 }
+
+plan:
+  uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"
+  title: "Preparar la feria del barrio"
+  start: 2026-11-02
+  goal: FER_INICIO
+
+lines:
+  - uid: "lyB0eDKAya383ynoiM3YCidLlGoKxQwzJdUJ9txJbI1X97qVuZVRiqo3Ibs54dtU"
+    id: FER
+    name: "Feria"
+    steps:
+      - uid: "CzlQzqyhiwAE2FUhzbLkR19hOwUAU1r1YtkVON0JhJndDLjcUHuDarqGbcbu4X0k"
+        id: FER_AVISO
+        title: "Avisar a los vecinos"
+        requires: FER_PUESTOS
+  - uid: "1CMQSBaSQqeJv2l7fIDTx59dvQzYdHxCSouTXNUYKrWwa1aKC2igpVnY6zUtfX6m"
+    id: LOG
+    name: "Logística"
+    goal: LOG_TOLDOS
+    steps:
+      - uid: "CJPcpEPtNNk4KMOO4SgpHCGkUTFz9jqJmCXtDSVRCGxaCn9kanVdvGqUK2OtpwHg"
+        id: LOG_TOLDOS
+        title: "Conseguir los toldos"
+        requires: FER_PERMISO
+      - uid: "HAPNUm4jP3XYpR0nJwbI6Weyd773VDdPeLTlycXvWYjVkotbOQGSbB64YnkOLwrP"
+        id: FER_INICIO
+        type: milestone
+        title: "Inicio de la feria"
+        requires: FER_AVISO and LOG_TOLDOS
+
+end: { delivery: feriabarrio2026entrega01, index: 2, total: 2, steps: 3, lines: 2 }

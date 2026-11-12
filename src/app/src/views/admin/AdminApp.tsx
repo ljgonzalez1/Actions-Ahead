@@ -17,6 +17,7 @@ import { IpsPanel } from './IpsPanel.tsx';
 import { LogPanel } from './LogPanel.tsx';
 import { MailPanel } from './MailPanel.tsx';
 import { MessagesPanel } from './MessagesPanel.tsx';
+import { NetworkPanel } from './NetworkPanel.tsx';
 import { ProfilePanel } from './ProfilePanel.tsx';
 import { StoragePanel } from './StoragePanel.tsx';
 import { TrimPanel } from './TrimPanel.tsx';
@@ -39,14 +40,15 @@ interface AdminPanel {
 
 const PANELS: readonly AdminPanel[] = [
   { id: 'accounts', icon: 'group', label: (m) => m.accounts.views.accounts, Panel: AccountsPanel },
-  { id: 'messages', icon: 'editNote', label: (m) => m.v8.admin.views.messages, Panel: MessagesPanel },
-  { id: 'mail', icon: 'mail', label: (m) => m.v8.admin.views.mail, Panel: MailPanel },
-  { id: 'storage', icon: 'cloud', label: (m) => m.v8.admin.views.storage, Panel: StoragePanel },
+  { id: 'messages', icon: 'editNote', label: (m) => m.areas.admin.views.messages, Panel: MessagesPanel },
+  { id: 'mail', icon: 'mail', label: (m) => m.areas.admin.views.mail, Panel: MailPanel },
+  { id: 'storage', icon: 'cloud', label: (m) => m.areas.admin.views.storage, Panel: StoragePanel },
+  { id: 'network', icon: 'globe', label: (m) => m.areas.admin.views.network, Panel: NetworkPanel },
   { id: 'log', icon: 'history', label: (m) => m.accounts.views.log, Panel: LogPanel },
   { id: 'ips', icon: 'network', label: (m) => m.accounts.views.ips, Panel: IpsPanel },
   { id: 'database', icon: 'broom', label: (m) => m.accounts.views.database, Panel: TrimPanel },
-  { id: 'backup', icon: 'shield', label: (m) => m.v8.backup.tab, Panel: BackupPanel },
-  { id: 'profile', icon: 'idCard', label: (m) => m.v8.admin.views.profile, Panel: ProfilePanel },
+  { id: 'backup', icon: 'shield', label: (m) => m.areas.backup.tab, Panel: BackupPanel },
+  { id: 'profile', icon: 'idCard', label: (m) => m.areas.admin.views.profile, Panel: ProfilePanel },
 ];
 type AdminView = string;
 const VIEWS: readonly AdminView[] = PANELS.map((p) => p.id);

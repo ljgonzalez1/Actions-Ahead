@@ -17,7 +17,7 @@ function shape(value: unknown, path = '', out = new Map<string, string>()): Map<
 }
 
 /** Plausible values for every placeholder a sentence may use */
-const NUMBERS = new Set(['n', 'd', 'm', 'days', 'minutes', 'count', 'max', 'min', 'total', 'done', 'pct', 'bytes', 'used', 'quota', 'w', 'h', 'line', 'col', 'lines', 'steps', 'more', 'skipped', 'attempt', 'offsetH', 'retryMs', 'depth', 'part', 'parts', 'files', 'active', 'archived']);
+const NUMBERS = new Set(['n', 'd', 'm', 'admin', 'perUser', 'days', 'minutes', 'count', 'max', 'min', 'total', 'done', 'pct', 'bytes', 'used', 'quota', 'w', 'h', 'line', 'col', 'lines', 'steps', 'more', 'skipped', 'attempt', 'offsetH', 'retryMs', 'depth', 'part', 'parts', 'files', 'active', 'archived']);
 const DATES = new Set(['date', 'from', 'to', 'until', 'earliest', 'limit', 'deadline', 'notBefore', 'due', 'ready', 'refDate']);
 /** Sentences whose «from» and «to» are counts, not dates */
 const COUNTED = new Set(['.changes.series-changed']);
@@ -82,11 +82,11 @@ describe('messages files', () => {
 
 /** APP_IDIOMAS: the entries of the selector, and APP_RELOJ: 12 or 24 hours whatever the language */
 describe('languages and clock', () => {
-  it('shows Español, English, Português and Français with the flags of Spain, England, Portugal and France, and never the region', async () => {
+  it('shows Español, English, Português and Français with the flags of Spain, the United Kingdom, Portugal and France, and never the region', async () => {
     const { LANGUAGE_CHOICES, OTHER_LANGUAGES, FALLBACK_LOCALE, MORE_LOCALES, localeLabel } = await import('@plan/config');
     expect(LANGUAGE_CHOICES.map((c) => [c.name, c.flag, c.code])).toEqual([
       ['Español', 'ES', 'es_CL'],
-      ['English', 'GB-ENG', 'en_GB'],
+      ['English', 'GB', 'en_GB'],
       ['Português', 'PT', 'pt_BR'],
       ['Français', 'FR', 'fr_CA'],
     ]);

@@ -53,7 +53,7 @@ interface TextProps extends Base {
   pattern?: string;
   onBlur?: () => void;
   list?: string;
-  /** v8: a fixed id for the input (an editor focuses the first field with an error by it) */
+  /** v0.8.1: a fixed id for the input (an editor focuses the first field with an error by it) */
   id?: string;
 }
 
@@ -92,6 +92,9 @@ interface AreaProps extends Base {
   rows?: number;
   maxLength?: number;
   placeholder?: string;
+  /** Lists of addresses or codes: no spelling marks nor capitals */
+  spellCheck?: boolean;
+  autoCapitalize?: string;
 }
 
 export function TextArea({ label, hint, error, className = '', required, value, onChange, rows = 3, ...rest }: AreaProps) {

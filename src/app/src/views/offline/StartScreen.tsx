@@ -14,7 +14,7 @@ import { Busy } from '../ui/Lottie.tsx';
  */
 export function StartScreen({ problem }: { problem: OfflineProblem | null }) {
   const { m } = useI18n();
-  const s = m.v8.offline.start;
+  const s = m.areas.offline.start;
   const checking = useStore((st) => st.conn === 'checking');
   const [busy, setBusy] = useState(false);
   const p = s[problem ?? 'unreachable'];

@@ -1,3 +1,5 @@
+import type { ApiIdentity } from '../services/apiIdentity.ts';
+import type { NetworkSettings } from '../services/network.ts';
 import type { Log } from '../bootstrap.ts';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
@@ -50,17 +52,21 @@ export interface AppDeps {
   /** Read-only links to some tabs (APP_COMPARTIR) */
   shares: Shares;
   notes: Notes;
-  /** v8 · devices of the accounts and their view preferences (AP2_DISPOSITIVO_UUID) */
+  /** v0.8.1 · devices of the accounts and their view preferences (AP2_DISPOSITIVO_UUID) */
   devices: Devices;
-  /** v8 · anchors of the six-hour rule and the reconciliation hello (AP2_OFFLINE_SINCRONIZAR) */
+  /** v0.8.1 · anchors of the six-hour rule and the reconciliation hello (AP2_OFFLINE_SINCRONIZAR) */
   anchors: SyncAnchors;
   /** Key the gateway sends with every request (null: not checked) */
   gatewayKey: string | null;
+  /** v0.8.1 · who this API is: its identity, the proofs and the media keys (AP2_API_CADENA) */
+  identity: ApiIdentity;
+  /** v0.8.1 · the network lists in force: .env and the administration (AP2_RED_PANEL) */
+  network: NetworkSettings;
   /** The PostgreSQL backup panel (AP2_BACKUP_*) and its retention list for the S3 purge */
   pgBackup: BackupService;
   /** Write barrier of a restore, shared by every replica (AP2_BACKUP_RESTAURAR) */
   maintenance: MaintenanceGate;
-  /** v8 services: the catalog of stored objects and its purge (AP2_S3_*) */
+  /** v0.8.1 services: the catalog of stored objects and its purge (AP2_S3_*) */
   storage: StorageCatalog;
   purge: StoragePurge;
   /** Profile pictures (AP2_AVATAR_*) */
@@ -72,15 +78,15 @@ export interface AppDeps {
   messages: AdminMessages;
   /** Password recovery by e-mail (AP2_RECUPERAR_CONTRASENA) */
   recovery: PasswordRecovery;
-  /** v8 · forced states and timer actions with their audit (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR) */
+  /** v0.8.1 · forced states and timer actions with their audit (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR) */
   transitions: Transitions;
-  /** v8 · timers completed by the server, one durable job per cycle (AP2_TIMERS_AUTO) */
+  /** v0.8.1 · timers completed by the server, one durable job per cycle (AP2_TIMERS_AUTO) */
   timers: TimerJobs;
-  /** v8 · search documents of the steps (AP2_BUSCADOR_INDICE) */
+  /** v0.8.1 · search documents of the steps (AP2_BUSCADOR_INDICE) */
   search: Search;
-  /** v8 · drafts of the assistant document (AP2_DOC_BORRADORES) */
+  /** v0.8.1 · drafts of the assistant document (AP2_DOC_BORRADORES) */
   drafts: Drafts;
-  /** v8 · reminders per occurrence, sent by Web Push (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR) */
+  /** v0.8.1 · reminders per occurrence, sent by Web Push (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR) */
   reminders: Reminders;
 }
 
@@ -98,6 +104,11 @@ declare module 'fastify' {
     roles?: 'admin' | 'user' | 'any';
     /** A change that can be asked about with «X-Op-Id» (its writes go through withAccount) */
     op?: boolean;
+    /**
+     * A picture or file read by an address (<img>, a link): besides the session it accepts the short
+     * key «?media=» of an app that talks to the API on another origin (AP2_API_CADENA)
+     */
+    media?: boolean;
   }
 }
 

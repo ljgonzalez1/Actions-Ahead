@@ -21,7 +21,7 @@ import {
 } from '../src/lib/servicesForms.ts';
 
 /**
- * The forms of the v8 services become the requests of the API, cleaned and checked like the server
+ * The forms of the v0.8.1 services become the requests of the API, cleaned and checked like the server
  * does: AP2_CORREO_PANEL (mail settings, password kept/replaced/removed), AP2_CORREO_VERIFICAR
  * (test address, code), AP2_CORREO_MENSAJES, AP2_ADMIN_PERFIL and AP2_S3_RECORTAR (the preview).
  */

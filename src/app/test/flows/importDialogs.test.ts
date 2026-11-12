@@ -57,8 +57,8 @@ const open = async (dialog: Parameters<typeof ui.openDialog>[0]) => {
   await act(async () => ui.openDialog(dialog));
   await flush();
 };
-const question = () => dialogs().find((d) => d.textContent?.includes(m().v8.flows.leave.title)) ?? null;
-const importDialog = () => dialogs().find((d) => d.textContent?.includes(m().v8.flows.options.importTitle)) ?? null;
+const question = () => dialogs().find((d) => d.textContent?.includes(m().areas.flows.leave.title)) ?? null;
+const importDialog = () => dialogs().find((d) => d.textContent?.includes(m().areas.flows.options.importTitle)) ?? null;
 
 function drop(files: File[]) {
   const zone = document.querySelector('.drop-zone');
@@ -112,7 +112,7 @@ describe('AP2_SUBIDA_SALIR · closing the YAML upload before sending', () => {
     await trigger();
     expect(question()).not.toBeNull();
     expect(store.getState().dialog?.kind).toBe('yamlImport');
-    await click(buttonByText(m().v8.flows.leave.stay, question() ?? document));
+    await click(buttonByText(m().areas.flows.leave.stay, question() ?? document));
     await flush();
     expect(question()).toBeNull();
     expect(importDialog()).not.toBeNull();
@@ -121,18 +121,18 @@ describe('AP2_SUBIDA_SALIR · closing the YAML upload before sending', () => {
   it('asks once per attempt, keeps the files when staying and gives the focus back; leaving closes it', async () => {
     await open({ kind: 'yamlImport' });
     await drop([new File([P1], 'tasks.yaml.txt')]);
-    const choose = buttonByText(m().v8.flows.importer.chooseMore);
+    const choose = buttonByText(m().areas.flows.importer.chooseMore);
     choose?.focus();
     await key(choose, 'Escape');
     // Another way of closing while the question is open does not open a second one
     await click(document.querySelector('.modal-backdrop'));
-    expect(dialogs().filter((d) => d.textContent?.includes(m().v8.flows.leave.title))).toHaveLength(1);
-    await click(buttonByText(m().v8.flows.leave.stay, question() ?? document));
+    expect(dialogs().filter((d) => d.textContent?.includes(m().areas.flows.leave.title))).toHaveLength(1);
+    await click(buttonByText(m().areas.flows.leave.stay, question() ?? document));
     await flush();
     expect(document.activeElement).toBe(choose);
     expect(importDialog()?.textContent).toContain('tasks.yaml');
     await click(importDialog()?.querySelector('.modal-close'));
-    await click(buttonByText(m().v8.flows.leave.leave, question() ?? document));
+    await click(buttonByText(m().areas.flows.leave.leave, question() ?? document));
     expect(store.getState().dialog).toBeNull();
     expect(dialogs()).toHaveLength(0);
   });
@@ -142,7 +142,7 @@ describe('AP2_SUBIDA_SALIR · closing the YAML upload before sending', () => {
     api.applyUpload.mockResolvedValue({ seq: 1, hash: 'h', rev: 2 });
     await open({ kind: 'yamlImport', route: 'replace' });
     await drop([new File([P1], 'tasks.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     expect(importDialog()?.textContent).toContain(m().upload.preview);
     await click(buttonByText(m().upload.apply));
@@ -159,7 +159,7 @@ describe('AP2_YAML_TXT and AP2_YAML_ERROR_MODAL in the dialog', () => {
     await drop([new File([P1], 'tasks.yaml.txt'), new File(['x'], 'notas.txt')]);
     const list = document.querySelector('.import-files');
     expect(list?.querySelector('.file-name')?.firstChild?.textContent).toBe('tasks.yaml');
-    expect(list?.textContent).toContain(m().v8.flows.importer.renamed({ from: 'tasks.yaml.txt' }));
+    expect(list?.textContent).toContain(m().areas.flows.importer.renamed({ from: 'tasks.yaml.txt' }));
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('notas.txt');
   });
 
@@ -172,13 +172,13 @@ describe('AP2_YAML_TXT and AP2_YAML_ERROR_MODAL in the dialog', () => {
     api.previewUpload.mockRejectedValue(new ApiError(422, 'plan-invalid', 'The plan has problems', { issues }));
     await open({ kind: 'yamlImport', route: 'modify' });
     await drop([new File([P1], 'viaje.part1.yaml'), new File([P2], 'viaje.part2.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     const panel = document.querySelector('.import-issues');
     expect(panel).not.toBeNull();
     expect(panel?.querySelectorAll('.import-issue-list > li:not(.issue-more)')).toHaveLength(8);
     // «View more»: a button of the dialog (it never sends nor closes)
-    const more = buttonByText(m().v8.flows.importer.viewMore({ n: 2, more: 2 }));
+    const more = buttonByText(m().areas.flows.importer.viewMore({ n: 2, more: 2 }));
     expect(more?.type).toBe('button');
     await click(more);
     expect(document.querySelectorAll('.import-issue-list > li:not(.issue-more)')).toHaveLength(10);
@@ -194,7 +194,7 @@ describe('AP2_YAML_TXT and AP2_YAML_ERROR_MODAL in the dialog', () => {
     expect(document.querySelector('.import-files')?.textContent).toContain('viaje.part2.yaml');
     // Correct and check again with the same set of files
     api.previewUpload.mockResolvedValue(preview({ files: ['viaje.part1.yaml', 'viaje.part2.yaml'] }));
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     const sent = api.previewUpload.mock.calls.at(-1)?.[0] as { files: File[] };
     expect(sent.files.map((f) => f.name)).toEqual(['viaje.part1.yaml', 'viaje.part2.yaml']);
@@ -205,12 +205,12 @@ describe('AP2_YAML_TXT and AP2_YAML_ERROR_MODAL in the dialog', () => {
     api.applyUpload.mockResolvedValue({ seq: 1, hash: 'h', rev: 2 });
     await open({ kind: 'yamlImport', route: 'modify' });
     await drop([new File([P1], 'cambios.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     const apply = buttonByText(m().upload.apply);
     expect(apply?.disabled).toBe(true);
     expect(document.querySelector('.import-deletions')?.textContent).toContain('Trámites');
-    expect(document.querySelector('.import-deletions')?.textContent).toContain(m().v8.flows.importer.deletions.steps({ n: 3 }));
+    expect(document.querySelector('.import-deletions')?.textContent).toContain(m().areas.flows.importer.deletions.steps({ n: 3 }));
     const box = document.querySelector('.import-deletions input[type="checkbox"]') as HTMLInputElement;
     await click(box);
     expect(buttonByText(m().upload.apply)?.disabled).toBe(false);
@@ -228,7 +228,7 @@ describe('errors the server may add later', () => {
     api.applyUpload.mockRejectedValue(new ApiError(400, 'delete-unconfirmed' as never, 'The deletions were not confirmed', { params: { count: 1, missing: 1 } }));
     await open({ kind: 'yamlImport', route: 'modify' });
     await drop([new File([P1], 'cambios.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     await click(document.querySelector('.import-deletions input[type="checkbox"]'));
     await click(buttonByText(m().upload.apply));
@@ -247,13 +247,13 @@ describe('AP2_CAMBIOS_EXTENDER · «View all»', () => {
     api.previewUpload.mockResolvedValue(preview({ changes }));
     await open({ kind: 'yamlImport', route: 'modify' });
     await drop([new File([P1], 'grande.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
     expect(document.querySelectorAll('.change-list li')).toHaveLength(8);
-    await click(buttonByText(m().v8.flows.importer.viewAll({ n: 3000 })));
+    await click(buttonByText(m().areas.flows.importer.viewAll({ n: 3000 })));
     const list = document.querySelector('.change-virtual') as HTMLElement;
     expect(list.getAttribute('role')).toBe('listbox');
-    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().v8.flows.importer.total({ n: 3000 }));
+    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().areas.flows.importer.total({ n: 3000 }));
     // Only a window of rows is drawn
     expect(list.querySelectorAll('[role="option"]').length).toBeLessThan(60);
     list.focus();
@@ -267,10 +267,10 @@ describe('AP2_CAMBIOS_EXTENDER · «View all»', () => {
     expect(document.getElementById(list.getAttribute('aria-activedescendant') ?? '')?.getAttribute('aria-posinset')).toBe('1');
     // A counter filters the list (the total stays told)
     await click(document.querySelector('.change-counters .tag-toggle'));
-    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().v8.flows.importer.shownOf({ n: 1000, total: 3000 }));
+    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().areas.flows.importer.shownOf({ n: 1000, total: 3000 }));
     // Contracting keeps the total and the way back
-    await click(buttonByText(m().v8.flows.importer.viewLess({ n: 3000 })));
-    expect(buttonByText(m().v8.flows.importer.viewAll({ n: 3000 }))).not.toBeNull();
+    await click(buttonByText(m().areas.flows.importer.viewLess({ n: 3000 })));
+    expect(buttonByText(m().areas.flows.importer.viewAll({ n: 3000 }))).not.toBeNull();
   });
 });
 
@@ -286,11 +286,11 @@ describe('AP2_CAMBIOS_EXTENDER · the whole manifest of the server, read by page
     api.uploadChanges.mockImplementation(async (_token: string, offset: number, limit: number) => ({ total: 12_000, offset, items: Array.from({ length: limit }, (_, i) => item(offset + i)) }));
     await open({ kind: 'yamlImport', route: 'modify' });
     await drop([new File([P1], 'grande.yaml')]);
-    await click(buttonByText(m().v8.flows.importer.check));
+    await click(buttonByText(m().areas.flows.importer.check));
     await flush();
-    await click(buttonByText(m().v8.flows.importer.viewAll({ n: 12_000 })));
+    await click(buttonByText(m().areas.flows.importer.viewAll({ n: 12_000 })));
     const list = document.querySelector('.change-virtual') as HTMLElement;
-    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().v8.flows.importer.total({ n: 12_000 }));
+    expect(document.querySelector('.change-all-head')?.textContent).toContain(m().areas.flows.importer.total({ n: 12_000 }));
     expect(list.querySelector('[aria-posinset="1"]')?.textContent).toContain('Paso 1');
     expect(list.querySelector('[aria-posinset="2"]')?.textContent).toContain('due, title');
     await key(list, 'End');
@@ -317,18 +317,18 @@ describe('AP2_DOC_SUGERENCIAS · the suggestion is only a placeholder', () => {
     const suggestion = box.placeholder;
     expect(suggestion.length).toBeGreaterThan(10);
     expect(box.value).toBe('');
-    const download = buttonByText(m().v8.flows.ai.download);
+    const download = buttonByText(m().areas.flows.ai.download);
     expect(download?.disabled).toBe(true);
     await type(box, 'Organizar la mudanza en marzo');
-    await click(buttonByText(m().v8.flows.ai.download));
+    await click(buttonByText(m().areas.flows.ai.download));
     await flush();
     expect(api.assistantDocument).toHaveBeenCalledWith(expect.objectContaining({ mode: 'create', request: 'Organizar la mudanza en marzo' }));
     const sent = [...api.saveDraft.mock.calls.map((c) => JSON.stringify(c[1])), ...api.assistantDocument.mock.calls.map((c) => JSON.stringify(c[0]))];
     expect(sent.length).toBeGreaterThan(1);
     for (const body of sent) expect(body).not.toContain(suggestion.slice(0, 20));
-    expect(document.querySelector('.callout-ok')?.textContent).toContain(m().v8.flows.ai.downloaded);
+    expect(document.querySelector('.callout-ok')?.textContent).toContain(m().areas.flows.ai.downloaded);
     // Leaving the flow asks first too
     await click(dialogs()[0]?.querySelector('.modal-close'));
-    expect(question()?.textContent).toContain(m().v8.flows.leave.bodyDraft);
+    expect(question()?.textContent).toContain(m().areas.flows.leave.bodyDraft);
   });
 });

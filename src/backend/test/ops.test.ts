@@ -89,7 +89,7 @@ describe('changes that can be asked about', () => {
     const r = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
     expect(r.statusCode).toBe(500);
     expect((await opOf(id)).op).toMatchObject({ status: 'failed', httpStatus: 500 });
-    // v8 (AP2_DB_ESCRITURAS): a retry is the same request (the same body); another body is refused
+    // v0.8.1 (AP2_DB_ESCRITURAS): a retry is the same request (the same body); another body is refused
     const again = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
     expect(again.statusCode).toBe(500);
     expect(await writes('fail')).toBe(0);

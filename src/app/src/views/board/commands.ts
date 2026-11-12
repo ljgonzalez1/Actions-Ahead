@@ -46,7 +46,7 @@ export function openKanbanDoing(fx: KanbanCommandEffects = defaultEffects): void
   fx.setView('board');
   fx.later(() => fx.focusDoing(), UI_TIMING.focusDelayMs);
   const plan = planOf(s);
-  if (plan) announce(t().v8.views.kanban.openedDoing);
+  if (plan) announce(t().areas.views.kanban.openedDoing);
 }
 
 let registered: (() => void) | null = null;
@@ -54,7 +54,7 @@ let registered: (() => void) | null = null;
 /** Registers the command once (UserApp); returns how to remove it */
 export function registerKanbanCommand(fx: KanbanCommandEffects = defaultEffects): () => void {
   registered?.();
-  const m = () => t().v8.views.commands;
+  const m = () => t().areas.views.commands;
   const off = registerCommand({
     id: KANBAN_COMMAND_ID,
     group: 'views',
@@ -62,7 +62,7 @@ export function registerKanbanCommand(fx: KanbanCommandEffects = defaultEffects)
     where: () => m().kanbanWhere,
     alternative: () => m().kanbanAlt,
     keys: ['Alt+Digit4', 'Alt+Numpad4'],
-    available: () => (planOf(getState()) ? { ok: true } : { ok: false, reason: t().v8.diagram.commands.noPlan }),
+    available: () => (planOf(getState()) ? { ok: true } : { ok: false, reason: t().areas.diagram.commands.noPlan }),
     run: () => openKanbanDoing(fx),
   });
   registered = off;

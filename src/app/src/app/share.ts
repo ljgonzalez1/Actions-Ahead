@@ -8,7 +8,7 @@ import { loadConfig, startClock } from './session.ts';
 import { getState, update } from './store.ts';
 
 /**
- * The view of a shared link (APP_LECTURA): no session, read only. v8 (AP2_COMPARTIR_RUTA): the link
+ * The view of a shared link (APP_LECTURA): no session, read only. v0.8.1 (AP2_COMPARTIR_RUTA): the link
  * is «{site}/shr/{token}», on the same host as the site, and works when opened directly or reloaded
  * (the gateway and the site server answer /shr/… with the page). What it shows comes from the
  * public read API (/api/share/{token}), already reduced to the tabs of the link; it

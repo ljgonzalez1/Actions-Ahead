@@ -12,7 +12,7 @@ const EXAMPLE = (title: string) => `format: 8\nplan:\n  title: ${title}\n`;
  */
 export function SaveYamlGuide({ open = false }: { open?: boolean }) {
   const { m } = useI18n();
-  const g = m.v8.flows.guide;
+  const g = m.areas.flows.guide;
   return (
     <details className="save-guide" open={open}>
       <summary>

@@ -14,13 +14,13 @@ import { ErrorBoundary } from './views/ui/ErrorBoundary.tsx';
  * downloaded), then the app renders while the session and the plan load. The splash is told
  * when everything is on the screen (see App).
  *
- * v8 (AP2_CARGA_RENDER): the copy kept on the device and a bounded check of the server run in
+ * v0.8.1 (AP2_CARGA_RENDER): the copy kept on the device and a bounded check of the server run in
  * parallel with the animation; the first usable view (the server's or the local copy) or an
  * actionable error takes the splash away.
  */
 async function start(): Promise<void> {
   installErrorHandlers();
-  // v8: the start has its own watchdog (app/session.ts), which never replaces a copy on the screen
+  // v0.8.1: the start has its own watchdog (app/session.ts), which never replaces a copy on the screen
   // 12 or 24 hours as this device last had it (the account's choice arrives with the session)
   setHourCycle(getState().prefs.hourCycle);
   await initLocale();

@@ -13,7 +13,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * v8 request: the steps selected with Ctrl-click (⌘-click), desktop only. The bar says how many
+ * v0.8.1 request: the steps selected with Ctrl-click (⌘-click), desktop only. The bar says how many
  * there are and completes them together (Ctrl+Enter too); Escape or «Clear» deselects them. What
  * could not be completed is listed afterwards with the reason of each one, so nothing fails in
  * silence; the steps completed can be unchecked again with «Undo».
@@ -21,7 +21,7 @@ import { Modal } from '../ui/Modal.tsx';
 
 /** The text of why a step was not completed */
 export function outcomeText(m: ReturnType<typeof t>, o: BulkOutcome): string {
-  const b = m.v8.diagram.bulk;
+  const b = m.areas.diagram.bulk;
   if (o.code && o.result === 'failed') return m.intents[o.code](o.params ?? {});
   switch (o.reason) {
     case 'already-done':
@@ -57,7 +57,7 @@ export async function completeSelected(ids: Iterable<string>, onReport: (r: Bulk
       },
       complete: (id) => runIntent({ type: 'check', nodeId: id }, { silent: true, quiet: true }),
     });
-    const m = t().v8.diagram;
+    const m = t().areas.diagram;
     if (report.done.length) {
       const done = [...report.done];
       pushUndo({
@@ -86,7 +86,7 @@ export async function completeSelected(ids: Iterable<string>, onReport: (r: Bulk
 
 function Report({ plan, report, onClose }: { plan: CompiledPlan; report: BulkReport; onClose: () => void }) {
   const { m } = useI18n();
-  const b = m.v8.diagram.bulk;
+  const b = m.areas.diagram.bulk;
   return (
     <Modal
       title={b.reportTitle}
@@ -117,7 +117,7 @@ function Report({ plan, report, onClose }: { plan: CompiledPlan; report: BulkRep
 
 export function SelectionBar({ plan, compact }: { plan: CompiledPlan; compact: boolean }) {
   const { m } = useI18n();
-  const b = m.v8.diagram.bulk;
+  const b = m.areas.diagram.bulk;
   const selected = useMultiSelection();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<BulkReport | null>(null);
@@ -138,12 +138,12 @@ export function SelectionBar({ plan, compact }: { plan: CompiledPlan; compact: b
       registerCommand({
         id: 'selection.complete',
         group: 'diagram',
-        label: () => t().v8.diagram.bulk.complete,
-        where: () => t().v8.diagram.bulk.where,
-        alternative: () => t().v8.diagram.bulk.alternative,
+        label: () => t().areas.diagram.bulk.complete,
+        where: () => t().areas.diagram.bulk.where,
+        alternative: () => t().areas.diagram.bulk.alternative,
         keys: ['Mod+Enter'],
         desktopOnly: true,
-        available: () => (valid.length ? { ok: true } : { ok: false, reason: t().v8.diagram.bulk.noneSelected }),
+        available: () => (valid.length ? { ok: true } : { ok: false, reason: t().areas.diagram.bulk.noneSelected }),
         run: () => void runRef.current(),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

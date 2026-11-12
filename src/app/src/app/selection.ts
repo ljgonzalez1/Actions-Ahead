@@ -2,7 +2,7 @@ import { applyOps, evaluatePlan, planIntent, type CompiledPlan, type Evaluation,
 import { useSyncExternalStore } from 'react';
 
 /**
- * Several steps selected at once (v8 request: Ctrl-click — ⌘-click on Apple devices — on the
+ * Several steps selected at once (v0.8.1 request: Ctrl-click — ⌘-click on Apple devices — on the
  * desktop; never on phones), to complete them together. The selection is a set of step keys apart
  * from the single selected step of the sheet; Escape clears it (desktop only).
  *

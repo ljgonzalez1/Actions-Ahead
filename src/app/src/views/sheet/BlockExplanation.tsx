@@ -13,8 +13,8 @@ import { Icon } from '../ui/Icon.tsx';
  */
 export function BlockExplanationView({ plan, explanation, compact = false, onNavigate }: { plan: CompiledPlan; explanation: BlockExplanation; compact?: boolean; onNavigate?: () => void }) {
   const { m } = useI18n();
-  const x = m.v8.editor.explain;
-  const core = m.v8.core;
+  const x = m.areas.editor.explain;
+  const core = m.areas.core;
   if (explanation.rule === null && !explanation.stages.length) return null;
   const go = (uid: string) => {
     onNavigate?.();

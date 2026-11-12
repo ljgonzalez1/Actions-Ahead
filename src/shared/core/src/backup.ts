@@ -10,7 +10,7 @@ export type BackupMode = 'disabled' | 'rebuilding' | 'available';
 /** What the panel shows at a glance */
 export type BackupHealth = 'unavailable' | 'disabled' | 'rebuilding' | 'up-to-date' | 'pending' | 'blocked' | 'recovered';
 
-export type BackupTaskKind = 'enable' | 'reclone' | 'restore';
+export type BackupTaskKind = 'enable' | 'restore';
 export type BackupTaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
 
 /** I insert · U update · D delete · T truncate */

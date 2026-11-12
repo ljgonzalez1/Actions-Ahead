@@ -54,7 +54,7 @@ window.__splash = {
   done: () => {
     siteReady = true;
     maybeFinish();
-    // v8 (AP2_CARGA_RENDER): a usable view never waits for the animation's cycle longer than this
+    // v0.8.1 (AP2_CARGA_RENDER): a usable view never waits for the animation's cycle longer than this
     setTimeout(() => {
       cycleDone = true;
       maybeFinish();
