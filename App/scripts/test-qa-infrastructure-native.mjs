@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { transformSync } from 'esbuild';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('QA network is isolated and every dependency is disposable and pinned', () => {
@@ -84,9 +85,31 @@ test('native runtime regressions remain compatible with Node 26 and Node 22', ()
   assert.match(runner, /native-typescript-hook\.mjs/, 'Node 26 must install a TypeScript transformer');
   const hook = read('scripts/native-typescript-hook.mjs');
   assert.match(hook, /registerHooks/);
-  assert.match(hook, /transpileModule/);
+  assert.match(hook, /transformSync/);
+  assert.match(hook, /from 'esbuild'/);
+  assert.doesNotMatch(hook, /from 'typescript'|ts\.ModuleKind/);
+  const deps = JSON.parse(read('package.json')).devDependencies;
+  assert.equal(deps.esbuild, '^0.28.2');
+  assert.equal(deps.typescript, '^7.0.2');
+  for (const name of ['scripts/test-editor-mode-native.mjs', 'scripts/test-editor-draft-native.mjs']) {
+    const text = read(name);
+    assert.match(text, /transformSync/);
+    assert.doesNotMatch(text, /from 'typescript'|ts\.ModuleKind/);
+  }
   for (const name of ['test:avatar:runtime', 'test:groups:runtime', 'test:domain:runtime', 'test:editor:runtime']) {
     assert.match(scripts[name], /node scripts\/native-test-runner\.mjs/, `${name} bypasses the compatibility runner`);
     assert.doesNotMatch(scripts[name], /--experimental-transform-types/, `${name} uses a Node 26-incompatible flag`);
   }
+});
+
+// An actual runtime regression: TypeScript 7's public package does not contain
+// the old transpileModule API; esbuild must transform Node 26-incompatible
+// constructor parameter properties into executable JavaScript.
+test('native TypeScript transpiler executes class parameter properties with TypeScript 7 installed', async () => {
+  const { code } = transformSync('export class Probe { constructor(public readonly value: string) {} }', {
+    loader: 'ts', format: 'esm', target: 'esnext',
+  });
+  const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+  const { Probe } = await import(url);
+  assert.equal(new Probe('preserved').value, 'preserved');
 });
