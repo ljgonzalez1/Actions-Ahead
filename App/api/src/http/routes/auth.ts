@@ -10,7 +10,7 @@ import { cleanLine, objectBody } from '../input.ts';
 export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
   const setSession = async (req: FastifyRequest, reply: FastifyReply, u: UserRow) => {
     const { token, maxAgeS } = await deps.accounts.issueSession(u);
-    reply.setCookie(deps.accounts.cookieName, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: isHttps(req), maxAge: maxAgeS });
+    reply.setCookie(deps.accounts.cookieName, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: isHttps(req, deps.cfg.publicUrl), maxAge: maxAgeS });
   };
 
   app.post('/api/auth/login', { config: { public: true } }, async (req, reply) => {

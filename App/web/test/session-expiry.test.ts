@@ -12,6 +12,9 @@ const fake = vi.hoisted(() => ({
   loginCalls: [] as string[],
   logoutCalls: 0,
   deferLogout: false,
+  failLogout: false,
+  purgeCalls: 0,
+  notices: [] as string[],
   releaseLogout: null as (() => void) | null,
 }));
 
@@ -37,6 +40,7 @@ vi.mock('../src/app/api.ts', () => {
       logout: async () => {
         fake.logoutCalls++;
         if (fake.deferLogout) await new Promise<void>((resolve) => { fake.releaseLogout = resolve; });
+        if (fake.failLogout) throw new ApiError(403);
         fake.cookie = null; // Simulate the late Clear-Cookie response.
       },
     },
@@ -75,12 +79,19 @@ vi.mock('../src/app/prefs.ts', () => ({
   loadDevice: () => ({}), watchSystemTheme: () => undefined, watchTextSize: () => undefined,
 }));
 vi.mock('../src/app/push.ts', () => ({ refreshPushState: async () => undefined, startLocalReminders: () => undefined }));
-vi.mock('../src/app/pwa.ts', () => ({ checkSiteVersion: async () => undefined, initPwa: () => undefined, purgeUserCaches: async () => undefined }));
+vi.mock('../src/app/pwa.ts', () => ({
+  checkSiteVersion: async () => undefined, initPwa: () => undefined,
+  purgeUserCaches: async () => { fake.purgeCalls++; },
+}));
 vi.mock('../src/app/sync.ts', () => ({
   checkNow: async () => undefined, reloadSnapshot: async () => undefined,
   startSync: () => undefined, stopSync: () => { fake.stopped++; },
 }));
-vi.mock('../src/app/ui.ts', () => ({ openDialog: () => undefined, showOnDiagram: () => undefined, showSnack: () => undefined }));
+vi.mock('../src/app/ui.ts', () => ({
+  openDialog: () => undefined, showOnDiagram: () => undefined,
+  errorText: () => 'Sign-out failed',
+  showSnack: (message: string) => { fake.notices.push(message); },
+}));
 vi.mock('../src/i18n/index.ts', () => ({
   setLocale: async () => undefined,
   t: () => ({ session: { expired: 'Expired', loggedOut: 'Signed out' } }),
@@ -108,6 +119,9 @@ beforeEach(() => {
   fake.loginCalls = [];
   fake.logoutCalls = 0;
   fake.deferLogout = false;
+  fake.failLogout = false;
+  fake.purgeCalls = 0;
+  fake.notices = [];
   fake.releaseLogout = null;
   memory = offlineIndexedDbFixture();
   local = new Map();
@@ -142,7 +156,7 @@ describe('logout and login response ordering', () => {
     fake.deferLogout = true;
 
     const signingOut = session.logout();
-    expect(fake.state.session).toBeNull(); // The sign-in screen may already be visible.
+    expect(fake.state.session?.uid).toBe('alice'); // Keep the session until Clear-Cookie is confirmed.
     expect(fake.logoutCalls).toBe(1);
     expect(fake.releaseLogout).toBeTypeOf('function');
 
@@ -156,6 +170,23 @@ describe('logout and login response ordering', () => {
     expect(fake.loginCalls).toEqual(['alice', 'bob']);
     expect(fake.cookie).toBe('bob');
     expect(fake.state.session?.uid).toBe('bob');
+  });
+
+  it('does not erase the session or local data when the server rejects logout', async () => {
+    const session = await import('../src/app/session.ts');
+    await session.login('alice', 'password');
+    fake.failLogout = true;
+    await session.logout();
+    expect(fake.logoutCalls).toBe(1);
+    expect(fake.cookie).toBe('alice');
+    expect(fake.state.session?.uid).toBe('alice');
+    expect(fake.purgeCalls).toBe(0);
+    expect(fake.notices).toContain('Sign-out failed');
+    fake.failLogout = false;
+    await session.logout();
+    expect(fake.cookie).toBeNull();
+    expect(fake.state.session).toBeNull();
+    expect(fake.purgeCalls).toBe(1);
   });
 
   it('coalesces concurrent logout calls and permits subsequent login', async () => {

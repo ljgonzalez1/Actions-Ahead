@@ -40,15 +40,23 @@ const HEALTH = '/api/health';
 const UPLOAD_SLACK = 64 * KIB;
 
 /** A browser cookie may modify data only from this origin or an explicitly trusted one. */
-export function cookieOriginAllowed(origin: string | undefined, protocol: string, host: string | undefined, allowed: '*' | string[]): boolean {
-  // Non-browser clients and older same-origin requests may omit Origin. Browser cross-origin
-  // unsafe requests carry it; a supplied null, opaque or malformed origin is never trusted.
+export function cookieOriginAllowed(
+  origin: string | undefined, protocol: string, host: string | undefined,
+  allowed: '*' | string[], publicUrl: string | null = null,
+): boolean {
+  // A missing Origin is allowed for non-browser clients. Never trust an opaque or malformed
+  // Origin, even when the reverse proxy provides incorrect scheme/host information.
   if (origin === undefined) return true;
-  if (origin.length === 0 || origin.length > ORIGIN_MAX || !host) return false;
-  if (allowed !== '*' && allowed.includes(origin)) return true;
+  if (origin.length === 0 || origin.length > ORIGIN_MAX) return false;
   try {
     const parsed = new URL(origin);
-    return parsed.origin === origin && parsed.origin === new URL(`${protocol}://${host}`).origin;
+    if (parsed.origin !== origin) return false;
+    if (allowed !== '*' && allowed.includes(origin)) return true;
+    // PUBLIC_URL is the configured external browser origin, unlike req.protocol which may
+    // describe the internal HTTP hop when TLS was terminated by an upstream reverse proxy.
+    // It must be explicitly configured; CORS_ORIGINS=* never grants cookie writes.
+    if (publicUrl && new URL(publicUrl).origin === origin) return true;
+    return !!host && new URL(`${protocol}://${host}`).origin === origin;
   } catch {
     return false;
   }
@@ -72,8 +80,21 @@ export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*'
   reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
 }
 
-/** The request came over HTTPS (directly or through the gateway): only then is the cookie «Secure» */
-export const isHttps = (req: FastifyRequest): boolean => req.protocol === 'https';
+/** Mark cookies Secure on the configured HTTPS site even if a proxy loses X-Forwarded-Proto.
+ * Do not force Secure for unrelated local HTTP hosts used during development. */
+export function isHttps(req: FastifyRequest, publicUrl: string | null = null): boolean {
+  if (req.protocol === 'https') return true;
+  if (!publicUrl || !req.headers.host) return false;
+  try {
+    const canonical = new URL(publicUrl);
+    if (canonical.protocol !== 'https:') return false;
+    // Prefer the external browser origin when the proxy rewrites the Host header.
+    if (req.headers.origin === canonical.origin) return true;
+    return canonical.host === new URL(`http://${req.headers.host}`).host;
+  } catch {
+    return false;
+  }
+}
 
 export function sessionToken(req: FastifyRequest, cookieName: string): string | null {
   const header = req.headers.authorization;
@@ -125,7 +146,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const bearer = typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith(BEARER);
     const usesCookie = !bearer && typeof req.cookies[deps.accounts.cookieName] === 'string';
     const unsafe = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS';
-    if (usesCookie && unsafe && !cookieOriginAllowed(req.headers.origin, req.protocol, req.headers.host, deps.cfg.corsOrigins)) throw forbidden();
+    if (usesCookie && unsafe && !cookieOriginAllowed(req.headers.origin, req.protocol, req.headers.host, deps.cfg.corsOrigins, deps.cfg.publicUrl)) throw forbidden();
     const config = req.routeOptions.config;
     // Unknown addresses answer 404 (without asking for a session first)
     if (req.routeOptions.url === undefined) return;

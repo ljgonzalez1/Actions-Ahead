@@ -18,7 +18,7 @@ import { refreshPushState, startLocalReminders } from './push.ts';
 import { checkSiteVersion, purgeUserCaches } from './pwa.ts';
 import { getState, initialState, update } from './store.ts';
 import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
-import { openDialog, showOnDiagram, showSnack } from './ui.ts';
+import { errorText, openDialog, showOnDiagram, showSnack } from './ui.ts';
 
 /**
  * Start-up and session.
@@ -235,12 +235,24 @@ export async function register(fields: Record<string, string>): Promise<void> {
 
 export function logout(): Promise<void> {
   if (logoutInFlight) return logoutInFlight;
-  const uid = getState().session?.uid;
-  stopSync();
-  authorizeOfflineAccount(null);
-  update({ ...initialState(), boot: 'ready', session: null, config: getState().config, conn: 'live' });
   const finish = async (): Promise<void> => {
-    await Promise.allSettled([api.logout(), purgeUserCaches(), clearOfflineSnapshots(uid)]);
+    try {
+      // The HttpOnly cookie can only be removed by the server's Clear-Cookie response.
+      // Do not claim success, erase offline data, or show the sign-in screen if that
+      // request was rejected (e.g. by the origin/CSRF guard or by a reverse proxy).
+      await api.logout();
+    } catch (error) {
+      // An explicitly expired session is already signed out; other errors are not.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        showSnack(errorText(error), undefined, 'error');
+        return;
+      }
+    }
+    const uid = getState().session?.uid;
+    stopSync();
+    authorizeOfflineAccount(null);
+    update({ ...initialState(), boot: 'ready', session: null, config: getState().config, conn: 'live' });
+    await Promise.allSettled([purgeUserCaches(), clearOfflineSnapshots(uid)]);
     showSnack(t().session.loggedOut);
   };
   logoutInFlight = finish().finally(() => { logoutInFlight = null; });

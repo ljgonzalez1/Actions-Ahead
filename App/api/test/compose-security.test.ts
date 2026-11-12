@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { loadConfig } from '../src/config/env.ts';
 import { cookieOriginAllowed } from '../src/http/app.ts';
 import { BackupFiles } from '../src/services/backups.ts';
-import { startApp, ANA, quiet } from './helpers.ts';
+import { startApp, ADMIN, ANA, quiet } from './helpers.ts';
 
 const BASE = { ADMIN_USERNAME: 'operator', ADMIN_PASSWORD: 'an-administrator-password', IP_COUNTRY_FILE: '' };
 const folders: string[] = [];
@@ -41,6 +41,50 @@ describe('Docker Compose configuration and browser-origin security', () => {
     expect(cookieOriginAllowed(undefined, 'https', 'api.example.net', allowed)).toBe(true);
     expect(cookieOriginAllowed('http://localhost:8080', 'http', 'localhost:8080', '*')).toBe(true);
     expect(cookieOriginAllowed('http://localhost:8080', 'http', 'localhost', '*')).toBe(false);
+    // The HTTPS browser origin is authoritative when TLS was terminated before the gateway.
+    expect(cookieOriginAllowed('https://plan.example.net', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(true);
+    expect(cookieOriginAllowed('https://plan.example.net', 'http', 'internal:8080', '*', 'https://plan.example.net')).toBe(true);
+    expect(cookieOriginAllowed('https://plan.example.net', 'http', 'plan.example.net', '*')).toBe(false);
+    expect(cookieOriginAllowed('https://evil.example.net', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(false);
+    expect(cookieOriginAllowed('https://plan.example.net.evil.test', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(false);
+    expect(cookieOriginAllowed('https://plan.example.net/path', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(false);
+    expect(cookieOriginAllowed('null', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(false);
+  });
+
+  it('allows admin → logout → initial user → logout → admin through a TLS-terminating proxy', async () => {
+    const publicUrl = 'https://plan.example.net';
+    const app = await startApp({ PUBLIC_URL: publicUrl, CORS_ORIGINS: '*' });
+    try {
+      const browser = app.client();
+      // Simulate a TLS terminator whose downstream hop is reported as HTTP.
+      const headers = { origin: publicUrl, host: 'plan.example.net', 'x-forwarded-proto': 'http' };
+      const first = await browser.post('/api/auth/login', ADMIN, headers);
+      expect(first.statusCode).toBe(200);
+      expect(String(first.headers['set-cookie'])).toMatch(/Secure/i);
+      expect((await browser.put('/api/me/locale', { locale: 'en_GB' }, headers)).statusCode).toBe(200);
+      const firstCookie = browser.cookie;
+      const csrf = await browser.post('/api/auth/logout', {}, { ...headers, origin: 'https://attacker.example.net' });
+      expect(csrf.statusCode).toBe(403);
+      expect(browser.cookie).toBe(firstCookie);
+      expect((await browser.post('/api/auth/logout', {}, headers)).statusCode).toBe(204);
+      expect(browser.cookie).toBeNull();
+
+      expect((await browser.post('/api/auth/login', ANA, headers)).statusCode).toBe(200);
+      expect((await browser.get('/api/auth/me', headers)).json().user.username).toBe(ANA.username);
+      expect((await browser.post('/api/auth/logout', {}, headers)).statusCode).toBe(204);
+      expect(browser.cookie).toBeNull();
+
+      expect((await browser.post('/api/auth/login', ADMIN, headers)).statusCode).toBe(200);
+      expect((await browser.get('/api/admin/users', headers)).statusCode).toBe(200);
+
+      // Also covers proxies that forward their internal Host instead of the public one.
+      const rewritten = app.client();
+      const internalHeaders = { ...headers, host: 'internal.example.net:8080' };
+      const internalLogin = await rewritten.post('/api/auth/login', ANA, internalHeaders);
+      expect(internalLogin.statusCode).toBe(200);
+      expect(String(internalLogin.headers['set-cookie'])).toMatch(/Secure/i);
+      expect((await rewritten.post('/api/auth/logout', {}, internalHeaders)).statusCode).toBe(204);
+    } finally { await app.close(); }
   });
 
   it('uses a literal wildcard CORS response without credential sharing', async () => {

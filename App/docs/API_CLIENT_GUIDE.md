@@ -21,8 +21,10 @@ public, non-credentialed cross-origin reads, not cross-origin cookie sessions. C
 explicit list of trusted origins when scripts legitimately need credentials. Cookie-authenticated
 write requests carrying an `Origin` header from an untrusted origin are rejected even when
 CORS is set to `*`; this is a separate CSRF guard. Native integrations should prefer a scoped
-personal access token. Keep the TLS gateway and proxy `Host`/scheme settings correct so same-origin
-cookie writes are not mistakenly rejected.
+personal access token. Set `PUBLIC_URL` to the actual external browser URL (including `https://`
+when TLS terminates at a reverse proxy). The API uses that explicitly configured origin for
+cookie CSRF validation if the proxy reports its internal HTTP scheme; unrelated origins remain
+blocked. Keep the TLS gateway and proxy `Host`/scheme settings correct wherever possible.
 
 ## Authentication
 
