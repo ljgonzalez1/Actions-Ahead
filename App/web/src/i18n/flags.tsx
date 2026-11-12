@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
  * a globe for «other languages». All flags use a 3:2 box (30 × 20).
  */
 
-type Country = 'ES' | 'MX' | 'AR' | 'CL' | 'CA' | 'GB' | 'IN' | 'BR' | 'PT' | 'FR' | 'IT';
+type Country = 'ES' | 'MX' | 'AR' | 'CL' | 'CA' | 'GB' | 'GB-ENG' | 'IN' | 'BR' | 'PT' | 'FR' | 'IT';
 
 const W = 30;
 const H = 20;
@@ -76,6 +76,12 @@ const FLAGS: Record<Country, ReactNode> = {
       <rect width={W / 4} height={H} fill="#D80621" />
       <rect x={(3 * W) / 4} width={W / 4} height={H} fill="#D80621" />
       <polygon points={MAPLE} fill="#D80621" transform={`translate(${W / 2 - MAPLE_SIZE / 2} ${H / 2 - MAPLE_SIZE / 2 + 0.4}) scale(${MAPLE_SIZE / 100})`} />
+    </>
+  ),
+  'GB-ENG': (
+    <>
+      <rect width={W} height={H} fill="#FFFFFF" />
+      <path d={`M${W / 2} 0V${H}M0 ${H / 2}H${W}`} stroke="#CE1126" strokeWidth={3.6} />
     </>
   ),
   GB: (

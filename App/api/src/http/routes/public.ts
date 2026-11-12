@@ -27,7 +27,7 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
       ackMajorMs: deps.cfg.ack.majorMs,
       syncIntervalMs: deps.cfg.syncIntervalMs,
       registration: deps.cfg.registration,
-      passwordReset: deps.cfg.passwordReset,
+      passwordReset: deps.accounts.canResetPassword,
       quotaBytes: deps.cfg.quota.bytes,
       quotaWarnBytes: deps.cfg.quota.warnBytes,
       attachments: ATTACHMENT_KIND_ORDER.map((k) => {
@@ -38,7 +38,6 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
       stepsMax: deps.cfg.maxSteps,
       ops: { pollMs: deps.cfg.ops.pollMs, pollWindowMs: deps.cfg.ops.pollWindowMs, flexMs: deps.cfg.ops.flexMs },
       connection: { pingMs: CONNECTION.pingMs, lostAfterMs: CONNECTION.lostAfterMs },
-      share: deps.cfg.share,
     };
     return body;
   });

@@ -14,6 +14,7 @@ import { AccountsPanel } from './AccountsPanel.tsx';
 import { IpsPanel } from './IpsPanel.tsx';
 import { LogPanel } from './LogPanel.tsx';
 import { TrimPanel } from './TrimPanel.tsx';
+import { BackupPanel } from './BackupPanel.tsx';
 
 /**
  * The administration (the account from .env has no plan of its own): accounts and requests for
@@ -112,7 +113,7 @@ export default function AdminApp() {
         {view === 'accounts' && <AccountsPanel />}
         {view === 'log' && <LogPanel />}
         {view === 'ips' && <IpsPanel />}
-        {view === 'database' && <TrimPanel />}
+        {view === 'database' && <><BackupPanel /><TrimPanel /></>}
       </main>
 
       {account && (

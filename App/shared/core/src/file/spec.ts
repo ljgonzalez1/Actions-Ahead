@@ -1,7 +1,7 @@
 import { COLOR_ALIASES, FORMAT_VERSION, LINE_PRIORITIES, NAMED_COLORS, PLAN_LIMITS, TAB_ICONS } from '@plan/config';
 
 /**
- * Specification of tasks.yaml (format 5). One source for the reader and the JSON Schema.
+ * Specification of tasks.yaml (format 8). One source for the reader and the JSON Schema.
  *
  * The file is plain, systematic YAML: keys and fixed values (types, priorities, units, operators…)
  * are always written in English, exactly as specified here. Names, descriptions and other texts
@@ -83,6 +83,7 @@ export const OPTION_SPEC: ObjectSpec = {
   kind: 'object',
   desc: 'Option of a decision',
   fields: {
+    uid: { kind: 'uid', desc: 'Stable identity of this option; retain it when renaming' },
     name: str('Name of the option (used in «requires: DECISION=«Option»»)'),
     note: str('Explanation of the option'),
     expires: date('After this date the option can no longer be chosen (unless chosen before)', DATE_EX),
@@ -131,6 +132,9 @@ export const STEP_SPEC: ObjectSpec = {
   desc: 'A step of a line',
   required: ['id', 'title'],
   fields: {
+    priority: str('Priority of the step; inherits the line when absent', { enum: LINE_PRIORITIES }),
+    group: { kind: 'uid', desc: 'UID of containing group in this line (independent of requirements)' },
+    order: { kind: 'number', desc: 'Sibling position inside its group, or the line root', integer: true, min: 0, max: 2147483647 },
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short unique key (UPPERCASE letters, digits and _) used to refer to the step from other steps' },
     type: str('Kind of step (default: task)', { enum: STEP_TYPES, enumAliases: TYPE_ALIASES }),
@@ -143,8 +147,17 @@ export const STEP_SPEC: ObjectSpec = {
       desc: 'What must be done before. Text («A and (B or C)», «DEC=«Option»»), list (all) or object {all | any | step}',
       examples: ['FORM', 'PAYMENT and SIGNATURE', 'OFFER_A or OFFER_B', 'CHOOSE=«Yes»', 'none'],
     },
+    quota: { kind: 'object', desc: 'Count n successes among identified opportunities, per IANA period', required: ['required', 'time_zone', 'opportunities'], fields: {
+      required: { kind: 'number', desc: 'Required successful opportunities', min: 1, integer: true },
+      time_zone: str('IANA time zone, e.g. America/Santiago'),
+      opportunities: { kind: 'list', desc: 'Identified opportunities', of: { kind: 'object', desc: 'Opportunity', required: ['id', 'label'], fields: { id: str('Stable opportunity key'), label: str('Name'), period: str('Period key, required for multiple periods') } } },
+      periods: { kind: 'list', desc: 'Half-open periods [start, end) with explicit ISO offsets (DST safe)', of: { kind: 'object', desc: 'Period', required: ['id', 'start', 'end'], fields: { id: str('Stable period key'), start: str('ISO instant with UTC offset'), end: str('ISO instant with UTC offset') } } },
+    } },
+    partial: { kind: 'object', desc: 'Exact additive partial quantity', required: ['required', 'unit'], fields: { required: str('Exact target decimal'), unit: str('Measurement unit'), decimals: { kind: 'number', desc: 'Allowed decimal places (0 to 6)', integer: true, min: 0, max: 6 }, thresholds: { kind: 'list', desc: 'Explicit partial thresholds', of: str('Exact decimal') } } },
+    money: { kind: 'object', desc: 'Monetary goal funded from a named shared account; payments require confirmation', required: ['fund', 'currency', 'required'], fields: { fund: str('Fund ID'), currency: str('ISO 4217 currency'), required: str('Exact decimal monetary goal'), min: str('Slider minimum'), max: str('Slider maximum'), step: str('Slider increment') } },
     suggested: { kind: 'idList', desc: 'Recommended order (dotted edge): does not block' },
     shared_with: { kind: 'idList', desc: 'Other lines this step belongs to (it counts in them and shows their colors)' },
+    selection: str('Decision cardinality: one option (single, default) or any number (multiple)', { enum: ['single', 'multiple'] }),
     options: {
       kind: 'union',
       desc: 'Decisions only: options (list, or map name → details)',
@@ -222,6 +235,25 @@ export const STEP_SPEC: ObjectSpec = {
     annotates: { kind: 'id', desc: 'Notes only: the step this note accompanies' },
     blocked: { kind: 'union', desc: 'Manual block: true or the reason', of: [bool('Blocked'), str('Reason of the block')] },
     blocked_if: { kind: 'req', desc: 'Conditional block: blocked while the expression holds. Accepts «not»: "A and not B" blocks from when A is done until B is' },
+    blocks: {
+      kind: 'object', desc: 'Directed event block: a controller blocks step and/or line UIDs while doing or within [from, until)', required: ['targets'],
+      fields: {
+        targets: { kind: 'list', desc: 'Destination identities', of: { kind: 'object', desc: 'Exactly one stable UID', fields: { step: { kind: 'uid', desc: 'Step UID' }, line: { kind: 'uid', desc: 'Line UID' } } } },
+        reason: str('Explanation shown on the affected actions'),
+        when: str('Activation: doing (default) or a time window', { enum: ['doing', 'window'] }),
+        from: date('Inclusive beginning of a time window'),
+        until: date('Exclusive end of a time window'),
+      },
+    },
+    xor: {
+      kind: 'object', desc: 'Mutually exclusive resource group (a single active occupant)', required: ['group'],
+      fields: {
+        group: str('Shared group key (1–64 ASCII letters, digits, underscore or hyphen)'),
+        when: str('Acquisition: doing (default) or a time window', { enum: ['doing', 'window'] }),
+        from: date('Inclusive beginning of a timed occupation'),
+        until: date('Exclusive end of a timed occupation'),
+      },
+    },
     address: str('Physical address (offered to open in a map)'),
     links: { kind: 'list', desc: 'Links of the step', of: LINK },
     contacts: { kind: 'list', desc: 'E-mails, phones or other contacts', of: str('Contact') },
@@ -235,9 +267,13 @@ export const STEP_SPEC: ObjectSpec = {
           kind: 'object',
           desc: 'Detailed state',
           fields: {
+            phase: str('Explicit progress phase of an unfinished step', { enum: ['doing', 'cancelled'] }),
             done: bool('Checked'),
             at: date('When it was done (for dates depending on «STEP.done»)', ['2026-11-03', '2026-11-03 10:00']),
-            choice: { kind: 'union', desc: 'Chosen option (decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
+            choice: { kind: 'union', desc: 'Chosen option (single decisions); null to reopen', of: [str('Option'), { kind: 'any', desc: 'null' }] },
+            choices: { kind: 'list', desc: 'Selected option labels (multiple decisions)', of: str('Option label') },
+            discarded: { kind: 'list', desc: 'Discarded option labels; reversible without making a selection', of: str('Option label') },
+            metrics: { kind: 'any', desc: 'Replayable quantitative history. Validated against the goal and fund configuration on import' },
             value: { kind: 'union', desc: 'Entered value (input); null to clear', of: [str('Value'), { kind: 'any', desc: 'null' }] },
           },
           aliases: {
@@ -290,11 +326,26 @@ const COLOR_SPEC: Spec = {
   of: [{ kind: 'number', desc: 'OKLCH hue 0–360', min: 0, max: 360 }, str('Color', { examples: ['#e53935', 'blue', ...Object.keys(NAMED_COLORS).slice(0, 4)] })],
 };
 
+export const GROUP_SPEC: ObjectSpec = {
+  kind: 'object',
+  title: 'Nested group',
+  desc: 'UID-addressed container, independent of dependency edges. Flat entries support unrestricted nesting.',
+  required: ['name'],
+  fields: {
+    uid: { kind: 'uid', desc: UID_DESC },
+    name: str('Container name'),
+    description: str('Optional explanation'),
+    parent: { kind: 'uid', desc: 'UID of its parent group in the same line (omit for a root container)' },
+    order: { kind: 'number', desc: 'Position among siblings (groups and steps)', integer: true, min: 0, max: 2147483647 },
+  },
+};
+
 export const LINE_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Line',
   desc: 'Line of steps (an area of the plan with its own color and goal)',
-  required: ['id', 'name', 'goal'],
+  // An empty line or a line with an inferred objective is valid.
+  required: ['id', 'name'],
   fields: {
     uid: { kind: 'uid', desc: UID_DESC },
     id: { kind: 'id', desc: 'Short key of the line (2 to 6 UPPERCASE letters or digits)' },
@@ -315,7 +366,8 @@ export const LINE_SPEC: ObjectSpec = {
     tabs: { kind: 'idList', desc: 'Keys of the tabs this line belongs to (every line is always in the main tab too)' },
     archived: bool('The line is archived (kept, hidden from the diagram)'),
     cancelled: bool('The line is cancelled (it will not be done; what depends on it cannot be met)'),
-    steps: { kind: 'list', desc: 'Steps of the line (order does not matter)', of: STEP_SPEC },
+    groups: { kind: 'list', desc: 'Flat list of nested containers identified by stable UIDs', of: GROUP_SPEC },
+    steps: { kind: 'list', desc: 'Steps of the line (order does not matter for dependencies)', of: STEP_SPEC },
   },
   aliases: {
     uuid: 'uid', key: 'id', code: 'id', clave: 'id', sigla: 'id',
@@ -327,7 +379,7 @@ export const LINE_SPEC: ObjectSpec = {
     archivada: 'archived', archivado: 'archived',
     canceled: 'cancelled', cancelada: 'cancelled', cancelado: 'cancelled',
     prioridad: 'priority', importance: 'priority', importancia: 'priority', priorite: 'priority', prioridade: 'priority', priorita: 'priority',
-    tab: 'tabs', pestana: 'tabs', pestanas: 'tabs', groups: 'tabs', grupos: 'tabs', onglets: 'tabs', abas: 'tabs', schede: 'tabs', categories: 'tabs', categorias: 'tabs',
+    tab: 'tabs', pestana: 'tabs', pestanas: 'tabs', onglets: 'tabs', abas: 'tabs', schede: 'tabs', categories: 'tabs', categorias: 'tabs',
     tasks: 'steps', items: 'steps', nodes: 'steps', pasos: 'steps', tareas: 'steps', actividades: 'steps',
   },
 };
@@ -382,6 +434,7 @@ export const PLAN_SPEC: ObjectSpec = {
     start: date('Base date of relative dates («start + 2 w»). Default: the creation date', ['2026-11-04']),
     goal: { kind: 'id', desc: 'Step meaning «plan accomplished» (optional)' },
     workdays: { kind: 'list', desc: 'Working days used to count «business days»', of: DAY },
+    funds: { kind: 'list', desc: 'Shared available monetary funds (not per-step balance)', of: { kind: 'object', desc: 'Fund', required: ['id', 'currency', 'available'], fields: { id: str('Fund key'), currency: str('ISO 4217 currency'), available: str('Exact spendable total'), decimals: { kind: 'number', desc: 'Currency fractional precision (0..3)', integer: true, min: 0, max: 3 }, fx: { kind: 'object', desc: 'Documented conversion provenance; never mixes currencies implicitly', required: ['from', 'rate', 'date', 'rounding'], fields: { from: str('Source ISO currency'), rate: str('Exact rate to target currency'), date: str('Date YYYY-MM-DD'), rounding: str('Explicit rounding', { enum: ['half-up'] }) } } } } },
     holidays: { kind: 'list', desc: 'Holidays (not counted as business days)', of: date('Holiday', ['2026-12-25']) },
   },
   aliases: {
@@ -423,6 +476,7 @@ export const ROOT_SPEC: ObjectSpec = {
   desc: `Plan file (format ${FORMAT_VERSION})`,
   required: ['format', 'plan', 'lines'],
   fields: {
+    private_backup: { kind: 'any', desc: 'Signed private export metadata. Only the originating account can restore it.' },
     format: { kind: 'number', desc: `Version of the file format (${FORMAT_VERSION})`, integer: true, min: FORMAT_VERSION, max: FORMAT_VERSION },
     mode: str('Upload mode: full (default: the file replaces the whole plan) or lines (only the lines in the file are replaced or added)', { enum: UPLOAD_MODES, enumAliases: { complete: 'full', whole: 'full', partial: 'lines', merge: 'lines', parcial: 'lines', lineas: 'lines' } }),
     remove_lines: { kind: 'idList', desc: 'Only with «mode: lines»: keys of the lines to delete' },
@@ -443,7 +497,7 @@ export const ROOT_SPEC: ObjectSpec = {
 };
 
 /** Root keys that actually belong to «plan» (moved there) */
-export const ROOT_PLAN_KEYS = ['title', 'subtitle', 'start', 'goal', 'workdays', 'holidays', 'uid'] as const;
+export const ROOT_PLAN_KEYS = ['title', 'subtitle', 'start', 'goal', 'workdays', 'holidays', 'funds', 'uid'] as const;
 
 /** Free keys allowed anywhere (YAML anchors and personal notes) */
 export function isFreeKey(key: string): boolean {

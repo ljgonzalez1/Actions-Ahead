@@ -1,4 +1,5 @@
-import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap } from '../model.ts';
+import { decimalUnits, metricSummary, releaseMoney, updateMoney, updatePartial, updateQuota, unitsText } from '../metrics.ts';
+import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap, WorkPhase } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
 import type { Evaluation } from './evaluate.ts';
@@ -9,22 +10,32 @@ import type { Evaluation } from './evaluate.ts';
  */
 export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIso: string): NodeRecord {
   const base = prev ?? EMPTY_RECORD;
+  const choices = patch.choices !== undefined ? [...new Set(patch.choices)] : patch.choice !== undefined ? undefined : base.choices;
+  const discarded = patch.discarded !== undefined ? [...new Set(patch.discarded)] : base.discarded;
   const next: NodeRecord = {
     checked: patch.checked ?? base.checked,
     choice: patch.choice !== undefined ? patch.choice : base.choice,
+    ...(choices !== undefined ? { choices } : {}),
+    ...(discarded !== undefined ? { discarded } : {}),
     value: patch.value !== undefined ? patch.value : base.value,
+    ...(patch.metrics !== undefined || base.metrics ? { metrics: patch.metrics ?? base.metrics } : {}),
     iteration: patch.iteration ?? base.iteration,
     doneAt: base.doneAt,
     failedAck: patch.failedAck === undefined ? base.failedAck : patch.failedAck ? (base.failedAck ?? nowIso) : null,
     updatedAt: nowIso,
   };
+  const phase = patch.phase !== undefined ? patch.phase : base.phase;
+  if (phase && !next.checked && next.choice === null && !next.choices?.length) next.phase = phase;
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
-  const wasDone = base.checked || base.choice !== null;
-  const isDone = next.checked || next.choice !== null;
-  if (isDone && (!wasDone || (patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
+  const wasDone = base.checked || base.choice !== null || !!base.choices?.length;
+  const isDone = next.checked || next.choice !== null || !!next.choices?.length;
+  // Adding or removing one selected route does not restart a previously completed
+  // multi-route decision. The first selection is the original completion instant.
+  if (isDone && (!wasDone || (!base.choices && patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
   if (isDone && patch.doneAt) next.doneAt = patch.doneAt;
   if (!isDone) next.doneAt = null;
+  if (patch.metrics !== undefined) next.doneAt = patch.doneAt ?? null;
   return next;
 }
 
@@ -46,17 +57,26 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
     inv.push({
       nodeId: op.nodeId,
       action: 'undo',
-      patch: { checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
+      patch: { phase: prev.phase ?? null, checked: prev.checked, choice: prev.choice, choices: prev.choices, discarded: prev.discarded, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
     });
   }
   return inv;
 }
 
 export type Intent =
+  | { type: 'quota.result'; nodeId: string; id: string; period: string; opportunity: string; outcome: 'success' | 'failure' | 'pending'; reason?: string }
+  | { type: 'quota.close'; nodeId: string; period: string }
+  | { type: 'partial.update'; nodeId: string; id: string; contribution: string; amount: string | null; reason?: string }
+  | { type: 'money.set'; nodeId: string; id: string; amount: string; confirm: boolean; reason?: string }
+  | { type: 'money.pay'; nodeId: string; id: string; amount: string; confirm: boolean }
+  | { type: 'money.refund'; nodeId: string; id: string; amount: string; reason: string; confirm: boolean }
+  | { type: 'phase'; nodeId: string; phase: WorkPhase | null }
   | { type: 'toggle'; nodeId: string; confirmLate?: boolean }
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
   | { type: 'uncheck'; nodeId: string }
   | { type: 'choose'; nodeId: string; option: string | null }
+  | { type: 'discard'; nodeId: string; option: string }
+  | { type: 'restore'; nodeId: string; option: string }
   | { type: 'value'; nodeId: string; value: string | null }
   /** Accept (or stop accepting) that a step failed */
   | { type: 'ack'; nodeId: string; value: boolean }
@@ -74,6 +94,10 @@ export const INTENT_CODES = [
   'decision-unavailable',
   'decision-reopened',
   'option-chosen',
+  'option-selected',
+  'option-discarded',
+  'option-restored',
+  'decision-cardinality-conflict',
   'auto-step',
   'choose-needed',
   'unchecked',
@@ -83,6 +107,8 @@ export const INTENT_CODES = [
   'failed-dependency',
   'blocked-manual',
   'blocked-condition',
+  'blocked-event',
+  'blocked-xor',
   'requirements-pending',
   'input-needed',
   'loop-restarted',
@@ -111,6 +137,8 @@ export interface IntentResult {
   /** A loop was restarted */
   loopRestarted?: { head: string; iteration: number };
   rejected?: boolean;
+  /** Detailed domain error for API/UI; not rendered as an untrusted HTML string. */
+  detail?: string;
   /** The step failed for lack of time: checking it needs an explicit confirmation (it reopens its line) */
   needsLateConfirm?: boolean;
 }
@@ -129,7 +157,7 @@ function rejection(ne: Evaluation['nodes'][string]): IntentMessage {
     case 'failed':
       return say('failed-dependency');
     case 'blocked':
-      return ne.blockReason?.kind === 'manual' ? say('blocked-manual', { reason: ne.blockReason.text }) : say('blocked-condition');
+      return ne.blockReason?.kind === 'manual' ? say('blocked-manual', { reason: ne.blockReason.text }) : ne.blockReason?.kind === 'event' ? say('blocked-event', { controller: ne.blockReason.controller, reason: ne.blockReason.reason }) : ne.blockReason?.kind === 'xor' || ne.blockReason?.kind === 'xor-conflict' ? say('blocked-xor', { controller: ne.blockReason.controller, group: ne.blockReason.group ?? '' }) : say('blocked-condition');
     default:
       return say('requirements-pending');
   }
@@ -141,6 +169,52 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   const ne = ev.nodes[intent.nodeId];
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
   const title = node.title;
+
+  if (intent.type.startsWith('quota.') || intent.type.startsWith('partial.') || intent.type.startsWith('money.')) {
+    if (ne.status === 'cancelled' || ne.status === 'excluded') return { ops: [], msg: rejection(ne), rejected: true };
+    try {
+      const next = { ...(ne.record.metrics ?? {}) };
+      const now = ev.now;
+      if (intent.type === 'quota.result') {
+        if (!node.quota) throw new Error('This step has no quota');
+        next.quota = updateQuota(node.quota, next.quota, intent, now);
+      } else if (intent.type === 'quota.close') {
+        if (!node.quota) throw new Error('This step has no quota');
+        next.quota = updateQuota(node.quota, next.quota, { id: `close:${intent.period}`, period: intent.period, close: true }, now);
+      } else if (intent.type === 'partial.update') {
+        if (!node.partial) throw new Error('This step has no partial quantity');
+        next.partial = updatePartial(node.partial, next.partial, intent, now);
+      } else if (intent.type === 'money.set' || intent.type === 'money.pay' || intent.type === 'money.refund') {
+        if (!node.money) throw new Error('This step has no monetary requirement');
+        const fund = (plan.funds ?? []).find((f) => f.id === node.money?.fund);
+        if (!fund) throw new Error('Unknown monetary fund');
+        if (!intent.confirm) throw new Error('Money changes require explicit confirmation');
+        if (intent.type === 'money.set') {
+          const desired = decimalUnits(intent.amount, fund.decimals);
+          const min = decimalUnits(node.money.min, fund.decimals), max = decimalUnits(node.money.max, fund.decimals), step = decimalUnits(node.money.step, fund.decimals);
+          if (desired !== 0n && (desired < min || desired > max || (desired - min) % step !== 0n)) throw new Error('Reservation is outside minimum, maximum or increment');
+          const previous = decimalUnits(next.money?.reserved ?? '0', fund.decimals);
+          if (desired > previous) next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'reserve', amount: unitsText(desired - previous, fund.decimals) }, now);
+          else if (desired < previous) next.money = releaseMoney(fund, next.money, { id: intent.id, amount: unitsText(previous - desired, fund.decimals), reason: intent.reason?.trim() || 'Reservation adjustment confirmed by the user' }, now);
+          else return { ops: [], msg: say('value-saved', { title }), rejected: true };
+        } else if (intent.type === 'money.pay') next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'pay', amount: intent.amount }, now);
+        else next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'refund', amount: intent.amount, reason: intent.reason }, now);
+      }
+      const summary = metricSummary(node, { metrics: next }, plan.funds ?? [], {}, now);
+      const patch: NodePatch = { metrics: next, doneAt: summary?.completed ? (ne.metrics?.completed ? (ne.record.doneAt ?? now.toISOString()) : now.toISOString()) : undefined };
+      return { ops: [{ nodeId: node.id, patch }], msg: say('value-saved', { title }) };
+    } catch (e) {
+      return { ops: [], msg: say('requirements-pending'), rejected: true, detail: (e as Error).message };
+    }
+  }
+  if (node.quota || node.partial || node.money) {
+    if (['check', 'toggle', 'uncheck', 'phase'].includes(intent.type)) return { ops: [], msg: say('requirements-pending'), rejected: true };
+  }
+  if (intent.type === 'phase') {
+    if (!node.checkable && node.kind !== 'decision') return { ops: [], msg: say('auto-step', { title }), rejected: true };
+    if (ne.done || (intent.phase === 'doing' && ne.status !== 'available')) return { ops: [], msg: rejection(ne), rejected: true };
+    return { ops: [{ nodeId: node.id, patch: { phase: intent.phase } }], msg: say('value-saved', { title }) };
+  }
 
   if (intent.type === 'value') {
     return { ops: [{ nodeId: node.id, action: 'value', patch: { value: intent.value } }], msg: say('value-saved', { title }) };
@@ -154,17 +228,35 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     };
   }
 
-  if (intent.type === 'choose') {
+  if (intent.type === 'choose' || intent.type === 'discard' || intent.type === 'restore') {
     if (node.kind !== 'decision') return { ops: [], msg: say('not-decision', { title }), rejected: true };
-    if (intent.option !== null) {
-      const opt = ev.options[node.id]?.find((o) => o.label === intent.option);
-      if (!opt || (opt.disabled && !opt.selected))
-        return { ops: [], msg: say(opt?.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option }), rejected: true };
+    const opts = ev.options[node.id] ?? [];
+    const opt = intent.option === null ? null : opts.find((o) => o.label === intent.option);
+    if (intent.option !== null && !opt) return { ops: [], msg: say('decision-unavailable', { title, option: intent.option }), rejected: true };
+    if (intent.type !== 'choose' && (ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled'))
+      return { ops: [], msg: rejection(ne), rejected: true };
+    const selected = new Set(ne.record.choices ?? (ne.record.choice ? opts.filter((o) => o.label === ne.record.choice).map((o) => o.uid) : []));
+    const discarded = new Set(ne.record.discarded ?? []);
+    if (opt && intent.type === 'discard' && discarded.has(opt.uid)) return { ops: [], msg: say('option-discarded', { title, option: opt.label }), rejected: true };
+    if (opt && intent.type === 'restore' && !discarded.has(opt.uid)) return { ops: [], msg: say('option-restored', { title, option: opt.label }), rejected: true };
+    if (intent.type === 'choose') {
+      if (opt && (opt.disabled && !opt.selected)) return { ops: [], msg: say(opt.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option ?? '' }), rejected: true };
+      if (opt) {
+        if (node.selection === 'single') { selected.clear(); selected.add(opt.uid); }
+        else if (selected.has(opt.uid)) selected.delete(opt.uid);
+        else selected.add(opt.uid);
+        discarded.delete(opt.uid);
+      } else selected.clear();
+    } else if (opt) {
+      if (intent.type === 'discard') {
+        if (selected.has(opt.uid)) return { ops: [], msg: say('option-selected', { title, option: opt.label }), rejected: true };
+        discarded.add(opt.uid);
+      } else discarded.delete(opt.uid);
     }
-    return {
-      ops: [{ nodeId: node.id, action: intent.option === null ? 'unchoose' : 'choose', patch: { choice: intent.option } }],
-      msg: intent.option === null ? say('decision-reopened', { title }) : say('option-chosen', { title, option: intent.option }),
-    };
+    const selectedLabels = opts.filter((o) => selected.has(o.uid)).map((o) => o.label);
+    const patch: NodePatch = { choices: [...selected], discarded: [...discarded], choice: selectedLabels[0] ?? null };
+    const msg = intent.type === 'discard' ? say('option-discarded', { title, option: opt?.label ?? '' }) : intent.type === 'restore' ? say('option-restored', { title, option: opt?.label ?? '' }) : selectedLabels.length === 0 ? say('decision-reopened', { title }) : say('option-chosen', { title, option: opt?.label ?? '' });
+    return { ops: [{ nodeId: node.id, action: intent.type === 'choose' ? selectedLabels.length ? 'choose' : 'unchoose' : intent.type, patch }], msg };
   }
 
   if (intent.type === 'checklist') {
@@ -214,7 +306,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     const ops: Op[] = [];
     if (value) ops.push({ nodeId: node.id, action: 'value', patch: { value } });
     for (const m of loop.members) {
-      const patch: NodePatch = { checked: false, choice: null, checklist: [] };
+      const patch: NodePatch = { checked: false, choice: null, phase: null, checklist: [] };
       if (m === loop.head) patch.iteration = iteration;
       ops.push({ nodeId: m, action: 'loop', patch });
     }

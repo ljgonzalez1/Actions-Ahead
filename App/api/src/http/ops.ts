@@ -1,6 +1,7 @@
 import { OPS, RATE_LIMITS } from '@plan/config';
 import type { OpInfo, OpResponse } from '@plan/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod } from 'fastify';
+import { sha256 } from '../db/util.ts';
 import { invalidBody } from '../services/errors.ts';
 import { opAbandoned, opScope, opUnknown } from '../services/ops.ts';
 import { errorAnswer } from './answer.ts';
@@ -41,7 +42,9 @@ export function installOps(app: FastifyInstance, deps: AppDeps): void {
       if (id === undefined) return handler.call(this, req, reply);
       if (typeof id !== 'string' || !OPS.idPattern.test(id)) throw invalidBody('x-op-id');
       const me = userOf(req);
-      const known = await deps.ops.begin(me.id, id, name);
+      const bodyHash = sha256(Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body ?? null));
+      const requestHash = sha256(JSON.stringify([req.method, req.url, req.headers['x-file-name'], req.headers['content-type'], bodyHash]));
+      const known = await deps.ops.begin(me.id, id, name, requestHash);
       if (known) return replay(reply, known);
       req.opId = id;
       const work = opScope.run({ userId: me.id, opId: id }, () => Promise.resolve().then(() => handler.call(this, req, reply)));

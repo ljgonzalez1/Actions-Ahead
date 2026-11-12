@@ -5,7 +5,7 @@ import { api } from './api.ts';
 import { applyTextSize, applyTheme, mergePrefs, savePrefsLocally } from './prefs.ts';
 import { getState, update } from './store.ts';
 import { advanceHead } from './sync.ts';
-import { changeFailed, closeDialog, showSnack } from './ui.ts';
+import { changeFailed, closeDialog, setTab, showSnack } from './ui.ts';
 import type { Prefs } from './types.ts';
 
 /**
@@ -60,12 +60,12 @@ export function toggleFolder(folder: SettingsFolder): void {
 }
 
 /** Opens a tab (null = the main tab, with every line) */
-export const openTab = (tab: string | null): void => setPrefs({ tab });
+export const openTab = setTab;
 
 /** The preferences kept in the account replace the copy of this device */
 export function adoptAccountPrefs(user: SessionUser): void {
   // The first steps belong to the account only (never to another account that used this device)
-  const raw: Partial<Prefs> = { ...user.prefs, setup: user.prefs.setup ?? null };
+  const raw: Partial<Prefs> = { ...user.prefs, tab: getState().device.tab ?? null, setup: user.prefs.setup ?? null };
   const prefs = mergePrefs(getState().prefs, raw);
   update({ prefs });
   savePrefsLocally(prefs);
@@ -102,6 +102,19 @@ export async function saveProfile(profile: Record<string, string>): Promise<bool
     return true;
   } catch (e) {
     changeFailed(e, t().profile.title);
+    return false;
+  }
+}
+
+/** Only update the session after the server confirms the new avatar reference. */
+export async function saveAvatar(choice: File | null, revision: number): Promise<boolean> {
+  try {
+    const result = choice ? await api.uploadAvatar(choice, revision) : await api.removeAvatar(revision);
+    update({ session: result.user });
+    showSnack(t().avatar.saved);
+    return true;
+  } catch (e) {
+    changeFailed(e, t().avatar.title);
     return false;
   }
 }

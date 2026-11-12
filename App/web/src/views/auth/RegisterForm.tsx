@@ -10,6 +10,7 @@ import { ProfileFieldsForm, useProfileErrors } from '../dialogs/ProfileDialog.ts
 import { TextArea, TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy, Lottie } from '../ui/Lottie.tsx';
+import { AvatarPicker, avatarDataUrl, type AvatarChoice } from '../ui/AvatarPicker.tsx';
 
 /**
  * Request for an account: names, last names, birth date, phone, e-mail, username, password and
@@ -24,6 +25,7 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [notes, setNotes] = useState('');
+  const [avatar, setAvatar] = useState<AvatarChoice>(undefined);
   const [show, setShow] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,8 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await register({ ...clean, username: user, password: cleanPassword(password, PASSWORD_POLICY.maxLength), notes: cleanNotes(notes), locale });
+      const avatarData = avatar instanceof File ? await avatarDataUrl(avatar) : '';
+      await register({ ...clean, username: user, password: cleanPassword(password, PASSWORD_POLICY.maxLength), notes: cleanNotes(notes), locale, avatarData });
       setSent(true);
     } catch (e) {
       setError(errorText(e));
@@ -83,6 +86,7 @@ export function RegisterForm({ onDone }: { onDone: () => void }) {
     >
       <p className="note">{m.register.hint}</p>
       <ProfileFieldsForm value={profile} onChange={setProfile} errors={errors} idPrefix="register" />
+      <AvatarPicker value={avatar} onChange={setAvatar} pending disabled={busy} />
       <TextField
         label={m.login.username}
         value={username}

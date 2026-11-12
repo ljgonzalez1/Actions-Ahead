@@ -1,7 +1,8 @@
 import { FALLBACK_LOCALE } from '@plan/config';
 import { minimalDocument, renderYaml, isoDay } from '@plan/core/file';
-import { cleanNotes } from '@plan/core/policy';
-import { buildAssistantDocx, STAMP_PATTERN, type AssistantMode } from '../docs/assistant.ts';
+import type { Readable } from 'node:stream';
+import { cleanAssistantRequest } from '@plan/core/policy';
+import { buildAssistantDocxStream, STAMP_PATTERN, type AssistantMode } from '../docs/assistant.ts';
 import type { UserRow } from './accounts.ts';
 import { badRequest } from './errors.ts';
 import type { Plans } from './plans.ts';
@@ -23,13 +24,13 @@ export class Docs {
     private readonly limits: { maxSteps: number; maxUploadBytes: number },
   ) {}
 
-  async assistant(user: UserRow, body: Record<string, unknown>): Promise<{ data: Buffer; fileName: string }> {
+  async assistant(user: UserRow, body: Record<string, unknown>, signal?: AbortSignal): Promise<{ data: Readable; fileName: string }> {
     const mode = body['mode'];
     if (mode !== 'create' && mode !== 'update') throw badRequest('invalid-body', 'Invalid request (mode)', { params: { field: 'mode' } });
     const text = (field: string, max: number): string => {
       const raw = typeof body[field] === 'string' ? (body[field] as string) : '';
       // Line breaks are kept; control and invisible characters are removed (one more character than allowed is kept, to tell it is too long)
-      const clean = cleanNotes(raw, max + 1);
+      const clean = cleanAssistantRequest(raw);
       if ([...clean].length > max) throw badRequest('invalid-body', `The ${field} is too long`, { params: { field, max } });
       return clean;
     };
@@ -47,7 +48,7 @@ export class Docs {
       doc.plan.uid = c.doc.plan.uid;
       yaml = renderYaml(doc);
     }
-    const data = await buildAssistantDocx({ mode: mode as AssistantMode, locale, request, structure, stamp, yaml, today, planTitle: c.doc.plan.title, appName: APP_NAME, maxSteps: this.limits.maxSteps, maxBytes: this.limits.maxUploadBytes });
+    const data = await buildAssistantDocxStream({ mode: mode as AssistantMode, locale, request, structure, stamp, yaml, today, planTitle: c.doc.plan.title, appName: APP_NAME, maxSteps: this.limits.maxSteps, maxBytes: this.limits.maxUploadBytes }, signal);
     return { data, fileName: `assistant-${mode}-${today}.docx` };
   }
 }

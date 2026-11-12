@@ -1,7 +1,7 @@
 {
   "name": "@plan/i18n",
   "private": true,
-  "version": "7.0.0",
+  "version": "8.0.0",
   "type": "module",
   "description": "Interface languages: one messages file per locale (same keys), detection and formatting helpers.",
   "exports": {
@@ -11,8 +11,8 @@
     "./messages/*": "./messages/*.ts"
   },
   "dependencies": {
-    "@plan/config": "7.0.0",
-    "@plan/core": "7.0.0"
+    "@plan/config": "8.0.0",
+    "@plan/core": "8.0.0"
   },
   "scripts": {
     "test": "vitest run",

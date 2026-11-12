@@ -1,5 +1,7 @@
-import { cleanNotes } from '@plan/core/policy';
-import { useState } from 'react';
+import { cleanAssistantRequest } from '@plan/core/policy';
+import { useMemo, useState } from 'react';
+import { useAssistantDraft } from '../../app/assistantDraft.ts';
+import { selectAssistantSuggestion } from './assistantSuggestions.ts';
 import { assistantDoc, chooseYaml } from '../../app/files.ts';
 import { useStore } from '../../app/store.ts';
 import type { PlanRoute } from '../../app/types.ts';
@@ -26,20 +28,26 @@ const ROWS = 9;
  * the document to an assistant as it is and uploads the YAML it answers with, on the same route.
  */
 export function AssistantDialog({ route }: { route: PlanRoute }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const d = m.docs;
-  const [request, setRequest] = useState('');
-  const [structure, setStructure] = useState('');
+  const uid = useStore((s) => s.session?.uid ?? null);
+  const planUid = useStore((s) => s.data?.document.plan.uid ?? '');
+  const online = useStore((s) => s.conn === 'live');
+  const modify = route === 'modify';
+  const draft = useAssistantDraft(uid, modify ? 'update' : 'create', modify ? planUid : '', online);
+  const { request, structure, setRequest, setStructure } = draft;
+  const suggestion = useMemo(() => selectAssistantSuggestion(locale, modify ? 'update' : 'create'), [locale, modify]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   const lines = useStore((s) => s.data?.document.lines.length ?? 0);
   const steps = useStore((s) => s.data?.definition.tasks.length ?? 0);
   const files = useStore((s) => s.attachments.length);
-  const modify = route === 'modify';
   const run = async () => {
     setBusy(true);
-    const ok = await assistantDoc(modify ? 'update' : 'create', cleanNotes(request, REQUEST_MAX), modify ? cleanNotes(structure, STRUCTURE_MAX) : '');
+    const ok = await assistantDoc(modify ? 'update' : 'create', cleanAssistantRequest(request), modify ? cleanAssistantRequest(structure) : '');
     setBusy(false);
+    setFailed(!ok);
     if (ok) setDone(true);
   };
   return (
@@ -48,7 +56,9 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
       icon="smartToy"
       size="md"
       fullOnPhone
-      onClose={closeDialog}
+      onClose={() => {
+        if (done || window.confirm(m.leave.unsaved)) closeDialog();
+      }}
       locked={busy}
       actions={
         done ? (
@@ -70,12 +80,12 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-text" onClick={() => openDialog({ kind: 'routes', via: 'ai' })} disabled={busy}>
+            <button type="button" className="btn btn-text" onClick={() => { if (window.confirm(m.leave.unsaved)) openDialog({ kind: 'routes', via: 'ai' }); }} disabled={busy}>
               {m.common.back}
             </button>
-            <button type="button" className="btn btn-filled" disabled={busy || !request.trim()} onClick={() => void run()}>
+            <button type="button" className="btn btn-filled" disabled={busy || !draft.ready || !request.trim()} onClick={() => void run()}>
               {busy ? <Busy /> : <Icon name="download" />}
-              {d.download}
+              {failed ? m.common.retry : d.download}
             </button>
           </>
         )
@@ -84,13 +94,20 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
       <div className="stack">
         {!modify && (lines > 0 || steps > 0 || files > 0) && <ReplaceWarning lines={lines} steps={steps} files={files} />}
         <p className="note">{modify ? d.modeUpdateHint : d.modeCreateHint}</p>
+        <p className="note" role="status" aria-live="polite">{!draft.ready ? d.draftLoading : draft.status === 'storage-error' ? d.draftLocalError : draft.status === 'conflict' ? d.draftConflict : draft.status === 'saved' ? d.draftSaved : draft.status === 'syncing' ? d.draftSyncing : d.draftLocal}</p>
+        {draft.status === 'conflict' && (
+          <div className="row wrap" role="group" aria-label={d.draftConflict}>
+            <button className="btn btn-text" type="button" onClick={draft.loadServer}>{d.draftServer}</button>
+            <button className="btn btn-outlined" type="button" onClick={() => { if (window.confirm(d.draftConfirm)) draft.keepLocal(); }}>{d.draftKeep}</button>
+          </div>
+        )}
         {modify ? (
           <>
-            <TextArea label={d.tasksLabel} hint={d.tasksExplain} value={request} onChange={setRequest} rows={ROWS} required maxLength={REQUEST_MAX} placeholder={d.tasksPlaceholder} className="field-ideas" />
-            <TextArea label={d.structureLabel} hint={d.structureExplain} value={structure} onChange={setStructure} rows={ROWS - 2} maxLength={STRUCTURE_MAX} placeholder={d.structurePlaceholder} className="field-ideas" />
+            <TextArea label={d.tasksLabel} hint={d.tasksExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS} required maxLength={REQUEST_MAX} placeholder={suggestion} className="field-ideas" />
+            <TextArea label={d.structureLabel} hint={d.structureExplain} value={structure} onChange={setStructure} disabled={!draft.ready} rows={ROWS - 2} maxLength={STRUCTURE_MAX} placeholder={d.structurePlaceholder} className="field-ideas" />
           </>
         ) : (
-          <TextArea label={d.createLabel} hint={d.createExplain} value={request} onChange={setRequest} rows={ROWS + 2} required maxLength={REQUEST_MAX} placeholder={d.createPlaceholder} className="field-ideas" />
+          <TextArea label={d.createLabel} hint={d.createExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS + 2} required maxLength={REQUEST_MAX} placeholder={suggestion} className="field-ideas" />
         )}
         <ol className="steps-list">
           {d.flow.map((step, i) => (

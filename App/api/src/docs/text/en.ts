@@ -86,7 +86,7 @@ export const en: DocText = {
       '3) Define the dependencies of what is new: what must be done before what (requires).',
       '4) Add only the dates, deadlines and waits the person mentioned (B.11). Interpret everyday language as in B.3.',
       '5) When there are alternatives, use a decision with options (B.12).',
-      '6) Write the file as in B.4 to B.15, keeping every existing uid and using the free uids of Part D for new elements (B.15 and Part E).',
+      '6) Write the file as in B.4 to B.15, keeping every existing uid and generating unique uids as described in Part D for new elements (B.15 and Part E).',
       '7) Go through the checklist of B.18 before answering.',
     ],
     interpretHeading: 'B.3 How to interpret what the person writes',
@@ -224,7 +224,7 @@ export const en: DocText = {
       'B.15.1 The key (id) is readable and is used to refer to an element from others (requires, dates, goal, tabs…). The uid is the internal identity in the database and is never used in references.',
       `B.15.2 The plan, every tab, every line and every step have a uid: EXACTLY ${l.uid} characters, only letters A-Z, a-z and digits 0-9, between double quotes.`,
       'B.15.3 Elements that already exist keep their uid, character by character (Part E).',
-      'B.15.4 New elements use the free uids of Part D, in order, each one once. Never the uids of the examples of this document.',
+      'B.15.4 New elements get securely generated uids as described in Part D. Never the uids of the examples of this document.',
       `B.15.5 If you need more uids than Part D has and can run code, generate random ones (Python: import secrets, string; "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(${l.uid}))). As a last resort, a NEW element may omit its «uid» line: the app generates one. Never omit the uid of an element that already existed.`,
     ],
     notWrittenHeading: 'B.16 What is NOT written in the file',
@@ -320,8 +320,8 @@ export const en: DocText = {
       },
       uids: {
         title: 'uids: exactly 64 letters and digits, between double quotes, never repeated',
-        text: 'Copy existing uids character by character; new elements take the free uids of Part D, each one once.',
-        from: 'a free uid of Part D (or the uid the element already had)',
+        text: 'Copy existing uids character by character; new elements get securely generated unique uids.',
+        from: 'a unique generated uid (or the uid the element already had)',
         short: '63 characters: one is missing',
         twice: 'the same uid in two elements, or a uid of the examples of this document',
       },
@@ -380,8 +380,8 @@ export const en: DocText = {
     structureEmpty: '(Nothing: no changes to the structure were asked for.)',
   },
   partD: {
-    headingCreate: 'PART D · INITIAL TEMPLATE AND FREE UIDS',
-    headingUpdate: 'PART D · THE CURRENT FILE AND FREE UIDS',
+    headingCreate: 'PART D · INITIAL TEMPLATE AND UIDS',
+    headingUpdate: 'PART D · THE CURRENT FILE AND OCCUPIED UIDS',
     reference: ({ date }) => `Reference date (the day this document was generated): ${date}. Use it to interpret relative dates and dates without a year, unless Part C says otherwise.`,
     templateHeading: 'D.1 Initial template',
     currentHeading: 'D.1 Current plan file (YAML)',
@@ -390,9 +390,9 @@ export const en: DocText = {
       'This is the current file. Your answer is this same file with ONLY the changes asked for in Part C. Keep the uids, the order, the comments and everything that is not asked to change; the «state» lines show the current progress: keep them unless Part C asks otherwise.',
     templateLabel: 'TEMPLATE',
     currentLabel: 'CURRENT FILE',
-    uidsHeading: 'D.2 Free uids',
-    uidsText: 'For every NEW element (tab, line or step), use the next free uid of this list, in order, without repeating. Never for elements that already exist.',
-    uidsLabel: 'FREE UIDS',
+    uidsHeading: 'D.2 Occupied uids',
+    uidsText: 'All uids already present in the YAML are occupied. Generate new 64-character ASCII letters-and-digits uids with cryptographically secure randomness and draw again if one already exists in the plan or the delivery. Copy existing uids exactly.',
+    uidsLabel: 'OCCUPIED UIDS',
   },
   partE: {
     heading: 'PART E · ALLOWED CHANGES (so the database is not broken)',
@@ -400,7 +400,7 @@ export const en: DocText = {
     introUpdate: 'The person’s progress (what they checked, chose or entered) and their attached files are kept in the database, linked to every uid. Breaking these rules erases that progress, deletes files or makes the app reject the file.',
     rulesCreate: (l) => [
       'E1. The uid of the plan is the one of the template in Part D: do not change it.',
-      'E2. Every tab, line and step gets a new uid from the list of Part D (B.15), each one once.',
+      'E2. Every tab, line and step gets a securely generated unique uid under the rules of Part D.',
       'E3. Every step checked by hand starts with «state: pending», unless Part C says it is done.',
       `E4. Always «format: ${l.format}» and only keys of this specification; notes go as comments.`,
       'E5. Create only what the request needs (A.4).',
@@ -409,7 +409,7 @@ export const en: DocText = {
     rulesUpdate: (l) => [
       'E1. Keep the uid of everything that exists (the plan, every tab, every line and every step), even when you change its title, key, type, dates or line. Copy every uid exactly.',
       'E2. Never change or «fix» an existing uid, never use the same uid twice, never reuse the uid of a deleted element, never give the uid of a line to a step (or the other way round).',
-      'E3. Every new element gets a new uid from the list of Part D (B.15).',
+      'E3. Every new element gets a securely generated unique uid under the rules of Part D.',
       'E4. Changing a key (id) is allowed, but then update ALL references to it (requires, suggested, blocked_if, relative dates, goals, annotates, restarts, shared_with, tabs, timeline). When it is not needed, do not change keys.',
       'E5. Deleting a step or a line is allowed only when asked. Remove the references to it too. Its progress and its attached files are deleted; the app warns before applying.',
       'E6. In a decision, renaming an option erases the saved choice if it was that one: do not rename options unless asked.',
@@ -418,7 +418,7 @@ export const en: DocText = {
       `E9. Always «format: ${l.format}» and only keys of this specification.`,
       'E10. Change only what Part C asks for: do not reorder, do not reformat, do not «improve» titles, do not change what is not mentioned, and keep the comments.',
       'E11. When something asked would break a rule, do the closest valid version and explain it in a «# NOTE: …» comment.',
-      'E12. By default answer with the complete file. Only when the plan is very long and the change affects a few lines, you may answer with «mode: lines» and just those lines, complete (the app replaces them by uid; «remove_lines: [KEY]» deletes lines).',
+      'E12. By default answer with the complete file. Only when the plan is very long and the change affects a few lines, you may answer with «mode: lines» and just those lines. Use «remove_lines: [KEY]» only for explicitly authorised line deletions.',
     ],
   },
   partF: {
@@ -478,7 +478,7 @@ export const EN_RULES = {
     'Your current plan is kept as a backup and can be restored from the settings. Attached photos and documents stay in the app: they are never part of the file.',
   ],
   scope: [
-    'A.6 Change only what Part C asks for and keep everything else exactly as it is. You must NOT delete any content of the plan (tabs, lines, steps, dates, notes, progress, comments) unless Part C explicitly asks for it or a correction from the app requires it.',
+    'A.6 Change only what Part C asks for and keep everything else exactly as it is. You must NOT delete any content of the plan (tabs, lines, steps, dates, notes, progress, comments) unless Part C explicitly asks for it.',
     'A.7 A task with several steps is written as several steps, one per action, chained with «requires» (each one requires the one before). Never write a single step whose title or description lists all the actions.',
   ],
   language: (p: { language: string }) =>

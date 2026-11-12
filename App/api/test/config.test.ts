@@ -18,7 +18,7 @@ const fails = (env: Record<string, string>): string => {
 describe('settings (.env)', () => {
   it('reads the accounts: the administrator is required in production', () => {
     expect(fails({ NODE_ENV: 'production', DATA_DIR: '/tmp/x' })).toMatch(/ADMIN_USERNAME and ADMIN_PASSWORD are required/);
-    expect(loadConfig({ NODE_ENV: 'development', DATA_DIR: '/tmp/x', IP_COUNTRY_FILE: '' } as NodeJS.ProcessEnv).admin.username).toBe('admin');
+    expect(fails({ NODE_ENV: 'development', DATA_DIR: '/tmp/x' })).toMatch(/ADMIN_USERNAME and ADMIN_PASSWORD are required/);
     const cfg = load({ INITIAL_USER_USERNAME: 'ana.maria', INITIAL_USER_PASSWORD: 'x' });
     expect(cfg.admin).toEqual({ username: 'root', password: 'any password works here' });
     expect(cfg.initialUser).toEqual({ username: 'ana.maria', password: 'x', profile: {} });
@@ -50,8 +50,8 @@ describe('settings (.env)', () => {
 
   it('checks the database, the secret and the public address', () => {
     expect(load({}).db).toMatchObject({ client: 'postgres', host: 'db', port: 5432, ssl: 'off' });
-    expect(load({ DB_CLIENT: 'mariadb' }).db).toMatchObject({ client: 'mariadb', host: 'mariadb', port: 3306 });
-    expect(load({ DATABASE_URL: 'mysql://u:p@h/db' }).db.client).toBe('mysql');
+    expect(() => load({ DB_CLIENT: 'mariadb' })).toThrow(ConfigError);
+    expect(() => load({ DATABASE_URL: 'mysql://u:p@h/db' })).toThrow(ConfigError);
     expect(load({ DB_SSL: 'aws-rds' }).db.ssl).toBe('aws-rds');
     expect(fails({ ...BASE, DB_CLIENT: 'oracle' })).toMatch(/DB_CLIENT/);
     expect(fails({ ...BASE, DB_SSL: 'maybe' })).toMatch(/DB_SSL/);
@@ -60,23 +60,23 @@ describe('settings (.env)', () => {
     expect(load({ SESSION_DAYS: '9999' }).sessionDays).toBe(365);
   });
 
-  it('reads the limits of plans: 64 MB of YAML in kilobytes of 1000 bytes and 1 048 576 steps (APP_LIMITE_YAML, APP_LIMITE_NODOS)', () => {
+  it('reads the limits of plans: 64 MiB of YAML in bytes and 1 048 576 steps (APP_LIMITE_YAML, APP_LIMITE_NODOS)', () => {
     const d = load({});
-    expect(d.maxUploadBytes).toBe(64_000_000);
+    expect(d.maxUploadBytes).toBe(67_108_864);
     expect(d.maxSteps).toBe(1_048_576);
-    const c = load({ MAX_UPLOAD_KB: '32000', PLAN_STEPS_MAX: '5000' });
+    const c = load({ MAX_UPLOAD_BYTES: '32000000', PLAN_STEPS_MAX: '5000' });
     expect(c.maxUploadBytes).toBe(32_000_000);
     expect(c.maxSteps).toBe(5000);
     // Out of bounds: kept inside them
-    expect(load({ MAX_UPLOAD_KB: '1' }).maxUploadBytes).toBe(16_000);
-    expect(load({ MAX_UPLOAD_KB: '99999999' }).maxUploadBytes).toBe(512_000_000);
+    expect(load({ MAX_UPLOAD_BYTES: '1' }).maxUploadBytes).toBe(16_000);
+    expect(load({ MAX_UPLOAD_BYTES: '99999999' }).maxUploadBytes).toBe(67_108_864);
     expect(load({ PLAN_STEPS_MAX: '0' }).maxSteps).toBe(1);
     expect(load({ STORAGE_QUOTA_MB: '99999999999' }).quota.bytes).toBe(16_777_216 * 1024 ** 2);
   });
 
   it('reads confirmation times, storage, registration, CORS and the gateway', () => {
     const d = load({});
-    expect(d.ack).toEqual({ minorMs: 2000, majorMs: 30000 });
+    expect(d.ack).toEqual({ minorMs: 2600, majorMs: 39000 });
     expect(d.quota.bytes).toBe(10 * 1024 ** 3);
     expect(d.quota.warnBytes).toBe(9 * 1024 ** 3);
     expect(d.registration).toBe(true);
@@ -102,7 +102,7 @@ describe('settings (.env)', () => {
       secretKey: 'plan-secret-key-0123456789abcdef',
       forcePathStyle: true,
       prefix: '',
-      timeoutMs: 30_000,
+      timeoutMs: 39_000,
     });
     expect(load({ ...S3, S3_PREFIX: '/action-plan', S3_REGION: 'auto', S3_FORCE_PATH_STYLE: 'false', S3_TIMEOUT_S: '9999' }).s3).toMatchObject({ prefix: 'action-plan/', region: 'auto', forcePathStyle: false, timeoutMs: 300_000 });
     expect(fails({ ...BASE, S3_BUCKET: 'plan-files' })).toMatch(/S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY are missing/);

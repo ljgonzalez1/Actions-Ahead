@@ -1,10 +1,11 @@
-import { ACK, TAB_LIMITS } from '@plan/config';
+import { ACK, LINE_PRIORITIES, TAB_LIMITS } from '@plan/config';
 import type { EditResponse, IntentResponse, PlanChangeResponse, PlanResponse, SyncResponse, TabsResponse, UploadPreviewResponse } from '@plan/core';
 import type { FastifyRequest } from 'fastify';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Deadline, deadlineFor } from '../src/services/ack.ts';
 import { chain } from '../src/services/changes.ts';
+import { docText } from '../src/docs/text/index.ts';
 import { ADMIN, ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 let t: TestApp;
@@ -30,7 +31,7 @@ const U = {
 };
 
 /** A plan with two tabs, priorities, progress and a step that is late (its date passed 4 days ago) */
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   uid: "${U.plan}"
   title: Plan de prueba
@@ -104,7 +105,7 @@ describe('YAML files', () => {
     expect(r.headers['content-type']).toMatch(/application\/yaml/);
     expect(String(r.headers['content-disposition'])).toMatch(/attachment; filename="tasks\.ana\.yaml"/);
     const text = r.body;
-    expect(text).toMatch(/^format: 5$/m);
+    expect(text).toMatch(/^format: 8$/m);
     expect(text).toMatch(/^tabs:$/m);
     expect(text).toMatch(/name: Salud/);
     expect(text).toMatch(/priority: high/);
@@ -129,7 +130,7 @@ describe('YAML files', () => {
     // A wrong value of a closed list is an error too, with the allowed values
     const bad = await ana.post('/api/plan/upload/preview', { text: YAML.replace('priority: high', 'priority: urgentísima') });
     const issues = (bad.json() as { error: { issues: Array<{ code: string; params: Record<string, string> }> } }).error.issues;
-    expect(issues.find((i) => i.code === 'value-not-allowed')?.params['allowed']).toMatch(/high, normal, secondary, optional/);
+    expect(issues.find((i) => i.code === 'value-not-allowed')?.params['allowed']).toBe(LINE_PRIORITIES.join(', '));
   });
 
   it('applies only what was previewed', async () => {
@@ -341,14 +342,14 @@ describe('the document for assistants', () => {
     expect(String(r.headers['content-disposition'])).toMatch(/assistant-update-\d{4}-\d{2}-\d{2}\.docx/);
     const files = unzipSync(new Uint8Array(r.rawPayload));
     const xml = strFromU8(files['word/document.xml'] ?? new Uint8Array());
-    expect(xml).toMatch(/PART 0/);
+    expect(xml).toContain(docText('es_CL').part0.heading);
     expect(xml).toMatch(/PARTE C/);
     expect(xml).toMatch(/Agregar una línea para el gimnasio/);
     expect(xml).toMatch(/Una pestaña Deporte/);
     expect(xml).toMatch(/plan\.2026-11-07_09\.45\.yaml/);
     expect(codeOf(await lucia.post('/api/docs/assistant', { mode: 'update', request: 'x', structure: 'y'.repeat(10_001) }))).toBe('invalid-body');
     expect(xml).toMatch(/Documentos/);
-    expect(xml).toMatch(/format: 5/);
+    expect(xml).toMatch(/format: 8/);
     const en = await ana.post('/api/docs/assistant', { mode: 'create', request: 'A plan to move to another city.' });
     const enXml = strFromU8(unzipSync(new Uint8Array(en.rawPayload))['word/document.xml'] ?? new Uint8Array());
     expect(enXml).toMatch(/PART 0/);

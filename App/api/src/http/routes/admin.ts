@@ -1,4 +1,6 @@
 import { AUDIT_LOG, RATE_LIMITS } from '@plan/config';
+import { readReplicationBackup, setReplicationBackupEnabled } from '../../services/replicationBackup.ts';
+import { backupMailVerified, confirmBackupMailVerification, requestBackupMailVerification } from '../../services/backupAlertMail.ts';
 import type { FastifyInstance } from 'fastify';
 import { invalidBody } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
@@ -14,6 +16,28 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
     return n;
   };
   const take = (req: { user: { id: number } | null }) => writes.take(String(req.user?.id ?? 0));
+
+  app.get('/api/admin/backup', admin, async () => ({ backup: await readReplicationBackup(deps.db), emailVerified: await backupMailVerified(deps.db, deps.cfg) }));
+  app.post('/api/admin/backup/mail/request', admin, async (req) => {
+    take(req);
+    await requestBackupMailVerification(deps.db, deps.cfg, deps.log);
+    return { requested: true };
+  });
+  app.post('/api/admin/backup/mail/confirm', admin, async (req) => {
+    take(req);
+    await confirmBackupMailVerification(deps.db, deps.cfg, objectBody(req.body)['code']);
+    return { verified: true };
+  });
+  app.put('/api/admin/backup', admin, async (req) => {
+    take(req);
+    const body = objectBody(req.body);
+    if (typeof body['enabled'] !== 'boolean') throw invalidBody('enabled');
+    const expectedGeneration = body['generation'];
+    if (typeof expectedGeneration !== 'number' || !Number.isSafeInteger(expectedGeneration) || expectedGeneration < 1) throw invalidBody('generation');
+    const backup = await setReplicationBackupEnabled(deps.db, body['enabled'], expectedGeneration);
+    await deps.audit.log(userOf(req), 'backup-toggle', body['enabled'] ? 'enabled' : 'disabled', req.ip);
+    return { backup };
+  });
 
   app.get('/api/admin/users', admin, async () => ({ users: await deps.accounts.adminList() }));
   app.post('/api/admin/users', admin, async (req) => {

@@ -13,7 +13,7 @@ import type { DateExpr, NodeRecord, PlanDefinition, TaskDef } from '../model.ts'
 const src = (e: DateExpr | null): string => (e ? e.src : '');
 
 function hasProgress(r: NodeRecord | undefined): boolean {
-  return !!r && (r.checked || r.choice !== null || r.value !== null);
+  return !!r && (r.checked || r.choice !== null || !!r.choices?.length || !!r.discarded?.length || r.value !== null);
 }
 
 type Params = ChangeItem['params'];
@@ -97,8 +97,8 @@ export function summarizeChanges(
     const d = t.declared;
     if (!d) return;
     const rec = state[t.uid];
-    const doneNow = !!rec && (rec.checked || rec.choice !== null);
-    const doneThen = d.choice !== undefined ? d.choice !== null || (d.checked ?? rec?.checked ?? false) : (d.checked ?? doneNow);
+    const doneNow = !!rec && (rec.checked || rec.choice !== null || !!rec.choices?.length);
+    const doneThen = d.choices !== undefined ? d.choices.length > 0 : d.choice !== undefined ? d.choice !== null || (d.checked ?? rec?.checked ?? false) : (d.checked ?? doneNow);
     if (doneThen && !doneNow) add('state', 'step', 'step-done', { title: t.title });
     else if (!doneThen && doneNow) add('state', 'step', 'step-undone', { title: t.title });
   };
@@ -130,7 +130,7 @@ export function summarizeChanges(
       for (const x of b) if (!a.has(x)) add('change', 'step', 'option-added', { title: t.title, option: x });
       for (const x of a) if (!b.has(x)) add('change', 'step', 'option-removed', { title: t.title, option: x });
       const rec = state[t.uid];
-      if (rec?.choice && !b.has(rec.choice)) add('state', 'step', 'choice-lost', { title: t.title, option: rec.choice });
+      if (rec?.choice && !b.has(rec.choice) && !(rec.choices ?? []).some((uid) => t.options?.some((o) => o.uid === uid))) add('state', 'step', 'choice-lost', { title: t.title, option: rec.choice });
     }
     const seriesA = prev.tasks.filter((x) => x.series?.of === p.id).length;
     const seriesB = next.tasks.filter((x) => x.series?.of === t.id).length;

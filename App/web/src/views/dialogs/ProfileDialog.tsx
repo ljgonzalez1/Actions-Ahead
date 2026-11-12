@@ -1,7 +1,7 @@
 import { PROFILE_POLICY } from '@plan/config';
 import { cleanProfileText, profileProblems, todayIso, type ProfileFields } from '@plan/core/policy';
 import { useState } from 'react';
-import { saveProfile } from '../../app/account.ts';
+import { saveAvatar, saveProfile } from '../../app/account.ts';
 import { logout } from '../../app/session.ts';
 import { useStore } from '../../app/store.ts';
 import { closeDialog } from '../../app/ui.ts';
@@ -10,6 +10,7 @@ import { TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
+import { AvatarPicker, type AvatarChoice } from '../ui/AvatarPicker.tsx';
 
 type Problems = Partial<Record<keyof ProfileFields, string>>;
 
@@ -59,6 +60,7 @@ export function ProfileDialog({ required }: { required: boolean }) {
     phone: user?.profile.phone ?? '',
     email: user?.profile.email ?? '',
   });
+  const [avatar, setAvatar] = useState<AvatarChoice>(undefined);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const toErrors = useProfileErrors();
@@ -68,10 +70,16 @@ export function ProfileDialog({ required }: { required: boolean }) {
   const submit = async () => {
     setTried(true);
     if (!ok) return;
+    if (avatar !== undefined && !window.confirm(m.avatar.confirm)) return;
     setBusy(true);
-    const saved = await saveProfile({ ...cleanProfile(value) });
-    setBusy(false);
-    if (saved) closeDialog();
+    try {
+      const saved = await saveProfile({ ...cleanProfile(value) });
+      if (!saved) return;
+      if (avatar !== undefined && user && !(await saveAvatar(avatar, user.avatarRevision))) return;
+      closeDialog();
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Modal
@@ -114,6 +122,7 @@ export function ProfileDialog({ required }: { required: boolean }) {
           {m.login.username}: <strong>{user?.username}</strong>
         </p>
         <ProfileFieldsForm value={value} onChange={setValue} errors={errors} idPrefix="profile" />
+        <AvatarPicker value={avatar} onChange={setAvatar} currentUrl={user?.hasAvatar ? `/api/me/avatar?v=${user.avatarRevision}` : null} disabled={busy} />
       </form>
     </Modal>
   );

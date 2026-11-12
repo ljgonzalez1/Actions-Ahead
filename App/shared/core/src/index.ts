@@ -1,5 +1,6 @@
 /* Shared core (browser and server). The YAML reader is in '@plan/core/file' and the edit operations in '@plan/core/edit'. */
 export * from './model.ts';
+export * from './metrics.ts';
 export * from './uid.ts';
 export * from './dates.ts';
 export * from './issues.ts';
@@ -20,3 +21,12 @@ export { summarizeChanges } from './diff/summary.ts';
 export { planToMermaid } from './export/mermaid.ts';
 export * from './api.ts';
 export * from './checklist.ts';
+export * from './hierarchy.ts';
+
+export * from './engine/eventStatus.ts';
+
+export * from './offline.ts';
+
+export { collectBlocking, type ActiveBlocker, type BlockingSnapshot } from './engine/blocking.ts';
+
+export * from './layout/groups.ts';

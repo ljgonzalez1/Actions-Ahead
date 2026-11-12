@@ -15,6 +15,7 @@ export const LOCALES = [
   { code: 'es_AR', bcp47: 'es-AR', language: 'es', country: 'AR', name: 'Español (Argentina)', weekStart: 1 },
   { code: 'es_CL', bcp47: 'es-CL', language: 'es', country: 'CL', name: 'Español (Chile)', weekStart: 1 },
   { code: 'en_CA', bcp47: 'en-CA', language: 'en', country: 'CA', name: 'English (Canada)', weekStart: 0 },
+  { code: 'en_US', bcp47: 'en-US', language: 'en', country: 'US', name: 'English (United States)', weekStart: 0 },
   { code: 'en_GB', bcp47: 'en-GB', language: 'en', country: 'GB', name: 'English (United Kingdom)', weekStart: 1 },
   { code: 'fr_CA', bcp47: 'fr-CA', language: 'fr', country: 'CA', name: 'Français (Canada)', weekStart: 0 },
   { code: 'en_IN', bcp47: 'en-IN', language: 'en', country: 'IN', name: 'English (India)', weekStart: 0 },
@@ -29,7 +30,7 @@ export type LocaleCode = (typeof LOCALES)[number]['code'];
 export type LocaleInfo = (typeof LOCALES)[number];
 
 /** Used when nothing else tells the language (also the «Other languages» choice) */
-export const FALLBACK_LOCALE: LocaleCode = 'en_CA';
+export const FALLBACK_LOCALE: LocaleCode = 'en_GB';
 
 /**
  * The entries of the language selector (APP_IDIOMAS): the name and the flag shown, and the locale
@@ -38,15 +39,16 @@ export const FALLBACK_LOCALE: LocaleCode = 'en_CA';
  */
 export const LANGUAGE_CHOICES = [
   { code: 'es_CL', name: 'Español', flag: 'ES' },
-  { code: 'en_GB', name: 'English', flag: 'GB' },
-  { code: 'pt_PT', name: 'Português', flag: 'PT' },
+  { code: 'en_GB', name: 'English', flag: 'GB-ENG' },
+  { code: 'pt_BR', name: 'Português', flag: 'BR' },
+  { code: 'fr_CA', name: 'Français', flag: 'FR' },
 ] as const satisfies ReadonlyArray<{ code: LocaleCode; name: string; flag: string }>;
 
 /**
  * «Other languages», always written in English (whoever reads none of the languages above may read
  * this one): it keeps its mechanism, the fallback locale.
  */
-export const OTHER_LANGUAGES = { name: 'Other languages', hint: 'Continues in English', code: FALLBACK_LOCALE } as const;
+export const OTHER_LANGUAGES = { name: 'Other languages', hint: 'Continues in English', code: 'en_US' as const } as const;
 
 /** The name and flag (country code) a locale is shown with: the selector's own for its entries */
 export function localeLabel(code: LocaleCode): { name: string; flag: string } {
@@ -57,12 +59,12 @@ export function localeLabel(code: LocaleCode): { name: string; flag: string } {
 }
 
 /** The other locales of the app, offered folded under the selector (none of the entries above) */
-export const MORE_LOCALES: readonly LocaleCode[] = LOCALES.map((l) => l.code).filter((c) => c !== FALLBACK_LOCALE && !LANGUAGE_CHOICES.some((x) => x.code === c));
+export const MORE_LOCALES: readonly LocaleCode[] = LOCALES.map((l) => l.code).filter((c) => c !== OTHER_LANGUAGES.code && !LANGUAGE_CHOICES.some((x) => x.code === c));
 
 /** Locale used for a language when the region is unknown */
 export const LANGUAGE_DEFAULTS: Readonly<Record<string, LocaleCode>> = {
   es: 'es_ES',
-  en: 'en_CA',
+  en: 'en_GB',
   fr: 'fr_FR',
   pt: 'pt_BR',
   it: 'it_IT',
@@ -75,7 +77,7 @@ export const LANGUAGE_DEFAULTS: Readonly<Record<string, LocaleCode>> = {
  */
 export const COUNTRY_LOCALE: Readonly<Record<string, LocaleCode>> = {
   ES: 'es_ES', AD: 'es_ES', GQ: 'es_ES',
-  MX: 'es_MX', US: 'en_CA', GT: 'es_MX', HN: 'es_MX', SV: 'es_MX', NI: 'es_MX', CR: 'es_MX', PA: 'es_MX', CU: 'es_MX', DO: 'es_MX', PR: 'es_MX',
+  MX: 'es_MX', US: 'en_US', GT: 'es_MX', HN: 'es_MX', SV: 'es_MX', NI: 'es_MX', CR: 'es_MX', PA: 'es_MX', CU: 'es_MX', DO: 'es_MX', PR: 'es_MX',
   CO: 'es_MX', VE: 'es_MX', EC: 'es_MX', PE: 'es_MX', BO: 'es_MX',
   AR: 'es_AR', UY: 'es_AR', PY: 'es_AR',
   CL: 'es_CL',
@@ -92,7 +94,7 @@ export const COUNTRY_LANGUAGE_LOCALE: Readonly<Record<string, LocaleCode>> = {
   'CA:fr': 'fr_CA', 'CA:en': 'en_CA',
   'GB:en': 'en_GB', 'IE:en': 'en_GB',
   'IN:hi': 'hi_IN', 'IN:en': 'en_IN',
-  'US:es': 'es_MX', 'US:en': 'en_CA',
+  'US:es': 'es_MX', 'US:en': 'en_US',
   'CH:fr': 'fr_FR', 'CH:it': 'it_IT',
   'BE:fr': 'fr_FR',
 };

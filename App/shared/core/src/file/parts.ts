@@ -33,11 +33,12 @@ export type PartNameProblem =
 const YAML_NAME = /\.ya?ml$/i;
 const PART_NAME = /^(.*)\.part0*(\d{1,6})\.ya?ml$/i;
 
-export const isYamlName = (name: string): boolean => YAML_NAME.test(name.trim());
+export const normalizeYamlName = (name: string): string => name.trim().replace(/(\.ya?ml)\.txt$/i, "$1");
+export const isYamlName = (name: string): boolean => YAML_NAME.test(normalizeYamlName(name));
 
 /** Number of a part («plan.part3.yaml» → 3), or null */
 export function partNumber(name: string): { base: string; n: number } | null {
-  const m = PART_NAME.exec(name.trim());
+  const m = PART_NAME.exec(normalizeYamlName(name));
   if (!m) return null;
   return { base: (m[1] ?? '').normalize('NFC'), n: Number(m[2]) };
 }
@@ -57,9 +58,14 @@ function ranges(ns: number[]): string {
 
 /** Checks the names of a delivery and puts the parts in order (the same rules in the browser and the API) */
 export function orderParts<T extends { name: string }>(files: readonly T[]): { ok: true; files: T[]; split: boolean } | { ok: false; problem: PartNameProblem } {
+  if (new Set(files.map((f) => normalizeYamlName(f.name).toLowerCase())).size !== files.length) return { ok: false, problem: { code: "upload-parts", params: { detail: "duplicate normalized file names" } } };
   for (const f of files) if (!isYamlName(f.name)) return { ok: false, problem: { code: 'upload-extension', params: { name: f.name } } };
   if (!files.length) return { ok: false, problem: { code: 'upload-parts', params: { detail: '0' } } };
   if (files.length > YAML_PARTS.max) return { ok: false, problem: { code: 'upload-parts', params: { max: YAML_PARTS.max, detail: `${files.length} > ${YAML_PARTS.max}` } } };
+  for (const f of files) {
+    const part = partNumber(f.name);
+    if (part && (part.n < 1 || part.n > YAML_PARTS.max)) return { ok: false, problem: { code: 'upload-parts', params: { max: YAML_PARTS.max, detail: f.name } } };
+  }
   if (files.length === 1) {
     // One file needs no «.partN»; «plan.part3.yaml» alone lacks the parts before it
     const p = partNumber((files[0] as T).name);

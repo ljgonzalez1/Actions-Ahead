@@ -1,3 +1,4 @@
+import type { OfflineAnchor } from './offline.ts';
 import {
   PLAN_LIMITS,
   PROGRESS_LIMITS,
@@ -51,12 +52,19 @@ export const API_ERROR_CODES = [
   'profile-invalid',
   'registration-closed',
   'registration-full',
+  'avatar-invalid',
+  'avatar-revision',
+  'avatar-conflict',
+  'avatar-unavailable',
+  'account-status',
   'user-not-found',
   'api-access',
   'token-limit',
   'plan-conflict',
   'plan-invalid',
   'state-conflict',
+  'option-selected',
+  'selection-too-complex',
   'ack-timeout',
   'upload-too-large',
   'upload-empty',
@@ -98,6 +106,7 @@ export const API_ERROR_CODES = [
   'note-too-long',
   /** The note was saved from somewhere else since this copy was read (the copy is kept apart) */
   'note-changed',
+  'draft-changed',
   'share-not-found',
   'share-gone',
   'share-limit',
@@ -177,8 +186,6 @@ export interface PublicConfig {
   ops: { pollMs: number; pollWindowMs: number; flexMs: number };
   /** Connection checks (CONNECTION) */
   connection: { pingMs: number; lostAfterMs: number };
-  /** Shared links: the base of the links (null: «https://{subdomain}.{host}{path}») */
-  share: { baseUrl: string | null; subdomain: string };
 }
 
 /* ───────────── Session and accounts ───────────── */
@@ -231,6 +238,8 @@ export interface SessionUser {
   profile: Profile;
   /** Fields of the profile are empty (they may stay so: the app only reminds now and then) */
   profileIncomplete: boolean;
+  hasAvatar: boolean;
+  avatarRevision: number;
   apiAccess: boolean;
   prefs: UserPrefs;
 }
@@ -244,6 +253,7 @@ export interface RegisterRequest extends ProfileFields {
   password: string;
   notes?: string;
   locale?: string;
+  avatarData?: string;
 }
 
 export interface RegisterResponse {
@@ -307,6 +317,8 @@ export interface AdminUser {
   lastSeenAt: string | null;
   storageBytes: number;
   steps: number;
+  hasAvatar: boolean;
+  avatarRevision: number;
 }
 
 export interface AdminUsersResponse {
@@ -416,6 +428,8 @@ export type VersionedLineState = LineState & { version: number };
 
 /** GET /api/plan: everything the account has (files as metadata) */
 export interface PlanResponse {
+  offlineAnchor?: OfflineAnchor;
+  serverNow?: number;
   document: PlanDocument;
   rev: number;
   hash: string;
@@ -617,7 +631,7 @@ export type Change =
 export type ChangeBody = Change extends infer C ? (C extends { seq: number } ? Omit<C, 'seq'> : never) : never;
 
 /** GET /api/sync?seq=&hash= */
-export type SyncResponse = (Head & { reset: false; changes: Change[] }) | (Head & { reset: true });
+export type SyncResponse = { offlineAnchor?: OfflineAnchor } & (Head & ({ reset: false; changes: Change[] } | { reset: true }));
 
 /* ───────────── Files ───────────── */
 
@@ -686,7 +700,32 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
   if (!isUidLike(nodeId)) return bad('nodeId');
   const type = intent['type'];
   const confirmLate = intent['confirmLate'] === true;
+  const eventId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_-]{3,80}$/.test(v);
+  const key = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v);
+  const decimal = (v: unknown): v is string => typeof v === 'string' && /^(?:0|[1-9]\d{0,29})(?:\.\d{1,12})?$/.test(v);
+  const reason = intent['reason'];
+  if (reason !== undefined && (typeof reason !== 'string' || reason.length > 512 || CONTROL_CHARS.test(reason))) return bad('reason');
   switch (type) {
+    case 'quota.result':
+      if (!eventId(intent['id']) || !key(intent['period']) || !key(intent['opportunity']) || !['success', 'failure', 'pending'].includes(String(intent['outcome']))) return bad('quota');
+      return { ok: true, value: { version, intent: { type, nodeId, id: intent['id'], period: intent['period'], opportunity: intent['opportunity'], outcome: intent['outcome'] as 'success' | 'failure' | 'pending', ...(typeof reason === 'string' ? { reason } : {}) } } };
+    case 'quota.close':
+      if (!key(intent['period'])) return bad('period');
+      return { ok: true, value: { version, intent: { type, nodeId, period: intent['period'] } } };
+    case 'partial.update':
+      if (!eventId(intent['id']) || !key(intent['contribution']) || (intent['amount'] !== null && !decimal(intent['amount']))) return bad('partial');
+      return { ok: true, value: { version, intent: { type, nodeId, id: intent['id'], contribution: intent['contribution'], amount: intent['amount'] as string | null, ...(typeof reason === 'string' ? { reason } : {}) } } };
+    case 'money.set':
+    case 'money.pay':
+    case 'money.refund':
+      if (!eventId(intent['id']) || !decimal(intent['amount']) || typeof intent['confirm'] !== 'boolean') return bad('money');
+      if (type === 'money.refund' && (typeof reason !== 'string' || !reason.trim())) return bad('reason');
+      return { ok: true, value: { version, intent: { type, nodeId, id: intent['id'], amount: intent['amount'], confirm: intent['confirm'], ...(type === 'money.pay' ? {} : { reason: typeof reason === 'string' ? reason : '' }) } as Intent } };
+    case 'phase': {
+      const phase = intent['phase'];
+      if (phase !== 'doing' && phase !== 'cancelled' && phase !== null) return bad('phase');
+      return { ok: true, value: { version, intent: { type, nodeId, phase } } };
+    }
     case 'toggle':
     case 'uncheck':
       return { ok: true, value: { version, intent: type === 'toggle' ? { type, nodeId, confirmLate } : { type, nodeId } } };
@@ -696,9 +735,15 @@ export function validateIntent(input: unknown): Checked<IntentRequest> {
       return { ok: true, value: { version, intent: v === undefined ? { type, nodeId, confirmLate } : { type, nodeId, value: v, confirmLate } } };
     }
     case 'choose': {
-      const o = intent['option'];
-      if (o !== null && (typeof o !== 'string' || o.length > PLAN_LIMITS.option || CONTROL_CHARS.test(o))) return bad('option');
-      return { ok: true, value: { version, intent: { type, nodeId, option: o } } };
+      const option = intent['option'];
+      if (option !== null && (typeof option !== 'string' || option.length > PLAN_LIMITS.option || CONTROL_CHARS.test(option))) return bad('option');
+      return { ok: true, value: { version, intent: { type, nodeId, option } } };
+    }
+    case 'discard':
+    case 'restore': {
+      const option = intent['option'];
+      if (typeof option !== 'string' || !option || option.length > PLAN_LIMITS.option || CONTROL_CHARS.test(option)) return bad('option');
+      return { ok: true, value: { version, intent: { type, nodeId, option } } };
     }
     case 'value': {
       const v = intent['value'];
@@ -729,10 +774,27 @@ export function validateUidList(input: unknown, key: string, max: number): Check
   return { ok: true, value: [...new Set(list as string[])] };
 }
 
+/* ───────────── Assistant request drafts (AP2_DOC_BORRADORES) ───────────── */
+
+export interface AssistantDraft {
+  mode: 'create' | 'update';
+  /** Empty for creation; the immutable plan UID for modification. */
+  planUid: string;
+  request: string;
+  structure: string;
+  revision: number;
+  updatedAt: string | null;
+}
+
+export interface AssistantDraftResponse {
+  draft: AssistantDraft;
+}
+
 /* ───────────── Notes (APP_NOTAS) ───────────── */
 
 /** A plain-text note of the account (it belongs to no plan) */
 export interface NoteInfo {
+  archivedAt: string | null;
   uid: string;
   body: string;
   position: number;

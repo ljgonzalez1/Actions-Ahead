@@ -31,7 +31,7 @@ export function shareRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post<{ Params: { id: string } }>('/api/shares/:id/revoke', OP, async (req) => ({ share: await deps.shares.revoke(userOf(req), idOf(req.params.id), req.ip) }));
 
   app.delete<{ Params: { id: string } }>('/api/shares/:id', OP, async (req, reply) => {
-    await deps.shares.remove(userOf(req), idOf(req.params.id));
+    await deps.shares.revoke(userOf(req), idOf(req.params.id), req.ip);
     return reply.code(204).send();
   });
 

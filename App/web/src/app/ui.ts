@@ -3,6 +3,7 @@ import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
 import { ApiError } from './api.ts';
 import { saveDevice } from './prefs.ts';
+import { revealStepGroups } from './groups.ts';
 import { getState, update } from './store.ts';
 import type { Dialog, EditorTarget, ErrorInfo, Section, Snack, View } from './types.ts';
 
@@ -66,10 +67,16 @@ export function confirmAction(opts: Omit<Extract<Dialog, { kind: 'confirm' }>, '
   openDialog({ kind: 'confirm', ...opts });
 }
 
+export function setKanban(kanban: boolean): void {
+  const device = { ...getState().device, view: 'board' as const, kanban };
+  update({ device });
+  saveDevice(device, getState().session?.uid);
+}
+
 export function setView(view: View): void {
   const device = { ...getState().device, view };
   update({ device });
-  saveDevice(device);
+  saveDevice(device, getState().session?.uid);
 }
 
 /** Opens a section of the side bar (or closes it when it is the open one) */
@@ -81,10 +88,17 @@ export function toggleSection(section: Section): void {
 
 export const closeSection = (): void => update({ section: null });
 
+export function setTab(tab: string | null): void {
+  const s = getState();
+  const device = { ...s.device, tab };
+  update({ device, prefs: { ...s.prefs, tab } });
+  if (!s.share) saveDevice(device, s.session?.uid);
+}
+
 export function setSidebar(open: boolean): void {
   const device = { ...getState().device, sidebarOpen: open };
   update({ device });
-  saveDevice(device);
+  saveDevice(device, getState().session?.uid);
 }
 
 let focusSeq = 0;
@@ -98,6 +112,9 @@ export let sheetOpenedAt = 0;
  * to go back there, where the list is as it was (APP_VOLVER, APP_SCROLL).
  */
 export function openNode(id: string, opts: { sheet?: boolean; zoom?: boolean; from?: Section } = {}): void {
+  const doc = getState().data?.document;
+  const uid = getState().data?.plan.nodes[id]?.uid;
+  if (doc && uid) revealStepGroups(doc, uid);
   const sheet = opts.sheet ?? true;
   if (sheet) sheetOpenedAt = performance.now();
   update({ selected: id, sheetOpen: sheet, sheetFrom: sheet ? (opts.from ?? null) : null, focus: { id, zoom: opts.zoom ?? false, seq: ++focusSeq }, section: sheet ? null : getState().section });
@@ -115,12 +132,20 @@ export const rememberScroll = (key: string, top: number): void => void panelScro
 export const scrollOf = (key: string): number => panelScroll.get(key) ?? 0;
 
 export function showOnDiagram(id: string): void {
+  const s = getState();
+  if (s.data?.plan.nodes[id]) revealStepGroups(s.data.document, s.data.plan.nodes[id]!.uid);
+  const laneId = s.data?.plan.nodes[id]?.lane;
+  const lane = s.data?.plan.lanes.find((entry) => entry.id === laneId);
+  if (!s.share && lane && s.prefs.tab && !s.lineTabs[lane.uid]?.includes(s.prefs.tab)) {
+    const tabs = new Set(s.lineTabs[lane.uid] ?? []);
+    setTab(s.tabs.find((tab) => tabs.has(tab.uid))?.uid ?? null);
+  }
   setView('diagram');
   update({ selected: id, sheetOpen: false, focus: { id, zoom: true, seq: ++focusSeq }, section: null });
 }
 
 export const closeSheet = (): void => update({ sheetOpen: false, sheetFrom: null });
-export const clearSelection = (): void => update({ sheetOpen: false, sheetFrom: null, selected: null });
+export const clearSelection = (): void => update({ sheetOpen: false, sheetFrom: null, selected: null, multiSelection: [] });
 export const requestFit = (): void => update((s) => ({ fitSeq: s.fitSeq + 1 }));
 
 export function openEditor(target: EditorTarget): void {

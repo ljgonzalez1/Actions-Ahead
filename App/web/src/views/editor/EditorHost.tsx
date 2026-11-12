@@ -6,8 +6,8 @@ import { PlanEditor } from './PlanEditor.tsx';
 import { StepEditor } from './StepEditor.tsx';
 
 /**
- * The editors (downloaded the first time one is opened). New steps and lines are made with the
- * assistant (wizard); the editors change what exists.
+ * The editors (downloaded the first time one is opened). New steps and lines use the
+ * same EditorShell, typed drafts and edit pipeline as existing entries.
  */
 export default function EditorHost() {
   const target = useStore((s) => s.editor);

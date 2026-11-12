@@ -1,3 +1,5 @@
+import { api } from '../../app/api.ts';
+import { Modal } from '../ui/Modal.tsx';
 import { LOGIN_CAROUSEL, LOGIN_PASSWORD_MAX, USERNAME_POLICY } from '@plan/config';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { login } from '../../app/session.ts';
@@ -27,7 +29,43 @@ function photo(name: string, kind: 'l' | 'p'): string {
   return `${LOGIN_CAROUSEL.photoDir}${name}-${kind}.webp`;
 }
 
+function PasswordReset({ token, close }: { token: string | null; close: () => void }) {
+  const { m } = useI18n();
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  return <Modal title={m.login.reset.title} icon="key" onClose={close} locked={busy}>
+    {done ? <p role="status">{token ? m.login.reset.updated : m.login.reset.requested}</p> :
+      <form className="stack" onSubmit={async (event) => {
+        event.preventDefault();
+        setBusy(true);
+        setProblem(null);
+        try {
+          if (token) await api.confirmReset(token, value);
+          else await api.requestReset(value);
+          setDone(true);
+        } catch (error) { setProblem(errorText(error)); }
+        finally { setBusy(false); }
+      }}>
+        <label>{token ? m.login.password : m.login.reset.email}
+          <input type={token ? 'password' : 'email'} autoComplete={token ? 'new-password' : 'email'} value={value} required maxLength={token ? LOGIN_PASSWORD_MAX : 254} onChange={(event) => setValue(event.target.value)} />
+        </label>
+        {problem && <p role="alert">{problem}</p>}
+        <button className="btn btn-filled" disabled={busy} type="submit">{m.common.confirm}</button>
+      </form>}
+  </Modal>;
+}
+
 export function LoginScreen() {
+  const allowReset = useStore((s) => s.config?.passwordReset === true);
+  const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset'));
+  const [reset, setReset] = useState(!!token);
+  const closeReset = () => {
+    setReset(false);
+    if (token) history.replaceState(null, '', location.pathname + location.search);
+    setToken(null);
+  };
   const { m } = useI18n();
   const slides = m.login.slides;
   const total = Math.min(slides.length, LOGIN_CAROUSEL.photos.length);
@@ -111,6 +149,7 @@ export function LoginScreen() {
         if (Math.abs(end - start) > LOGIN_CAROUSEL.swipePx) go(index + (end < start ? 1 : -1));
       }}
     >
+      {allowReset && reset && <PasswordReset token={token} close={closeReset} />}
       <div className="login-photos" aria-hidden="true">
         {LOGIN_CAROUSEL.photos.slice(0, total).map((name, i) => (
           <picture key={name} className={`login-photo ${i === index ? 'is-active' : ''} ${paused ? 'is-still' : ''}`}>
@@ -222,6 +261,7 @@ export function LoginScreen() {
                 {error}
               </p>
             )}
+            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{m.login.reset.title}</button>}
             <div className="login-actions">
               <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
                 {m.common.back}

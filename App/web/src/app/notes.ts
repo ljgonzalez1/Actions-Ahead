@@ -149,3 +149,14 @@ export async function removeNote(uid: string): Promise<void> {
   set({ list: (state.list ?? []).filter((n) => n.uid !== uid), drafts: without(state.drafts, uid) });
   showSnack(t().notes.deleted);
 }
+
+export async function archiveNote(uid: string, archived: boolean): Promise<void> {
+  const owner = state.owner;
+  try {
+    const { note } = await api.archiveNote(uid, archived);
+    if (getState().session?.uid !== owner || state.owner !== owner) return;
+    set({ list: state.list?.map((entry) => entry.uid === uid ? note : entry) ?? null });
+  } catch (error) {
+    changeFailed(error, t().nav.notes);
+  }
+}

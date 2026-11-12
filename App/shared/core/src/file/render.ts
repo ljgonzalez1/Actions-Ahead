@@ -1,11 +1,12 @@
 import { stringify } from 'yaml';
 import { DEFAULT_LINE_PRIORITY } from '@plan/config';
+import { deriveUid } from '../uid.ts';
 import type { NodeRecord } from '../model.ts';
 import type { ChecklistItemDoc, LineDoc, PlanDocument, StateDoc, StepDoc, TabDoc } from './document.ts';
-import { LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
+import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
- * Canonical document (+ tabs and current progress) → YAML text (format 5), with the keys in a
+ * Canonical document (+ tabs and current progress) → YAML text (format 8), with the keys in a
  * stable, readable order. Used for downloads, the per-user backups (tasks.<user>.yaml) and the
  * documents for assistants. Attached files are never part of it.
  */
@@ -38,28 +39,28 @@ const TAB_KEYS = Object.keys(TAB_SPEC.fields);
 /** Steps that complete by themselves (no «state» is written for them) */
 const AUTOMATIC = new Set(['milestone', 'junction', 'note']);
 const LINE_KEYS = Object.keys(LINE_SPEC.fields);
+const GROUP_KEYS = Object.keys(GROUP_SPEC.fields);
 const PLAN_KEYS = Object.keys(PLAN_SPEC.fields);
 const TIMELINE_KEYS = Object.keys(TIMELINE_SPEC.fields);
 const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k !== 'remove_lines');
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** An instant (ISO, UTC) as the local «YYYY-MM-DD HH:MM» a plan file uses */
-function localStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace('T', ' ');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /** «done», «pending» or the detailed state (when it was done, the option chosen, the value entered) */
 function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   if (AUTOMATIC.has(step.type ?? 'task')) return undefined;
   const s: StateDoc = {};
+  if (rec?.metrics) s.metrics = rec.metrics;
+  if (rec?.phase) s.phase = rec.phase;
   if (step.type === 'decision') {
-    if (!rec?.choice) return 'pending';
-    s.choice = rec.choice;
+    const identities = (step.options ?? []).map((o) => typeof o === 'string' ? { uid: deriveUid(step.uid, `option:${o}`), name: o } : { uid: o.uid ?? deriveUid(step.uid, `option:${o.name}`), name: o.name });
+    const labels = (uids: readonly string[] | undefined): string[] => (uids ?? []).map((uid) => identities.find((o) => o.uid === uid)?.name).filter((label): label is string => !!label);
+    const selected = rec?.choices ? labels(rec.choices) : (rec?.choice ? [rec.choice] : []);
+    const discarded = labels(rec?.discarded);
+    if (step.selection === 'multiple') {
+      if (selected.length) s.choices = selected;
+    } else if (selected.length || rec?.choice) s.choice = selected[0] ?? rec?.choice;
+    if (discarded.length) s.discarded = discarded;
   } else if (rec?.checked) s.done = true;
-  if (rec?.checked && rec.doneAt) s.at = localStamp(rec.doneAt);
+  if ((rec?.checked || rec?.choice || rec?.choices?.length) && rec.doneAt) s.at = rec.doneAt;
   if (rec?.value) s.value = rec.value;
   if (!Object.keys(s).length) return 'pending';
   if (Object.keys(s).length === 1 && s.done) return 'done';
@@ -87,6 +88,7 @@ export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string 
         ...l,
         priority: l.priority ?? DEFAULT_LINE_PRIORITY,
         tabs: opts.lineTabs ? [...(opts.lineTabs[l.uid] ?? [])] : l.tabs,
+        groups: l.groups?.map((g) => ordered(g, GROUP_KEYS)),
         steps: l.steps.map((s) => ordered({ ...s, state: states ? stateOf(s, states[s.uid]) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
       },
       LINE_KEYS,

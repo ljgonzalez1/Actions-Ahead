@@ -15,7 +15,7 @@ import { local } from './waits.helpers.ts';
 const NOW = local('2026-11-10 12:00');
 const SEED = 'abcdefghij012345';
 
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   title: Campos
   goal: SECRETO
@@ -136,7 +136,7 @@ describe('the viewer’s copy of the dates', () => {
     const instant = '2026-11-07T01:30:00.000Z';
     const localIso = isoOf({ date: new Date(instant), dateOnly: false });
     const doc = {
-      format: 5,
+      format: 8,
       plan: { title: 'X' },
       lines: [
         {

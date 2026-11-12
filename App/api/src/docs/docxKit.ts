@@ -112,8 +112,7 @@ export const userText = (text: string): Block[] =>
   text
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => new Paragraph({ indent: { left: INDENT.box, right: INDENT.box }, spacing: { after: 140 }, children: [new TextRun(l.trim())] }));
+    .map((l) => new Paragraph({ indent: { left: INDENT.box, right: INDENT.box }, spacing: { after: 140 }, children: [new TextRun(l)] }));
 
 export async function renderDocx(opts: { title: string; footer: string; language: string; children: Block[] }): Promise<Buffer> {
   const doc = new Document({

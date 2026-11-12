@@ -8,7 +8,7 @@ import { loadLocale, LOCALE_LIST } from '../src/index.ts';
 
 describe('the first language', () => {
   it('follows the saved choice, then the device, the IP country, the time zone, other hints, and English', () => {
-    expect(detectLocale({ saved: 'pt_PT', languages: ['es-CL'] })).toEqual({ locale: 'pt_PT', source: 'saved' });
+    expect(detectLocale({ saved: 'pt_BR', languages: ['es-CL'] })).toEqual({ locale: 'pt_BR', source: 'saved' });
     expect(detectLocale({ saved: 'xx_XX', languages: ['es-CL'] })).toEqual({ locale: 'es_CL', source: 'device' });
     expect(detectLocale({ languages: ['de-DE'], country: 'AR' })).toEqual({ locale: 'es_AR', source: 'ip' });
     expect(detectLocale({ languages: ['de-DE'], timeZone: 'America/Santiago' })).toEqual({ locale: 'es_CL', source: 'timezone' });
@@ -55,12 +55,12 @@ describe('outside a browser', () => {
 
 describe('loading a language', () => {
   it('loads each language on demand, and English for a code it does not know', async () => {
-    const pt = await loadLocale('pt_PT');
-    expect(pt.locale).toBe('pt_PT');
+    const pt = await loadLocale('pt_BR');
+    expect(pt.locale).toBe('pt_BR');
     expect(pt.m.tabs.main).toBeTruthy();
     const unknown = await loadLocale('xx_XX' as never);
     expect(unknown.locale).toBe(FALLBACK_LOCALE);
-    expect(LOCALE_LIST.length).toBe(13);
+    expect(LOCALE_LIST.length).toBe(14);
   });
 
   it('builds the same messages again in 12 or 24 hours without loading them again', async () => {

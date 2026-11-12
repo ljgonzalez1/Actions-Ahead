@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
 import type { Selectable } from 'kysely';
-import { affected, nowIso, parseJson, withAccount } from '../db/util.ts';
+import { nowIso, parseJson, withAccount } from '../db/util.ts';
 import type { Actor, Audit } from './audit.ts';
 import { headOf } from './changes.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
@@ -77,10 +77,14 @@ export class Shares {
     if (!checked.ok) throw badRequest('share-invalid', `Invalid shared link (${checked.field})`, { params: { field: checked.field } });
     const req = checked.value;
     const created = await withAccount(this.db, user.id, null, async (trx) => {
+      // Historical revocations and expired links remain in the database, but do not use a slot.
+      // Expiry values are normalized to UTC ISO strings by validateShareCreate().
       const count = await trx
         .selectFrom('shares')
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .where('user_id', '=', user.id)
+        .where('revoked_at', 'is', null)
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', nowIso())]))
         .executeTakeFirst();
       if (Number(count?.n ?? 0) >= SHARES.maxPerUser) throw badRequest('share-limit', 'Too many shared links', { params: { max: SHARES.maxPerUser } });
       if (!req.tabs.includes(SHARES.allTabs)) {
@@ -116,11 +120,6 @@ export class Shares {
     });
     await this.audit.log(user, 'share-revoked', row.label ?? row.token.slice(0, 4), ip);
     return info(row);
-  }
-
-  async remove(user: Actor & { id: number }, id: number): Promise<void> {
-    const n = await withAccount(this.db, user.id, null, async (trx) => affected(await trx.deleteFrom('shares').where('user_id', '=', user.id).where('id', '=', id).execute()));
-    if (!n) throw shareMissing();
   }
 
   /** The link, if it can be used now (404 unknown, 410 revoked or expired) */

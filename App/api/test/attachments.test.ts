@@ -178,13 +178,13 @@ describe('documents', () => {
     expect(rows.length).toBeGreaterThan(5);
     for (const r of rows) {
       expect(r.compression).toBe('zip');
-      expect(r.object_key).toBe(`users/${anaUid}/${r.uid}`);
+      expect(r.object_key).toMatch(new RegExp(`^users/${anaUid}/documents/[a-f0-9]{64}-[0-9]+-${r.uid}\\.zip$`));
       const o = t.store.objects.get(r.object_key);
       expect(o?.type).toBe('application/zip');
       expect(o?.data.subarray(0, 2).toString('latin1')).toBe('PK');
       expect(o?.data.length).toBe(Number(r.stored_size));
       if (r.thumb_key) {
-        expect(r.thumb_key).toBe(`${r.object_key}.thumb.webp`);
+        expect(r.thumb_key).toMatch(new RegExp(`^users/${anaUid}/thumbnails/[a-f0-9]{64}-[0-9]+-${r.uid}\\.webp$`));
         const th = t.store.objects.get(r.thumb_key);
         expect(await sharp(th?.data).metadata()).toMatchObject({ format: 'webp', width: SIDE, height: SIDE });
       }
@@ -277,11 +277,17 @@ describe('files and the plan', () => {
     expect((await ana.get(`/api/attachments/${r.attachment.uid}`)).statusCode).toBe(404);
   });
 
-  it('warns before an upload that the files of steps that disappear are deleted with them', async () => {
+  it('rejects implicit step deletion and warns about attachments on explicit plan replacement', async () => {
     const y = await ana.get('/api/plan/yaml');
     const without = y.body.replace(/\n {6}- uid: "?pasoconarchivos[^\n]*(\n {8}[^\n]*)*/, '');
     expect(without).not.toContain('Contrato de arriendo');
-    const p = await ana.ok<UploadPreviewResponse>(ana.post('/api/plan/upload/preview', { text: without }));
+    // Updating a plan must not silently delete a step (or its attachments).
+    const unsafe = await ana.post('/api/plan/upload/preview', { text: without, intent: 'modify' });
+    expect(unsafe.statusCode).toBe(422);
+    expect(codeOf(unsafe)).toBe('upload-intent');
+    // Explicitly replacing the complete plan previews the loss before asking for confirmation.
+    const p = await ana.ok<UploadPreviewResponse>(ana.post('/api/plan/upload/preview', { text: without, intent: 'replace' }));
+    expect(p.intent).toBe('replace');
     expect(p.filesLost).toBeGreaterThan(3);
     expect(p.summary.items.map((i) => i.code)).toContain('files-lost');
   });

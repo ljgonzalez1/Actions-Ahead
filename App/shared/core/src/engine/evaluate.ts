@@ -1,8 +1,10 @@
-import { FAIL_GRACE_HOURS, HOUR_MS, UPCOMING_HOURS } from '@plan/config';
+import { decimalUnits, fundBalances, metricCompletionAt, metricSummary, type MetricSummary } from '../metrics.ts';
+import { FAIL_GRACE_HOURS, HOUR_MS, PRIORITY_WINDOW_HOURS, UPCOMING_HOURS } from '@plan/config';
 import { addDuration, createDateResolver, daysUntil, endOfDay, hasArrived, isPast, startOfDay, type DateResolver, type ResolvedDate } from '../dates.ts';
 import { EMPTY_RECORD, START_LANE, type ChecklistItem, type CompiledPlan, type LineStateMap, type NodeRecord, type ReqExpr, type StateMap } from '../model.ts';
 import { checklistLeaves } from '../checklist.ts';
 import { analyzeSchedule, type ImpossibleInfo, type RiskInfo } from './analysis.ts';
+import { collectBlocking, type ActiveBlocker } from './blocking.ts';
 
 export { FAIL_GRACE_HOURS, UPCOMING_HOURS };
 
@@ -28,7 +30,7 @@ export type EdgeStatus = 'taken' | 'active' | 'pending' | 'suspended' | 'exclude
 export type EdgeMark = 'roadblock' | 'impossible' | 'risk';
 
 /** Why a step is blocked: a manual block (with its reason, maybe empty) or its «blocked_if» */
-export type BlockReason = { kind: 'manual'; text: string } | { kind: 'condition' };
+export type BlockReason = { kind: 'manual'; text: string } | { kind: 'condition' } | ActiveBlocker;
 
 export interface NodeTimingEval {
   scheduled: ResolvedDate | null;
@@ -64,11 +66,15 @@ export interface NodeEval {
   ready: boolean;
   record: NodeRecord;
   choice: string | null;
+  choices: string[];
+  discarded: string[];
   /** Requirements not met yet (keys) */
   waitingOn: string[];
   softWaitingOn: string[];
   /** Manual or conditional block */
   blockReason: BlockReason | null;
+  /** Every active controller; empty when no dynamic block is active. */
+  blockedBy: ActiveBlocker[];
   excludedBy: 'route' | 'prune' | 'cancel' | null;
   failedBy: 'deadline' | 'late' | 'upstream' | 'downstream' | null;
   /** Root steps whose failure explains this failure */
@@ -79,6 +85,7 @@ export interface NodeEval {
   roadblock: boolean;
   stale: boolean;
   needsInput: boolean;
+  metrics: MetricSummary | null;
   /** Its checklist: items (without sub-items) done and in total; null without a checklist */
   checklist: { done: number; total: number } | null;
   timing: NodeTimingEval;
@@ -89,6 +96,8 @@ export interface NodeEval {
 }
 
 export interface OptionEval {
+  uid: string;
+  discarded: boolean;
   label: string;
   exception: boolean;
   selected: boolean;
@@ -131,6 +140,8 @@ export interface Evaluation {
   progress: { done: number; total: number };
   planCompleted: boolean;
   dates: DateResolver;
+  xorConflicts: Record<string, string[]>;
+  xorOccupants: Record<string, string[]>;
 }
 
 type Branch = 'open' | 'taken' | 'suspended' | 'dead';
@@ -163,9 +174,17 @@ const endMs = (d: ResolvedDate): number => (d.dateOnly ? endOfDay(d.date) : d.da
 
 export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lineStates: LineStateMap = {}): Evaluation {
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
+  const balances = fundBalances(plan.funds ?? [], plan.nodes, state);
+  // Historical periods keep their events and completion date in storage, but cannot satisfy
+  // dates that reference STEP.done after a new quota period begins.
+  const dateState: Record<string, NodeRecord> = { ...state } as Record<string, NodeRecord>;
+  for (const [id, node] of Object.entries(plan.nodes)) if (node.quota || node.partial || node.money) {
+    const current = rec(id);
+    dateState[id] = { ...current, doneAt: metricCompletionAt(node, current.metrics, now, plan.funds ?? []) };
+  }
   const nodes: Record<string, NodeEval> = {};
-  const effChoice = new Map<string, string | null>();
-  const dates = createDateResolver(plan, state, now, { evaluated: true });
+  const dates = createDateResolver(plan, dateState, now, { evaluated: true });
+  const blocking = collectBlocking(plan, state, now, dates);
   const laneByKey = new Map(plan.lanes.map((l) => [l.id, l]));
   const lineOf = (laneId: string): { collapsed: boolean; archived: boolean; cancelled: boolean } => {
     const l = laneByKey.get(laneId);
@@ -179,15 +198,22 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     return !!d && isPast(d, now);
   };
 
+  const selectedOptions = (id: string, r: NodeRecord): string[] => {
+    const opts = plan.decisions[id] ?? [];
+    if (r.choices) return opts.filter((o) => r.choices?.includes(o.uid)).map((o) => o.label);
+    return r.choice ? opts.filter((o) => o.label === r.choice).map((o) => o.label) : [];
+  };
+  const discardedOptions = (id: string, r: NodeRecord): string[] => (plan.decisions[id] ?? []).filter((o) => r.discarded?.includes(o.uid)).map((o) => o.label);
+
   const branch = (decision: string, label: string): Branch => {
     const de = nodes[decision];
     if (!de || de.status === 'excluded' || de.status === 'failed' || de.status === 'cancelled') return 'dead';
-    const choice = effChoice.get(decision) ?? null;
-    if (choice === null) return optionExpired(decision, label) ? 'dead' : 'open';
-    if (choice === label) return 'taken';
-    const chosen = plan.decisions[decision]?.find((o) => o.label === choice);
-    if (chosen?.exception && !optionExpired(decision, label)) return 'suspended';
-    return 'dead';
+    const selected = de.choices;
+    if (selected.includes(label)) return 'taken';
+    if (de.discarded.includes(label) || optionExpired(decision, label)) return 'dead';
+    if (plan.nodes[decision]?.selection === 'multiple' || selected.length === 0) return 'open';
+    const chosen = plan.decisions[decision]?.find((o) => o.label === selected[0]);
+    return chosen?.exception ? 'suspended' : 'dead';
   };
 
   const deadInfo = (id: string): { deadBy: DeadReason[]; failRoots: string[] } => {
@@ -212,6 +238,18 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
           return { sat: false, dead: true, ...info, suspended: false, waiting: [] };
         }
         return { sat, ...NOT_DEAD, suspended: b === 'suspended', waiting: sat ? [] : [a.id] };
+      }
+      if (a.atLeast && ne.metrics?.partial) {
+        const decimals = plan.nodes[a.id]?.partial?.decimals ?? 0;
+        let sat = false;
+        try { sat = decimalUnits(ne.metrics.partial.acquired, decimals) >= decimalUnits(a.atLeast, decimals); } catch { return { sat: false, dead: true, deadBy: ['fail'], failRoots: [a.id], suspended: false, waiting: [] }; }
+        return { sat, ...NOT_DEAD, suspended: false, waiting: sat ? [] : [a.id] };
+      }
+      if (a.paidAtLeast && ne.metrics?.money) {
+        const fund = (plan.funds ?? []).find((f) => f.id === plan.nodes[a.id]?.money?.fund);
+        let sat = false;
+        try { sat = decimalUnits(ne.metrics.money.paid, fund?.decimals ?? 2) >= decimalUnits(a.paidAtLeast, fund?.decimals ?? 2); } catch { return { sat: false, dead: true, deadBy: ['fail'], failRoots: [a.id], suspended: false, waiting: [] }; }
+        return { sat, ...NOT_DEAD, suspended: false, waiting: sat ? [] : [a.id] };
       }
       const dead = ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled';
       if (dead) return { sat: false, dead: true, ...deadInfo(a.id), suspended: false, waiting: [] };
@@ -245,7 +283,9 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   };
 
   const timingOf = (id: string, r: NodeRecord, actionable: boolean): NodeTimingEval => {
-    const t = plan.nodes[id]?.timing;
+    const node = plan.nodes[id];
+    const t = node?.timing;
+    const hours = PRIORITY_WINDOW_HOURS[node?.priority ?? laneByKey.get(node?.lane ?? '')?.priority ?? 'normal'];
     const scheduled = dates.resolve(t?.date);
     const scheduledEnd = dates.resolve(t?.dateEnd);
     const end = scheduledEnd ?? (scheduled && t?.duration ? addDuration(scheduled, t.duration, dates.calendar) : scheduled);
@@ -255,7 +295,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const autoAt = dates.resolve(t?.auto);
     const expectFrom = dates.resolve(t?.expectFrom);
     const expectTo = dates.resolve(t?.expectTo);
-    const doneAt = r.doneAt ? dates.field(id, 'done') : null;
+    const doneAt = (dateState[id]?.doneAt ?? r.doneAt) ? dates.field(id, 'done') : null;
     const validUntil = doneAt && t?.validity ? addDuration(doneAt, t.validity, dates.calendar) : null;
     const nearest = [due, hard].filter((d): d is ResolvedDate => !!d && !isPast(d, now));
     const daysLeft = nearest.length ? Math.min(...nearest.map((d) => daysUntil(d, now))) : null;
@@ -267,7 +307,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const soonRef = [scheduled, due, hard].filter((d): d is ResolvedDate => !!d);
     const upcoming = soonRef.some((d) => {
       const start = (d.dateOnly ? new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) : d.date).getTime();
-      return endMs(d) >= now.getTime() && start <= now.getTime() + UPCOMING_HOURS * HOUR_MS;
+      return endMs(d) >= now.getTime() && start <= now.getTime() + hours * HOUR_MS;
     });
     return {
       scheduled,
@@ -295,7 +335,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     if (!e) return Number.NEGATIVE_INFINITY;
     if (e.op === 'atom') {
       const ne = nodes[e.atom.id];
-      const ok = e.atom.option !== null ? effChoice.get(e.atom.id) === e.atom.option : !!ne?.done;
+      const ok = e.atom.option !== null ? !!ne?.choices.includes(e.atom.option) : !!ne?.done;
       if (!ok) return null;
       const d = dates.field(e.atom.id, 'done');
       return d ? d.date.getTime() : Number.NEGATIVE_INFINITY;
@@ -337,41 +377,53 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const n = plan.nodes[id];
     if (!n) continue;
     const r = rec(id);
+    const metrics = metricSummary(n, r, plan.funds ?? [], balances, now);
     const actionable = n.checkable || n.kind === 'decision';
     const timing = timingOf(id, r, actionable);
     const req = evalReq(n.req);
     const line = n.lane === START_LANE ? null : lineOf(n.lane);
     const manual = n.block !== null;
     const cond = n.blockIf ? evalReq(n.blockIf).sat : false;
-    const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : null;
-    const ready = !req.dead && req.sat && !blockReason;
+    const blockedBy = blocking.byStep[id] ?? [];
+    const structuralReady = !req.dead && req.sat && !manual && !cond;
+    // A confirmed historical action remains done if a new controller activates later.
+    const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : blockedBy[0] ?? null;
+    const ready = structuralReady && blockedBy.length === 0;
 
     const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
     let choice: string | null = null;
+    let choices: string[] = [];
+    let discarded: string[] = [];
     let done = false;
-    switch (n.kind) {
-      case 'start':
-        done = true;
-        break;
-      case 'note':
-        break;
-      case 'decision': {
-        const valid = !!r.choice && (plan.decisions[id] ?? []).some((o) => o.label === r.choice);
-        choice = ready && valid ? r.choice : null;
-        done = choice !== null;
-        break;
-      }
-      default:
-        if (n.auto) done = ready;
-        else if (r.checked) done = ready;
-        else {
-          // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time
-          const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
-          done = at !== null;
-          if (at) dates.setDone(id, at);
+    // A cancelled step must not publish an automatic completion date, even after its time arrives.
+    if (r.phase !== 'cancelled') {
+      switch (n.kind) {
+        case 'start':
+          done = true;
+          break;
+        case 'note':
+          break;
+        case 'decision': {
+          choices = selectedOptions(id, r);
+          discarded = discardedOptions(id, r);
+          if (!structuralReady) choices = [];
+          if (n.selection === 'single') choices = choices.slice(0, 1);
+          choice = choices[0] ?? null;
+          done = choices.length > 0;
+          break;
         }
+        default:
+          if (metrics) { const checklist = checklistProgress(n.checklist, r); done = structuralReady && metrics.completed && (!checklist || checklist.done === checklist.total); }
+          else if (n.auto) done = ready;
+          else if (r.checked) done = structuralReady;
+          else {
+            // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time
+            const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
+            done = at !== null;
+            if (at) dates.setDone(id, at);
+          }
+      }
     }
-    effChoice.set(id, choice);
 
     let status: NodeStatus;
     let excludedBy: NodeEval['excludedBy'] = null;
@@ -379,9 +431,13 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     let failRoots: string[] = [];
     if (n.kind === 'note') status = 'info';
     else if (done) status = 'done';
-    else if (line?.cancelled) {
+    else if (line?.cancelled || r.phase === 'cancelled') {
       status = 'cancelled';
       excludedBy = 'cancel';
+    } else if (metrics?.impossible) {
+      status = 'failed';
+      failedBy = 'upstream';
+      failRoots = [id];
     } else if (req.dead && req.deadBy.includes('fail')) {
       status = 'failed';
       failedBy = 'upstream';
@@ -394,10 +450,9 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       failedBy = timing.hard && endMs(timing.hard) === timing.failAt.getTime() ? 'deadline' : 'late';
       failRoots = [id];
     } else if (blockReason) status = 'blocked';
-    else if (ready) status = 'available';
+    else if (ready && !timing.notYet) status = 'available';
     else status = 'locked';
 
-    if (status === 'cancelled') effChoice.set(id, null);
     const failAcknowledged = failRoots.length > 0 && failRoots.every((root) => !!rec(root).failedAck);
 
     nodes[id] = {
@@ -407,16 +462,20 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       ready,
       record: r,
       choice: status === 'cancelled' ? null : choice,
+      choices: status === 'cancelled' ? [] : choices,
+      discarded,
       waitingOn: req.dead ? [] : uniq(req.waiting),
       softWaitingOn,
       blockReason,
+      blockedBy,
       excludedBy,
       failedBy,
       failRoots,
       failAcknowledged,
       roadblock: status === 'failed' && !failAcknowledged,
-      stale: !done && (r.checked || (!!r.choice && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
+      stale: !done && (r.checked || ((!!r.choice || !!r.choices?.length) && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
       needsInput: !!n.input?.required && !r.value,
+      metrics,
       checklist: checklistProgress(n.checklist, r),
       timing: { ...timing, overdue: timing.overdue && !done, late: timing.late && !done, upcoming: timing.upcoming && !done && (status === 'available' || status === 'locked' || status === 'blocked') },
       risk: null,
@@ -434,6 +493,10 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   const pruned = new Set(
     plan.topo.filter((id) => {
       const s = nodes[id]?.status;
+      // A decision with discarded routes is still editable: its options can be restored,
+      // even if every downstream path has become excluded. Do not let downstream
+      // pruning turn that reversible choice into an inaccessible dead end.
+      if (plan.nodes[id]?.kind === 'decision') return false;
       return (s === 'available' || s === 'locked') && succs(id).length > 0;
     }),
   );
@@ -523,13 +586,16 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     options[id] = opts.map((o) => {
       const hard = o.hard ? dates.resolve(o.hard) : null;
       const expired = !!hard && isPast(hard, now);
-      const selected = ne?.choice === o.label;
+      const selected = !!ne?.choices.includes(o.label);
+      const discarded = !!ne?.discarded.includes(o.label);
       return {
+        uid: o.uid,
+        discarded,
         label: o.label,
         exception: o.exception,
         selected,
         expired,
-        disabled: !ne || ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled' || !ne.ready || (expired && !selected),
+        disabled: !ne || ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled' || !ne.ready || (expired && !selected) || discarded,
         hard,
         note: o.note,
       };
@@ -619,7 +685,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       chroma: l.chroma,
       progress: { done: lp.done, total: lp.total, available: lp.available },
       objective: l.objective,
-      completedAt: completed ? (goal?.record.doneAt ?? null) : null,
+      completedAt: completed ? (goal?.metrics ? (dateState[goal.id]?.doneAt ?? null) : goal?.record.doneAt ?? null) : null,
       attention: lp.attention && !line.archived,
     };
   }
@@ -644,6 +710,8 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     progress: { done, total },
     planCompleted: !!planGoal?.done,
     dates,
+    xorConflicts: blocking.conflicts,
+    xorOccupants: blocking.occupants,
   };
 }
 
@@ -665,10 +733,16 @@ export function explainReq(plan: CompiledPlan, ev: Evaluation, e: ReqExpr | null
   const walk = (x: ReqExpr, depth: number): { sat: boolean; dead: boolean } => {
     if (x.op === 'atom') {
       const ne = ev.nodes[x.atom.id];
-      const choice = ne?.choice ?? null;
-      const sat = x.atom.option !== null ? choice === x.atom.option : !!ne?.done;
+      const sat = x.atom.option !== null ? !!ne?.choices.includes(x.atom.option) : !!ne?.done;
       const deadNode = ne?.status === 'excluded' || ne?.status === 'failed' || ne?.status === 'cancelled';
-      const dead = deadNode || (x.atom.option !== null && choice !== null && choice !== x.atom.option && !plan.decisions[x.atom.id]?.find((o) => o.label === choice)?.exception);
+      const option = x.atom.option;
+      const selected = ne?.choices ?? [];
+      const excludedOption = option !== null && !sat && (
+        !!ne?.discarded.includes(option) ||
+        !!ev.options[x.atom.id]?.find((o) => o.label === option)?.expired ||
+        (plan.nodes[x.atom.id]?.selection === 'single' && selected.length > 0 && !plan.decisions[x.atom.id]?.find((o) => o.label === selected[0])?.exception)
+      );
+      const dead = deadNode || excludedOption;
       out.push({ depth, kind: 'atom', id: x.atom.id, option: x.atom.option, label: x.atom.label, strong: x.atom.strong, sat, dead });
       return { sat, dead };
     }

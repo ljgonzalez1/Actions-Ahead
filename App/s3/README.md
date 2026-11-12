@@ -1,6 +1,6 @@
 # ./s3 — the file storage
 
-This folder is where the **s3** service of `compose.yaml` keeps every photo and document attached
+This folder is where the **s3** service of `compose.yml` keeps every photo and document attached
 to steps and lines. It is a plain folder of this computer, bind-mounted into the container (not a
 Docker volume), so it is never deleted by Docker.
 

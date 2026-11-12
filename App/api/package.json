@@ -1,7 +1,7 @@
 {
   "name": "@plan/api",
   "private": true,
-  "version": "7.0.0",
+  "version": "8.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -19,9 +19,9 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@napi-rs/canvas": "^1.1.0",
-    "@plan/config": "7.0.0",
-    "@plan/core": "7.0.0",
-    "@plan/i18n": "7.0.0",
+    "@plan/config": "8.0.0",
+    "@plan/core": "8.0.0",
+    "@plan/i18n": "8.0.0",
     "aws-ssl-profiles": "^1.1.2",
     "bcryptjs": "^3.0.3",
     "docx": "^9.15.2",
@@ -29,7 +29,6 @@
     "fflate": "^0.8.3",
     "jose": "^6.2.15",
     "kysely": "^0.29.8",
-    "mysql2": "^3.24.6",
     "nodemailer": "10.2.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",

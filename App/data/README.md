@@ -1,4 +1,4 @@
-# The `tasks.yaml` file (format 5)
+# The `tasks.yaml` file (format 8)
 
 `tasks.yaml` describes a plan: its **tabs**, its **lines**, its **steps**, what depends on what, dates, deadlines, decisions and priorities. The **progress** (what is done, which option was chosen, which dates were entered) lives in the database, linked to every element by its `uid`; a downloaded file includes it as `state`, and a file you upload can declare it.
 
@@ -40,7 +40,7 @@ Both the file and the assistant can **modify** the current plan (it is kept, and
 
 ```yaml
 # yaml-language-server: $schema=./schema/tasks.schema.json
-format: 5
+format: 8
 plan:
   title: "Conference abroad"
 lines:
@@ -102,6 +102,10 @@ tabs:
 ```
 
 Icons: `house`, `heart-pulse`, `briefcase`, `graduation-cap`, `plane`, `sack-dollar`, `people-group`, `dumbbell`, `book`, `car`, `paw`, `seedling`, `palette`, `music`, `utensils`, `screwdriver-wrench`, `baby`, `scale-balanced`, `file-contract`, `star`. Up to 40 tabs.
+
+## Nested containers (build.4)
+
+A line may declare `groups`, a flat list of boxes with immutable `uid`, name and optional parent UID (`parent`). A step may specify `group` containing a group UID within its line. `order` is a non-negative integer specifying the position among siblings (both subgroups and tasks). This is **containment**, not the `requires` dependency graph. Groups may contain other groups without a fixed nesting depth. A group with no steps has aggregate progress `0/0` and is **not** considered completed. Group UIDs remain unchanged when subtrees are moved; task UIDs and progress remain unchanged as well. See [the complete group contract](../docs/V8_NESTED_GROUPS.md).
 
 ## Lines
 
@@ -308,7 +312,7 @@ timeline:
 ## Uploading only some lines
 
 ```yaml
-format: 5
+format: 8
 mode: lines              # only the lines in this file are replaced or added
 remove_lines: [OLD]      # lines to delete
 plan:

@@ -321,10 +321,10 @@ Version: ${buildInfo().build || 'unknown'}
 - Push notifications before every important date; several devices of the same user stay in sync.
 - Works offline (installable PWA); light and dark themes that follow the device.
 
-## The tasks.yaml file (format 5, English keys)
+## The tasks.yaml file (format 8, English keys)
 
 \`\`\`yaml
-format: 5
+format: 8
 plan:
   title: "Moving house"
   start: 2027-03-01
@@ -428,5 +428,5 @@ const server = createServer((req, res) => {
   return send(req, res, 404, 'text/plain; charset=utf-8', 'Not found');
 });
 
-server.keepAliveTimeout = 65_000;
+server.keepAliveTimeout = 84_500;
 server.listen(PORT, () => console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')}`));

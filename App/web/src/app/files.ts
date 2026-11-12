@@ -9,7 +9,7 @@ import { api, ApiError } from './api.ts';
 import { getState, update } from './store.ts';
 import type { PlanRoute } from './types.ts';
 import { advanceHead, reloadSnapshot } from './sync.ts';
-import { changeFailed, closeDialog, openDialog, setBusy, showError, showSnack, working } from './ui.ts';
+import { changeFailed, closeDialog, errorInfo, errorText, openDialog, setBusy, showError, showSnack, working } from './ui.ts';
 
 /**
  * Files: the files of steps and lines, the plan as YAML, the document for assistants and the backup.
@@ -174,7 +174,7 @@ export function planHasContent(): boolean {
  * names of a split plan checked here as the API checks them, and the files shown before they are sent.
  */
 export async function chooseYaml(route: PlanRoute): Promise<void> {
-  const picked = await pickFiles('.yaml,.yml,.YAML,.YML', { multiple: true });
+  const picked = await pickFiles('.yaml,.yml,.yaml.txt,.yml.txt,.txt', { multiple: true });
   if (!picked.length) return;
   const m = t().upload;
   const order = orderParts(picked);
@@ -193,29 +193,46 @@ export async function chooseYaml(route: PlanRoute): Promise<void> {
 
 /** Sends the files (their exact bytes): the API reads them as one plan and tells what would change */
 export async function previewYaml(route: PlanRoute, files: readonly File[]): Promise<void> {
-  const m = t().upload;
   try {
-    const parts: UploadFileBody[] = await Promise.all(files.map(async (f) => ({ name: f.name, base64: await fileToBase64(f) })));
-    const preview = await working(m.checking, () => api.uploadPreview({ files: parts, intent: route }));
-    openDialog({ kind: 'upload', route, files: parts, preview });
-  } catch (e) {
-    showError(e, m.rejected);
+    const parts: UploadFileBody[] = await Promise.all(files.map(async (file) => ({ name: file.name, base64: await fileToBase64(file) })));
+    await previewYamlParts(route, parts);
+  } catch (error) {
+    openDialog({ kind: 'yamlFiles', route, files: [...files], problem: errorInfo(error) });
   }
 }
 
+export async function previewYamlParts(route: PlanRoute, files: UploadFileBody[]): Promise<void> {
+  const preview = await working(t().upload.checking, () => api.uploadPreview({ files, intent: route }));
+  openDialog({ kind: 'upload', route, files, preview });
+}
+
 /** Applies a previewed upload (with both confirmations when it replaces a plan with content) */
-export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: ReplaceConfirmation[]): Promise<void> {
+export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: ReplaceConfirmation[], opId: string): Promise<'done' | 'failed' | 'unknown'> {
   const m = t().upload;
   try {
     await working(m.applying, async () => {
-      await api.uploadApply({ files, intent: route, token, confirmations });
-      await reloadSnapshot();
+      await api.uploadApply({ files, intent: route, token, confirmations }, undefined, opId);
     });
     closeDialog();
     showSnack(route === 'replace' ? m.replaced : m.applied);
+    await reloadSnapshot().catch(() => undefined);
     update((s) => ({ fitSeq: s.fitSeq + 1 }));
+    return 'done';
   } catch (e) {
-    changeFailed(e, m.rejected);
+    if (e instanceof ApiError && e.code === 'op-applied') {
+      await reloadSnapshot().catch(() => undefined);
+      closeDialog();
+      return 'done';
+    }
+    const dialog = getState().dialog;
+    if (dialog?.kind === 'upload' && dialog.preview.token === token) update({ dialog: { ...dialog, problem: errorInfo(e) } });
+    const receipt = await api.operation(opId).catch(() => undefined);
+    if (receipt?.status === 'done' || receipt?.status === 'applied') {
+      await reloadSnapshot().catch(() => undefined);
+      closeDialog();
+      return 'done';
+    }
+    return receipt?.status === 'failed' || receipt?.status === 'abandoned' || (e instanceof ApiError && !e.network) ? 'failed' : 'unknown';
   }
 }
 
@@ -238,7 +255,7 @@ export async function assistantDoc(mode: 'create' | 'update', request: string, s
     saveBlob(r.blob, r.fileName);
     return true;
   } catch (e) {
-    showError(e, t().docs.title);
+    showSnack(errorText(e), undefined, 'error');
     return false;
   }
 }

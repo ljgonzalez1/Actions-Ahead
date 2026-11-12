@@ -59,7 +59,7 @@ describe('engine: routes and decisions', () => {
 describe('engine: time, failures and accepting them', () => {
   const p = compile(
     planWith(
-      '  - id: A\n    name: A\n    goal: A3\n    steps:\n' +
+      '  - id: A\n    name: A\n    priority: high\n    goal: A3\n    steps:\n' +
         '      - { id: A1, title: "Appointment", date: "2026-11-05 09:00" }\n' +
         '      - { id: A2, title: "After", requires: A1 }\n' +
         '      - { id: A3, type: milestone, title: "End", requires: A2 }\n' +

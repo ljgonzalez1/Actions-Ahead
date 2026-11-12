@@ -16,7 +16,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 ARG NODE_IMAGE=node:26.13.0-alpine3.24
 
-FROM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS sources
 LABEL org.action-plan.stage="build"
 WORKDIR /src
 ENV CI=true
@@ -30,9 +30,19 @@ COPY web/package.json web/
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --ignore-scripts
 COPY shared shared
 COPY api api
+COPY backup backup
 COPY data/examples data/examples
 COPY data/schema data/schema
-RUN npm test -w shared/core && npm test -w shared/i18n && npm test -w api
+FROM sources AS test
+RUN ./node_modules/.bin/tsc -p shared/config --noEmit \
+ && ./node_modules/.bin/tsc -p shared/i18n --noEmit \
+ && ./node_modules/.bin/tsc -p shared/core --noEmit \
+ && ./node_modules/.bin/tsc -p api --noEmit
+RUN npm run test:backup && npm test -w shared/core && npm test -w shared/i18n && npm test -w api
+RUN touch /tests-passed
+
+FROM sources AS build
+COPY --from=test /tests-passed /tests-passed
 RUN npm run build -w api
 
 FROM ${NODE_IMAGE} AS runtime-deps

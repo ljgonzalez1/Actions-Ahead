@@ -152,7 +152,7 @@ const unresolved = new Set<string>();
  * Runs a change: `start` sends it (again, with the same identifier, when the API never got it;
  * `canResend` false for files, which the person sends again).
  */
-export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, canResend: boolean): Promise<T> {
+export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, canResend: boolean, keepPending = false): Promise<T> {
   const ackMs = ackTime(size);
   let current: Attempt | null = start();
   let pending: Promise<Outcome> | null = current.outcome;
@@ -194,6 +194,7 @@ export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, 
     }
     // The window ended: the change is given up, unless it was made in the meantime
     current?.abort();
+    if (keepPending) throw timeoutError();
     const g = await ask(`/api/ops/${encodeURIComponent(id)}/abandon`, 'POST');
     if (g.kind === 'op') {
       const done = settle<T>(id, g.op, true);

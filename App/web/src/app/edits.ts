@@ -1,3 +1,4 @@
+import type { LinePriority } from '@plan/config';
 import { newUid, type TabsResponse } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { t } from '../i18n/index.ts';
@@ -103,7 +104,7 @@ export async function setCancelled(lineUid: string, cancelled: boolean): Promise
   return r.ok;
 }
 
-export async function setPriority(lineUid: string, priority: 'high' | 'normal' | 'secondary' | 'optional'): Promise<boolean> {
+export async function setPriority(lineUid: string, priority: LinePriority): Promise<boolean> {
   return (await sendEdit([lineUpdate(lineUid, { priority })], { busy: lineUid })).ok;
 }
 

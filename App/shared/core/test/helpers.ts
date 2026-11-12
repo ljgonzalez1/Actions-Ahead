@@ -38,7 +38,7 @@ export function loadYaml(text: string, now?: Date): LoadResult {
 
 /** Smallest plan with the given lines (YAML text of the «lines» list) */
 export function planWith(lines: string, extra = ''): string {
-  return `format: 5\nplan:\n  title: Test\n  start: "2026-11-04"\n${extra}lines:\n${lines}`;
+  return `format: 8\nplan:\n  title: Test\n  start: "2026-11-04"\n${extra}lines:\n${lines}`;
 }
 
 export function run(plan: CompiledPlan, state: StateMap, now: Date, intents: Intent[], lines: LineStateMap = {}): Record<string, NodeRecord> {

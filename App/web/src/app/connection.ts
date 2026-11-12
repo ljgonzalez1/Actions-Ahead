@@ -1,3 +1,4 @@
+import { loadPendingProgress } from './offlineProgress.ts';
 import { CONNECTION } from '@plan/config';
 import { t } from '../i18n/index.ts';
 import { setContactHandler } from './http.ts';
@@ -23,6 +24,7 @@ let started = false;
 let pinging = false;
 let timer: number | null = null;
 let hideTimer: number | null = null;
+let onReachable: (() => void) | undefined;
 
 const lostAfter = (): number => getState().config?.connection?.lostAfterMs ?? CONNECTION.lostAfterMs;
 const every = (): number => (document.visibilityState === 'hidden' ? CONNECTION.hiddenPingMs : (getState().config?.connection?.pingMs ?? CONNECTION.pingMs));
@@ -50,6 +52,7 @@ function check(): void {
   lost = true;
   if (hideTimer !== null) clearTimeout(hideTimer);
   update({ connNotice: 'lost', conn: 'offline' });
+  void loadPendingProgress();
 }
 
 async function ping(): Promise<void> {
@@ -59,7 +62,10 @@ async function ping(): Promise<void> {
   const stop = window.setTimeout(() => ctrl.abort(), CONNECTION.pingTimeoutMs);
   try {
     const r = await fetch('/api/ping', { cache: 'no-store', credentials: 'omit', headers: { 'X-Requested-With': 'plan' }, signal: ctrl.signal });
-    if (r.status === 204 || r.ok) contact();
+    if (r.status === 204) {
+      contact();
+      onReachable?.();
+    }
   } catch {
     // No answer: counted by check()
   } finally {
@@ -81,14 +87,19 @@ function tick(): void {
   schedule();
 }
 
-export function startConnectionMonitor(): void {
+export function startConnectionMonitor(reachable?: () => void): void {
+  onReachable = reachable;
   if (started) return;
   started = true;
   setContactHandler(contact);
   lastContact = Date.now();
   schedule();
   window.addEventListener('online', () => void ping().finally(check));
-  window.addEventListener('offline', () => void ping().finally(check));
+  window.addEventListener('offline', () => {
+    lost = true;
+    update({ conn: 'offline', connNotice: 'lost' });
+    void loadPendingProgress();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     visibleSince = Date.now();

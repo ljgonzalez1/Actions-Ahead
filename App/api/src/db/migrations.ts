@@ -1,50 +1,53 @@
 import type { Migration } from 'kysely/migration';
 import type { Dialect } from './connection.ts';
 import { addColumn, createTable, existingTables, type AnyDb } from './ddl.ts';
-import { TABLES, V7_TABLES, type TableDef } from './schema.ts';
+import { TABLES } from './schema.ts';
 
-/**
- * Migrations (up and down). Version 6 is a new instance (files in an object store, not in the
- * database): it starts with its own first migration. Version 7 adds 0002_v7 (a v6 database is
- * brought up to date, keeping all its data).
- * Each one is immutable once published: a future schema change is added as a new migration
- * (0002_…) and reflected in schema.ts too (used by the start-up repair).
- *
- *   node server.mjs migrate       → to the latest version (the «migrate» service of compose does it)
- *   node server.mjs db:rollback   → one version down
- */
-
-/** Columns added by version 7 to tables of version 6 */
-const V7_COLUMNS: ReadonlyArray<{ table: string; column: string }> = [{ table: 'node_state', column: 'checklist' }];
-
-/** Schema of version 1 of this instance (the schema of v6: without what v7 added) */
-const SCHEMA_V1: readonly TableDef[] = (structuredClone(TABLES) as TableDef[])
-  .filter((t) => !V7_TABLES.some((n) => n.name === t.name))
-  .map((t) => ({ ...t, columns: t.columns.filter((c) => !V7_COLUMNS.some((x) => x.table === t.name && x.column === c.name)) }));
-
+/** This installation starts with a fresh v8 PostgreSQL schema. */
 export function buildMigrations(dialect: Dialect): Record<string, Migration> {
   return {
-    '0001_v6': {
+    '0001_v8': {
       async up(db: AnyDb): Promise<void> {
-        for (const t of SCHEMA_V1) await createTable(db, t, dialect);
+        for (const table of TABLES) await createTable(db, table, dialect);
       },
       async down(db: AnyDb): Promise<void> {
-        for (const t of [...SCHEMA_V1].reverse()) await db.schema.dropTable(t.name).ifExists().execute();
+        for (const table of [...TABLES].reverse()) await db.schema.dropTable(table.name).ifExists().execute();
       },
     },
-    // v7: operations, notes and shared links; the checklist of a step (its progress)
-    '0002_v7': {
+    '0002_decision_paths': {
       async up(db: AnyDb): Promise<void> {
-        for (const t of V7_TABLES) await createTable(db, t, dialect);
-        const existing = await existingTables(db);
-        for (const { table, column } of V7_COLUMNS) {
-          const def = TABLES.find((t) => t.name === table);
-          if (def && !existing.get(table)?.has(column)) await addColumn(db, def, column, dialect);
-        }
+        const cols = (await existingTables(db)).get('node_state') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'node_state');
+        if (!table) throw new Error('node_state schema is missing');
+        for (const name of ['choices', 'discarded']) if (!cols.has(name)) await addColumn(db, table, name, dialect);
       },
       async down(db: AnyDb): Promise<void> {
-        for (const t of [...V7_TABLES].reverse()) await db.schema.dropTable(t.name).ifExists().execute();
-        for (const { table, column } of V7_COLUMNS) await db.schema.alterTable(table).dropColumn(column).execute();
+        await db.schema.alterTable('node_state').dropColumn('discarded').execute();
+        await db.schema.alterTable('node_state').dropColumn('choices').execute();
+      },
+    },
+    '0004_account_avatars': {
+      async up(db: AnyDb): Promise<void> {
+        const columns = (await existingTables(db)).get('users') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'users');
+        if (!table) throw new Error('users schema is missing');
+        if (!columns.has('avatar_key')) await addColumn(db, table, 'avatar_key', dialect);
+        if (!columns.has('avatar_revision')) await addColumn(db, table, 'avatar_revision', dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('users').dropColumn('avatar_revision').execute();
+        await db.schema.alterTable('users').dropColumn('avatar_key').execute();
+      },
+    },
+    '0003_quantitative_progress': {
+      async up(db: AnyDb): Promise<void> {
+        const cols = (await existingTables(db)).get('node_state') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'node_state');
+        if (!table) throw new Error('node_state schema is missing');
+        if (!cols.has('metrics')) await addColumn(db, table, 'metrics', dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('node_state').dropColumn('metrics').execute();
       },
     },
   };

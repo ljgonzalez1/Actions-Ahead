@@ -36,6 +36,7 @@ export function allUids(doc: PlanDocument): Set<string> {
   const out = new Set<string>([doc.plan.uid]);
   for (const l of doc.lines) {
     out.add(l.uid);
+    for (const g of l.groups ?? []) out.add(g.uid);
     for (const s of l.steps) out.add(s.uid);
   }
   return out;

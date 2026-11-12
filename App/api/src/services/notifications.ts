@@ -110,8 +110,7 @@ export class Notifications {
     const row = { user_id: userId, endpoint_hash: sha256(sub.endpoint), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, failures: 0, created_at: now, updated_at: now };
     const set = { user_id: userId, p256dh: row.p256dh, auth: row.auth, failures: 0, updated_at: now };
     const ins = this.db.kysely.insertInto('push_subscriptions').values(row);
-    if (this.db.dialect === 'postgres') await ins.onConflict((oc) => oc.column('endpoint_hash').doUpdateSet(set)).execute();
-    else await ins.onDuplicateKeyUpdate(set).execute();
+    await ins.onConflict((oc) => oc.column('endpoint_hash').doUpdateSet(set)).execute();
   }
 
   async unsubscribe(userId: number, endpoint: unknown): Promise<void> {

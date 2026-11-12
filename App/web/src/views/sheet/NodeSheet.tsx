@@ -1,9 +1,13 @@
+import { blockingSummary, blockingLabels } from '../../lib/blockingLabels.ts';
+import { decisionLabels } from '../../lib/decisionLabels.ts';
+import { eventLabels } from '../../i18n/v8.ts';
 import { UI_TIMING } from '@plan/config';
-import { checklistLeaves, explainReq, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
+import { groupPath, classifyEvent, checklistLeaves, explainReq, metricCompletionAt, toISODate, type ChecklistItem, type CompiledPlan, type Evaluation, type NodeEval, type PlanNode, type ResolvedDate } from '@plan/core';
 import { useState, type ReactNode } from 'react';
-import { acknowledgeFailure, choose, setValue, tickItem, toggle } from '../../app/progress.ts';
+import { acknowledgeFailure, choose, discardOption, restoreOption, setValue, tickItem, toggle } from '../../app/progress.ts';
 import { useStore } from '../../app/store.ts';
-import { backToList, closeSheet, openDialog, openEditor, openNode, sheetOpenedAt, showOnDiagram } from '../../app/ui.ts';
+import { usePlan } from '../../app/plan.ts';
+import { backToList, closeSheet, confirmAction, openDialog, openEditor, openNode, sheetOpenedAt, showOnDiagram } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { statusIcon, statusLine } from '../../lib/describe.ts';
@@ -16,6 +20,8 @@ import { Icon } from '../ui/Icon.tsx';
 import { Markdown } from '../ui/Markdown.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
+import { QuantitativeSection } from './QuantitativeSection.tsx';
+import { groupLabels } from '../../lib/groupLabels.ts';
 
 const SAFE_PROTOCOLS = ['https:', 'http:', 'mailto:', 'tel:'];
 /** Phone numbers have at least this many digits */
@@ -86,7 +92,8 @@ function Dates({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
   if (t.expectFrom && t.expectTo) rows.push(<Row key="exp" icon="hourglass" label={s.expected}>{`${short(t.expectFrom)} – ${short(t.expectTo)}`}</Row>);
   if (t.failAt && !ne.done && ne.status !== 'failed') rows.push(<Row key="fail" icon="dangerous" label={s.failsAt} tone="text-error">{full({ date: t.failAt, dateOnly: false })}</Row>);
   if (ne.done && t.validUntil) rows.push(<Row key="valid" icon="checkCircle" label={t.validityExpired ? m.status.failed : s.validity} tone={t.validityExpired ? 'text-error' : undefined}>{full(t.validUntil)}</Row>);
-  if (ne.record.doneAt && ne.done) rows.push(<Row key="done" icon="checkCircle" label={m.status.done}>{full({ date: new Date(ne.record.doneAt), dateOnly: false })}</Row>);
+  const completedAt = ne.metrics ? node.money ? ne.record.doneAt : metricCompletionAt(node, ne.record.metrics, now, []) : ne.record.doneAt;
+  if (completedAt && ne.done) rows.push(<Row key="done" icon="checkCircle" label={m.status.done}>{full({ date: new Date(completedAt), dateOnly: false })}</Row>);
   return rows.length ? (
     <section className="sheet-section" aria-label={s.dates}>
       {rows}
@@ -144,28 +151,43 @@ function Checklist({ node, ne, busy }: { node: PlanNode; ne: NodeEval; busy: boo
 }
 
 function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEval }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const busy = useStore((st) => !!st.busy[node.uid]);
+  const plan = usePlan();
   const [day, setDay] = useState((ne.record.value ?? '').slice(0, 10));
   const [time, setTime] = useState((ne.record.value ?? '').slice(11, 16));
   const lateOk = ne.status === 'failed' && ne.ready && (ne.failedBy === 'late' || ne.failedBy === 'deadline');
   const out: ReactNode[] = [];
   if (node.kind === 'decision') {
     const opts = ev.options[node.id] ?? [];
+    const words = decisionLabels(locale);
+    const affected = (label: string) => (plan?.edges ?? []).filter((edge) => edge.from === node.id && edge.option === label).map((edge) => plan?.nodes[edge.to]?.title ?? edge.to).slice(0, 8).join(', ');
     out.push(
-      <div key="opts" className="option-list" role="group" aria-label={m.sheet.options}>
+      <div key="opts" className="option-list" role={node.selection === 'single' ? 'radiogroup' : 'group'} aria-label={m.sheet.options}>
         {opts.map((o) => {
-          const chosen = ne.choice === o.label;
+          const chosen = o.selected;
+          const groupId = `decision-${node.uid}-${o.uid}`;
+          const discard = () => confirmAction({ title: words.confirmDiscard, message: `${o.label}. ${words.impact}${affected(o.label) ? ` ${affected(o.label)}` : ''}`, confirm: words.discard, danger: true, onConfirm: () => discardOption(node.id, o.label) });
+          const select = () => {
+            const changingSingle = node.selection === 'single' && !!ne.choice && ne.choice !== o.label && !chosen;
+            if (changingSingle) confirmAction({ title: words.confirmSwitch, message: `${ne.choice} → ${o.label}. ${words.impact}${affected(ne.choice ?? '') ? ` ${affected(ne.choice ?? '')}` : ''}`, confirm: words.confirmSwitch, onConfirm: () => choose(node.id, o.label) });
+            else void choose(node.id, chosen && node.selection === 'single' ? null : o.label);
+          };
           return (
-            <button key={o.label} type="button" aria-pressed={chosen} disabled={(o.disabled && !chosen) || busy} className={`btn ${chosen ? 'btn-filled' : 'btn-outlined'} option-btn`} onClick={() => void choose(node.id, chosen ? null : o.label)}>
-              <Icon name={chosen ? 'checkCircle' : 'radio'} />
-              <span className="flex-1">
-                {o.label}
-                {o.exception && <small>{m.sheet.detour}</small>}
-                {o.note && <small>{o.note}</small>}
-                {o.hard && <small>{o.expired ? m.sheet.expired : m.sheet.expires({ date: o.hard.dateOnly ? toISODate(o.hard.date) : o.hard.date.toISOString() })}</small>}
-              </span>
-            </button>
+            <div key={o.uid} className="stack-sm" role="group" aria-labelledby={groupId}>
+              <button id={groupId} type="button" role={node.selection === 'multiple' ? 'checkbox' : 'radio'} aria-checked={chosen} disabled={(o.disabled && !chosen) || busy} className={`btn ${chosen ? 'btn-filled' : 'btn-outlined'} option-btn`} onClick={select}>
+                <Icon name={chosen ? 'checkCircle' : node.selection === 'multiple' ? 'checkbox' : 'radio'} />
+                <span className="flex-1">
+                  {o.label}
+                  {o.exception && <small>{m.sheet.detour}</small>}
+                  {o.note && <small>{o.note}</small>}
+                  {o.hard && <small>{o.expired ? m.sheet.expired : m.sheet.expires({ date: o.hard.dateOnly ? toISODate(o.hard.date) : o.hard.date.toISOString() })}</small>}
+                </span>
+              </button>
+              <button type="button" className="btn btn-outlined" disabled={busy || (chosen && !o.discarded)} onClick={o.discarded ? () => void restoreOption(node.id, o.label) : discard}>
+                {o.discarded ? words.restore : words.discard}
+              </button>
+            </div>
           );
         })}
       </div>,
@@ -175,7 +197,7 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
     const listLeft = ne.checklist ? ne.checklist.total - ne.checklist.done : 0;
     const can = (ne.status === 'available' || ne.done || lateOk) && (ne.record.checked || listLeft === 0);
     if (node.checklist?.length) out.push(<Checklist key="list" node={node} ne={ne} busy={busy} />);
-    out.push(
+    if (!node.quota && !node.partial && !node.money) out.push(
       <button key="check" type="button" className={`btn ${ne.record.checked ? 'btn-tonal' : 'btn-filled'} w-full`} disabled={!can || busy} aria-busy={busy || undefined} aria-describedby={listLeft && !ne.record.checked ? `left-${node.uid}` : undefined} onClick={() => void toggle(node.id)}>
         {busy ? <Busy /> : <Icon name={ne.record.checked ? 'undo' : 'check'} />}
         {busy ? m.topbar.saving : ne.record.checked ? m.sheet.uncheck : lateOk ? m.sheet.checkLate : m.sheet.check}
@@ -226,15 +248,18 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
  * screens it is docked in the side bar (left); on phones it is a sheet from the bottom.
  */
 export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev: Evaluation; docked?: boolean }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const selected = useStore((st) => st.selected);
   const open = useStore((st) => st.sheetOpen);
   const view = useStore((st) => st.device.view);
   const from = useStore((st) => st.sheetFrom);
+  const doc = useStore((st) => st.data?.document);
   const node = selected ? plan.nodes[selected] : undefined;
   const ne = selected ? ev.nodes[selected] : undefined;
   if (!open || !node || !ne || node.kind === 'start') return null;
   const lane = plan.lanes.find((l) => l.id === node.lane);
+  const containers = doc ? groupPath(doc, node.uid) : [];
+  const w = groupLabels(locale);
   const reqRows = explainReq(plan, ev, node.req);
   const isRoot = ne.status === 'failed' && (ne.failedBy === 'late' || ne.failedBy === 'deadline');
   const names = (ids: readonly string[]) => ids.map((id) => plan.nodes[id]?.title ?? id).join(', ');
@@ -252,6 +277,9 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
             {goal ? s.goal : m.kinds[node.kind]}
             {lane && !lane.synthetic ? ` · ${lane.name}` : ''}
           </p>
+          {containers.length > 0 && <div className="group-breadcrumbs" aria-label={w.path}>
+            {containers.map((g, index) => <span key={g.uid}>{index > 0 ? ' › ' : ''}{g.name}</span>)}
+          </div>}
           <h2 className="sheet-title">{node.title}</h2>
         </div>
         <IconButton icon="edit" label={s.edit} onClick={() => openEditor({ kind: 'step', uid: node.uid })} />
@@ -261,7 +289,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
         <p className={`sheet-status ${ne.status === 'failed' ? 'text-error' : ''}`}>
           <Icon name={statusIcon(node.kind, ne)} />
           <span>
-            <strong>{m.status[ne.status]}</strong> · {statusLine(plan, node, ne, ev)}
+            <strong>{eventLabels(m)[classifyEvent(ne)]}</strong> · {statusLine(plan, node, ne, ev)}
           </span>
         </p>
         {/* Done from the list of activities: back to it, where it was (APP_VOLVER) */}
@@ -321,9 +349,28 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
 
         <StepTimers ne={ne} now={ev.now} />
         <Actions key={`${node.uid}-${ne.record.updatedAt ?? ''}`} ev={ev} node={node} ne={ne} />
+        <QuantitativeSection key={`metrics-${node.uid}`} plan={plan} node={node} ne={ne} now={ev.now} />
         {node.block !== null && (
           <Row icon="block" label={m.status.blocked} tone="text-error">
             {s.blockedManual({ reason: node.block })}
+          </Row>
+        )}
+        {ne.blockedBy.length > 0 && (
+          <Row icon="block" label={blockingLabels(locale).tab} tone="text-error">
+            <ul className="req-list">
+              {ne.blockedBy.map((source, index) => (
+                <li key={`${source.controller}-${index}`}>
+                  <button type="button" className="link-btn" onClick={() => openNode(source.controller, { sheet: true })}>
+                    {blockingSummary(source, plan, locale)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
+        {node.xor && (
+          <Row icon="block" label={blockingLabels(locale).xor}>
+            {node.xor.group}
           </Row>
         )}
         <Dates node={node} ne={ne} now={ev.now} />

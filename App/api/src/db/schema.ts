@@ -1,15 +1,13 @@
 import type { ColumnType, Generated } from 'kysely';
 
 /**
- * Database schema v5 (the same on PostgreSQL, MySQL and MariaDB). A new instance: there is no
- * migration from older versions.
+ * Fresh v8 database schema (PostgreSQL only). No in-place upgrade from v7.
  *
  * Single source of truth: the migration creates the tables from here and the repair at start-up
  * compares the real database against it (adding missing tables, columns or indexes).
  *
- * Portable conventions: 64-character uids, dates as ISO text (UTC), native booleans (MySQL returns
- * them as 0/1: the repositories normalize them), documents as JSON text, files as binary columns
- * (through the blob store, so they can move to an S3-compatible service in a future instance).
+ * PostgreSQL conventions: 64-character uids, dates as ISO text (UTC), native booleans,
+ * structured documents as JSON text and file contents in the configured S3-compatible store.
  *
  * Every user owns their plan, tabs, progress, changes and files (column user_id). The
  * administrator is a row of users with role «admin», whose credentials come from .env.
@@ -51,7 +49,8 @@ export const V7_TABLES: readonly TableDef[] = [
     columns: [
       c('user_id', 'bigint'),
       c('op_id', 'key'),
-      c('route', 'key'),
+      c('route', 'name'),
+      opt('request_hash', 'id'),
       /** running · done · failed · abandoned */
       c('status', 'short'),
       opt('http_status', 'int'),
@@ -65,7 +64,7 @@ export const V7_TABLES: readonly TableDef[] = [
   {
     /** Notes of a user (plain text), independent of the plan (APP_NOTAS) */
     name: 'notes',
-    columns: [c('uid', 'id'), c('user_id', 'bigint'), c('body', 'longtext'), c('position', 'int', { default: 0 }), c('created_at', 'ts'), c('updated_at', 'ts')],
+    columns: [c('uid', 'id'), c('user_id', 'bigint'), c('body', 'longtext'), c('position', 'int', { default: 0 }), c('created_at', 'ts'), c('updated_at', 'ts'), opt('archived_at', 'ts')],
     primaryKey: ['uid'],
     indexes: [{ name: 'notes_user_idx', columns: ['user_id', 'position'] }],
   },
@@ -118,6 +117,8 @@ export const TABLES: readonly TableDef[] = [
       opt('admin_notes', 'text'),
       opt('locale', 'short'),
       opt('prefs', 'text'),
+      opt('avatar_key', 'text'),
+      c('avatar_revision', 'int', { default: 0 }),
       c('api_access', 'bool', { default: false }),
       c('token_version', 'int', { default: 1 }),
       c('created_at', 'ts'),
@@ -190,7 +191,10 @@ export const TABLES: readonly TableDef[] = [
       c('user_id', 'bigint'),
       c('node_uid', 'id'),
       c('checked', 'bool', { default: false }),
+      opt('phase', 'short'),
       opt('choice', 'name'),
+      opt('choices', 'longtext'),
+      opt('discarded', 'longtext'),
       opt('value', 'short'),
       c('iteration', 'int', { default: 0 }),
       opt('done_at', 'ts'),
@@ -201,6 +205,7 @@ export const TABLES: readonly TableDef[] = [
       c('updated_at', 'ts'),
       /** v7: items of its checklist that are done (JSON: item uid → when), APP_CHECKLIST */
       opt('checklist', 'longtext'),
+      opt('metrics', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
   },
@@ -319,6 +324,20 @@ export const TABLES: readonly TableDef[] = [
     primaryKey: ['ip', 'user_id'],
     indexes: [{ name: 'ip_users_user_idx', columns: ['user_id'] }],
   },
+  {
+    name: 'assistant_drafts',
+    columns: [
+      c('user_id', 'bigint'),
+      c('plan_uid', 'id'),
+      c('mode', 'short'),
+      c('request', 'longtext'),
+      c('structure', 'text'),
+      c('revision', 'int', { default: 0 }),
+      c('updated_at', 'ts'),
+    ],
+    primaryKey: ['user_id', 'plan_uid', 'mode'],
+    indexes: [{ name: 'assistant_drafts_user_idx', columns: ['user_id'] }],
+  },
   ...V7_TABLES,
 ];
 
@@ -348,6 +367,8 @@ export interface Database {
     admin_notes: string | null;
     locale: string | null;
     prefs: string | null;
+    avatar_key: string | null;
+    avatar_revision: ColumnType<number, number | undefined, number>;
     api_access: Bool;
     token_version: ColumnType<number, number | undefined, number>;
     created_at: Ts;
@@ -375,7 +396,10 @@ export interface Database {
     user_id: number;
     node_uid: string;
     checked: Bool;
+    phase: ColumnType<string | null, string | null | undefined, string | null>;
     choice: string | null;
+    choices: ColumnType<string | null, string | null | undefined, string | null>;
+    discarded: ColumnType<string | null, string | null | undefined, string | null>;
     value: string | null;
     iteration: number;
     done_at: Ts | null;
@@ -384,6 +408,7 @@ export interface Database {
     version: ColumnType<number, number | undefined, number>;
     updated_at: Ts;
     checklist: ColumnType<string | null, string | null | undefined, string | null>;
+    metrics: ColumnType<string | null, string | null | undefined, string | null>;
   };
   line_state: { user_id: number; line_uid: string; collapsed: Bool; version: ColumnType<number, number | undefined, number>; updated_at: Ts };
   tabs: { user_id: number; uid: string; tab_key: string; name: string; icon: string | null; color: string | null; position: number; created_at: Ts; updated_at: Ts };
@@ -427,7 +452,8 @@ export interface Database {
   audit_log: { id: Generated<number>; at: Ts; user_id: number | null; username: string | null; action: string; detail: string; ip: string | null };
   ip_stats: { ip: string; requests: Big; first_seen: Ts; last_seen: Ts };
   ip_users: { ip: string; user_id: number; last_seen: Ts };
-  operations: { user_id: number; op_id: string; route: string; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
-  notes: { uid: string; user_id: number; body: string; position: number; created_at: Ts; updated_at: Ts };
+  operations: { user_id: number; op_id: string; route: string; request_hash: ColumnType<string | null, string | null | undefined, string | null>; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
+  notes: { uid: string; user_id: number; body: string; position: number; created_at: Ts; updated_at: Ts; archived_at: ColumnType<string | null, string | null | undefined, string | null> };
+  assistant_drafts: { user_id: number; plan_uid: string; mode: string; request: string; structure: string; revision: ColumnType<number, number | undefined, number>; updated_at: Ts };
   shares: { id: Generated<number>; user_id: number; token: string; label: string | null; tabs: string; created_at: Ts; expires_at: Ts | null; revoked_at: Ts | null; last_seen_at: Ts | null };
 }

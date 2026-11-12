@@ -1,10 +1,12 @@
+import { deliverBackupAlerts, monitorBackupHealth } from './services/backupAlertMail.ts';
 import { AUDIT_LOG, MAINTENANCE_EVERY_MS, STORAGE, SYNC } from '@plan/config';
 import type { Log } from './bootstrap.ts';
 import type { ServerConfig } from './config/env.ts';
 import type { Db } from './db/connection.ts';
-import { getSetting } from './db/util.ts';
+import { randomToken, setSettingOnce } from './db/util.ts';
 import type { AppDeps } from './http/context.ts';
 import { Accounts, SETTING_JWT } from './services/accounts.ts';
+import { Avatars } from './services/avatars.ts';
 import { Attachments } from './services/attachments/service.ts';
 import { ThumbWorker } from './services/attachments/thumbs.ts';
 import { Audit } from './services/audit.ts';
@@ -20,6 +22,7 @@ import { Plans } from './services/plans.ts';
 import { AccountMail } from './services/accountMail.ts';
 import { Mailer } from './services/mailer.ts';
 import { Notes } from './services/notes.ts';
+import { AssistantDrafts } from './services/assistantDrafts.ts';
 import { Shares } from './services/shares.ts';
 import { MemoryStore, type ObjectStore } from './services/storage/objectStore.ts';
 import { S3Store, StorageError } from './services/storage/s3.ts';
@@ -63,8 +66,11 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     void mailer.verify().then((r) => (r.ok ? log.info(`Mail: signed in to ${mailer.describe()}`) : log.warn(`Mail: cannot sign in to the mail server (${r.error ?? ''}); account e-mails will fail until it is fixed`)));
   else log.info('Mail: off (SMTP_USERNAME is empty): no account e-mails are sent');
   const backups = new BackupFiles(cfg.dataDir, log);
-  const plans = new Plans(cfg, db, audit, backups);
+  const secret = cfg.jwtSecret ?? await setSettingOnce(db.kysely, db.dialect, SETTING_JWT, randomToken(48));
+  const plans = new Plans(cfg, db, audit, backups, secret);
   const store = opts.store ?? createStore(cfg, log);
+  const avatars = new Avatars(db, store, log);
+  accounts.avatars = avatars;
   const worker = new ThumbWorker(log, opts.fontDir);
   const attachments = new Attachments(cfg, db, log, store, worker, audit, plans);
   plans.attachments = attachments;
@@ -73,13 +79,13 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     if (!u || u.role !== 'user') return null;
     return { username: u.username, yaml: await plans.yaml(userId, [`Backup of «${u.username}» written by Action Plan (the database is the source of truth)`]) };
   };
-  const secret = cfg.jwtSecret ?? (await getSetting(db.kysely, SETTING_JWT)) ?? cfg.version;
   const locales = new LocaleService(cfg.ipCountryFile, log);
   return {
     cfg,
     db,
     log,
     accounts,
+    avatars,
     plans,
     attachments,
     audit,
@@ -92,6 +98,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     ops: new Ops(db),
     shares: new Shares(db, plans, audit),
     notes: new Notes(db),
+    assistantDrafts: new AssistantDrafts(db),
     gatewayKey: gatewayKey(cfg),
     worker,
   };
@@ -99,11 +106,19 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
 
 /** Periodic housekeeping of an API instance (every instance may run it: it is idempotent) */
 export function startMaintenance(deps: AppDeps): () => void {
+  const backupMailer = new Mailer(deps.cfg.mail, deps.log);
   const timers = [
     setInterval(() => void pruneChanges(deps.db).catch((e) => deps.log.warn(`Change log not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.audit.prune().catch(() => undefined), AUDIT_LOG.pruneEveryMs),
     setInterval(() => void deps.ops.prune().catch((e) => deps.log.warn(`Results of changes not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.ipStats.flush(), MAINTENANCE_EVERY_MS),
+    setInterval(() => void deps.accounts.expireRequests().catch((e) => deps.log.warn(`Pending request expiry failed: ${String(e)}`)), 60 * 60 * 1000),
+    setInterval(() => void deps.avatars.pruneOrphans().catch((e) => deps.log.warn(`Avatar orphan cleanup failed: ${String(e)}`)), 60 * 60 * 1000),
+    setInterval(() => {
+      void monitorBackupHealth(deps.db, new Date(), Number(process.env['BACKUP_MAX_DELAY_S'] ?? 300))
+        .then(() => deliverBackupAlerts(deps.db, deps.cfg, deps.log, backupMailer))
+        .catch((e) => deps.log.warn(`Backup monitor check failed: ${e instanceof Error ? e.message : String(e)}`));
+    }, MAINTENANCE_EVERY_MS),
   ];
   for (const t of timers) t.unref();
   return () => timers.forEach(clearInterval);

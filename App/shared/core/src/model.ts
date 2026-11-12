@@ -1,7 +1,8 @@
+import type { FundSpec, MoneySpec, PartialSpec, QuotaSpec, MetricsRecord } from './metrics.ts';
 import { START_KEY, START_LANE as START_LANE_ID, type LinePriority } from '@plan/config';
 
 /**
- * Plan model (format 5).
+ * Plan model (format 8).
  *
  *   PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
  *      ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
@@ -18,7 +19,7 @@ export type NodeKind =
   | 'start' // implicit start of the plan (added by the compiler; shows the current date and time)
   | 'task' // checkable action
   | 'wait' // waiting for a third party
-  | 'decision' // exactly one option is chosen
+  | 'decision' // single- or multi-route choice, with independently reversible discards
   | 'junction' // explicit merge of routes (automatic)
   | 'milestone' // milestone/result (automatic)
   | 'doc' // document to obtain (checkable)
@@ -42,6 +43,10 @@ export interface ReqAtom {
   label: string | null;
   /** Critical edge (thicker) */
   strong: boolean;
+  /** Exact partial-quantity threshold. Only valid on a partial step. */
+  atLeast?: string | null;
+  /** Confirmed payment threshold. Only valid on a money step. */
+  paidAtLeast?: string | null;
 }
 
 /** «not»: the step is not done yet (or the option is not chosen). Used by blocked_if */
@@ -105,6 +110,23 @@ export interface Timing {
   validity: Duration | null;
 }
 
+/** A directed block emitted by a controller, independently of the controlled node's dependencies. */
+export interface BlockRule {
+  targets: Array<{ kind: 'step' | 'line'; uid: string }>;
+  reason: string;
+  when: 'doing' | 'window';
+  from: DateExpr | null;
+  until: DateExpr | null;
+}
+
+/** Exclusive resource lease: an active member prevents other members from starting. */
+export interface XorRule {
+  group: string;
+  when: 'doing' | 'window';
+  from: DateExpr | null;
+  until: DateExpr | null;
+}
+
 export interface InputSpec {
   type: 'date';
   label: string;
@@ -115,6 +137,8 @@ export interface InputSpec {
 }
 
 export interface OptionDef {
+  /** Stable option identity, retained through label changes when supplied in the plan. */
+  uid: string;
   label: string;
   note: string | null;
   /** The option can no longer be chosen after this date (unless chosen before) */
@@ -124,9 +148,16 @@ export interface OptionDef {
 }
 
 /** State declared in the document (applied to the database when the declaration changes) */
+export type WorkPhase = "doing" | "cancelled";
+
 export interface DeclaredState {
+  metrics?: MetricsRecord;
+  phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
+  /** Option labels in a YAML declaration. */
+  choices?: string[];
+  discarded?: string[];
   value?: string | null;
   /** When it was done (ISO). Without it, the moment the declaration is applied is used */
   doneAt?: string;
@@ -150,6 +181,7 @@ export interface ChecklistItem {
 export type SourcePath = Array<string | number>;
 
 export interface TaskDef {
+  priority?: LinePriority;
   /** Stable identity (64 [A-Za-z0-9] characters) */
   uid: string;
   /** Key for references (requires, dates…) */
@@ -173,15 +205,21 @@ export interface TaskDef {
   block: string | null;
   /** Conditional block */
   blockIf: ReqExpr | null;
+  blocks: BlockRule | null;
+  xor: XorRule | null;
   /** When completed, goes back to this step and restarts the loop */
   restarts: string | null;
   /** Notes: the step it accompanies */
   annotates: string | null;
   options: OptionDef[] | null;
+  selection: 'single' | 'multiple';
   timing: Timing;
   input: InputSpec | null;
   /** Optional checklist: every item must be done before the step can be completed */
   checklist: ChecklistItem[] | null;
+  quota?: QuotaSpec | null;
+  partial?: PartialSpec | null;
+  money?: MoneySpec | null;
   declared: DeclaredState | null;
   series: { of: string; n: number; total: number } | null;
   src: SourcePath | null;
@@ -247,6 +285,7 @@ export interface PlanDefinition {
   /** ISO workdays (1 = Monday … 7 = Sunday) */
   workdays: number[];
   holidays: string[];
+  funds?: FundSpec[];
   tabs: TabDef[];
   lanes: LaneDef[];
   tasks: TaskDef[];
@@ -307,6 +346,7 @@ export interface PlanLane {
 }
 
 export interface DecisionOption {
+  uid: string;
   label: string;
   exception: boolean;
   hard: DateExpr | null;
@@ -345,13 +385,18 @@ export interface CompiledPlan {
   maxRank: number;
   workdays: number[];
   holidays: string[];
+  funds?: FundSpec[];
 }
 
 /* ───────────────────────── Stored state ───────────────────────── */
 
 export interface NodeRecord {
+  phase?: WorkPhase | null;
   checked: boolean;
   choice: string | null;
+  /** Stable option UIDs. Old records only carry `choice`. */
+  choices?: string[];
+  discarded?: string[];
   value: string | null;
   iteration: number;
   doneAt: string | null;
@@ -360,6 +405,8 @@ export interface NodeRecord {
   updatedAt: string | null;
   /** Checklist: the items (without sub-items) that are done */
   checklist?: string[];
+  /** Quantitative progress, audit histories and confirmed transactions. */
+  metrics?: MetricsRecord;
 }
 
 export type StateMap = Readonly<Record<string, NodeRecord | undefined>>;
@@ -373,8 +420,12 @@ export interface LineState {
 export type LineStateMap = Readonly<Record<string, LineState | undefined>>;
 
 export interface NodePatch {
+  phase?: WorkPhase | null;
   checked?: boolean;
   choice?: string | null;
+  /** Replace the complete selection/discard set, by option UID. */
+  choices?: string[];
+  discarded?: string[];
   value?: string | null;
   iteration?: number;
   failedAck?: boolean;
@@ -382,9 +433,10 @@ export interface NodePatch {
   doneAt?: string;
   /** The done items of the checklist (all of them, replacing the previous list) */
   checklist?: string[];
+  metrics?: MetricsRecord;
 }
 
-export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
+export type OpAction = 'check' | 'uncheck' | 'choose' | 'unchoose' | 'discard' | 'restore' | 'value' | 'loop' | 'undo' | 'ack' | 'checklist';
 
 export interface Op {
   /** Step uid (or its key, which the server translates) */

@@ -50,7 +50,7 @@ describe('names of the files of a plan', () => {
 });
 
 const UID = 'plnpartsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'.slice(0, 64);
-const head = (extra = '') => `format: 5\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
+const head = (extra = '') => `format: 8\nplan:\n  uid: ${UID}\n  title: Mudanza\n  start: 2026-11-01\n${extra}`;
 
 const PART1 = `${head()}tabs:
   - { id: CASA, name: Casa }
@@ -158,6 +158,40 @@ describe('combining the parts', () => {
     const r = loadPlanParts(parts(PART1, PART2, PART3), null, { now: NOW, maxSteps: 4 });
     expect(r.ok).toBe(false);
     expect(r.issues.find((i) => i.code === 'limit-exceeded')?.params).toMatchObject({ what: 'steps', count: 5, max: 4 });
+  });
+
+  it('preserves explicit line removals in equivalent single-file and multipart updates', () => {
+    const current = loadPlanText(SINGLE, { now: NOW });
+    expect(current.ok).toBe(true);
+    const extra = `lines:
+  - id: NUE
+    name: Nueva línea
+    steps:
+      - { id: NUE1, title: Preparar inventario }
+`;
+    const removal = `format: 8
+mode: lines
+remove_lines: [FLE, LLA]
+`;
+    const opts = { now: NOW, previous: current.definition };
+    const single = loadPlanParts([{ name: 'plan.yaml', text: removal + extra }], current.document, opts);
+    const multipart = loadPlanParts(parts(`format: 8
+mode: lines
+remove_lines: [FLE]
+`, `format: 8
+mode: lines
+remove_lines: [LLA]
+${extra}`), current.document, opts);
+
+    for (const result of [single, multipart]) {
+      expect(result.ok).toBe(true);
+      expect(result.mode).toBe('lines');
+      expect(result.removeLines).toEqual(['FLE', 'LLA']);
+      expect(result.merge).toEqual({ replaced: [], added: ['Nueva línea'], removed: ['Flete', 'Llaves'] });
+      expect(result.document?.lines.map((line) => line.id)).toEqual(['CAJ', 'NUE']);
+      expect(result.document?.lines[0]?.uid).toBe(current.document?.lines[0]?.uid);
+    }
+    expect(multipart.definition?.tasks.map((step) => step.id)).toEqual(single.definition?.tasks.map((step) => step.id));
   });
 
   it('one file works exactly as before', () => {

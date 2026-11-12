@@ -1,18 +1,22 @@
+import { Menu } from '../ui/Menu.tsx';
+import { eventLabels } from '../../i18n/v8.ts';
 import { CALENDAR_UI, DAY_MS, type CalendarGroup } from '@plan/config';
-import { addDays, agendaDays, agendaEvents, agendaMonth, agendaWeek, buildTimeline, startOfDay, startOfWeek, toISODate, type AgendaEvent, type AgendaWeek, type CompiledPlan, type EventFilter, type Evaluation } from '@plan/core';
+import { addDays, agendaDays, agendaEvents, agendaMonth, agendaWeek, buildTimeline, classifyEvent, startOfDay, startOfWeek, toISODate, type AgendaEvent, type AgendaWeek, type CompiledPlan, type EventFilter, type Evaluation } from '@plan/core';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { setPrefs } from '../../app/account.ts';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
-import { useStore } from '../../app/store.ts';
+import { getState, useStore } from '../../app/store.ts';
 import type { CalendarMode } from '../../app/types.ts';
-import { openNode } from '../../app/ui.ts';
+import { openDialog, openNode } from '../../app/ui.ts';
 import { localeInfo, useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { cap, monthName } from '../../lib/format.ts';
 import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { GroupPathBadge } from '../ui/GroupPathBadge.tsx';
 import { CalendarFilterMenu, CalendarFilterRow, type FilterProps } from './CalendarFilters.tsx';
+import { CALENDAR_HOURS, readAgendaSlot } from './slots.ts';
 
 /**
  * Calendar of the plan. Large screens: month grid (ranges as bars), week columns or a list.
@@ -73,6 +77,35 @@ export interface AgendaFilters {
   set: (hidden: CalendarGroup[]) => void;
 }
 
+function createEvent(date: string, time = ''): void {
+  const s = getState();
+  const lanes = s.data?.plan.lanes.filter((lane) => !lane.synthetic && !lane.archived && (!s.prefs.tab || s.lineTabs[lane.uid]?.includes(s.prefs.tab))) ?? [];
+  openDialog({ kind: 'wizard', mode: 'step', line: lanes.length === 1 ? (lanes[0]?.uid ?? null) : null, date, time });
+}
+
+function useCalendarCursor(plan: CompiledPlan, today: Date, part: string) {
+  const uid = useStore((s) => s.session?.uid ?? '');
+  const key = `ap:agenda:${uid}:${plan.uid}:${part}`;
+  const [value, setValue] = useState(() => {
+    if (!uid) return startOfDay(today);
+    try {
+      const raw = localStorage.getItem(key) ?? '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return fromIso(raw);
+    } catch { /* Storage is optional. */ }
+    return startOfDay(today);
+  });
+  function set(next: Date | ((before: Date) => Date)) {
+    setValue((before) => {
+      const date = typeof next === 'function' ? next(before) : next;
+      if (uid) {
+        try { localStorage.setItem(key, toISODate(date)); } catch { /* Storage is optional. */ }
+      }
+      return date;
+    });
+  }
+  return [value, set] as const;
+}
+
 /**
  * The calendar. `filters`: hidden groups and how to change them (the account keeps them; a shared
  * view keeps its own). `outside`: lines not shown (the open tab: APP_FILTRAR).
@@ -95,6 +128,9 @@ export default function AgendaView({
   simple?: boolean;
 }) {
   const { m, locale } = useI18n();
+  const [menu, setMenu] = useState<{ date: string; time: string; x: number; y: number } | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const readOnly = useStore((s) => !!s.share);
   const prefMode = useStore((s) => s.prefs.calendarMode);
   // The simpler calendar of a shared link: the dates in order, day by day (APP_LECTURA)
   const mode: CalendarMode = simple ? 'list' : prefMode;
@@ -106,7 +142,13 @@ export default function AgendaView({
   const setHidden = filters?.set ?? ((h: CalendarGroup[]) => setPrefs({ calendarHide: h }));
   const weekStart = localeInfo(locale).weekStart;
   // Dates of the steps of the open tab (and the context dates of the plan)
-  const entries = useMemo(() => buildTimeline(plan, ev).filter((e) => !e.node || inOpenTab(plan.nodes[e.node], outside)), [plan, ev, outside]);
+  const entries = useMemo(() => buildTimeline(plan, ev).filter((e) => {
+    if (!e.node) return !confirmed;
+    if (!inOpenTab(plan.nodes[e.node], outside)) return false;
+    const node = ev.nodes[e.node];
+    const state = node && classifyEvent(node);
+    return !confirmed || state === 'todo' || state === 'doing';
+  }), [plan, ev, outside, confirmed]);
 
   const shown = useMemo((): Shown => {
     // A step whose change is still being confirmed is not «failed» until the result is known
@@ -132,17 +174,24 @@ export default function AgendaView({
 
   return (
     <ShownContext.Provider value={shown}>
-      <div className={`agenda ${compact ? 'agenda-compact' : ''}`} style={{ paddingRight: right }}>
-        {entries.length === 0 ? (
-          <div className="agenda-empty">
-            <Icon name="calendarMonth" size="3rem" />
-            <p>{m.panels.noDates}</p>
-          </div>
-        ) : compact ? (
+      <div className={`agenda ${compact ? 'agenda-compact' : ''}`} style={{ paddingRight: right }} onContextMenu={(event) => {
+        if (readOnly || !(event.target instanceof Element) || event.target.closest('.event-row')) return;
+        const slot = readAgendaSlot(event.target);
+        if (!slot) return;
+        event.preventDefault();
+        setMenu({ ...slot, x: event.clientX, y: event.clientY });
+      }}>
+        {!readOnly && <div className="agenda-filter-row">
+          <button type="button" className="btn btn-tonal btn-sm" aria-pressed={confirmed} onClick={() => setConfirmed(!confirmed)}>
+            {confirmed ? m.common.all : eventLabels(m).todo}
+          </button>
+        </div>}
+        {compact ? (
           <PhoneAgenda plan={plan} ev={ev} entries={entries} weekStart={weekStart} />
         ) : (
           <DesktopAgenda plan={plan} ev={ev} entries={entries} weekStart={weekStart} mode={mode} simple={simple} />
         )}
+        {menu && <Menu anchor={menu} label={m.wizard.newStep} items={[{ icon: 'add', label: m.wizard.newStep, onSelect: () => createEvent(menu.date, menu.time) }]} onClose={() => setMenu(null)} />}
       </div>
     </ShownContext.Provider>
   );
@@ -171,10 +220,14 @@ type Entries = ReturnType<typeof buildTimeline>;
 function DesktopAgenda({ plan, ev, entries, weekStart, mode, simple }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number; mode: CalendarMode; simple: boolean }) {
   const { m, fmt } = useI18n();
   const { keep, filters } = useShown();
-  const [cursor, setCursor] = useState(() => startOfDay(ev.now));
-  const [picked, setPicked] = useState(() => toISODate(ev.now));
+  const [cursor, setCursor] = useCalendarCursor(plan, ev.now, 'desktop');
+  const [picked, setPicked] = useState(() => toISODate(cursor));
   const step = (dir: -1 | 1) => {
-    if (mode === 'month') setCursor((c) => new Date(c.getFullYear(), c.getMonth() + dir, 1));
+    if (mode === 'month') {
+      const date = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
+      setCursor(date);
+      setPicked(toISODate(date));
+    }
     else if (mode === 'week') setCursor((c) => addDays(c, dir * DAYS_PER_WEEK));
     else setCursor((c) => addDays(c, dir * CALENDAR_UI.listDays));
   };
@@ -202,6 +255,12 @@ function DesktopAgenda({ plan, ev, entries, weekStart, mode, simple }: { plan: C
           <Icon name="myLocation" />
           {m.calendar.today}
         </button>
+        <input type="date" aria-label={m.calendar.title} value={picked} onChange={(event) => {
+          if (!event.target.value) return;
+          setPicked(event.target.value);
+          setCursor(fromIso(event.target.value));
+        }} />
+        {!simple && <IconButton icon="add" label={m.wizard.newStep} onClick={() => createEvent(picked)} />}
         {!simple && (
           <Segmented
             label={m.calendar.title}
@@ -273,6 +332,7 @@ function MonthGrid({ plan, ev, entries, weekStart, cursor, picked, onPick }: { p
               <button
                 key={d.iso}
                 type="button"
+                data-agenda-date={d.iso}
                 role="gridcell"
                 aria-selected={picked === d.iso}
                 aria-label={m.calendar.dayLabel({
@@ -322,22 +382,36 @@ function MonthGrid({ plan, ev, entries, weekStart, cursor, picked, onPick }: { p
 }
 
 function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number; cursor: Date }) {
-  const { fmt } = useI18n();
+  const { m, fmt } = useI18n();
+  const readOnly = useStore((s) => !!s.share);
   const { keep } = useShown();
   const week = useMemo(() => agendaWeek(cursor, entries, plan, ev, weekStart, keep), [cursor, entries, plan, ev, weekStart, keep]);
   return (
     <div className="week-cols scroll-area">
       {week.days.map((d) => (
-        <section key={d.iso} className={`week-col ${d.today ? 'calendar' : ''}`} aria-label={cap(fmt.day(d.date))}>
+        <section key={d.iso} data-agenda-date={d.iso} tabIndex={0} className={`week-col ${d.today ? 'calendar' : ''}`} aria-label={cap(fmt.day(d.date))}>
           <h3>
             <span>{fmt.weekdays(d.date.getDay(), 'short')[0]}</span>
             <span className={`day-number ${d.today ? 'calendar' : ''}`}>{d.date.getDate()}</span>
           </h3>
           <EventList events={eventsOfDay(week, d.iso)} compact />
+          {!readOnly && <div className="week-time-slots" aria-label={m.calendar.title}>
+            {CALENDAR_HOURS.map((time) => {
+              return <button key={time} type="button" className="week-time-slot" data-agenda-time={time}
+                aria-label={`${m.wizard.newStep}: ${d.iso} ${time}`} onClick={() => createEvent(d.iso, time)}>
+                <span>{time}</span><Icon name="add" />
+              </button>;
+            })}
+          </div>}
         </section>
       ))}
     </div>
   );
+}
+
+function EventGroupPath({ nodeId }: { nodeId: string }) {
+  const uid = useStore((s) => s.data?.plan.nodes[nodeId]?.uid);
+  return uid ? <GroupPathBadge uid={uid} /> : null;
 }
 
 function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boolean }) {
@@ -351,10 +425,12 @@ function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boole
             <span className="event-dot" aria-hidden="true" />
             <span className="event-main">
               <span className="event-title">{e.label}</span>
+              {e.node && <EventGroupPath nodeId={e.node} />}
               <span className="event-sub">
-                {m.calendar.kinds[e.kind]}
+                {e.eventStatus ? eventLabels(m)[e.eventStatus] : m.calendar.kinds[e.kind]}
                 {e.allDay ? (compact ? '' : ` · ${m.calendar.allDay}`) : ` · ${fmt.time(e.start)}`}
                 {dayIdx(e.end) > dayIdx(e.start) ? ` · ${fmt.date(e.start)} – ${fmt.date(e.end)}` : ''}
+                {e.blockInfo.length ? ` · ${e.blockInfo.join('; ')}` : ''}
                 {e.impossible ? ` · ${m.status.impossible}` : e.risky ? ` · ${m.status.risk}` : e.upcoming && e.status !== 'done' ? ` · ${m.status.upcoming}` : ''}
               </span>
             </span>
@@ -388,7 +464,8 @@ function DayList({ days }: { days: ReturnType<typeof agendaDays> }) {
 function PhoneAgenda({ plan, ev, entries, weekStart }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number }) {
   const { m, fmt } = useI18n();
   const { keep, filters } = useShown();
-  const [day, setDay] = useState(() => startOfDay(ev.now));
+  const [day, setDay] = useCalendarCursor(plan, ev.now, 'phone');
+  const readOnly = useStore((s) => !!s.share);
   const touch = useRef<number | null>(null);
   const week = useMemo(() => agendaWeek(day, entries, plan, ev, weekStart, keep), [day, entries, plan, ev, weekStart, keep]);
   const iso = toISODate(day);
@@ -412,6 +489,7 @@ function PhoneAgenda({ plan, ev, entries, weekStart }: { plan: CompiledPlan; ev:
           <h2 aria-live="polite">{monthName(day.getFullYear(), day.getMonth())}</h2>
           <IconButton icon="chevronRight" label={m.calendar.nextWeek} onClick={() => move(1)} />
           <IconButton icon="myLocation" label={m.calendar.today} onClick={() => setDay(startOfDay(ev.now))} />
+          {!readOnly && <IconButton icon="add" label={m.wizard.newStep} onClick={() => createEvent(iso)} />}
           <CalendarFilterMenu {...filters} />
         </div>
         <div className="week-days" role="listbox" aria-label={m.calendar.week}>

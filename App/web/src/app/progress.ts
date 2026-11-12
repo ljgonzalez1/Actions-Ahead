@@ -1,3 +1,4 @@
+import { queueProgress } from './offlineProgress.ts';
 import { isTerminalLine, lateCheck, newlyAvailable, newlyCompletedLines, planIntent, type Evaluation, type Intent } from '@plan/core';
 import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
@@ -47,6 +48,10 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   // A shared link is read only
   if (!node || s.busy[node.uid] || s.share) return;
   const m = t();
+  if (intent.type.startsWith('money.') && (s.conn !== 'live' || navigator.onLine === false)) {
+    showSnack('Financial movements require an active connection', undefined, 'error');
+    return;
+  }
   const withLate: Intent = opts.confirmLate && (intent.type === 'toggle' || intent.type === 'check') ? { ...intent, confirmLate: true } : intent;
   const local = planIntent(plan, ev, withLate);
   if (local.needsInput) {
@@ -60,7 +65,11 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     return;
   }
   if (local.rejected || !local.ops.length) {
-    showSnack(m.intents[local.msg.code](local.msg.params));
+    showSnack(local.detail ?? m.intents[local.msg.code](local.msg.params));
+    return;
+  }
+  if (s.conn !== 'live' || navigator.onLine === false) {
+    if (!(await queueProgress(withLate, local.ops))) showSnack(m.common.unknownError, undefined, 'error');
     return;
   }
   const version = s.nodes[node.uid]?.version ?? 0;
@@ -77,10 +86,11 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     mergeRecords(r.records);
     advanceHead(r);
     const after = evaluationOf(getState());
-    const message = m.intents[r.msg.code](r.msg.params);
+    const message = intent.type.startsWith('money.') || intent.type.startsWith('quota.') || intent.type.startsWith('partial.')
+      ? (m.common.save) : m.intents[r.msg.code](r.msg.params);
     const opened = before && after ? newlyAvailable(before, after).map((id) => plan.nodes[id]?.title ?? id) : [];
     const extra = opened.length ? m.progress.unlocked({ steps: opened.slice(0, SHOWN_UNLOCKED).join(', '), more: Math.max(0, opened.length - SHOWN_UNLOCKED) }) : '';
-    const undo = opts.quiet ? undefined : undoOf(intent, s.nodes[node.uid]?.choice ?? null);
+    const undo = opts.quiet || (intent.type === 'choose' && node.selection === 'multiple') ? undefined : undoOf(intent, ev.nodes[intent.nodeId]?.choice ?? null);
     const list = after?.nodes[intent.nodeId]?.checklist;
     if (!opts.silent) showSnack(`${message}${extra}`, undo ? { label: m.history.undo, run: undo } : undefined);
     // The last item of a checklist: the step can be completed now
@@ -144,6 +154,8 @@ export const nextArchiveOffer = (): void => offerArchive();
 export const toggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId });
 export const confirmLateToggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId }, { confirmLate: true });
 export const choose = (nodeId: string, option: string | null): Promise<void> => runIntent({ type: 'choose', nodeId, option });
+export const discardOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'discard', nodeId, option });
+export const restoreOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'restore', nodeId, option });
 export const setValue = (nodeId: string, value: string | null): Promise<void> => runIntent({ type: 'value', nodeId, value });
 export const checkWithValue = (nodeId: string, value: string): Promise<void> => runIntent({ type: 'check', nodeId, value });
 export const acknowledgeFailure = (nodeId: string, value: boolean): Promise<void> => runIntent({ type: 'ack', nodeId, value });
