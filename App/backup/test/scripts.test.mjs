@@ -106,8 +106,10 @@ test('API Docker test stage includes the Compose file required by backup tests',
   assert.ok(copied, 'compose.yml must be copied into /src before the API test stage');
   assert.doesNotMatch(ignore, /^(?:\/?compose\.yml|\*\.yml|\*\.yaml)\s*$/m);
 
-  assert.match(pkg.scripts.test, /\bnpm run test:backup\b/);
-  assert.match(parts[1], /^RUN\s+npm run typecheck && npm test && npm run coverage/m);
+  assert.equal(pkg.scripts.test, 'npm run test:dev');
+  assert.match(readFileSync(new URL('../../qa/dev-tests.mjs', import.meta.url), 'utf8'), /test:dev:backup/);
+  assert.match(pkg.scripts['qa:prod:build'], /test:prod:unit/);
+  assert.match(parts[1], /^RUN\s+npm run qa:prod:build/m);
 });
 
 

@@ -2,6 +2,8 @@
 **/node_modules
 **/dist
 **/coverage
+reports
+**/reports
 **/*.log
 **/.DS_Store
 **/.vite
@@ -27,3 +29,6 @@ data/*
 !data/schema
 # docs are included for test and requirement evidence validation
 SOURCE.md*
+
+# Generated only inside the Docker builder; not a source artifact
+api/.runtime-lock

@@ -21,49 +21,106 @@ function fakeDocker(scriptName, args, dockerBody) {
   } finally { rmSync(base, { recursive: true, force: true }); }
 }
 
-test('standalone final-image smoke builds both gated images before attempting inspection', () => {
+test('standalone smoke builds all four target images before inspection', () => {
   const { result, commands } = fakeDocker('smoke-final-images.mjs', [], `
 case "$1" in
   build) exit 0;;
-  image) echo 'intentionally missing test image' >&2; exit 1;;
+  image) echo 'fixture image not found' >&2; exit 1;;
 esac
 exit 44`);
-  assert.notEqual(result.status, 0, 'A missing image must never count as a successful smoke');
-  assert.match(result.stderr, /Missing final image action-plan-api:qa/);
-  assert.match(commands[0] ?? '', /build --progress=plain --file api\/Dockerfile --target app --tag action-plan-api:qa/);
-  assert.match(commands[1] ?? '', /build --progress=plain --file web\/Dockerfile --target app --tag action-plan-web:qa/);
-  assert.match(commands[2] ?? '', /image inspect action-plan-api:qa/);
-});
-
-test('explicit use-existing checks tagged images without silently building them', () => {
-  const { result, commands } = fakeDocker('smoke-final-images.mjs', ['--use-existing'], `
-case "$1" in
-  image) echo 'missing fixture image' >&2; exit 1;;
-esac
-exit 66`);
   assert.notEqual(result.status, 0);
-  assert.deepEqual(commands, ['image inspect action-plan-api:qa']);
+  assert.match(result.stderr, /Missing final image action-plan-api:qa/);
+  assert.equal(commands.filter(x => x.startsWith('build ')).length,4);
+  for(const [i,name] of ['api','web','gateway','storage'].entries())
+    assert.match(commands[i], new RegExp(`--file ${name}/Dockerfile --target target`));
 });
-
-test('final image probes use the container loopback and require the built PWA assets', () => {
+test('use-existing never builds and fails on a missing target', () => {
   const { result, commands } = fakeDocker('smoke-final-images.mjs', ['--use-existing'], `
+case "$1" in image) exit 1;; esac
+exit 44`);
+  assert.notEqual(result.status,0);
+  assert.deepEqual(commands,['image inspect action-plan-api:qa']);
+});
+const healthy = `
 case "$1" in
-  image) echo '[{"Config":{"Healthcheck":{"Test":["CMD","test"]}}}]';;
-  run) if [ "$2" = '-d' ]; then echo 'qa-web-id'; fi;;
-  exec) cat <<'JSON'
-{"health":{"status":200},"page":{"status":200},"entry":{"status":200,"type":"text/javascript"},"worker":{"status":200,"type":"text/javascript","body":"self.addEventListener('install'"},"version":{"status":200,"body":"{\\"build\\":\\"fixture\\"}"},"manifest":{"status":200,"body":"{\\"icons\\":[{}]}"}}
+  image) echo '[{"Config":{"Healthcheck":{"Test":["CMD","test"]}},"Size":1234}]';;
+  run)
+    case " $* " in
+      *' node server.mjs uid 3 '*) printf '%064d\\n%064d\\n%064d\\n' 1 2 3;;
+      *' action-plan-gateway:qa nginx -T '*)
+        echo 'events { worker_connections 768; }';
+        echo 'upstream api_pool {'; echo 'upstream web_pool {';
+        echo 'location ^~ /api/';
+        echo 'map $http_host $forward_host {';
+        echo 'proxy_set_header Host $forward_host;';
+        echo 'proxy_set_header X-Forwarded-Host $forward_host;';
+        echo 'client_max_body_size 134217728;';;
+      *' -d '*' action-plan-s3:qa '*) echo 'qa-s3-id';;
+      *' -d '*) echo 'qa-web-id';;
+      *) echo 'mock binary passed';;
+    esac;;
+  exec)
+    if [ "$2" = 'qa-s3-id' ]; then echo ok; exit 0; fi
+    cat <<'JSON'
+{"health":{"status":200},"page":{"status":200},"entry":{"status":200,"type":"text/javascript"},"style":{"status":200,"type":"text/css"},"icon":{"status":200,"type":"image/png"},"worker":{"status":200,"type":"text/javascript","body":"addEventListener('install'"},"version":{"status":200,"body":"{\\"build\\":\\"fixture\\"}"},"manifest":{"status":200}}
 JSON
     ;;
   stop) exit 0;;
-  *) exit 78;;
-esac`);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(commands.filter((line) => line.startsWith('run ') && line.includes('--network none')).length, 2);
-  assert.ok(!commands.some((line) => line.startsWith('port ') || /\s-p\s/.test(line)));
-  assert.ok(commands.some((line) => line.startsWith('exec qa-web-id node')));
-  assert.equal(commands.at(-1), 'stop qa-web-id');
+esac
+exit 0`;
+test('final-image smoke executes API, Nginx, S3 and web without published ports', () => {
+  const { result, commands } = fakeDocker('smoke-final-images.mjs', ['--use-existing'], healthy);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(commands.filter(x=>x.startsWith('image inspect ')).length,4);
+  assert.equal(commands.filter(x => x.includes('--entrypoint sh')).length, 4,
+    'Every production target must be inspected without its entrypoint');
+  assert.ok(commands.some(x => x.includes('test ! -e /builder-verified')),
+    'S3 target must not retain its build-proof marker');
+  assert.ok(commands.some(x => x.includes('test ! -e /srv/node_modules')),
+    'Web target must not retain source dependencies');
+  assert.ok(commands.some(x=>x.includes('uid 3')));
+  assert.ok(commands.some(x=>x.includes('--entrypoint /docker-entrypoint.sh')));
+  assert.ok(commands.some(x=>x.includes('--entrypoint versitygw')));
+  assert.ok(commands.some(x=>x.includes('--tmpfs /data:size=64m') && x.includes('action-plan-s3:qa')),
+    'S3 must start with ephemeral data storage, not a host mount');
+  assert.ok(commands.some(x=>x.startsWith('exec qa-s3-id wget -qO- http://127.0.0.1:7070/health')));
+  assert.ok(commands.includes('stop qa-s3-id'));
+  assert.ok(commands.some(x=>x.startsWith('exec qa-web-id node')));
+  assert.equal(commands.at(-1),'stop qa-web-id');
+  assert.ok(!commands.some(x=>/\\s-p\\s/.test(x)||x.startsWith('port ')));
 });
-
+test('S3 entrypoint failure prevents publishing despite a healthy version command', () => {
+  const failRuntime = healthy.replace("      *' -d '*' action-plan-s3:qa '*) echo 'qa-s3-id';;",
+    "      *' -d '*' action-plan-s3:qa '*) echo 'S3 runtime entrypoint failed' >&2; exit 57;;");
+  const {result,commands} = fakeDocker('smoke-final-images.mjs', ['--use-existing'], failRuntime);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /S3 runtime entrypoint failed/);
+  assert.ok(!commands.some(x => x.startsWith('exec qa-web-id')),
+    'Web must not run after a failed storage runtime startup');
+});
+test('a target containing forbidden source or missing runtime files cannot pass the smoke', () => {
+  const failing = healthy.replace('  run)\n', `  run)
+    case " $* " in
+      *' --entrypoint sh action-plan-api:qa -ec '*) echo 'source directory leaked into final image' >&2; exit 87;;
+    esac
+`);
+  const { result } = fakeDocker('smoke-final-images.mjs', ['--use-existing'], failing);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /source directory leaked/);
+});
+test('bad runtime CLI output cannot pass the smoke', () => {
+  const { result } = fakeDocker('smoke-final-images.mjs',['--use-existing'],healthy.replace(/printf[^;]+;/, "echo wrong-uid;"));
+  assert.notEqual(result.status,0);
+});
+test('missing effective nginx routes cannot pass the smoke', () => {
+  const { result } = fakeDocker('smoke-final-images.mjs',['--use-existing'],healthy.replace("echo 'location ^~ /api/';", "echo 'location = /unrelated';"));
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Missing effective nginx requirement/);
+});
+test('browser CSS/icon MIME checks are mandatory', () => {
+  const { result } = fakeDocker('smoke-final-images.mjs',['--use-existing'],healthy.replace('"type":"image/png"','"type":"text/plain"'));
+  assert.notEqual(result.status,0);
+});
 test('a failing clean baseline prevents Docker gate mutation from claiming success', () => {
   const { result, commands } = fakeDocker('prove-build-gates.mjs', [], `
 case "$1" in

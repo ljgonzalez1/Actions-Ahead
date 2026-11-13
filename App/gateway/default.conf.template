@@ -23,6 +23,14 @@ limit_req_zone $binary_remote_addr zone=auth:10m rate=${GATEWAY_LOGIN_RATE};
 limit_req_zone $binary_remote_addr zone=site:10m rate=${GATEWAY_SITE_RATE};
 limit_conn_zone $binary_remote_addr zone=per_ip:10m;
 
+# Preserve the exact Host authority (including an explicit :port) for same-origin
+# CSRF checks.  $host deliberately strips that port; $http_host retains it.
+# A missing Host header (legacy HTTP/1.0) falls back to Nginx's parsed host.
+map $http_host $forward_host {
+  default $http_host;
+  ""      $host;
+}
+
 # «https» only when a proxy in front says so; otherwise the scheme of this connection
 map $http_x_forwarded_proto $forwarded_proto {
   default $scheme;
@@ -45,10 +53,9 @@ server {
   # What every instance receives (the locations below do not redefine headers, so they inherit these)
   proxy_http_version 1.1;
   proxy_set_header Connection "";
-  # Keep an explicitly requested port for same-origin cookie CSRF validation.
-  # $host alone drops :8080 and causes 403s on the documented local URL.
-  proxy_set_header Host $host$is_request_port$request_port;
-  proxy_set_header X-Forwarded-Host $host$is_request_port$request_port;
+  # $forward_host includes any explicitly requested port; $host would lose it.
+  proxy_set_header Host $forward_host;
+  proxy_set_header X-Forwarded-Host $forward_host;
   # Never the X-Forwarded-For a client sent: the address of the connection (or of a trusted proxy, see TRUSTED_PROXIES)
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Real-IP $remote_addr;

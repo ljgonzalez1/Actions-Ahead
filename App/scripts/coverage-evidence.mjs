@@ -16,12 +16,20 @@ for (const workspace of workspaces) {
     detail = JSON.parse(readFileSync(detailPath, 'utf8'));
   } catch (e) { console.error(`Missing or corrupt measured coverage (${workspace}): ${e.message}`); bad = true; continue; }
   const total = summary.total;
-  if (!total || !['lines', 'functions', 'branches', 'statements'].every((metric) => total[metric] && Number.isFinite(total[metric].pct) && total[metric].total >= 0)) {
+  if (!total || !['lines', 'functions', 'branches', 'statements'].every((metric) => {
+    const value = total[metric];
+    return Number.isSafeInteger(value?.total) && value.total > 0 &&
+      Number.isSafeInteger(value?.covered) && value.covered >= 0 && value.covered <= value.total &&
+      Number.isFinite(value.pct) && value.pct >= 0 && value.pct <= 100 &&
+      Math.abs(value.pct - value.covered / value.total * 100) <= 0.02;
+  })) {
     console.error(`Incomplete coverage (${workspace})`); bad = true; continue;
   }
   const floor = thresholds[workspace];
   if (!floor) { console.error(`Missing threshold (${workspace})`); bad = true; continue; }
-  const below = ['lines', 'functions', 'branches'].filter((metric) => !Number.isFinite(floor[metric]) || total[metric].pct < floor[metric]);
+  const below = ['lines', 'functions', 'branches'].filter((metric) =>
+    !Number.isFinite(floor[metric]) || floor[metric] <= 0 || floor[metric] > 100 ||
+    total[metric].pct < floor[metric]);
   const zeroHitFiles = [];
   const uncoveredLines = {};
   const uncoveredBranchLocations = [];

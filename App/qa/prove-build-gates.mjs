@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const children = [
   '.dockerignore', 'package.json', 'package-lock.json', 'tsconfig.base.json',
-  'shared', 'api', 'web', 'gateway', 'backup', 'docs', 'scripts', 'qa',
+  'shared', 'api', 'web', 'gateway', 'storage', 'backup', 'docs', 'scripts', 'qa',
   'compose.yml', 'example.env', 'template.env', 'README.md',
   'data/examples', 'data/schema',
 ];
@@ -119,7 +119,7 @@ for (const service of ['api', 'web']) {
       let result;
       try {
         appendFileSync(path, scenario.inject);
-        result = await dockerBuild(service, folder, 'app', scenario.name);
+        result = await dockerBuild(service, folder, 'target', scenario.name);
       } finally { writeFileSync(path, original); }
       const correctFailure = result.status !== 0 && scenario.marker.test(result.log);
       results.push({ service, scenario: scenario.name, passed: correctFailure });

@@ -21,6 +21,7 @@ services:
     build:
       context: ..
       dockerfile: storage/Dockerfile
+      target: target
     environment:
       ROOT_ACCESS_KEY: qa-access-only
       ROOT_SECRET_KEY: qa-local-s3-secret-not-production
@@ -48,6 +49,7 @@ services:
     build:
       context: ..
       dockerfile: gateway/Dockerfile
+      target: target
     environment:
       GATEWAY_SECRET: test-gateway-key-0123456789-abcdefghijklmnop
       GATEWAY_BODY_MAX: '134217728'
@@ -90,12 +92,12 @@ services:
     depends_on:
       qa-db: { condition: service_healthy }
       qa-s3: { condition: service_healthy }
-      qa-smtp: { condition: service_started }
+      qa-smtp: { condition: service_healthy }
       qa-browser: { condition: service_started }
     # Container filesystem is ephemeral; Vitest needs a writable cache directory.
     tmpfs:
       - /tmp:size=256m
-    command: ["npm", "run", "qa:integration:all"]
+    command: ["npm", "run", "qa:dev:docker:container"]
 networks:
   sandbox:
     internal: true

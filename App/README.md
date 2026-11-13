@@ -153,3 +153,17 @@ Esto requiere Docker Engine local; no sustituye la validación del despliegue.
 Ejecuta `npm run test:domain:runtime` para las regresiones nativas de dependencias,
 recurrencias, temporizadores, métricas y comportamiento offline. Estos tests no
 sustituyen a las pruebas completas de Vitest, Docker o aceptación en navegadores reales.
+
+## Development QA versus production Docker images
+
+The canonical commands distinguish `dev` and `prod` test profiles; any command that
+runs Docker includes `docker` in its name. Run `npm run qa:dev:docker:coverage` for
+typechecking, all ordinary tests, weighted coverage, PostgreSQL/S3/SMTP integration and
+actual Chromium coverage/screenshot evidence in a single-stage dev image. Run
+`npm run qa:prod:docker:build` to build the four independent runtime `target` images with
+the mandatory **build-time** test gates, followed by
+`npm run qa:prod:docker:smoke:final -- --use-existing`. For the full sequence including
+negative build-gate mutations, use `npm run qa:dev:docker:full`. The existing `npm test`,
+`npm run coverage` and `qa:docker` commands remain aliases. See
+[Docker Multi-stage](docs/DOCKER_MULTISTAGE.md) for the stage diagram and reporting contract.
+

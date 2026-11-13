@@ -3,9 +3,9 @@
 #  Action Plan · site (image «action-plan-web»: the «web» service)
 #  Build context: the root of the project.
 #
-#  Stage «build»  installs the workspace, runs the tests (the image is not built
+#  Stage «builder»  installs the workspace, runs the tests (the image is not built
 #                 when one fails), builds the site (Vite) and precompresses it.
-#  Stage «app»    Node without dependencies serves the files, checks ALLOWED_HOSTS
+#  Stage «target»    Node without dependencies serves the files, checks ALLOWED_HOSTS
 #                 and writes the page metadata in the visitor's language, the
 #                 manifest of the device's theme, robots.txt, sitemap.xml, ai.txt
 #                 and llms.txt. Runs as the «node» user. No source code.
@@ -32,6 +32,7 @@ COPY api api
 COPY web web
 COPY backup backup
 COPY gateway gateway
+COPY storage storage
 COPY docs docs
 COPY scripts scripts
 COPY qa qa
@@ -44,20 +45,20 @@ FROM sources AS test
 ARG AP_TEST_MAX_WORKERS=8
 ENV AP_TEST_MAX_WORKERS=${AP_TEST_MAX_WORKERS}
 # Fail the image build on any type error, native regression, API, web, or coverage failure.
-RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence
+RUN npm run qa:prod:build
 RUN touch /tests-passed
 
-FROM sources AS build
+FROM sources AS builder
 COPY --from=test /tests-passed /tests-passed
 ARG BUILD_ID=""
 RUN BUILD_ID="${BUILD_ID}" npm run build -w web
 
-FROM ${NODE_IMAGE} AS app
+FROM ${NODE_IMAGE} AS target
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /srv
-COPY --from=build --chown=root:root /src/web/dist ./dist
-COPY --chown=root:root web/serve/server.mjs ./server.mjs
+COPY --from=builder --chown=root:root /src/web/dist ./dist
+COPY --from=builder --chown=root:root /src/web/serve/server.mjs ./server.mjs
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \

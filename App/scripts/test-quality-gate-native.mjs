@@ -17,11 +17,11 @@ const portableWorkflow = () => {
 for (const service of ['api', 'web']) {
   test(`${service} production image requires full typecheck, tests, measured coverage`, () => {
     const dockerfile = read(`${service}/Dockerfile`);
-    for (const required of ['COPY web web', 'COPY api api', 'COPY shared shared', 'COPY scripts scripts', 'COPY qa qa', 'COPY docs docs', 'COPY gateway gateway', 'COPY .dockerignore .dockerignore']) {
+    for (const required of ['COPY web web', 'COPY api api', 'COPY shared shared', 'COPY scripts scripts', 'COPY qa qa', 'COPY docs docs', 'COPY gateway gateway', 'COPY storage storage', 'COPY .dockerignore .dockerignore']) {
       assert.ok(dockerfile.includes(required), `${service} build lacks ${required}`);
     }
-    assert.match(dockerfile, /FROM sources AS test\s+[\s\S]*?RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence/);
-    assert.match(dockerfile, /FROM sources AS build\s+COPY --from=test \/tests-passed \/tests-passed/);
+    assert.match(dockerfile, /FROM sources AS test\s+[\s\S]*?RUN npm run qa:prod:build/);
+    assert.match(dockerfile, /FROM sources AS builder\s+COPY --from=test \/tests-passed \/tests-passed/);
   });
 }
 test('Docker context excludes local secrets, development dependencies and Git history', () => {
@@ -39,15 +39,14 @@ test('Docker keeps its public environment templates without exposing private .en
   assert.ok(rules.includes('.env') && rules.includes('.env.*') && rules.includes('**/*.env'),
     'Private .env files must remain excluded from Docker build contexts');
 });
-test('CI runs quality gates before both Docker image builds', () => {
-  // Docker build context is App/ only; the actual GitHub workflow lives at repository root.
+test('CI executes full Docker dev QA before four gated production Docker targets', () => {
   const workflow = portableWorkflow();
-  const type = workflow.indexOf('npm run typecheck');
-  const tests = workflow.indexOf('npm test');
-  const coverage = workflow.indexOf('npm run coverage');
-  const api = workflow.indexOf('docker build --file api/Dockerfile');
-  const web = workflow.indexOf('docker build --file web/Dockerfile');
-  assert.ok(type >= 0 && type < tests && tests < coverage && coverage < api && api < web);
+  const dev = workflow.indexOf('npm run qa:dev:docker:coverage');
+  const build = workflow.indexOf('npm run qa:prod:docker:build');
+  const smoke = workflow.indexOf('npm run qa:prod:docker:smoke:final');
+  assert.ok(dev >= 0 && build > dev && smoke > build);
+  const scripts = JSON.parse(read('package.json')).scripts;
+  assert.match(scripts['qa:prod:build'], /typecheck && npm run test:prod:unit && npm run coverage:prod/);
 });
 test('coverage summarizer cannot claim success when measured workspaces are missing', () => {
   const code = read('scripts/coverage-evidence.mjs');
@@ -92,11 +91,19 @@ test('coverage evidence records exact missed lines and every missed arm, and fai
     const lowered = join(cwd, 'api', 'coverage', 'coverage-summary.json');
     const originalSummary = readFileSync(lowered, 'utf8');
     const belowThreshold = JSON.parse(originalSummary);
+    belowThreshold.total.lines.covered = 0;
     belowThreshold.total.lines.pct = 0;
     writeFileSync(lowered, JSON.stringify(belowThreshold));
     const regression = run();
     assert.equal(regression.status, 1);
     assert.match(regression.stderr, /api fails coverage floors: lines/);
+    // A broken report must not be accepted just because it claims 100% coverage.
+    belowThreshold.total.lines.covered = 0;
+    belowThreshold.total.lines.pct = 100;
+    writeFileSync(lowered, JSON.stringify(belowThreshold));
+    const contradictory = run();
+    assert.equal(contradictory.status, 1);
+    assert.match(contradictory.stderr, /Incomplete coverage \(api\)/);
     writeFileSync(lowered, originalSummary);
     rmSync(join(cwd, 'shared', 'config', 'coverage', 'coverage-final.json'));
     const incomplete = run();
@@ -107,33 +114,42 @@ test('coverage evidence records exact missed lines and every missed arm, and fai
   }
 });
 
-test('root npm test cannot silently omit a workspace or native regression family', () => {
+test('root npm test and production gates include every native family and workspace', () => {
   const { scripts } = JSON.parse(read('package.json'));
+  assert.equal(scripts.test, 'npm run test:dev');
+  assert.equal(scripts.coverage, 'npm run coverage:dev');
+  assert.equal(scripts['test:prod:unit'], 'npm run test:dev');
+  assert.equal(scripts['coverage:prod'], 'npm run coverage:dev');
+  const dev = read('qa/dev-tests.mjs');
   for (const workspace of ['shared/config', 'shared/core', 'shared/i18n', 'api', 'web']) {
-    assert.ok(scripts.test.includes(`npm test -w ${workspace}`), `Missing Vitest workspace ${workspace}`);
-    assert.ok(scripts.coverage.includes(`npm run coverage -w ${workspace}`), `Missing coverage for ${workspace}`);
+    assert.ok(scripts['coverage:dev'].includes(`npm run coverage -w ${workspace}`), workspace);
+  }
+  for (const [short, workspace] of Object.entries({config:'shared/config',core:'shared/core',i18n:'shared/i18n',api:'api',web:'web'})) {
+    assert.ok(scripts[`test:dev:${short}`]?.includes(`npm test -w ${workspace}`));
+    assert.match(dev, new RegExp(`'${short}'`));
   }
   for (const family of ['acceptance', 'smtp', 'avatar', 'metrics', 'domain', 'groups', 'editor']) {
-    assert.ok(scripts.test.includes(`npm run test:${family}:runtime`), `Missing native test family ${family}`);
+    assert.match(dev, new RegExp(`test:dev:${family}`));
   }
-  assert.match(scripts.test, /npm run check:docs && npm run test:backup/);
-  assert.match(scripts['test:acceptance:runtime'], /test-qa-runner-native\.mjs/);
-  assert.match(scripts['test:acceptance:runtime'], /test-final-image-gates-native\.mjs/);
-  assert.equal(scripts['qa:integration:all'], 'npm run qa:real && QA_BROWSER_E2E=1 npm run qa:real');
+  assert.match(scripts['test:dev:docker:contracts'], /test-qa-runner-native\.mjs/);
+  assert.match(scripts['test:dev:docker:contracts'], /test-final-image-gates-native\.mjs/);
+  assert.doesNotMatch(scripts['test:dev:acceptance'], /test-qa-runner-native\.mjs/);
+  for (const [alias, name] of Object.entries({
+    'test:acceptance:runtime':'acceptance', 'test:smtp:runtime':'smtp',
+    'test:avatar:runtime':'avatar', 'test:metrics:runtime':'metrics',
+    'test:domain:runtime':'domain', 'test:groups:runtime':'groups',
+    'test:editor:runtime':'editor','test:backup':'backup',
+  })) assert.equal(scripts[alias], `npm run test:dev:${name}`, `${alias} must be a compatibility alias only`);
   assert.match(read('api/test/real-infrastructure.test.ts'), /qa\/browser-e2e\.mjs/);
 });
-
-test('CI requires real integration and an independent smoke of both final images', () => {
+test('CI requires full browser integration and an independent four-image smoke', () => {
   const workflow = portableWorkflow();
-  assert.match(workflow, /npm run qa:docker/);
-  assert.match(workflow, /npm run qa:smoke:final/);
-  assert.match(workflow, /docker build --file api\/Dockerfile --target app/);
-  assert.match(workflow, /docker build --file web\/Dockerfile --target app/);
-  assert.match(workflow, /wait "\$p1"/);
-  assert.match(workflow, /wait "\$p2"/);
+  assert.match(workflow, /npm run qa:dev:docker:coverage/);
+  assert.match(workflow, /npm run qa:prod:docker:build/);
+  assert.match(workflow, /npm run qa:prod:docker:smoke:final -- --use-existing/);
+  assert.match(read('qa/build-prod.mjs'), /'api', 'web', 'gateway', 'storage'/);
+  assert.match(read('qa/compose.yml'), /qa:dev:docker:container/);
 });
-
-
 test('eight workers by default, two in low RAM, bounded consistently across test stages', () => {
   const scripts = JSON.parse(read('package.json')).scripts;
   for (const target of ['test', 'coverage', 'build', 'qa:docker', 'qa:prove-build-gates', 'qa:smoke:final']) {
@@ -155,5 +171,5 @@ test('eight workers by default, two in low RAM, bounded consistently across test
   assert.match(read('qa/run.mjs'), /AP_TEST_MAX_WORKERS=\$\{configuredWorkers\}/);
   assert.match(read('qa/smoke-final-images.mjs'), /AP_TEST_MAX_WORKERS/);
   assert.match(read('qa/prove-build-gates.mjs'), /AP_TEST_MAX_WORKERS/);
-  assert.match(scripts['qa:real'], /--maxWorkers=1/, 'A shared-infrastructure test stays serialized');
+  assert.match(scripts['qa:dev:docker:real'], /--maxWorkers=1/, 'A shared-infrastructure test stays serialized');
 });

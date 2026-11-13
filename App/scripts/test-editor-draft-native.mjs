@@ -3,7 +3,7 @@
  * The core edit operations and their mutations are real, not mocked. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { transformSync } from 'esbuild';
+import { stripTypeScriptTypes } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { applyEdits, suggestLineKey, suggestStepKey } from '../shared/core/src/edit/ops.ts';
@@ -13,9 +13,9 @@ import { all, any, atom, formatReq, parseReqString } from '../shared/core/src/ex
 import * as checklist from '../web/src/views/editor/checklistModel.ts';
 import * as sanitize from '../web/src/lib/sanitize.ts';
 
-// Use the same pinned TypeScript transpiler on Node 22, 24 and 26.
+// Erasable TypeScript syntax is stripped by Node; native tests do not require esbuild.
 const src = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const compile = (source) => transformSync(source, { loader: 'ts', format: 'esm', target: 'esnext' }).code;
+const compile = (source) => stripTypeScriptTypes(source, { mode: 'strip' });
 const synthetic = (name, exports) => new vm.SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
 }, { identifier: name });

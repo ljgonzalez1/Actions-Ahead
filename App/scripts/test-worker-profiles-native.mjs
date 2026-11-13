@@ -19,12 +19,12 @@ test('eight is the maximum for every Vitest suite; the low-memory profile reques
   for (const name of ['test', 'coverage', 'build', 'qa:docker', 'qa:smoke:final', 'qa:prove-build-gates']) {
     assert.match(scripts[`${name}:low-ram`], /^AP_TEST_MAX_WORKERS=2 /);
   }
-  assert.match(scripts['qa:real'], /--maxWorkers=1/, 'Real infrastructure is serialized deliberately');
+  assert.match(scripts['qa:dev:docker:real'], /--maxWorkers=1/, 'Real infrastructure is serialized deliberately');
 });
 
 test('all Node test-file processes also obey the environment cap', () => {
   for (const name of ['acceptance', 'smtp', 'avatar', 'metrics', 'domain', 'groups', 'editor']) {
-    assert.match(scripts[`test:${name}:runtime`], /node scripts\/native-test-runner\.mjs/);
+    assert.match(scripts[`test:dev:${name}`], /node scripts\/native-test-runner\.mjs/);
   }
   assert.match(read('scripts/native-test-runner.mjs'), /--test-concurrency=\$\{requested\}/);
   assert.match(read('scripts/backup-test-runner.mjs'), /--test-concurrency=\$\{requested\}/);

@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BrowserReport, readBrowserConsole } from './browser-observability.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const { QA_REAL_INFRA, QA_SMTP_HOST, QA_BROWSER_USER, QA_BROWSER_PASSWORD,
@@ -21,6 +22,8 @@ const app = 'http://qa-gateway:8080';
 const fixture = mkdtempSync(join(tmpdir(), 'ap-qa-web-'));
 let web;
 let session = '';
+const evidence = new BrowserReport({ origin: app, secrets: [QA_BROWSER_PASSWORD, QA_BROWSER_ADMIN_PASSWORD, QA_BROWSER_SHARE], root: 'reports/browser' });
+let captureFailure = null;
 
 async function call(path, method = 'GET', json) {
   const response = await fetch(driver + path, {
@@ -80,6 +83,39 @@ try {
   const find = async (selector) => (await browser('/element', 'POST', { using: 'css selector', value: selector }))['element-6066-11e4-a52e-4f735466cecf'];
   const type = (element, value) => browser(`/element/${element}/value`, 'POST', { text: value });
   const cdp = (cmd, params = {}) => browser('/goog/cdp/execute', 'POST', { cmd, params });
+  const consoleLogs = () => readBrowserConsole(browser);
+
+  await cdp('Profiler.enable');
+  await cdp('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  let viewStartedAt = Date.now();
+  const beginView = () => { viewStartedAt = Date.now(); };
+  const captureView = async (name) => {
+    const metrics = await script(`
+      const nav = performance.getEntriesByType('navigation')[0];
+      const resources = performance.getEntriesByType('resource');
+      return {
+        loadMs: Math.max(0, nav?.loadEventEnd || nav?.duration || 0),
+        navigationStartMs: performance.timeOrigin,
+        resourceCount: resources.length,
+        resourceTransferBytes: resources.reduce((n,r) => n + (r.transferSize || 0), 0),
+        documentUrl: location.href,
+      };
+    `);
+    const coverage = await cdp('Profiler.takePreciseCoverage');
+    evidence.addCoverage(coverage.result);
+    const logs = await consoleLogs();
+    evidence.addConsole(logs);
+    evidence.screenshot(name, await browser('/screenshot'));
+    evidence.record(name, metrics, Math.max(0, Date.now() - viewStartedAt));
+    console.log(`[browser-qa] ${name}: ready=${evidence.views.at(-1).viewReadyMs}ms resources=${metrics.resourceCount}`);
+  };
+  captureFailure = async () => {
+    const logs = await consoleLogs().catch(() => []);
+    evidence.addConsole(logs);
+    // A failure after login must not overwrite the successful login screenshot.
+    try { evidence.failureScreenshot(await browser('/screenshot')); } catch { /* diagnostic only */ }
+  };
+
   const mounted = (selector) => script(`return Boolean(document.querySelector(${JSON.stringify('#root ' + selector)}));`);
   const hasWorker = () => asyncScript(`
     const done = arguments[arguments.length - 1];
@@ -97,6 +133,8 @@ try {
     await mounted('main.login .login-card') && await script('return !document.getElementById("splash")'));
   assert.equal(await script('return document.documentElement.lang'), 'es-CL');
   await waitFor('an activated service worker controlling the production page', hasWorker);
+  await captureView('login');
+  beginView();
 
   const signIn = await find('.login-reveal[aria-controls]');
   await browser(`/element/${signIn}/click`, 'POST', {});
@@ -113,6 +151,8 @@ try {
   await waitFor('the authenticated plan rendered by React', () => mounted('.app-shell.is-wide'));
   const title = await script('return document.querySelector(".app-main h1")?.textContent');
   assert.ok(title, 'The signed-in plan has a title');
+  await captureView('desktop');
+  beginView();
 
   await cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -120,6 +160,8 @@ try {
   assert.equal(await script('return window.innerWidth'), 375);
   assert.equal(await script('return navigator.maxTouchPoints'), 1);
   assert.equal(await script('return document.querySelector(\'meta[name="viewport"]\')?.content.includes("viewport-fit=cover")'), true);
+  await captureView('mobile');
+  beginView();
 
   // Wait for the actual persisted snapshot before starting a fresh navigation offline.
   await waitFor('the signed-in account snapshot in IndexedDB', () => asyncScript(`
@@ -147,6 +189,7 @@ try {
     await waitFor('a new offline page with the cached authenticated plan', () => mounted('.app-shell.is-compact'));
     assert.equal(await script('return document.querySelector(".app-main h1")?.textContent'), title);
     assert.equal(await hasWorker(), true);
+    await captureView('offline');
   } finally {
     await network(false);
   }
@@ -230,20 +273,30 @@ try {
 
   // Clear the session cookie before opening the public read-only view.
   await browser('/cookie', 'DELETE');
+  beginView();
   await visit(`${app}/shr/${QA_BROWSER_SHARE}`);
   await waitFor('a shared plan rendered without a session cookie', () => mounted('.share-app .share-title'));
   assert.equal(await script('return document.querySelector(".share-title")?.textContent'), title);
+  await captureView('shared');
+  const browserReport = evidence.finish();
+  mkdirSync('reports', { recursive: true });
+  writeFileSync('reports/coverage-browser.json', JSON.stringify(browserReport, null, 2) + '\n');
+  console.log('[browser-qa] Chromium function execution coverage:', JSON.stringify(browserReport.coverage));
   console.log('Chromium passed: React sign-in, keyboard focus, localized errors, desktop/compact, offline plan, worker activation/update, logout/relogin, admin/user/admin account switching and public share');
-} catch (error) {
-  if (session) {
-    try {
-      const logs = await call(`/session/${session}/se/log`, 'POST', { type: 'browser' });
-      console.error('Chromium diagnostics:', JSON.stringify(logs).slice(-4000));
-    } catch { /* Preserve the original failure if Selenium has already closed. */ }
-  }
-  throw error;
+ } catch (error) {
+  if (session && captureFailure) await captureFailure().catch(() => {});
+  mkdirSync('reports', { recursive: true });
+  const diagnostic = evidence.partial(error);
+  writeFileSync('reports/coverage-browser.json', JSON.stringify(diagnostic, null, 2) + '\n');
+  mkdirSync('reports/browser', { recursive: true });
+  writeFileSync('reports/browser/failure-console.json', JSON.stringify({
+    error: diagnostic.error, console: diagnostic.console,
+  }, null, 2) + '\n');
+  // WebDriver errors may contain private URLs or bearer values. The raw error is
+  // already captured in a redacted report; never print it in CI stack traces.
+  throw new Error(diagnostic.error);
 } finally {
-  if (session) await call(`/session/${session}`, 'DELETE').catch((error) => console.error(error.message));
+  if (session) await call(`/session/${session}`, 'DELETE').catch((error) => console.error(evidence.partial(error).error));
   if (web?.pid && web.exitCode === null && web.signalCode === null) {
     const stopped = once(web, 'exit');
     web.kill('SIGTERM');

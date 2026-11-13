@@ -36,7 +36,14 @@ test('wrong encryption keys never reveal SMTP credentials', () => {
 test('ciphertext tampering fails integrity validation', () => {
   const ciphertext = encryptSmtpCredentials(key, { username: 'u', password: 'p' });
   const [version, iv, tag, data] = ciphertext.split('.');
-  assert.throws(() => decryptSmtpCredentials(key, `${version}.${iv}.${tag}.${data.slice(0,-2)}AA`));
+  // Alter the decoded ciphertext, not the last base64url characters: those
+  // may encode only unused padding bits or accidentally equal the original.
+  const altered = Buffer.from(data, 'base64url');
+  assert.ok(altered.length > 0);
+  altered[0] ^= 0x01;
+  const modified = altered.toString('base64url');
+  assert.notEqual(modified, data);
+  assert.throws(() => decryptSmtpCredentials(key, `${version}.${iv}.${tag}.${modified}`));
   assert.throws(() => decryptSmtpCredentials(key, `v2.${iv}.${tag}.${data}`));
   assert.throws(() => decryptSmtpCredentials(key, `${version}.${iv}.${tag}.${data}.extra`));
 });

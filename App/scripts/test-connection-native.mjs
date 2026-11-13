@@ -27,6 +27,9 @@ test('Kanban persisted display state validates count, filter and corrupted stora
 });
 test('gateway preserves explicitly requested port, rejects an overlarge raw HTTP body', () => {
   const text = readFileSync(new URL('../gateway/default.conf.template', import.meta.url), 'utf8');
-  assert.match(text, /proxy_set_header Host \$host\$is_request_port\$request_port/);
+  assert.match(text, /map \$http_host \$forward_host/);
+  assert.match(text, /proxy_set_header Host \$forward_host;/);
+  assert.match(text, /proxy_set_header X-Forwarded-Host \$forward_host;/);
+  assert.doesNotMatch(text, /\$is_request_port|\$request_port/);
   assert.match(text, /client_max_body_size \$\{GATEWAY_BODY_MAX\}/);
 });

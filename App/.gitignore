@@ -48,3 +48,9 @@ coverage/
 
 /s3/*
 !/s3/README.md
+
+# Local QA evidence and browser captures (never commit)
+reports/
+
+# Generated standalone runtime lock (never package it into the final API image)
+api/.runtime-lock/

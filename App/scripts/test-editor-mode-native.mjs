@@ -2,13 +2,13 @@
  * No React runtime, Vite, registry access, or Docker is required. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { transformSync } from 'esbuild';
+import { stripTypeScriptTypes } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-// Use the same pinned TypeScript transpiler on Node 22, 24 and 26.
+// These editor modules use erasable TypeScript syntax; avoid needing the bundler in a native unit test.
 const source = readFileSync(new URL('../web/src/app/editorMode.ts', import.meta.url), 'utf8');
-const compiled = transformSync(source, { loader: 'ts', format: 'esm', target: 'esnext' }).code;
+const compiled = stripTypeScriptTypes(source, { mode: 'strip' });
 
 function loadPreference(storage = new Map(), failStorage = false) {
   const events = new Map();

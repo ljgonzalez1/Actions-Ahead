@@ -1,4 +1,4 @@
-name: Action Plan v8 quality gate
+name: Action Plan v8 development QA and gated production images
 on:
   push:
     branches: ['**']
@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: App
@@ -18,49 +18,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-          cache: npm
-          cache-dependency-path: App/package-lock.json
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npm run typecheck
-      - run: npm test
-      # Second full pass exposes intermittent ordering/race failures without hiding either result.
-      - run: npm test
-      - run: npm run coverage
-      - run: npm run qa:coverage:evidence
-      - uses: actions/upload-artifact@v4
+      # All npm tests, coverage, browser and real integration run inside the single dev image.
+      - name: Complete development QA in disposable Docker
+        run: npm run qa:dev:docker:coverage
+      - name: Export QA evidence even on failure
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: v8-coverage-${{ github.run_id }}
+          name: qa-docker-${{ github.run_id }}
           path: |
-            App/reports/coverage-evidence.json
-            App/shared/config/coverage/coverage-summary.json
-            App/shared/core/coverage/coverage-summary.json
-            App/shared/i18n/coverage/coverage-summary.json
-            App/api/coverage/coverage-summary.json
-            App/web/coverage/coverage-summary.json
-            App/docs/V8_REQUIREMENTS.csv
+            App/reports/qa-docker/
+            App/reports/qa-failed/
           if-no-files-found: warn
-      # Real PostgreSQL 18, Versity S3, Mailpit and Chromium: completely disposable network.
-      # Runner creates its own database, uses two Fastify instances, then tears everything down.
-      - run: npm run qa:docker
-      # Parallel isolated Compose projects: distinct networks, unique databases and object keys.
-      - name: Concurrent independent integration runs
-        shell: bash
-        run: |
-          set -u
-          npm run qa:docker > /tmp/qa-parallel-1.log 2>&1 & p1=$!
-          npm run qa:docker > /tmp/qa-parallel-2.log 2>&1 & p2=$!
-          a=0; b=0
-          wait "$p1" || a=$?
-          wait "$p2" || b=$?
-          cat /tmp/qa-parallel-1.log
-          cat /tmp/qa-parallel-2.log
-          test "$a" -eq 0 && test "$b" -eq 0
-      # This job does not deploy. An image is constructed only after every test above passes.
-      - run: docker build --file api/Dockerfile --target app --tag action-plan-api:qa .
-      - run: docker build --file web/Dockerfile --target app --tag action-plan-web:qa .
-
-      - run: npm run qa:smoke:final -- --use-existing
-      # Manual mutation testing is deliberately opt-in: four no-cache negative Docker builds.
-      - if: github.event_name == 'workflow_dispatch'
-        run: npm run qa:prove-build-gates
+      # Each target's builder depends on its own test stage and does not retain it as a layer.
+      - name: Gated production Docker builds
+        run: npm run qa:prod:docker:build
+      - name: Smoke actual final production images
+        run: npm run qa:prod:docker:smoke:final -- --use-existing
+      - name: Mutation tests of build gates (manual)
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run qa:prod:docker:prove-build-gates

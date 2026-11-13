@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { transformSync } from 'esbuild';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('QA network is isolated and every dependency is disposable and pinned', () => {
@@ -61,18 +60,23 @@ test('the testing image cannot see host production secrets', () => {
   assert.match(ignore, /^data\/\*$/m);
 });
 
-test('the browser fixture builds Vite in production mode before enabling the test environment', () => {
+test('the dev QA runner builds Vite in production mode once after tests, not during image creation', () => {
   const dockerfile = read('qa/Dockerfile');
-  assert.match(dockerfile, /^RUN NODE_ENV=production npm run build -w web$/m);
-  assert.ok(dockerfile.indexOf('RUN NODE_ENV=production') < dockerfile.indexOf('ENV NODE_ENV=test'));
+  const phases = read('qa/dev-phases.mjs');
+  assert.doesNotMatch(dockerfile, /^RUN NODE_ENV=production npm run build -w web$/m);
+  assert.match(phases, /name: 'build:web'/);
+  assert.match(phases, /NODE_ENV: 'production'/);
+  assert.ok(phases.indexOf("name: 'build:web'") > phases.indexOf("name: 'coverage:evidence'"));
 });
 
 
 test('real infrastructure QA uses a supported single-worker Vitest invocation', () => {
   const scripts = JSON.parse(read('package.json')).scripts;
-  assert.match(scripts['qa:real'], /vitest run test\/real-infrastructure\.test\.ts/);
-  assert.match(scripts['qa:real'], /--maxWorkers=1/);
-  assert.doesNotMatch(scripts['qa:real'], /--minWorkers(?:=|\s|$)/);
+  assert.match(scripts['qa:dev:docker:real'], /vitest run test\/real-infrastructure\.test\.ts/);
+  assert.match(scripts['qa:dev:docker:real'], /--maxWorkers=1/);
+  assert.doesNotMatch(scripts['qa:dev:docker:real'], /--minWorkers(?:=|\s|$)/);
+  assert.match(scripts['qa:dev:docker:real'], /node qa\/require-isolated-infra\.mjs &&/);
+  assert.equal(scripts['qa:real'], 'npm run qa:dev:docker:real');
 });
 
 
@@ -93,10 +97,13 @@ test('native runtime regressions remain compatible with Node 26 and Node 22', ()
   assert.equal(deps.typescript, '^7.0.2');
   for (const name of ['scripts/test-editor-mode-native.mjs', 'scripts/test-editor-draft-native.mjs']) {
     const text = read(name);
-    assert.match(text, /transformSync/);
-    assert.doesNotMatch(text, /from 'typescript'|ts\.ModuleKind/);
+    // Erasable editor TypeScript is tested without depending on esbuild, while
+    // the Node 26 loader still validates transform-required syntax with esbuild.
+    assert.match(text, /stripTypeScriptTypes/);
+    assert.match(text, /from 'node:module'/);
+    assert.doesNotMatch(text, /from 'esbuild'|from 'typescript'|ts\.ModuleKind/);
   }
-  for (const name of ['test:avatar:runtime', 'test:groups:runtime', 'test:domain:runtime', 'test:editor:runtime']) {
+  for (const name of ['test:dev:avatar', 'test:dev:groups', 'test:dev:domain', 'test:dev:editor']) {
     assert.match(scripts[name], /node scripts\/native-test-runner\.mjs/, `${name} bypasses the compatibility runner`);
     assert.doesNotMatch(scripts[name], /--experimental-transform-types/, `${name} uses a Node 26-incompatible flag`);
   }
@@ -106,6 +113,10 @@ test('native runtime regressions remain compatible with Node 26 and Node 22', ()
 // the old transpileModule API; esbuild must transform Node 26-incompatible
 // constructor parameter properties into executable JavaScript.
 test('native TypeScript transpiler executes class parameter properties with TypeScript 7 installed', async () => {
+  // Lazy import: the other offline/static infrastructure contracts should still
+  // run when this environment lacks npm dependencies. In normal dev QA this
+  // remains a mandatory, non-skipped assertion.
+  const { transformSync } = await import('esbuild');
   const { code } = transformSync('export class Probe { constructor(public readonly value: string) {} }', {
     loader: 'ts', format: 'esm', target: 'esnext',
   });

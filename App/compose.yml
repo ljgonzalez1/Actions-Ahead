@@ -33,6 +33,9 @@ x-api: &api
   build:
     context: .
     dockerfile: api/Dockerfile
+    target: target
+    args:
+      AP_TEST_MAX_WORKERS: ${AP_TEST_MAX_WORKERS:-8}
   image: action-plan-api:${IMAGE_TAG:-8}
   env_file:
     - .env
@@ -61,6 +64,7 @@ services:
     build:
       context: .
       dockerfile: gateway/Dockerfile
+      target: target
     image: action-plan-gateway:${IMAGE_TAG:-8}
     restart: unless-stopped
     ports:
@@ -97,7 +101,9 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      target: target
       args:
+        AP_TEST_MAX_WORKERS: ${AP_TEST_MAX_WORKERS:-8}
         BUILD_ID: ${BUILD_ID:-}
     image: action-plan-web:${IMAGE_TAG:-8}
     restart: unless-stopped
@@ -146,6 +152,7 @@ services:
     build:
       context: .
       dockerfile: storage/Dockerfile
+      target: target
     image: action-plan-s3:${IMAGE_TAG:-8}
     profiles: [s3]
     restart: unless-stopped

@@ -3,11 +3,11 @@
 #  Action Plan · API (image «action-plan-api»: the «api» and «migrate» services)
 #  Build context: the root of the project.
 #
-#  Stage «build»        installs the workspace, runs the tests (the image is not
+#  Stage «builder»        installs the workspace, runs the tests (the image is not
 #                       built when one fails) and bundles the API into dist/.
 #  Stage «runtime-deps» installs the three packages kept outside the bundle
 #                       (sharp, @napi-rs/canvas, pdfjs-dist) at the tested versions.
-#  Stage «app»          Node + the bundle + those packages. No source code, no
+#  Stage «target»          Node + the bundle + those packages. No source code, no
 #                       development tools, no tests. Runs as a normal user.
 #
 #  The build stages carry the label org.action-plan.stage=build, so they can be
@@ -34,6 +34,7 @@ COPY api api
 COPY web web
 COPY backup backup
 COPY gateway gateway
+COPY storage storage
 COPY docs docs
 COPY scripts scripts
 COPY qa qa
@@ -46,20 +47,21 @@ FROM sources AS test
 ARG AP_TEST_MAX_WORKERS=8
 ENV AP_TEST_MAX_WORKERS=${AP_TEST_MAX_WORKERS}
 # Fail the image build on any type error, native regression, API, web, or coverage failure.
-RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence
+RUN npm run qa:prod:build
 RUN touch /tests-passed
 
-FROM sources AS build
+FROM sources AS builder
 COPY --from=test /tests-passed /tests-passed
-RUN npm run build -w api
+RUN sh -n api/docker-entrypoint.sh && npm run build -w api
 
 FROM ${NODE_IMAGE} AS runtime-deps
 LABEL org.action-plan.stage="build"
 WORKDIR /deps
-COPY --from=build /src/api/dist/package.json ./
-RUN --mount=type=cache,target=/root/.npm npm install --omit=dev --no-audit --no-fund --ignore-scripts --no-package-lock
+COPY --from=builder /src/api/dist/package.json ./package.json
+COPY --from=builder /src/api/.runtime-lock/package-lock.json ./package-lock.json
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund --ignore-scripts
 
-FROM ${NODE_IMAGE} AS app
+FROM ${NODE_IMAGE} AS target
 RUN apk add --no-cache su-exec tzdata
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -67,8 +69,8 @@ ENV NODE_ENV=production \
     DATA_DIR=/app/data
 WORKDIR /app
 COPY --from=runtime-deps /deps/node_modules ./node_modules
-COPY --from=build /src/api/dist/ ./
-COPY api/docker-entrypoint.sh /usr/local/bin/entrypoint
+COPY --from=builder /src/api/dist/ ./
+COPY --from=builder /src/api/docker-entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod 755 /usr/local/bin/entrypoint \
  && mkdir -p /app/data /run/gateway \
  && chown node:node /app/data /run/gateway \
