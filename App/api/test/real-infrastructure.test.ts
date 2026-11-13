@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
 import { SESSION_COOKIE } from '@plan/config';
 import type { AttachmentUploadResponse, PlanResponse, ShareInfo } from '@plan/core';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -39,6 +40,33 @@ const safe = () => {
   }
 };
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** `fetch()` (undici) replaces an explicitly supplied Host with the URL authority.
+ * For this proxy regression the wire-level Host must actually be localhost:8080;
+ * otherwise a correct CSRF check rightly rejects Origin: http://localhost:8080.
+ * node:http.request sends the exact Host header and exercises real nginx. */
+function requestWithHost(
+  path: string, method: 'POST' | 'PUT', headers: Record<string, string>, body?: unknown,
+): Promise<{ status: number; headers: IncomingHttpHeaders; text: string }> {
+  const data = body === undefined ? '' : JSON.stringify(body);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(new URL(path, gateway), {
+      method,
+      headers: { ...headers, 'Content-Length': Buffer.byteLength(data) },
+      timeout: 10_000,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('error', reject);
+      res.on('end', () => resolve({
+        status: res.statusCode ?? 0, headers: res.headers, text: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Gateway response timed out')));
+    req.on('error', reject);
+    req.end(data);
+  });
+} 
 
 // In ordinary Vitest no external dependencies are required: this suite is explicitly opt-in.
 (allowed ? describe : describe.skip)('real disposable infrastructure: PostgreSQL, S3, SMTP and two APIs', () => {
@@ -153,27 +181,20 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
     const host = 'localhost:8080';
     const origin = `http://${host}`;
     const headers = { Host: host, Origin: origin, 'Content-Type': 'application/json' };
-    const login = await fetch(gateway + '/api/auth/login', {
-      method: 'POST', headers,
-      body: JSON.stringify(ANA),
-    });
-    expect(login.status).toBe(200);
-    const session = login.headers.get('set-cookie')?.split(';')[0];
+    const login = await requestWithHost('/api/auth/login', 'POST', headers, ANA);
+    expect(login.status, login.text).toBe(200);
+    const session = login.headers['set-cookie']?.[0]?.split(';')[0];
     expect(session).toMatch(/^\S+=\S+/);
     const cookieHeaders = { ...headers, Cookie: session! };
-    const write = await fetch(gateway + '/api/me/locale', {
-      method: 'PUT', headers: cookieHeaders, body: JSON.stringify({ locale: 'en_GB' }),
-    });
-    expect(write.status).toBe(200);
-    const foreign = await fetch(gateway + '/api/me/locale', {
-      method: 'PUT', headers: { ...cookieHeaders, Origin: 'http://attacker.example.invalid' },
-      body: JSON.stringify({ locale: 'en_GB' }),
-    });
+    const write = await requestWithHost('/api/me/locale', 'PUT', cookieHeaders, { locale: 'en_GB' });
+    expect(write.status, write.text).toBe(200);
+    const foreign = await requestWithHost('/api/me/locale', 'PUT', {
+      ...cookieHeaders, Origin: 'http://attacker.example.invalid',
+    }, { locale: 'en_GB' });
     expect(foreign.status).toBe(403);
-    const logout = await fetch(gateway + '/api/auth/logout', {
-      method: 'POST', headers: cookieHeaders,
-    });
-    expect(logout.status).toBe(204);
+    expect(JSON.parse(foreign.text).error.code).toBe('forbidden');
+    const logout = await requestWithHost('/api/auth/logout', 'POST', cookieHeaders);
+    expect(logout.status, logout.text).toBe(204);
   });
 
   it('uses PostgreSQL server (not PGlite), current schema and independent connections', async () => {
