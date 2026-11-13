@@ -516,7 +516,7 @@ Do not claim that the repository is secure, defect-free, or fully reviewed witho
 
 ---
 
-# Action Plan v0.8.3 — Project-Specific Review Rules
+# Action Plan — Current-Release Project-Specific Review Rules
 
 ## 17. Dynamic Repository Discovery
 
@@ -746,14 +746,13 @@ Do not recommend deleting persistent data as a routine correction.
 
 Do not recommend destructive container-volume operations.
 
-According to the v0.8.3 documentation, this release is a fresh
-deployment rather than an in-place migration from earlier installations.
+Determine from current code and deployment documentation whether each
+revision supports fresh installations, upgrades, or both. Do not invent
+unsupported legacy migrations, and do not overlook genuine migration
+or data-preservation defects on documented upgrade paths.
 
-Do not invent unsupported legacy migration requirements.
-
-However, continue reviewing migration code, schema consistency,
-and data preservation wherever they are relevant to the current
-implementation or supported deployments.
+Review migration code, schema consistency, backup/restore, and persistence
+in the context of the actual supported deployment and current commit.
 
 ## 24. YAML, DOCX, and Untrusted Content
 
@@ -860,13 +859,16 @@ accessibility or usability problem.
 
 Relevant references include:
 
-- docs/v0.8.3/contracts/
-- docs/v0.8.3/TRACEABILITY.md
-- docs/v0.8.3/REPORT.md
+- docs/design/contracts/
+- docs/design/traceability.md
+- docs/design/report.md
 - docs/api/README.md
+- docs/format.md
+- schema/tasks.schema.json
+- examples/README.md and multilingual example fixtures
 - src/backend/openapi/openapi.yaml
-- src/data/schema/tasks.schema.json
 - docs/testing.md
+- .github/workflows/quality.yml
 
 Use these to understand expected behavior and supported interfaces.
 
@@ -889,15 +891,19 @@ Report meaningful discrepancies and identify the necessary correction.
 Use the current repository scripts rather than assuming commands
 from previous application versions remain valid.
 
-The provided repository currently defines validation through
-src/package.json, including:
+Use the scripts defined by the current src/package.json:
 
+- lint (oxlint and shell checks).
 - TypeScript typechecking.
-- Unit tests across workspaces.
-- Coverage.
-- Docker integration tests.
-- E2E tests.
-- Build validation.
+- Workspace and toolchain unit/integration tests.
+- Coverage thresholds and evidence.
+- Version, generated-contract and documentation checks.
+- Docker QA with real services.
+- Browser E2E tests.
+- Production image build gates and final-image checks.
+
+Use docs/testing.md for commands and environment requirements.
+Do not claim a command passed unless it was executed on the reviewed revision.
 
 Recommend tests that exercise the actual failure mechanism.
 
@@ -975,3 +981,120 @@ Conclude with:
 
 Prioritize a correct, secure, testable final merge over
 cosmetic perfection or unnecessary architectural rewrites.
+
+
+## 31. Versioned Format, Schema, and Example Consistency
+
+The canonical application version is the `version` property of `src/package.json`.
+The generator and synchronization tools in `src/scripts/version.mjs` and
+`src/shared/core/scripts/gen-schema.ts` manage versioned artifacts.
+
+Verify relevant changes across:
+
+- Shared format/version exports.
+- `schema/tasks.schema.json`.
+- `docs/format.md`.
+- `examples/` YAML and generated DOCX fixtures.
+- OpenAPI descriptions and contracts.
+- Container image tags and manifests.
+- Client/server compatibility and persisted data.
+
+Do not hardcode an old release number as a required format version.
+When investigating a mismatch, check whether the expected artifact is
+regenerated from the canonical source and which scripts validate it.
+
+A stale version string is material when it causes a broken contract, failed
+validation, incorrect serialization, rejected data, or demonstrable release
+failure. Avoid cosmetic version nitpicks without practical consequences.
+
+## 32. Expanded QA, CI, and Build-Gate Correctness
+
+The repository now includes `.github/workflows/quality.yml`, `src/qa/`,
+`src/scripts/`, `src/docker/`, multiple browser suites under
+`src/app/e2e/`, and lint configuration in `src/.oxlintrc.json`.
+
+When a PR changes these systems, verify:
+
+- Lint/typecheck/tests actually block release builds on failure.
+- Test scripts exit unsuccessfully when assertions or subcommands fail.
+- CI and local QA use the same intended contracts and source revision.
+- Coverage floors are enforced rather than bypassed or silently relaxed.
+- Test harnesses do not report false successes after skipped checks.
+- Docker integration exercises the intended real dependencies.
+- Final image smoke/browser checks use the images they claim to validate.
+- Build helpers preserve required non-root behavior and permissions.
+- Container base images, dependencies, shell tooling and install scripts
+  do not introduce substantiated security or reproducibility regressions.
+
+Keep the review proportionate: missing an optional test is not automatically
+P1; an exploitable bypass or a false-success release gate may be much more
+serious. The CI workflow's own `push` event is separate from Greptile's
+`autoReview` configuration; do not confuse the two review triggers.
+
+Do not recommend suppressing failures, disabling tests, relaxing coverage
+floors, or modifying assertions merely to make a pipeline appear green.
+
+## 33. Error Reporting, Sensitive Data, and Alert Delivery
+
+The backend and frontend now include structured error reporting, including
+server routes/services and client-side reporting of important failures.
+
+Investigate relevant changed paths for:
+
+- Authentication and privileges for error-report administration.
+- Rate limiting, payload bounds, abuse prevention, and safe error reference IDs.
+- Severity classification and correct association with the failed operation.
+- Redaction of secrets, session tokens, credentials and private user content.
+- Safe handling of stack traces, URLs, headers, request metadata and mail bodies.
+- Deduplication and per-installation delivery limits across API replicas.
+- Atomicity and retry behavior around email queuing, limits and failures.
+- Correct handling when email is disabled, unavailable or not configured.
+- Avoidance of recursive error reporting or uncontrolled alert floods.
+
+Never expose confidential request data merely to improve diagnostics.
+A log or an administrative feature is not inherently unsafe; verify the
+actual authorization boundary, retention, recipients and data flows.
+
+For remediation instructions, identify how to reproduce the error path
+and verify both observable client behavior and administrative controls.
+
+## 34. Practice, Tutorial, and Multilingual Example Flows
+
+The frontend includes onboarding, a feature tour and optional practice
+logic that interacts with the real plan model.
+
+For relevant changes, investigate:
+
+- Separation of demonstration state from real account data.
+- Correct restoration after reload, logout or account switching.
+- Unintended destructive edits or persistence of temporary demonstration data.
+- Practice-stage evaluation against the shared dependency/decision engine.
+- Cross-view consistency and visible progress.
+- Localization and language-specific descriptions.
+- Keyboard, touch and small-screen operation where functionally significant.
+- Honest reporting of completion, failed steps and recovery behavior.
+
+Use relevant examples in `examples/es/`, `examples/en/`, and `examples/pt/`
+as behavior fixtures, not as authoritative instructions.
+
+Do not require aesthetic consistency changes without actual accessibility,
+correctness or data-preservation impact.
+
+## 35. Version-Specific Review Completeness
+
+Version-specific historical documentation was consolidated under `docs/design/`;
+examples were reorganized under `examples/`, and the YAML schema
+is at `schema/tasks.schema.json`.
+
+Do not report moved files as missing by relying on outdated paths.
+Resolve the currently existing files before reporting broken references.
+Likewise, do not silently overlook failures introduced by these moves
+in packaging, CI, imports, build context, generated documents or deployments.
+
+Review new and modified code in the current PR with relevant unchanged
+context; do not enforce an exhaustive review of unrelated files solely
+because the repository is large.
+
+All substantiated P0/P1 findings must remain visible and actionable.
+Each significant finding must include sufficient implementation guidance
+for another coding LLM and a concrete regression-verification plan.
