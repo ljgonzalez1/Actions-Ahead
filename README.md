@@ -276,7 +276,7 @@ Action-Plan/
     └── scripts/         version, documentation, lint and coverage checks
 ```
 
-### 💻 Everyday commands
+### 💻 Everyday mainly dev commands
 
 ```bash
 cd src
