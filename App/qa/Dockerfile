@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM node:26.13.0-alpine3.24
 WORKDIR /qa
+ARG AP_TEST_MAX_WORKERS=8
+ENV AP_TEST_MAX_WORKERS=${AP_TEST_MAX_WORKERS}
 ENV CI=true
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY shared/config/package.json shared/config/

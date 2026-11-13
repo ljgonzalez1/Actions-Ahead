@@ -68,7 +68,9 @@ test('coverage evidence records exact missed lines and every missed arm, and fai
       const dir = join(cwd, workspace, 'coverage');
       const file = join(cwd, workspace, 'src', 'fixture.ts');
       mkdirSync(dir, { recursive: true });
-      const metric = { total: 2, covered: 1, pct: 50 };
+      // The evidence probe must meet the real regression floors, even after they increase.
+      // Uncovered sample statements below are deliberately independent of this summary.
+      const metric = { total: 2, covered: 2, pct: 100 };
       writeFileSync(join(dir, 'coverage-summary.json'), JSON.stringify({ total: { lines: metric, functions: metric, branches: metric, statements: metric } }));
       const branches = Array.from({ length: 205 }, (_, index) => [index, { type: 'cond-expr', loc: location(12), locations: [location(12), location(12, 8), location(12, 14)] }]);
       writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify({ [file]: {
@@ -86,6 +88,16 @@ test('coverage evidence records exact missed lines and every missed arm, and fai
     assert.deepEqual(result.uncoveredBranchLocations[204].arms, [
       { index: 0, location: location(12) }, { index: 2, location: location(12, 14) },
     ]);
+    // A genuine regression must be rejected, not silently treated as an advisory.
+    const lowered = join(cwd, 'api', 'coverage', 'coverage-summary.json');
+    const originalSummary = readFileSync(lowered, 'utf8');
+    const belowThreshold = JSON.parse(originalSummary);
+    belowThreshold.total.lines.pct = 0;
+    writeFileSync(lowered, JSON.stringify(belowThreshold));
+    const regression = run();
+    assert.equal(regression.status, 1);
+    assert.match(regression.stderr, /api fails coverage floors: lines/);
+    writeFileSync(lowered, originalSummary);
     rmSync(join(cwd, 'shared', 'config', 'coverage', 'coverage-final.json'));
     const incomplete = run();
     assert.equal(incomplete.status, 1);
@@ -119,4 +131,29 @@ test('CI requires real integration and an independent smoke of both final images
   assert.match(workflow, /docker build --file web\/Dockerfile --target app/);
   assert.match(workflow, /wait "\$p1"/);
   assert.match(workflow, /wait "\$p2"/);
+});
+
+
+test('eight workers by default, two in low RAM, bounded consistently across test stages', () => {
+  const scripts = JSON.parse(read('package.json')).scripts;
+  for (const target of ['test', 'coverage', 'build', 'qa:docker', 'qa:prove-build-gates', 'qa:smoke:final']) {
+    assert.equal(scripts[`${target}:low-ram`], `AP_TEST_MAX_WORKERS=2 npm run ${target}`.replace('npm run test', 'npm test'));
+  }
+  for (const workspace of ['shared/config', 'shared/core', 'shared/i18n', 'api', 'web']) {
+    const config = read(`${workspace}/vitest.config.ts`);
+    assert.match(config, /AP_TEST_MAX_WORKERS/);
+    assert.match(config, /maxWorkers/);
+    assert.match(config, /\?\? 8/);
+  }
+  const api = JSON.parse(read('api/package.json'));
+  assert.doesNotMatch(api.scripts.test + api.scripts.coverage, /--maxWorkers=2/);
+  assert.match(read('scripts/native-test-runner.mjs'), /--test-concurrency=/);
+  assert.match(read('scripts/backup-test-runner.mjs'), /--test-concurrency=/);
+  for (const dockerfile of ['api/Dockerfile', 'web/Dockerfile', 'qa/Dockerfile']) {
+    assert.match(read(dockerfile), /ARG AP_TEST_MAX_WORKERS=8/);
+  }
+  assert.match(read('qa/run.mjs'), /AP_TEST_MAX_WORKERS=\$\{configuredWorkers\}/);
+  assert.match(read('qa/smoke-final-images.mjs'), /AP_TEST_MAX_WORKERS/);
+  assert.match(read('qa/prove-build-gates.mjs'), /AP_TEST_MAX_WORKERS/);
+  assert.match(scripts['qa:real'], /--maxWorkers=1/, 'A shared-infrastructure test stays serialized');
 });

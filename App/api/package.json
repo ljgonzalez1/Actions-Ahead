@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "node build.mjs",
-    "test": "vitest run --maxWorkers=2",
+    "test": "vitest run",
     "start": "node dist/server.mjs",
     "docs": "tsx src/index.ts docs",
     "check": "tsx src/index.ts check",
@@ -14,7 +14,7 @@
     "db:rollback": "tsx src/index.ts db:rollback",
     "db:export": "tsx src/index.ts db:export",
     "db:import": "tsx src/index.ts db:import",
-    "coverage": "vitest run --coverage --maxWorkers=2"
+    "coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

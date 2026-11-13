@@ -344,7 +344,9 @@ lines:
       cwd: root,
       env: {
         QA_REAL_INFRA: 'isolated-action-plan-qa-v1', QA_SMTP_HOST: expected.smtp,
-        QA_BROWSER_USER: ANA.username, QA_BROWSER_PASSWORD: ANA.password, QA_BROWSER_SHARE: share.token,
+        QA_BROWSER_USER: ANA.username, QA_BROWSER_PASSWORD: ANA.password,
+        QA_BROWSER_ADMIN_USER: ADMIN.username, QA_BROWSER_ADMIN_PASSWORD: ADMIN.password,
+        QA_BROWSER_SHARE: share.token,
       },
       stdio: 'inherit',
       timeout: 110_000,

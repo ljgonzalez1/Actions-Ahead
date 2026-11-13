@@ -53,7 +53,7 @@ test('cold QA build finishes before Compose starts or the nginx readiness probe 
   const { child, calls } = driver(false);
   assert.equal(child.status, 0, `QA run failed: ${child.stderr}`);
   const find = (tail) => calls.findIndex((line) => line.endsWith(tail));
-  const build = find(' build');
+  const build = calls.findIndex((line) => / build --build-arg AP_TEST_MAX_WORKERS=8(?:\s|$)/.test(line));
   const up = calls.findIndex((line) => line.includes(' up --no-build '));
   const probe = calls.findIndex((line) => line.includes(' ps -q qa-gateway'));
   const down = calls.findIndex((line) => line.includes(' down --volumes --remove-orphans'));
@@ -64,7 +64,7 @@ test('failed image build never starts QA services and always cleans disposable v
   const { child, calls } = driver(true);
   assert.notEqual(child.status, 0);
   assert.match(child.stderr, /QA image build failed/);
-  assert.ok(calls.some((line) => line.endsWith(' build')));
+  assert.ok(calls.some((line) => / build --build-arg AP_TEST_MAX_WORKERS=8(?:\s|$)/.test(line)));
   assert.ok(!calls.some((line) => line.includes(' up --no-build ')), calls.join('\n'));
   assert.ok(calls.some((line) => line.includes(' down --volumes --remove-orphans')), calls.join('\n'));
 });
@@ -111,4 +111,12 @@ test('a failed QA dependency ends the gateway probe promptly and still removes d
   assert.match(child.stderr, /QA services exited before gateway readiness/);
   assert.ok(calls.some((line) => line.includes(' up --no-build ')));
   assert.ok(calls.some((line) => line.includes(' down --volumes --remove-orphans')));
+});
+
+
+test('low RAM QA passes two-worker build argument without forwarding production secrets', () => {
+  const { child, calls } = driver(false, { AP_TEST_MAX_WORKERS: '2' });
+  assert.equal(child.status, 0, child.stderr);
+  assert.ok(calls.some((line) => / build --build-arg AP_TEST_MAX_WORKERS=2(?:\s|$)/.test(line)), calls.join('\n'));
+  assert.ok(!calls.some((line) => line.includes('DATABASE_URL=') || line.includes('S3_ENDPOINT=')), calls.join('\n'));
 });

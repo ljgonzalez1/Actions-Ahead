@@ -10,11 +10,14 @@ Fecha de elaboración: 2026-11-11. Esta entrega continúa íntegra sobre la buil
 - `qa/browser-e2e.mjs`: smoke automático con Chromium real en escritorio y viewport móvil. **No** certifica aún todos los flujos UI (especialmente calendarios, descartes, drag-and-drop y PWA instalada).
 - `qa/prove-build-gates.mjs`: en copias temporales y con `docker build --no-cache`, inyecta un test fallido y un error TypeScript, independientemente, en cada Dockerfile; verifica que falla por el marcador esperado, no por fallo accidental de infraestructura. Solo se ejecuta manualmente por su coste.
 - `qa/smoke-final-images.mjs`: comprueba Healthchecks de las dos imágenes finales, sintaxis de la API y servicio HTTP real de la imagen web. **No** sustituye un arranque integral de la imagen API final con base/S3.
-- `scripts/coverage-evidence.mjs`: exige JSON de cobertura real para los cuatro workspaces, aplica pisos declarados, informa archivos y ramas no ejercitadas. Reportes JSON/HTML los genera Vitest V8. Pisos iniciales de 10 % de líneas/funciones y 5 % de ramas: son provisionales y solo deben elevarse una vez medida la línea base.
+- `scripts/coverage-evidence.mjs`: exige JSON de cobertura real para los cinco workspaces, aplica pisos declarados, informa archivos y ramas no ejercitadas. Reportes JSON/HTML los genera Vitest V8. Los mínimos se actualizaron a partir de los informes reales anteriores; se especifican en `qa/coverage-thresholds.json`. Son límites de regresión, no un certificado de cobertura suficiente.
 - Nuevos tests adversariales de YAML, de escala opt-in y de decisiones concurrentes/requisitos por ruta. Se preservaron todos los tests previos.
 - Workflow CI con dos corridas `npm test`, pruebas reales secuenciales y paralelas, cobertura, construcción de ambas imágenes y smoke finales; mutación de Dockerfiles opt-in con `workflow_dispatch`.
 
 ## Ejecutar
+
+Los cinco workspaces Vitest tienen un máximo de ocho workers por defecto, o dos con `npm run test:low-ram` y `npm run coverage:low-ram`. Las pruebas reales (`qa:real`) permanecen en un worker para proteger su infraestructura compartida. Ver [perfiles de workers y cobertura](TEST_WORKERS_AND_COVERAGE.md).
+
 
 Desde `App/`, en un equipo con Node 26, npm, Docker Engine local y Docker Compose plugin:
 
@@ -25,6 +28,10 @@ npm test
 npm run coverage
 npm run qa:coverage:evidence
 npm run qa:docker
+# Alternativa de memoria limitada:
+# npm run test:low-ram
+# npm run coverage:low-ram
+# npm run qa:docker:low-ram
 # Barrera adicional cara: cuatro construcciones negativas sin caché
 npm run qa:prove-build-gates
 # Grandes cargas: exclusivamente en entorno aislado y con memoria suficiente
@@ -40,7 +47,7 @@ El runner exige el socket Docker local `/var/run/docker.sock`; rechaza contextos
 
 Las versiones de imágenes están fijadas por etiquetas exactas, pero **no por digest inmutable**. El lockfile de npm conserva versiones resueltas. El test SMTP no conecta con Internet: solo usa `qa-smtp` en la red aislada. Las fechas de varios fixtures son fijas; aún falta reemplazar todos los usos de reloj real por uno inyectable. Por tanto, la reproducibilidad temporal completa queda abierta.
 
-## Verificado en el entorno donde se preparó la entrega
+## Registro histórico de verificación (build anterior)
 
 - `npm run test:acceptance:runtime`: **26/26**.
 - Suites nativas heredadas: SMTP **6/6**; avatares **7/7**; métricas **8/8**; grupos **19/19**; editores **28/28**; respaldo **5/5**.
@@ -49,7 +56,7 @@ Las versiones de imágenes están fijadas por etiquetas exactas, pero **no por d
 - `node --check` sobre scripts nuevos: aprobada.
 - Revisión de sintaxis de TS/TSX: no equivale a `tsc --noEmit`.
 
-**No ejecutado aquí:** `npm ci` completo, `npm run typecheck`, Vitest completo, cobertura real, Docker Compose, construcciones/mutaciones de Docker, pruebas físicas de S3/SMTP/PostgreSQL, WebDriver, ni imports reales de 64 MiB / 1.048.576 nodos. No se certifica su resultado hasta correrlos.
+**Pendiente de ejecutar en esta revisión:** `npm ci` completo, `npm run typecheck`, Vitest completo, cobertura real, Docker Compose, construcciones/mutaciones de Docker, pruebas físicas de S3/SMTP/PostgreSQL, WebDriver, ni imports reales de 64 MiB / 1.048.576 nodos. No se certifica su resultado hasta correrlos.
 
 ## Brechas de contrato detectadas; no se falsearon pruebas para ocultarlas
 

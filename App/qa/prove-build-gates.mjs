@@ -47,7 +47,7 @@ const scenarios = [
 
 function dockerBuild(service, folder, target) {
   const result = spawnSync('docker', [
-    'build', '--progress=plain', '--no-cache',
+    'build', '--progress=plain', '--no-cache', '--build-arg', `AP_TEST_MAX_WORKERS=${Number(process.env.AP_TEST_MAX_WORKERS ?? 8)}`, 
     '--file', `${service}/Dockerfile`, '--target', target, folder,
   ], {
     encoding: 'utf8', maxBuffer: 30 * 1024 * 1024, timeout: 1_800_000,

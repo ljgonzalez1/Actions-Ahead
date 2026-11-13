@@ -93,6 +93,14 @@ npm audit
 npm run schema
 ```
 
+### Test concurrency and coverage profiles
+
+Vitest (shared/config, shared/core, shared/i18n, API and web) caps execution at **8 workers** by default. To run the exact same test families with at most **2 workers** in memory-limited environments, use `npm run test:low-ram` and `npm run coverage:low-ram`. The corresponding Docker QA commands are `npm run qa:docker:low-ram`, `npm run qa:prove-build-gates:low-ram` and `npm run qa:smoke:final:low-ram`. Build locally with `npm run build:low-ram` (web and API compile sequentially in both profiles). `AP_TEST_MAX_WORKERS` may be set to an integer between 1 and 8 explicitly.
+
+Exception: `qa:real` deliberately uses `--maxWorkers=1`; it is one real-infrastructure test file with shared database, SMTP and browser resources. Eight workers will not speed up that single file and making it parallel without independent fixtures would compromise test isolation. Browser Web Workers, server thumbnail processing and Docker service replica counts are not Vitest workers, and are not increased by this setting.
+
+These profiles do **not** exclude tests or lower coverage floors. The new coverage tests target previously unexecuted diagram/CSS-independent rendering algorithms, Mermaid export and canvas effects. Reports must be regenerated with `npm run coverage && npm run qa:coverage:evidence`; coverage values in an old ZIP are not proof of this revision. Full instructions: [workers, QA and coverage](docs/TEST_WORKERS_AND_COVERAGE.md).
+
 The [API Dockerfile](api/Dockerfile) and [web Dockerfile](web/Dockerfile) require TypeScript, tests and coverage from all five workspaces. The root `npm test` also runs the local documentation-link check. The QA workflow starts a disposable Compose stack and runs separate final-image checks.
 
 For a **manual** deployment smoke test, use the configuration in `.env`, then run:

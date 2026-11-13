@@ -43,6 +43,8 @@ COPY .dockerignore .dockerignore
 COPY data/examples data/examples
 COPY data/schema data/schema
 FROM sources AS test
+ARG AP_TEST_MAX_WORKERS=8
+ENV AP_TEST_MAX_WORKERS=${AP_TEST_MAX_WORKERS}
 # Fail the image build on any type error, native regression, API, web, or coverage failure.
 RUN npm run typecheck && npm test && npm run coverage && npm run qa:coverage:evidence
 RUN touch /tests-passed

@@ -60,3 +60,52 @@ test('Compose has no Swarm services and backup uses a separate PostgreSQL cluste
   assert.match(compose,/\/backup\/worker\.sh/);
   assert.doesNotMatch(compose,/docker stack deploy/);
 });
+
+// Guard the *deployment path*, not just the existence of an SQL file in a
+// developer checkout. The backup container executes /backup/worker.sh from a
+// read-only bind mount; the source bootstrap must be present in that mount.
+test('backup bootstrap SQL is shipped, mounted and reachable by the worker and API build tests', () => {
+  const sql = file('source.sql'); // ENOENT is a test failure if packaging omits it.
+  const worker = file('worker.sh');
+  const compose = readFileSync(new URL('../../compose.yml', import.meta.url), 'utf8');
+  const apiDockerfile = readFileSync(new URL('../../api/Dockerfile', import.meta.url), 'utf8');
+  const dockerignore = readFileSync(new URL('../../.dockerignore', import.meta.url), 'utf8');
+
+  assert.match(worker, /psql\s+-X\s+-q\s+-v\s+ON_ERROR_STOP=1\s+-f\s+\/backup\/source\.sql/);
+  assert.match(compose, /entrypoint:\s*\["\/bin\/sh",\s*"\/backup\/worker\.sh"\]/);
+  assert.match(compose, /^\s*-\s*\.\/backup:\/backup:ro\s*$/m);
+  assert.match(apiDockerfile, /^\s*COPY\s+backup\s+backup\s*$/m);
+  assert.doesNotMatch(dockerignore, /^\s*\/?backup(?:\/\*\*|\/\*)?\s*$/m);
+
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.backup_control\s*\(/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.backup_activity\s*\(/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.action_plan_backup_notify\(\)/);
+  assert.match(sql, /INSERT INTO public\.backup_activity DEFAULT VALUES/);
+  assert.match(sql, /CREATE TRIGGER action_plan_backup_change AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE/);
+});
+
+// backup/test/scripts.test.mjs reads ../compose.yml. Docker tests run inside
+// /src, so this input must be copied in the shared `sources` stage *before*
+// `FROM sources AS test`. Merely having it in the source checkout is not enough.
+test('API Docker test stage includes the Compose file required by backup tests', () => {
+  const dockerfile = readFileSync(new URL('../../api/Dockerfile', import.meta.url), 'utf8');
+  const ignore = readFileSync(new URL('../../.dockerignore', import.meta.url), 'utf8');
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const parts = dockerfile.split(/^FROM\s+sources\s+AS\s+test\s*$/m);
+
+  assert.equal(parts.length, 2, 'the API Dockerfile must define one test stage from sources');
+  const sourcesStage = parts[0];
+  assert.match(sourcesStage, /^WORKDIR\s+\/src\s*$/m);
+
+  // Require the file as a COPY input, not merely a comment, test-stage COPY,
+  // or a reference to a Compose command elsewhere in the Dockerfile.
+  const copied = [...sourcesStage.matchAll(/^COPY\s+([^\n#]+)$/gm)].some(([, args]) => {
+    const tokens = args.trim().split(/\s+/);
+    return tokens.includes('compose.yml') && tokens.at(-1) === './';
+  });
+  assert.ok(copied, 'compose.yml must be copied into /src before the API test stage');
+  assert.doesNotMatch(ignore, /^(?:\/?compose\.yml|\*\.yml|\*\.yaml)\s*$/m);
+
+  assert.match(pkg.scripts.test, /\bnpm run test:backup\b/);
+  assert.match(parts[1], /^RUN\s+npm run typecheck && npm test && npm run coverage/m);
+});

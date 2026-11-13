@@ -5,6 +5,11 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+const configuredWorkers = Number(process.env.AP_TEST_MAX_WORKERS ?? 8);
+if (!Number.isInteger(configuredWorkers) || configuredWorkers < 1 || configuredWorkers > 8) {
+  console.error('AP_TEST_MAX_WORKERS must be an integer between 1 and 8');
+  process.exit(2);
+}
 const file = fileURLToPath(new URL('./compose.yml', import.meta.url));
 const root = resolve(file, '../..');
 // Deployment variables (DATABASE_URL, S3_ENDPOINT, COMPOSE_PROJECT_NAME, etc.)
@@ -61,7 +66,7 @@ try {
   }
   // Build all disposable images before starting the gateway readiness deadline. A cold
   // image build can take several minutes: polling nginx during it would fail spuriously.
-  const buildCode = await run(['build']);
+  const buildCode = await run(['build', '--build-arg', `AP_TEST_MAX_WORKERS=${configuredWorkers}`]);
   if (buildCode !== 0) throw Error(`QA image build failed (exit ${buildCode}); integration tests were not started`);
   let qaExitCode = null;
   const running = run(['up', '--no-build', '--abort-on-container-exit', '--exit-code-from', 'qa-runner'])

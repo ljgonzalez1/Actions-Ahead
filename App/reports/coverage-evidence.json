@@ -1,33 +1,33 @@
 {
   "schema": 2,
-  "generatedAt": "2026-11-12T22:16:56.132Z",
-  "revision": null,
+  "generatedAt": "2026-11-13T00:48:34.664Z",
+  "revision": "f41243fa2c492d3240f0ab4ec1ba54bef30e9f4d",
   "thresholds": {
-    "$comment": "Conservative, nonzero initial floors. Recalibrate only from actual reports and increase on each release. Never auto-lower on failures.",
+    "$comment": "Coverage regression floors, not quality targets. Based conservatively on the most recent measured baseline before new tests (2026-11-12). Do not lower automatically on failures. Recompute after running full coverage.",
     "shared/config": {
-      "lines": 10,
-      "functions": 10,
-      "branches": 5
+      "lines": 99,
+      "functions": 99,
+      "branches": 99
     },
     "shared/core": {
-      "lines": 10,
-      "functions": 10,
-      "branches": 5
+      "lines": 82,
+      "functions": 82,
+      "branches": 65
     },
     "shared/i18n": {
-      "lines": 10,
-      "functions": 10,
-      "branches": 5
+      "lines": 80,
+      "functions": 76,
+      "branches": 73
     },
     "api": {
-      "lines": 10,
-      "functions": 10,
-      "branches": 5
+      "lines": 80,
+      "functions": 79,
+      "branches": 65
     },
     "web": {
-      "lines": 10,
-      "functions": 10,
-      "branches": 5
+      "lines": 18,
+      "functions": 11,
+      "branches": 15
     }
   },
   "workspaces": {
@@ -80,27 +80,27 @@
       "total": {
         "lines": {
           "total": 6433,
-          "covered": 5444,
+          "covered": 5480,
           "skipped": 0,
-          "pct": 84.62
+          "pct": 85.18
         },
         "statements": {
           "total": 8599,
-          "covered": 6799,
+          "covered": 6854,
           "skipped": 0,
-          "pct": 79.06
+          "pct": 79.7
         },
         "functions": {
           "total": 1228,
-          "covered": 1045,
+          "covered": 1051,
           "skipped": 0,
-          "pct": 85.09
+          "pct": 85.58
         },
         "branches": {
           "total": 8199,
-          "covered": 5562,
+          "covered": 5600,
           "skipped": 0,
-          "pct": 67.83
+          "pct": 68.3
         },
         "branchesTrue": {
           "total": 0,
@@ -519,44 +519,6 @@
           58,
           59,
           60
-        ],
-        "shared/core/src/export/mermaid.ts": [
-          21,
-          22,
-          23,
-          24,
-          25,
-          26,
-          27,
-          28,
-          29,
-          31,
-          32,
-          33,
-          34,
-          35,
-          36,
-          38,
-          39,
-          40,
-          42,
-          43,
-          44,
-          45,
-          46,
-          48,
-          49,
-          50,
-          51,
-          52,
-          53,
-          54,
-          55,
-          56,
-          57,
-          59,
-          60,
-          61
         ],
         "shared/core/src/expr/date.ts": [
           37,
@@ -20852,7 +20814,7 @@
           "file": "shared/core/src/export/mermaid.ts",
           "line": 24,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -20863,317 +20825,6 @@
                 },
                 "end": {
                   "line": 24,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 26,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 26,
-                  "column": 4
-                },
-                "end": {
-                  "line": 26,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 27,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 27,
-                  "column": 4
-                },
-                "end": {
-                  "line": 27,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 28,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 28,
-                  "column": 4
-                },
-                "end": {
-                  "line": 28,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 33,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 33,
-                  "column": 4
-                },
-                "end": {
-                  "line": 33,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 34,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 34,
-                  "column": 4
-                },
-                "end": {
-                  "line": 37,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 43,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 43,
-                  "column": 4
-                },
-                "end": {
-                  "line": 43,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 44,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 44,
-                  "column": 28
-                },
-                "end": {
-                  "line": 44,
-                  "column": 50
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 44,
-                  "column": 50
-                },
-                "end": {
-                  "line": 44,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 45,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 38
-                },
-                "end": {
-                  "line": 45,
-                  "column": 46
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 46
-                },
-                "end": {
-                  "line": 45,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 45,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 66
-                },
-                "end": {
-                  "line": 45,
-                  "column": 75
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 75
-                },
-                "end": {
-                  "line": 45,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 45,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 97
-                },
-                "end": {
-                  "line": 45,
-                  "column": 105
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 45,
-                  "column": 105
-                },
-                "end": {
-                  "line": 45,
                   "column": null
                 }
               }
@@ -21184,7 +20835,7 @@
           "file": "shared/core/src/export/mermaid.ts",
           "line": 52,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -21197,249 +20848,6 @@
                   "line": 52,
                   "column": null
                 }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 53,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 53,
-                  "column": 4
-                },
-                "end": {
-                  "line": 53,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 54,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 54,
-                  "column": 4
-                },
-                "end": {
-                  "line": 54,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 55,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 55,
-                  "column": 4
-                },
-                "end": {
-                  "line": 55,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 55,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 55,
-                  "column": 8
-                },
-                "end": {
-                  "line": 55,
-                  "column": 34
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 55,
-                  "column": 34
-                },
-                "end": {
-                  "line": 55,
-                  "column": 54
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 56,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 56,
-                  "column": 4
-                },
-                "end": {
-                  "line": 56,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 57,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 57,
-                  "column": 4
-                },
-                "end": {
-                  "line": 57,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 57,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 57,
-                  "column": 8
-                },
-                "end": {
-                  "line": 57,
-                  "column": 25
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 57,
-                  "column": 25
-                },
-                "end": {
-                  "line": 57,
-                  "column": 40
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "shared/core/src/export/mermaid.ts",
-          "line": 60,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 52
-                },
-                "end": {
-                  "line": 60,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
               }
             }
           ]
@@ -48816,7 +48224,7 @@
           ]
         }
       ],
-      "missedBranchesTotal": 2637
+      "missedBranchesTotal": 2599
     },
     "shared/i18n": {
       "total": {
@@ -49541,14 +48949,14 @@
     "api": {
       "total": {
         "lines": {
-          "total": 4000,
-          "covered": 3312,
+          "total": 4009,
+          "covered": 3320,
           "skipped": 0,
-          "pct": 82.8
+          "pct": 82.81
         },
         "statements": {
-          "total": 5049,
-          "covered": 3910,
+          "total": 5063,
+          "covered": 3921,
           "skipped": 0,
           "pct": 77.44
         },
@@ -49559,10 +48967,10 @@
           "pct": 81.75
         },
         "branches": {
-          "total": 3586,
-          "covered": 2445,
+          "total": 3603,
+          "covered": 2460,
           "skipped": 0,
-          "pct": 68.18
+          "pct": 68.27
         },
         "branchesTrue": {
           "total": 0,
@@ -49886,6 +49294,9 @@
         "api/src/http/answer.ts": [
           14,
           17
+        ],
+        "api/src/http/app.ts": [
+          95
         ],
         "api/src/http/input.ts": [
           56,
@@ -54874,7 +54285,7 @@
         },
         {
           "file": "api/src/http/app.ts",
-          "line": 47,
+          "line": 50,
           "type": "if",
           "missed": 1,
           "arms": [
@@ -54882,11 +54293,11 @@
               "index": 0,
               "location": {
                 "start": {
-                  "line": 47,
+                  "line": 50,
                   "column": 2
                 },
                 "end": {
-                  "line": 47,
+                  "line": 50,
                   "column": null
                 }
               }
@@ -54895,7 +54306,49 @@
         },
         {
           "file": "api/src/http/app.ts",
-          "line": 106,
+          "line": 86,
+          "type": "if",
+          "missed": 1,
+          "arms": [
+            {
+              "index": 0,
+              "location": {
+                "start": {
+                  "line": 86,
+                  "column": 2
+                },
+                "end": {
+                  "line": 86,
+                  "column": null
+                }
+              }
+            }
+          ]
+        },
+        {
+          "file": "api/src/http/app.ts",
+          "line": 90,
+          "type": "if",
+          "missed": 1,
+          "arms": [
+            {
+              "index": 0,
+              "location": {
+                "start": {
+                  "line": 90,
+                  "column": 4
+                },
+                "end": {
+                  "line": 90,
+                  "column": null
+                }
+              }
+            }
+          ]
+        },
+        {
+          "file": "api/src/http/app.ts",
+          "line": 127,
           "type": "if",
           "missed": 1,
           "arms": [
@@ -54910,7 +54363,7 @@
         },
         {
           "file": "api/src/http/app.ts",
-          "line": 114,
+          "line": 135,
           "type": "binary-expr",
           "missed": 1,
           "arms": [
@@ -54918,11 +54371,11 @@
               "index": 1,
               "location": {
                 "start": {
-                  "line": 114,
+                  "line": 135,
                   "column": 153
                 },
                 "end": {
-                  "line": 114,
+                  "line": 135,
                   "column": 155
                 }
               }
@@ -70882,33 +70335,33 @@
           ]
         }
       ],
-      "missedBranchesTotal": 1141
+      "missedBranchesTotal": 1143
     },
     "web": {
       "total": {
         "lines": {
-          "total": 8723,
-          "covered": 1616,
+          "total": 8728,
+          "covered": 1752,
           "skipped": 0,
-          "pct": 18.52
+          "pct": 20.07
         },
         "statements": {
-          "total": 11107,
-          "covered": 1951,
+          "total": 11112,
+          "covered": 2112,
           "skipped": 0,
-          "pct": 17.56
+          "pct": 19
         },
         "functions": {
           "total": 3215,
-          "covered": 371,
+          "covered": 389,
           "skipped": 0,
-          "pct": 11.53
+          "pct": 12.09
         },
         "branches": {
-          "total": 9644,
-          "covered": 1527,
+          "total": 9648,
+          "covered": 1609,
           "skipped": 0,
-          "pct": 15.83
+          "pct": 16.67
         },
         "branchesTrue": {
           "total": 0,
@@ -70962,7 +70415,6 @@
         "web/src/views/diagram/LaneMenu.tsx",
         "web/src/views/diagram/Station.tsx",
         "web/src/views/diagram/Tooltip.tsx",
-        "web/src/views/diagram/animate.ts",
         "web/src/views/diagram/useFxCanvas.ts",
         "web/src/views/diagram/useLaneFactors.ts",
         "web/src/views/dialogs/AssistantDialog.tsx",
@@ -72492,12 +71944,12 @@
           217,
           218,
           233,
-          252,
-          253,
-          254,
-          255,
-          256,
-          258
+          264,
+          265,
+          266,
+          267,
+          268,
+          270
         ],
         "web/src/app/setup.ts": [
           13,
@@ -72727,18 +72179,6 @@
         "web/src/i18n/v8.ts": [
           13
         ],
-        "web/src/lib/announce.ts": [
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          12,
-          13,
-          14,
-          15
-        ],
         "web/src/lib/colors.ts": [
           8,
           9,
@@ -72953,46 +72393,10 @@
           59
         ],
         "web/src/lib/image.ts": [
-          16,
-          17,
-          22,
-          23,
-          24,
-          29,
-          30,
-          31,
-          32,
-          33,
-          34,
-          35,
-          37,
-          39,
-          44,
           49,
           50,
           51,
-          52,
-          56,
-          57,
-          58,
-          59,
-          60,
-          61,
-          62,
-          63,
-          64,
-          65,
-          66,
-          67,
-          68,
-          69,
-          70,
-          71,
-          72,
-          74,
-          75,
-          76,
-          77
+          52
         ],
         "web/src/lib/lottie.ts": [
           12,
@@ -73040,9 +72444,6 @@
           52,
           54,
           55
-        ],
-        "web/src/lib/measure.ts": [
-          25
         ],
         "web/src/views/App.tsx": [
           14,
@@ -74784,87 +74185,6 @@
           34,
           37
         ],
-        "web/src/views/diagram/animate.ts": [
-          20,
-          29,
-          30,
-          33,
-          69,
-          70,
-          71,
-          72,
-          73,
-          74,
-          75,
-          76,
-          77,
-          78,
-          79,
-          81,
-          82,
-          83,
-          84,
-          85,
-          86,
-          87,
-          88,
-          89,
-          90,
-          92,
-          93,
-          94,
-          95,
-          96,
-          97,
-          98,
-          100,
-          101,
-          102,
-          103,
-          104,
-          105,
-          106,
-          109,
-          110,
-          111,
-          112,
-          113,
-          115,
-          116,
-          117,
-          118,
-          119,
-          120,
-          121,
-          122,
-          123,
-          125,
-          126,
-          127,
-          128,
-          129,
-          131,
-          132,
-          133,
-          134,
-          135,
-          137,
-          138,
-          139,
-          142,
-          143,
-          144,
-          145,
-          146,
-          147,
-          148,
-          150,
-          153,
-          154,
-          155,
-          156,
-          157
-        ],
         "web/src/views/diagram/fx.ts": [
           48,
           50,
@@ -74881,13 +74201,6 @@
           184,
           185,
           187
-        ],
-        "web/src/views/diagram/shapes.ts": [
-          10,
-          11,
-          14,
-          15,
-          16
         ],
         "web/src/views/diagram/useFxCanvas.ts": [
           14,
@@ -97351,6 +96664,21 @@
           ]
         },
         {
+          "file": "web/src/app/session.ts",
+          "line": 246,
+          "type": "if",
+          "missed": 1,
+          "arms": [
+            {
+              "index": 1,
+              "location": {
+                "start": {},
+                "end": {}
+              }
+            }
+          ]
+        },
+        {
           "file": "web/src/app/setup.ts",
           "line": 14,
           "type": "if",
@@ -100717,34 +100045,6 @@
           "type": "if",
           "missed": 1,
           "arms": [
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/announce.ts",
-          "line": 5,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 5,
-                  "column": 2
-                },
-                "end": {
-                  "line": 11,
-                  "column": null
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
@@ -104705,316 +104005,8 @@
           "file": "web/src/lib/image.ts",
           "line": 22,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 22,
-                  "column": 2
-                },
-                "end": {
-                  "line": 28,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 56,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 56,
-                  "column": 2
-                },
-                "end": {
-                  "line": 56,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 58,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 58,
-                  "column": 40
-                },
-                "end": {
-                  "line": 58,
-                  "column": 62
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 58,
-                  "column": 62
-                },
-                "end": {
-                  "line": 58,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 59,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 59,
-                  "column": 41
-                },
-                "end": {
-                  "line": 59,
-                  "column": 64
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 59,
-                  "column": 64
-                },
-                "end": {
-                  "line": 59,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 60,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 2
-                },
-                "end": {
-                  "line": 60,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 60,
-          "type": "binary-expr",
-          "missed": 3,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 6
-                },
-                "end": {
-                  "line": 60,
-                  "column": 13
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 13
-                },
-                "end": {
-                  "line": 60,
-                  "column": 20
-                }
-              }
-            },
-            {
-              "index": 2,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 20
-                },
-                "end": {
-                  "line": 60,
-                  "column": 52
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 60,
-          "type": "cond-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 84
-                },
-                "end": {
-                  "line": 60,
-                  "column": 98
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 98
-                },
-                "end": {
-                  "line": 60,
-                  "column": 110
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 60,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 73
-                },
-                "end": {
-                  "line": 60,
-                  "column": 79
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 60,
-                  "column": 79
-                },
-                "end": {
-                  "line": 60,
-                  "column": 84
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 68,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 68,
-                  "column": 2
-                },
-                "end": {
-                  "line": 68,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 72,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 72,
-                  "column": 2
-                },
-                "end": {
-                  "line": 72,
-                  "column": null
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
@@ -105028,7 +104020,7 @@
           "file": "web/src/lib/image.ts",
           "line": 75,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -105041,75 +104033,6 @@
                   "line": 75,
                   "column": null
                 }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 75,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 75,
-                  "column": 6
-                },
-                "end": {
-                  "line": 75,
-                  "column": 15
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 75,
-                  "column": 15
-                },
-                "end": {
-                  "line": 75,
-                  "column": 35
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/image.ts",
-          "line": 76,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 76,
-                  "column": 2
-                },
-                "end": {
-                  "line": 76,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
               }
             }
           ]
@@ -105581,42 +104504,6 @@
                   "line": 55,
                   "column": 31
                 }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/measure.ts",
-          "line": 22,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 25,
-                  "column": 11
-                },
-                "end": {
-                  "line": 25,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/lib/measure.ts",
-          "line": 41,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
               }
             }
           ]
@@ -135300,7 +134187,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 29,
           "type": "cond-expr",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135314,79 +134201,6 @@
                   "column": 63
                 }
               }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 29,
-                  "column": 63
-                },
-                "end": {
-                  "line": 29,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 33,
-          "type": "binary-expr",
-          "missed": 4,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 33,
-                  "column": 9
-                },
-                "end": {
-                  "line": 33,
-                  "column": 37
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 33,
-                  "column": 37
-                },
-                "end": {
-                  "line": 33,
-                  "column": 65
-                }
-              }
-            },
-            {
-              "index": 2,
-              "location": {
-                "start": {
-                  "line": 33,
-                  "column": 65
-                },
-                "end": {
-                  "line": 33,
-                  "column": 93
-                }
-              }
-            },
-            {
-              "index": 3,
-              "location": {
-                "start": {
-                  "line": 33,
-                  "column": 93
-                },
-                "end": {
-                  "line": 33,
-                  "column": null
-                }
-              }
             }
           ]
         },
@@ -135394,7 +134208,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 73,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135408,47 +134222,6 @@
                   "column": null
                 }
               }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 73,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 73,
-                  "column": 8
-                },
-                "end": {
-                  "line": 73,
-                  "column": 15
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 73,
-                  "column": 15
-                },
-                "end": {
-                  "line": 73,
-                  "column": 20
-                }
-              }
             }
           ]
         },
@@ -135456,21 +134229,8 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 74,
           "type": "binary-expr",
-          "missed": 4,
+          "missed": 3,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 74,
-                  "column": 18
-                },
-                "end": {
-                  "line": 74,
-                  "column": 35
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
@@ -135516,7 +134276,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 75,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135529,41 +134289,6 @@
                   "line": 75,
                   "column": null
                 }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 76,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 76,
-                  "column": 4
-                },
-                "end": {
-                  "line": 76,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
               }
             }
           ]
@@ -135572,21 +134297,8 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 77,
           "type": "binary-expr",
-          "missed": 2,
+          "missed": 1,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 77,
-                  "column": 18
-                },
-                "end": {
-                  "line": 77,
-                  "column": 35
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
@@ -135604,37 +134316,9 @@
         },
         {
           "file": "web/src/views/diagram/animate.ts",
-          "line": 78,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 78,
-                  "column": 4
-                },
-                "end": {
-                  "line": 78,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
           "line": 87,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135646,73 +134330,6 @@
                 "end": {
                   "line": 87,
                   "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 87,
-          "type": "binary-expr",
-          "missed": 4,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 87,
-                  "column": 8
-                },
-                "end": {
-                  "line": 87,
-                  "column": 15
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 87,
-                  "column": 15
-                },
-                "end": {
-                  "line": 87,
-                  "column": 22
-                }
-              }
-            },
-            {
-              "index": 2,
-              "location": {
-                "start": {
-                  "line": 87,
-                  "column": 22
-                },
-                "end": {
-                  "line": 87,
-                  "column": 57
-                }
-              }
-            },
-            {
-              "index": 3,
-              "location": {
-                "start": {
-                  "line": 87,
-                  "column": 57
-                },
-                "end": {
-                  "line": 87,
-                  "column": 72
                 }
               }
             }
@@ -135722,7 +134339,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 89,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135735,13 +134352,6 @@
                   "line": 89,
                   "column": null
                 }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
               }
             }
           ]
@@ -135750,7 +134360,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 97,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135764,13 +134374,6 @@
                   "column": null
                 }
               }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
             }
           ]
         },
@@ -135778,47 +134381,8 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 97,
           "type": "binary-expr",
-          "missed": 6,
+          "missed": 3,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 97,
-                  "column": 8
-                },
-                "end": {
-                  "line": 97,
-                  "column": 15
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 97,
-                  "column": 15
-                },
-                "end": {
-                  "line": 97,
-                  "column": 23
-                }
-              }
-            },
-            {
-              "index": 2,
-              "location": {
-                "start": {
-                  "line": 97,
-                  "column": 23
-                },
-                "end": {
-                  "line": 97,
-                  "column": 40
-                }
-              }
-            },
             {
               "index": 3,
               "location": {
@@ -135864,7 +134428,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 104,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -135878,13 +134442,6 @@
                   "column": null
                 }
               }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
             }
           ]
         },
@@ -135892,47 +134449,8 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 104,
           "type": "binary-expr",
-          "missed": 4,
+          "missed": 1,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 104,
-                  "column": 8
-                },
-                "end": {
-                  "line": 104,
-                  "column": 15
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 104,
-                  "column": 15
-                },
-                "end": {
-                  "line": 104,
-                  "column": 23
-                }
-              }
-            },
-            {
-              "index": 2,
-              "location": {
-                "start": {
-                  "line": 104,
-                  "column": 23
-                },
-                "end": {
-                  "line": 104,
-                  "column": 40
-                }
-              }
-            },
             {
               "index": 3,
               "location": {
@@ -135952,49 +134470,8 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 106,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 106,
-                  "column": 4
-                },
-                "end": {
-                  "line": 106,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 116,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 116,
-                  "column": 4
-                },
-                "end": {
-                  "line": 116,
-                  "column": null
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
@@ -136008,60 +134485,13 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 123,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 123,
-                  "column": 6
-                },
-                "end": {
-                  "line": 123,
-                  "column": null
-                }
-              }
-            },
             {
               "index": 1,
               "location": {
                 "start": {},
                 "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 123,
-          "type": "binary-expr",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 123,
-                  "column": 10
-                },
-                "end": {
-                  "line": 123,
-                  "column": 21
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 123,
-                  "column": 21
-                },
-                "end": {
-                  "line": 123,
-                  "column": 29
-                }
               }
             }
           ]
@@ -136070,7 +134500,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 123,
           "type": "cond-expr",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -136084,19 +134514,6 @@
                   "column": 85
                 }
               }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 123,
-                  "column": 85
-                },
-                "end": {
-                  "line": 123,
-                  "column": 96
-                }
-              }
             }
           ]
         },
@@ -136104,7 +134521,7 @@
           "file": "web/src/views/diagram/animate.ts",
           "line": 127,
           "type": "if",
-          "missed": 2,
+          "missed": 1,
           "arms": [
             {
               "index": 0,
@@ -136115,96 +134532,6 @@
                 },
                 "end": {
                   "line": 127,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 138,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 138,
-                  "column": 4
-                },
-                "end": {
-                  "line": 139,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 139,
-                  "column": 9
-                },
-                "end": {
-                  "line": 139,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/animate.ts",
-          "line": 155,
-          "type": "if",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 155,
-                  "column": 4
-                },
-                "end": {
-                  "line": 155,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/cull.ts",
-          "line": 35,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 35,
-                  "column": 32
-                },
-                "end": {
-                  "line": 35,
                   "column": null
                 }
               }
@@ -136854,27 +135181,6 @@
         },
         {
           "file": "web/src/views/diagram/fx.ts",
-          "line": 331,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 331,
-                  "column": 10
-                },
-                "end": {
-                  "line": 331,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/fx.ts",
           "line": 332,
           "type": "binary-expr",
           "missed": 1,
@@ -136930,42 +135236,6 @@
                 },
                 "end": {
                   "line": 62,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/fxLoop.ts",
-          "line": 87,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 1,
-              "location": {
-                "start": {},
-                "end": {}
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/fxLoop.ts",
-          "line": 92,
-          "type": "if",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 92,
-                  "column": 4
-                },
-                "end": {
-                  "line": 92,
                   "column": null
                 }
               }
@@ -137140,103 +135410,6 @@
                 "end": {
                   "line": 29,
                   "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/shapes.ts",
-          "line": 8,
-          "type": "switch",
-          "missed": 2,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 9,
-                  "column": 4
-                },
-                "end": {
-                  "line": 12,
-                  "column": null
-                }
-              }
-            },
-            {
-              "index": 1,
-              "location": {
-                "start": {
-                  "line": 13,
-                  "column": 4
-                },
-                "end": {
-                  "line": 17,
-                  "column": null
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/shapes.ts",
-          "line": 19,
-          "type": "cond-expr",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 19,
-                  "column": 65
-                },
-                "end": {
-                  "line": 19,
-                  "column": 73
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/shapes.ts",
-          "line": 19,
-          "type": "cond-expr",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 19,
-                  "column": 113
-                },
-                "end": {
-                  "line": 19,
-                  "column": 132
-                }
-              }
-            }
-          ]
-        },
-        {
-          "file": "web/src/views/diagram/shapes.ts",
-          "line": 19,
-          "type": "cond-expr",
-          "missed": 1,
-          "arms": [
-            {
-              "index": 0,
-              "location": {
-                "start": {
-                  "line": 19,
-                  "column": 151
-                },
-                "end": {
-                  "line": 19,
-                  "column": 170
                 }
               }
             }
@@ -210594,7 +208767,7 @@
           ]
         }
       ],
-      "missedBranchesTotal": 8117
+      "missedBranchesTotal": 8039
     }
   }
 }

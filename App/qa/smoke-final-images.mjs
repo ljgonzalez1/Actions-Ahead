@@ -26,7 +26,7 @@ if (!process.argv.includes('--use-existing')) {
     console.log(`Building current ${service.name} final image with its full QA gates`);
     execFileSync('docker', [
       'build', '--progress=plain', '--file', `${service.name}/Dockerfile`,
-      '--target', 'app', '--tag', service.image, root,
+      '--target', 'app', '--tag', service.image, '--build-arg', `AP_TEST_MAX_WORKERS=${Number(process.env.AP_TEST_MAX_WORKERS ?? 8)}`, root,
     ], { stdio: 'inherit', timeout: 1_800_000 });
   }
 }

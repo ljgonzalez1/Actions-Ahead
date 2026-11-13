@@ -8,9 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const { QA_REAL_INFRA, QA_SMTP_HOST, QA_BROWSER_USER, QA_BROWSER_PASSWORD, QA_BROWSER_SHARE } = process.env;
+const { QA_REAL_INFRA, QA_SMTP_HOST, QA_BROWSER_USER, QA_BROWSER_PASSWORD,
+  QA_BROWSER_ADMIN_USER, QA_BROWSER_ADMIN_PASSWORD, QA_BROWSER_SHARE } = process.env;
 if (QA_REAL_INFRA !== 'isolated-action-plan-qa-v1' || QA_SMTP_HOST !== 'qa-smtp' ||
-    !QA_BROWSER_USER || !QA_BROWSER_PASSWORD || !/^[a-z0-9]{16}$/.test(QA_BROWSER_SHARE ?? '')) {
+    !QA_BROWSER_USER || !QA_BROWSER_PASSWORD || !QA_BROWSER_ADMIN_USER || !QA_BROWSER_ADMIN_PASSWORD ||
+    !/^[a-z0-9]{16}$/.test(QA_BROWSER_SHARE ?? '')) {
   throw Error('Browser QA requires the live disposable Compose fixture');
 }
 
@@ -167,12 +169,71 @@ try {
       !keys.includes(${JSON.stringify(oldCache)}) && navigator.serviceWorker.controller?.state === 'activated')).catch(() => done(false));
   `));
 
+  // Exercise a real cookie-based logout and login against the disposable gateway.
+  // A successful initial sign-in does not establish that later authentication still works.
+  const logoutStatus = await asyncScript(`
+    const done = arguments[arguments.length - 1];
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      .then(res => done(res.status)).catch(() => done(-1));
+  `);
+  assert.equal(logoutStatus, 204, 'The gateway must accept same-origin logout and clear the server cookie');
+  await visit(app + '/');
+  await waitFor('the actual sign-in view after cookie-based logout', async () =>
+    await mounted('main.login .login-card') && await script('return !document.getElementById("splash")'));
+  const again = await find('.login-reveal[aria-controls]');
+  await browser(`/element/${again}/click`, 'POST', {});
+  const newUsername = await find('.login-form [name="username"]');
+  const newPassword = await find('.login-form [name="password"]');
+  await type(newUsername, QA_BROWSER_USER);
+  await type(newPassword, QA_BROWSER_PASSWORD + '\uE007');
+  await waitFor('re-authentication after a successful logout', () => mounted('.app-shell.is-compact'));
+  assert.equal(await script('return document.querySelector(".app-main h1")?.textContent'), title);
+
+  // Regression: switching between two distinct accounts must keep working after logout,
+  // including after a second switch back to the administrator. Exercise real cookie
+  // replacement through the same-origin gateway; neither password is printed to logs.
+  const switching = await asyncScript(`
+    const done = arguments[arguments.length - 1];
+    const admin = ${JSON.stringify({ username: QA_BROWSER_ADMIN_USER, password: QA_BROWSER_ADMIN_PASSWORD })};
+    const user = ${JSON.stringify({ username: QA_BROWSER_USER, password: QA_BROWSER_PASSWORD })};
+    const actual = [];
+    async function logout() {
+      const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      if (res.status !== 204) throw Error('logout:' + res.status);
+    }
+    async function login(person) {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(person),
+      });
+      if (response.status !== 200) throw Error('login:' + response.status);
+      const session = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (session.status !== 200) throw Error('session:' + session.status);
+      const body = await session.json();
+      if (body.user?.username !== person.username) throw Error('wrong-session-owner');
+      actual.push(body.user.username);
+    }
+    (async () => {
+      await logout();
+      await login(admin);
+      await logout();
+      await login(user);
+      await logout();
+      await login(admin);
+      await logout();
+      await login(user); // Restore the browser fixture for subsequent checks.
+      return actual;
+    })().then(done).catch((e) => done({ error: e.message }));
+  `);
+  assert.deepEqual(switching, [QA_BROWSER_ADMIN_USER, QA_BROWSER_USER, QA_BROWSER_ADMIN_USER, QA_BROWSER_USER],
+    'Admin/user/admin/user account switching must retain the requested authenticated identity');
+
   // Clear the session cookie before opening the public read-only view.
   await browser('/cookie', 'DELETE');
   await visit(`${app}/shr/${QA_BROWSER_SHARE}`);
   await waitFor('a shared plan rendered without a session cookie', () => mounted('.share-app .share-title'));
   assert.equal(await script('return document.querySelector(".share-title")?.textContent'), title);
-  console.log('Chromium passed: React sign-in, keyboard focus, localized errors, desktop/compact, offline plan, worker activation/update and public share');
+  console.log('Chromium passed: React sign-in, keyboard focus, localized errors, desktop/compact, offline plan, worker activation/update, logout/relogin, admin/user/admin account switching and public share');
 } catch (error) {
   if (session) {
     try {

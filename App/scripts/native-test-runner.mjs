@@ -15,7 +15,13 @@ if (!paths.length || paths.some((p) => !/^scripts\/test-[a-z0-9-]+\.mjs$/.test(p
   console.error('Usage: node scripts/native-test-runner.mjs [--vm] scripts/test-*.mjs [...]');
   process.exit(2);
 }
+const requested = Number(process.env.AP_TEST_MAX_WORKERS ?? 8);
+if (!Number.isInteger(requested) || requested < 1 || requested > 8) {
+  console.error('AP_TEST_MAX_WORKERS must be an integer between 1 and 8');
+  process.exit(2);
+}
 const flags = [
+  `--test-concurrency=${requested}`,
   ...(major < 26 ? ['--experimental-transform-types'] : ['--import', './scripts/native-typescript-hook.mjs']),
   ...(vm ? ['--experimental-vm-modules'] : []),
   '--test',
