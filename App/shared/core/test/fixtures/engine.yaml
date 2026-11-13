@@ -1,5 +1,5 @@
 # Synthetic plan to test the engine (not user content)
-format: 5
+format: 8
 plan:
   uid: "engine00000000000000000000000000000000000000000000000000000001"
   title: Engine tests

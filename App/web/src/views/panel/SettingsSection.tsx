@@ -1,3 +1,5 @@
+import { HotkeySettings } from '../shell/Hotkeys.tsx';
+import { EditorMode } from '../editor/EditorMode.tsx';
 import { API_TOKENS, HOUR_CYCLES, localeLabel, SETTINGS_FOLDERS, type HourCyclePref, type SettingsFolder } from '@plan/config';
 import type { AuditEntry, TokenCreated, TokenInfo } from '@plan/core';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -184,6 +186,7 @@ function Apps() {
 export default function SettingsSection() {
   const { m, locale, fmt } = useI18n();
   const prefs = useStore((s) => s.prefs);
+  const installedApp = useStore((s) => s.installedApp);
   const pushEnabled = useStore((s) => s.pushEnabled);
   const session = useStore((s) => s.session);
   const storage = useStore((s) => s.storage);
@@ -233,11 +236,10 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
+        <HotkeySettings />
+        <EditorMode className="list-row" />
         <Row icon="download" label={m.settings.downloadYaml} hint={m.settings.downloadYamlHint} onClick={() => void downloadYaml()} />
-        <Row icon="editNote" label={m.routes.modify} hint={m.routes.modifyHint} onClick={() => openDialog({ kind: 'routes', via: null })} />
-        <Row icon="swapHoriz" label={m.routes.replace} hint={m.routes.replaceHint} onClick={() => openDialog({ kind: 'routes', via: null })} />
         <Row icon="uploadFile" label={m.settings.uploadYaml} hint={m.settings.uploadYamlHint} onClick={() => openDialog({ kind: 'routes', via: 'yaml' })} />
-        <Row icon="smartToy" label={m.docs.title} hint={m.docs.hint} onClick={() => openDialog({ kind: 'routes', via: 'ai' })} />
         <Row icon="share" label={m.shareDialog.menu} hint={m.shareDialog.hint} onClick={() => openDialog({ kind: 'share', tab: getState().prefs.tab })} />
         <Row icon="image" label={m.exportPng.button} hint={m.exportPng.hint} onClick={() => void exportDiagramPng()} />
         <Row
@@ -261,7 +263,7 @@ export default function SettingsSection() {
     apps: (
       <div className="stack-sm">
         <div className="card card-list">
-          <Row icon="install" label={m.settings.installApp} hint={installMode() === 'installed' ? m.install.installed : null} onClick={() => void install()} />
+          {!installedApp && installMode() !== 'installed' && <Row icon="install" label={m.settings.installApp} onClick={() => void install()} />}
         </div>
         <Apps />
       </div>

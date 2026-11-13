@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+curl --silent --fail --max-time 4 --resolve '@PLAN_HOST@:443:127.0.0.1' 'https://@PLAN_HOST@/healthz' >/dev/null
+curl --silent --fail --max-time 4 --resolve '@API_HOST@:443:127.0.0.1' 'https://@API_HOST@/api/health' >/dev/null

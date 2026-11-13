@@ -1,4 +1,5 @@
 import { LOCALES, type LocaleCode } from '@plan/config';
+import type { DueNotification } from '@plan/core';
 import type { Fmt, PluralForms } from './types.ts';
 
 const KIB = 1024;
@@ -21,7 +22,7 @@ const toDate = (v: string | Date): Date => {
 const hasTime = (v: string | Date): boolean => v instanceof Date || /[T ]\d{2}:\d{2}/.test(v);
 
 export function bcp47(locale: LocaleCode): string {
-  return LOCALES.find((l) => l.code === locale)?.bcp47 ?? 'en-CA';
+  return LOCALES.find((l) => l.code === locale)?.bcp47 ?? 'en-GB';
 }
 
 /** 12 or 24 hours for the times shown; absent: what the language uses */
@@ -30,6 +31,10 @@ export type HourCycle = 'h12' | 'h23';
 export interface FmtOptions {
   /** The person's own 12 / 24 hours (APP_RELOJ): their device's format, or their choice */
   hourCycle?: HourCycle | null;
+}
+
+export function formatReminderWhen(fmt: Fmt, reminder: Pick<DueNotification, 'calendarDate' | 'target'>): string {
+  return reminder.calendarDate ? fmt.day(reminder.calendarDate) : `${fmt.day(reminder.target)}, ${fmt.time(reminder.target)}`;
 }
 
 /**

@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import type { Db } from '../db/connection.ts';
 import { parseJson } from '../db/util.ts';
 import type { Actor, Audit } from './audit.ts';
+import { avatarObject, unprotectedObjects, withStorageCleanup } from './backup/references.ts';
 import { pruneChanges } from './changes.ts';
 import { badRequest } from './errors.ts';
 import type { ObjectStore } from './storage/objectStore.ts';
@@ -58,7 +59,7 @@ export class Trim {
     return out;
   }
 
-  private async find(): Promise<Found> {
+  private async find(): Promise<{ found: Found; objectSizes: Map<string, number> }> {
     const q = this.db.kysely;
     const empty = () => ({ ids: [] as string[], bytes: 0, sample: [] as string[] });
     const f: Found = {
@@ -75,6 +76,7 @@ export class Trim {
       'old-notifications': empty(),
       'old-ips': empty(),
     };
+    const objectSizes = new Map<string, number>();
     const push = (k: TrimCategory['key'], id: string, label: string, bytes = 0) => {
       const c = f[k];
       c.ids.push(id);
@@ -103,7 +105,12 @@ export class Trim {
     if (stored) {
       const graceEdge = Date.now() - OBJECT_GRACE_MS;
       const present = new Set(stored.map((o) => o.key));
-      for (const o of stored) if (!referenced.has(o.key) && (!o.modified || Date.parse(o.modified) < graceEdge)) push('orphan-objects', o.key, o.key.split('/').pop()?.slice(0, 12) ?? o.key, o.size);
+      const candidates = stored.filter((o) => !avatarObject(o.key) && !referenced.has(o.key) && o.modified && Date.parse(o.modified) < graceEdge);
+      const deletable = new Set(await unprotectedObjects(q, candidates.map((o) => o.key)));
+      for (const o of candidates) if (deletable.has(o.key)) {
+        objectSizes.set(o.key, o.size);
+        push('orphan-objects', o.key, o.key.split('/').pop()?.slice(0, 12) ?? o.key, o.size);
+      }
       for (const a of files) if (!present.has(a.object_key) && Date.parse(a.created_at ?? '') < graceEdge) push('missing-objects', a.uid, a.display_name, 0);
     }
     for (const s of await q.selectFrom('node_state').select(['user_id', 'node_uid']).execute())
@@ -128,18 +135,19 @@ export class Trim {
     for (const n of await q.selectFrom('notifications_sent').select(['user_id', 'nkey']).where('sent_at', '<', notifyEdge).execute()) push('old-notifications', `${n.user_id}|${n.nkey}`, n.nkey.slice(0, 12));
     const ipEdge = new Date(Date.now() - IP_STATS.keepMs).toISOString();
     for (const r of await q.selectFrom('ip_stats').select(['ip']).where('last_seen', '<', ipEdge).execute()) push('old-ips', r.ip, r.ip);
-    return f;
+    return { found: f, objectSizes };
   }
 
-  private sign(at: number): string {
-    return createHmac('sha256', this.secret).update(`trim|${at}`).digest('base64url');
+  private sign(at: number, found: Found): string {
+    const candidates = Object.entries(found).map(([category, { ids, bytes }]) => [category, [...ids].sort(), bytes]);
+    return createHmac('sha256', this.secret).update(JSON.stringify(['trim', at, candidates])).digest('base64url');
   }
 
   async preview(): Promise<TrimPreview> {
-    const f = await this.find();
+    const { found: f } = await this.find();
     const at = Date.now();
     return {
-      token: `${at}.${this.sign(at)}`,
+      token: `${at}.${this.sign(at, f)}`,
       categories: (Object.entries(f) as Array<[TrimCategory['key'], Found[TrimCategory['key']]]>).map(([key, v]) => ({ key, count: v.ids.length, bytes: v.bytes, sample: v.sample })),
     };
   }
@@ -147,8 +155,10 @@ export class Trim {
   async apply(admin: Actor, token: unknown, ip: string): Promise<TrimResult> {
     const [atRaw, sig] = typeof token === 'string' ? token.split('.') : [];
     const at = Number(atRaw);
-    if (!sig || !Number.isFinite(at) || Date.now() - at > TRIM.previewTtlMs || sig !== this.sign(at)) throw badRequest('trim-token', 'Preview the trimming again');
-    const f = await this.find();
+    const expired = () => badRequest('trim-token', 'Preview the trimming again');
+    if (!sig || !Number.isFinite(at) || at > Date.now() || Date.now() - at > TRIM.previewTtlMs) throw expired();
+    const { found: f, objectSizes } = await this.find();
+    if (sig !== this.sign(at, f)) throw expired();
     const removed: Record<string, number> = {};
     let bytes = 0;
     const objects: string[] = [...f['orphan-objects'].ids];
@@ -184,7 +194,14 @@ export class Trim {
       }
     });
     await pruneChanges(this.db);
-    await this.store.delete(objects).catch(() => undefined);
+    const deleted = new Set(await withStorageCleanup(this.db, async (trx) => {
+      const unused = await unprotectedObjects(trx, objects);
+      if (unused.length) await this.store.delete(unused);
+      return unused;
+    }).catch(() => []) ?? []);
+    const orphans = f['orphan-objects'];
+    orphans.ids = orphans.ids.filter((key) => deleted.has(key));
+    orphans.bytes = orphans.ids.reduce((total, key) => total + (objectSizes.get(key) ?? 0), 0);
     for (const [k, v] of Object.entries(f)) {
       removed[k] = v.ids.length;
       bytes += v.bytes;

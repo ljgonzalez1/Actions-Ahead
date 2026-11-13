@@ -1,0 +1,46 @@
+# Render independently on two physical ingress hosts. Values are installation-specific.
+global
+  log /dev/log local0
+  ssl-default-bind-options ssl-min-ver TLSv1.2
+
+defaults
+  mode http
+  log global
+  timeout connect 6500ms
+  timeout client 98s
+  timeout server 13s
+  timeout http-request 19500ms
+  timeout check 5s
+
+frontend plan_https
+  bind :443 ssl crt @TLS_PEM@ alpn h2,http/1.1
+  http-request deny unless { hdr(host),lower,field(1,:) -i @PLAN_HOST@ @API_HOST@ }
+  http-request set-header X-Forwarded-For %[src]
+  http-request set-header X-Forwarded-Proto https
+  http-after-response set-header X-Plan-Ingress @EDGE_ID@
+  acl long_api path -m reg ^/api/(auth/register$|docs/assistant$|plan($|/yaml$|/upload/)|(steps|lines)/[^/]+/attachments$|attachments/|me/(profile|avatar)$|admin/(mail/test$|users/[^/]+/avatar$))
+  use_backend plan_api_long if long_api
+  use_backend plan_api if { path_beg /api/ }
+  default_backend plan_web
+
+backend plan_web
+  option httpchk
+  http-check send meth GET uri /healthz ver HTTP/1.1 hdr Host @PLAN_HOST@
+  http-check expect status 200
+  server first @GATEWAY_A@ check inter 2s fall 2 rise 2
+  server second @GATEWAY_B@ check inter 2s fall 2 rise 2
+
+backend plan_api
+  option httpchk
+  http-check send meth GET uri /api/health ver HTTP/1.1 hdr Host @API_HOST@
+  http-check expect status 200
+  server first @GATEWAY_A@ check inter 2s fall 2 rise 2
+  server second @GATEWAY_B@ check inter 2s fall 2 rise 2
+
+backend plan_api_long
+  timeout server 98s
+  option httpchk
+  http-check send meth GET uri /api/health ver HTTP/1.1 hdr Host @API_HOST@
+  http-check expect status 200
+  server first @GATEWAY_A@ check inter 2s fall 2 rise 2
+  server second @GATEWAY_B@ check inter 2s fall 2 rise 2

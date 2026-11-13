@@ -1,3 +1,6 @@
+import { landingMessages, v8Messages } from '@plan/i18n';
+import { api } from '../../app/api.ts';
+import { Modal } from '../ui/Modal.tsx';
 import { LOGIN_CAROUSEL, LOGIN_PASSWORD_MAX, USERNAME_POLICY } from '@plan/config';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { login } from '../../app/session.ts';
@@ -12,6 +15,7 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { LanguageButton } from '../ui/LanguageButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { RegisterForm } from './RegisterForm.tsx';
+import { LandingTour } from './LandingTour.tsx';
 
 /**
  * Sign-in screen: a carousel of photos with slow zoom and cross-fades, the caption of each
@@ -27,8 +31,46 @@ function photo(name: string, kind: 'l' | 'p'): string {
   return `${LOGIN_CAROUSEL.photoDir}${name}-${kind}.webp`;
 }
 
+function PasswordReset({ token, close }: { token: string | null; close: () => void }) {
+  const { m, locale } = useI18n();
+  const copy = v8Messages(locale).reset;
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  return <Modal title={copy.title} icon="key" onClose={close} locked={busy}>
+    {done ? <p role="status">{token ? copy.updated : copy.sent}</p> :
+      <form className="stack" onSubmit={async (event) => {
+        event.preventDefault();
+        setBusy(true);
+        setProblem(null);
+        try {
+          if (token) await api.confirmReset(token, value);
+          else await api.requestReset(value);
+          setDone(true);
+        } catch (error) { setProblem(errorText(error)); }
+        finally { setBusy(false); }
+      }}>
+        <label>{token ? m.login.password : copy.email}
+          <input type={token ? 'password' : 'email'} autoComplete={token ? 'new-password' : 'email'} value={value} required maxLength={token ? LOGIN_PASSWORD_MAX : 254} onChange={(event) => setValue(event.target.value)} />
+        </label>
+        {problem && <p role="alert">{problem}</p>}
+        <button className="btn btn-filled" disabled={busy} type="submit">{m.common.confirm}</button>
+      </form>}
+  </Modal>;
+}
+
 export function LoginScreen() {
-  const { m } = useI18n();
+  const signingOut = useStore((s) => s.signingOut);
+  const allowReset = useStore((s) => s.config?.passwordReset === true);
+  const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset'));
+  const [reset, setReset] = useState(!!token);
+  const closeReset = () => {
+    setReset(false);
+    if (token) history.replaceState(null, '', location.pathname + location.search);
+    setToken(null);
+  };
+  const { m, locale } = useI18n();
   const slides = m.login.slides;
   const total = Math.min(slides.length, LOGIN_CAROUSEL.photos.length);
   const [index, setIndex] = useState(0);
@@ -42,7 +84,11 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
   const signInRef = useRef<HTMLButtonElement>(null);
+  const quickSignIn = useRef<HTMLButtonElement>(null);
+  const [pastHero, setPastHero] = useState(false);
   const touch = useRef<number | null>(null);
   const formId = useId();
 
@@ -65,6 +111,17 @@ export function LoginScreen() {
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
+  const reveal = (mode: 'sign-in' | 'register') => {
+    pageRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    if (mode === 'sign-in') setOpen(true);
+    else setRegistering(true);
+  };
+
+  const restoreSignInFocus = () => requestAnimationFrame(() => {
+    const button = signInRef.current?.getClientRects().length ? signInRef.current : quickSignIn.current;
+    button?.focus();
+  });
+
   // The next photo is fetched ahead of time
   useEffect(() => {
     const next = LOGIN_CAROUSEL.photos[(index + 1) % total];
@@ -75,6 +132,7 @@ export function LoginScreen() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || signingOut) return;
     const u = cleanLine(username, LOGIN_USERNAME_MAX);
     const p = cleanPassword(password, LOGIN_PASSWORD_MAX);
     if (!u || !p) {
@@ -94,13 +152,21 @@ export function LoginScreen() {
   const close = () => {
     setOpen(false);
     setError(null);
-    requestAnimationFrame(() => signInRef.current?.focus());
+    restoreSignInFocus();
   };
 
   const slide = slides[index];
 
   return (
-    <main
+    <main className="login-page" ref={pageRef} onScroll={(event) => {
+      setPastHero(event.currentTarget.scrollTop > (heroRef.current?.offsetHeight ?? 0) * 0.75);
+    }}>
+    {!open && !registering && <div className={`login-quick-actions ${pastHero ? 'is-pinned' : ''}`}>
+      <button ref={quickSignIn} type="button" className="btn btn-filled login-quick-signin" disabled={signingOut} aria-controls={formId}
+        onClick={() => reveal('sign-in')}>{m.login.signIn}</button>
+      {registration && <button type="button" className="btn btn-tonal" onClick={() => reveal('register')}>{m.register.button}</button>}
+    </div>}
+    <section ref={heroRef}
       className="login"
       onTouchStart={(e) => (touch.current = e.touches[0]?.clientX ?? null)}
       onTouchEnd={(e) => {
@@ -111,6 +177,7 @@ export function LoginScreen() {
         if (Math.abs(end - start) > LOGIN_CAROUSEL.swipePx) go(index + (end < start ? 1 : -1));
       }}
     >
+      {allowReset && reset && <PasswordReset token={token} close={closeReset} />}
       <div className="login-photos" aria-hidden="true">
         {LOGIN_CAROUSEL.photos.slice(0, total).map((name, i) => (
           <picture key={name} className={`login-photo ${i === index ? 'is-active' : ''} ${paused ? 'is-still' : ''}`}>
@@ -143,6 +210,7 @@ export function LoginScreen() {
             ))}
           </div>
         </div>
+        <a className="login-tour-link" href="#login-tour">{landingMessages(locale).tour} <Icon name="arrowDown" /></a>
       </section>
 
       <section className={`login-card ${open || registering ? 'is-open' : ''} ${registering ? 'is-register' : ''}`} aria-labelledby={`${formId}-title`}>
@@ -154,12 +222,12 @@ export function LoginScreen() {
           <RegisterForm
             onDone={() => {
               setRegistering(false);
-              requestAnimationFrame(() => signInRef.current?.focus());
+              restoreSignInFocus();
             }}
           />
         ) : !open ? (
           <div className="login-choices">
-            <button ref={signInRef} type="button" className="btn btn-filled login-reveal" aria-expanded={false} aria-controls={formId} onClick={() => setOpen(true)}>
+            <button ref={signInRef} type="button" className="btn btn-filled login-reveal" aria-expanded={false} aria-controls={formId} disabled={signingOut} onClick={() => setOpen(true)}>
               <Icon name="login" />
               {m.login.signIn}
             </button>
@@ -222,11 +290,12 @@ export function LoginScreen() {
                 {error}
               </p>
             )}
+            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{v8Messages(locale).reset.title}</button>}
             <div className="login-actions">
               <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
                 {m.common.back}
               </button>
-              <button type="submit" className="btn btn-filled" disabled={busy}>
+              <button type="submit" className="btn btn-filled" disabled={busy || signingOut}>
                 {busy ? <Busy /> : <Icon name="arrowForward" />}
                 {busy ? m.login.signingIn : m.login.submit}
               </button>
@@ -235,6 +304,8 @@ export function LoginScreen() {
           </form>
         )}
       </section>
+    </section>
+    <LandingTour />
     </main>
   );
 }

@@ -8,9 +8,9 @@ import { combineProblems, issueKey, wizardProblems, type WizardForm } from '../s
 
 const NOW = new Date(2026, 10, 10, 12, 0);
 const es = localeSync('es_CL').m;
-const en = localeSync('en_CA').m;
+const en = localeSync('en_GB').m;
 
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   title: Mudanza
 lines:

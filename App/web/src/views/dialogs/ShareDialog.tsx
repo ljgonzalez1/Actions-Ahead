@@ -91,14 +91,6 @@ export function ShareDialog({ tab }: { tab: string | null }) {
       say(e);
     }
   };
-  const remove = async (sh: ShareInfo) => {
-    try {
-      await api.deleteShare(sh.id);
-      setList((l) => (l ?? []).filter((x) => x.id !== sh.id));
-    } catch (e) {
-      say(e);
-    }
-  };
   const copy = async (token: string) => {
     if (await copyText(shareLink(token))) showSnack(s.copied);
   };
@@ -202,9 +194,7 @@ export function ShareDialog({ tab }: { tab: string | null }) {
                           {s.revoke}
                         </button>
                       </>
-                    ) : (
-                      <IconButton icon="del" label={s.remove} onClick={() => void remove(sh)} />
-                    )}
+                    ) : <IconButton icon="contentCopy" label={s.copy} onClick={() => void copy(sh.token)} />}
                   </li>
                 );
               })}

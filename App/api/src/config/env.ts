@@ -1,4 +1,4 @@
-import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MAIL, MIB, OPS, PLAN_STEPS_DEFAULT, PROFILE_POLICY, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
+import { ACK, DATABASE, FILES, IP_COUNTRY, JWT_SECRET_MIN, KB, LOGIN_PASSWORD_MAX, MIB, OPS, PLAN_STEPS_DEFAULT, SECOND_MS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
 import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileFields } from '@plan/core/policy';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { parseAllowedHosts, type AllowedHosts } from './hosts.ts';
  * operational values the .env may override). An invalid value stops the start with a clear message.
  */
 
-export type DbClient = 'postgres' | 'mysql' | 'mariadb';
+export type DbClient = 'postgres';
 export type DbSsl = 'off' | 'on' | 'require' | 'aws-rds';
 
 export interface DbConfig {
@@ -67,7 +67,7 @@ export interface ServerConfig {
   trustProxy: boolean;
   vapid: { publicKey: string | null; privateKey: string | null; subject: string | null };
   /** Largest uploaded tasks.yaml (bytes) */
-  /** Largest plan accepted on upload, in bytes (MAX_UPLOAD_KB × 1000; the sum of the files of a split plan) */
+  /** Largest plan accepted on upload, in bytes (MAX_UPLOAD_BYTES; the sum of the files of a split plan) */
   maxUploadBytes: number;
   /** Steps a plan may have, «repeat» instances included (PLAN_STEPS_MAX) */
   maxSteps: number;
@@ -83,7 +83,7 @@ export interface ServerConfig {
   quota: { bytes: number; warnBytes: number };
   /** The sign-in screen offers to ask for an account */
   registration: boolean;
-  /** Password reset by e-mail (prepared: needs a mail transport, off by default) */
+  /** Password reset additionally requires a verified SMTP configuration and HTTPS. */
   passwordReset: boolean;
   /** Origins allowed by CORS: «*» (any) or a list */
   corsOrigins: '*' | string[];
@@ -94,28 +94,21 @@ export interface ServerConfig {
   gatewayRequired: boolean;
   /** Where the files are stored (required in production; without it, development keeps them in memory) */
   s3: S3Config | null;
-  /**
-   * Shared links (APP_COMPARTIR): SHARE_BASE_URL (the link is «that/{token}») or, when empty, the
-   * subdomain SHARE_SUBDOMAIN added to the host the app is opened on («https://sub.{host}/{path}/{token}»)
-   */
-  share: { baseUrl: string | null; subdomain: string };
-  /** E-mails about accounts through SMTP2Go (null: SMTP_USERNAME empty, nothing is sent) */
-  mail: MailConfig | null;
+  /** Key external to PostgreSQL for encrypting SMTP credentials. */
+  smtpSettingsKey: string | null;
 }
 
-/** SMTP_*, MAIL_FROM…: the mail server (SMTP2Go) and the sender (APP_SMTP_CONFIG) */
+/** Mail transport parameters supplied by the verified settings. */
 export interface MailConfig {
   host: string;
   port: number;
   /** starttls: plain connection that turns to TLS before signing in (required); tls: TLS from the start; none: only a relay on this machine */
   security: 'starttls' | 'tls' | 'none';
-  username: string;
-  password: string;
-  /** The sender, verified in SMTP2Go */
+  username: string | null;
+  password: string | null;
+  /** The sender authorized by the SMTP provider */
   from: string;
   fromName: string | null;
-  /** Where the requests for an account are announced (null: nowhere) */
-  adminEmail: string | null;
 }
 
 export class ConfigError extends Error {
@@ -124,15 +117,9 @@ export class ConfigError extends Error {
 
 /** Largest port number */
 const PORT_MAX = 65_535;
-/**
- * Bounds of MAX_UPLOAD_KB, in kilobytes of 1000 bytes: from 16 kB to 512 MB (512 000 kB). Above 64 MB,
- * raise GATEWAY_BODY_MAX too (twice the value, see SERVER.yamlRequestFactor)
- */
-const UPLOAD_KB_MIN = 16;
-const UPLOAD_KB_MAX = 512_000;
 /** Bounds of PLAN_STEPS_MAX */
 const STEPS_MIN = 1;
-const STEPS_MAX = 16_777_216;
+const STEPS_MAX = PLAN_STEPS_DEFAULT;
 /** Largest storage quota accepted from .env, in MiB (v7: 1 TiB → 16 TiB) */
 const QUOTA_MB_MAX = 16_777_216;
 /** Folders above the working directory where data/ is looked for (development) */
@@ -174,7 +161,7 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
     secretKey,
     forcePathStyle: bool(env['S3_FORCE_PATH_STYLE'], true),
     prefix: prefixRaw && !prefixRaw.endsWith('/') ? `${prefixRaw}/` : prefixRaw,
-    timeoutMs: int(env['S3_TIMEOUT_S'], 30, 5, 300) * 1000,
+    timeoutMs: int(env['S3_TIMEOUT_S'], 39, 5, 300) * 1000,
   };
 }
 
@@ -185,12 +172,8 @@ function bool(v: string | undefined, def: boolean): boolean {
 
 function clientFrom(raw: string | undefined, url: string | null): DbClient {
   const v = (raw ?? '').trim().toLowerCase();
-  if (/^(postgres|postgresql|pg|aurora-postgresql)$/.test(v)) return 'postgres';
-  if (/^(mysql|aurora-mysql|aurora)$/.test(v)) return 'mysql';
-  if (v === 'mariadb') return 'mariadb';
-  if (v) throw new ConfigError(`DB_CLIENT=«${raw}» is not valid: use postgres, mysql or mariadb`);
-  if (url?.startsWith('mysql')) return 'mysql';
-  if (url?.startsWith('mariadb')) return 'mariadb';
+  if (v && !/^(postgres|postgresql|pg|aurora-postgresql)$/.test(v)) throw new ConfigError('DB_CLIENT must be postgres');
+  if (url && !/^postgres(?:ql)?:\/\//i.test(url)) throw new ConfigError('DATABASE_URL must be a PostgreSQL URL');
   return 'postgres';
 }
 
@@ -222,18 +205,17 @@ function readVersion(): string {
   if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__) return __APP_VERSION__;
   try {
     const p = new URL('../../package.json', import.meta.url);
-    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? '5');
+    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? '8.0.0');
   } catch {
-    return process.env['APP_VERSION'] ?? '5';
+    return process.env['APP_VERSION'] ?? '8.0.0';
   }
 }
 
-function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean, dev: Credentials | null): Credentials | null {
+function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean): Credentials | null {
   const username = env[`${prefix}_USERNAME`]?.trim() ?? '';
   const password = env[`${prefix}_PASSWORD`] ?? '';
   if (!username && !password) {
     if (!required) return null;
-    if (dev && env['NODE_ENV'] !== 'production') return dev;
     throw new ConfigError(`${prefix}_USERNAME and ${prefix}_PASSWORD are required`);
   }
   if (!username || !password) throw new ConfigError(`${prefix}_USERNAME and ${prefix}_PASSWORD go together: set both`);
@@ -269,8 +251,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     poolMax: int(env['DB_POOL_MAX'], DATABASE.poolMaxDefault, 1, DATABASE.poolMaxLimit),
   };
 
-  const admin = credentials(env, 'ADMIN', true, { username: 'admin', password: 'admin' }) as Credentials;
-  const initialCreds = credentials(env, 'INITIAL_USER', false, null);
+  const admin = credentials(env, 'ADMIN', true) as Credentials;
+  const initialCreds = credentials(env, 'INITIAL_USER', false);
   if (initialCreds && initialCreds.username.toLowerCase() === admin.username.toLowerCase()) throw new ConfigError('INITIAL_USER_USERNAME must be different from ADMIN_USERNAME');
   let initialUser: ServerConfig['initialUser'] = null;
   if (initialCreds) {
@@ -333,7 +315,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       privateKey: env['VAPID_PRIVATE_KEY']?.trim() || null,
       subject: env['VAPID_SUBJECT']?.trim() || null,
     },
-    maxUploadBytes: int(env['MAX_UPLOAD_KB'], SERVER.yamlUploadMaxKb, UPLOAD_KB_MIN, UPLOAD_KB_MAX) * KB,
+    maxUploadBytes: int(env['MAX_UPLOAD_BYTES'], SERVER.yamlUploadMaxBytes, 16 * KB, SERVER.yamlUploadMaxBytes),
     maxSteps: int(env['PLAN_STEPS_MAX'], PLAN_STEPS_DEFAULT, STEPS_MIN, STEPS_MAX),
     ipCountryFile: ipFile === '' ? null : resolve(ipFile ?? join(dirname(process.argv[1] ?? '.'), IP_COUNTRY.dataFile)),
     ack: { minorMs: ackMinor, majorMs: Math.max(ackMajor, ackMinor) },
@@ -346,44 +328,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     syncIntervalMs: syncS * SECOND_MS,
     quota: { bytes: quotaMb * MIB, warnBytes: warnMb * MIB },
     registration: bool(env['REGISTRATION_ENABLED'], true),
-    passwordReset: bool(env['PASSWORD_RESET_ENABLED'], false),
+    passwordReset: bool(env['PASSWORD_RESET_ENABLED'], true),
     corsOrigins,
     gatewaySecret,
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
     gatewayRequired: bool(env['GATEWAY_REQUIRED'], false),
     s3,
-    share: shareConfig(env),
-    mail: mailConfig(env),
+    smtpSettingsKey: smtpSettingsKey(env),
   };
 }
 
-/**
- * The mail server (APP_SMTP_CONFIG). Off while SMTP_USERNAME is empty; once it is set, the rest must
- * be right (a missing password or sender stops the start with a clear message instead of failing
- * on the first e-mail). The password never leaves the server: it is not logged nor sent anywhere.
- */
-function mailConfig(env: NodeJS.ProcessEnv): MailConfig | null {
-  const username = env['SMTP_USERNAME']?.trim() ?? '';
-  if (!username) return null;
-  const host = (env['SMTP_HOST']?.trim() || MAIL.defaultHost).toLowerCase();
-  if (!/^[a-z0-9.-]+$/.test(host)) throw new ConfigError(`SMTP_HOST=«${host}» must be a host name (like ${MAIL.defaultHost})`);
-  const port = int(env['SMTP_PORT'], MAIL.defaultPort, 1, PORT_MAX);
-  const raw = (env['SMTP_SECURITY']?.trim().toLowerCase() || (port === 465 ? 'tls' : 'starttls')) as MailConfig['security'];
-  if (!['starttls', 'tls', 'none'].includes(raw)) throw new ConfigError(`SMTP_SECURITY=«${raw}» must be starttls, tls or none`);
-  // The SMTP password travels only over TLS, except to a relay on this same machine
-  if (raw === 'none' && !['localhost', '127.0.0.1', '::1'].includes(host)) throw new ConfigError('SMTP_SECURITY=none is only allowed for a mail relay on this machine (SMTP_HOST=localhost): the password would travel unencrypted');
-  const password = secretOf(env, 'SMTP_PASSWORD');
-  if (!password) throw new ConfigError('SMTP_USERNAME is set but SMTP_PASSWORD is empty: write the password of the SMTP user of SMTP2Go (or leave SMTP_USERNAME empty to send no e-mail)');
-  const from = env['MAIL_FROM']?.trim() ?? '';
-  if (!PROFILE_POLICY.emailPattern.test(from)) throw new ConfigError(`MAIL_FROM=«${from}» must be an e-mail address verified as a sender in SMTP2Go (Sending → Verified Senders)`);
-  const adminEmail = env['ADMIN_EMAIL']?.trim() || null;
-  if (adminEmail && !PROFILE_POLICY.emailPattern.test(adminEmail)) throw new ConfigError(`ADMIN_EMAIL=«${adminEmail}» is not an e-mail address`);
-  // A name of the sender without line breaks nor quotes (it goes into a header)
-  const fromName = env['MAIL_FROM_NAME']?.replace(/[\r\n"<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAIL.subjectMax) || null;
-  return { host, port, security: raw, username, password, from, fromName, adminEmail };
+function smtpSettingsKey(env: NodeJS.ProcessEnv): string | null {
+  const key = secretOf(env, 'SMTP_SETTINGS_KEY').trim();
+  if (key && !/^[a-f\d]{64}$/i.test(key)) throw new ConfigError('SMTP_SETTINGS_KEY must contain exactly 64 hexadecimal characters');
+  return key || null;
 }
 
-/** A secret from .env, or from the file it names (SMTP_PASSWORD_FILE: Docker secrets) */
+/** A secret from .env, or from the file named by its _FILE setting. */
 function secretOf(env: NodeJS.ProcessEnv, name: string): string {
   const file = env[`${name}_FILE`]?.trim();
   if (file) {
@@ -394,13 +355,4 @@ function secretOf(env: NodeJS.ProcessEnv, name: string): string {
     }
   }
   return env[name] ?? '';
-}
-
-/** SHARE_BASE_URL and SHARE_SUBDOMAIN (checked: a wrong value would print links that do not work) */
-function shareConfig(env: NodeJS.ProcessEnv): ServerConfig['share'] {
-  const baseUrl = env['SHARE_BASE_URL']?.trim().replace(/\/+$/, '') || null;
-  if (baseUrl && !/^https?:\/\/[a-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~%/-]*)?$/i.test(baseUrl)) throw new ConfigError(`SHARE_BASE_URL=«${baseUrl}» must be an address like https://sub.example.com/plan (no query or fragment)`);
-  const subdomain = (env['SHARE_SUBDOMAIN']?.trim().toLowerCase() || SHARES.defaultSubdomain).replace(/\.$/, '');
-  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) throw new ConfigError(`SHARE_SUBDOMAIN=«${subdomain}» must be one label of a domain name (letters, digits and «-»)`);
-  return { baseUrl, subdomain };
 }

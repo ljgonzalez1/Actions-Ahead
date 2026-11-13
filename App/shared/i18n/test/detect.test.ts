@@ -1,5 +1,5 @@
 import { FALLBACK_LOCALE } from '@plan/config';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '../src/browser.ts';
 import { detectLocale, isLocale, parseAcceptLanguage } from '../src/detect.ts';
 import { loadLocale, LOCALE_LIST } from '../src/index.ts';
@@ -8,30 +8,28 @@ import { loadLocale, LOCALE_LIST } from '../src/index.ts';
 
 describe('the first language', () => {
   it('follows the saved choice, then the device, the IP country, the time zone, other hints, and English', () => {
-    expect(detectLocale({ saved: 'pt_PT', languages: ['es-CL'] })).toEqual({ locale: 'pt_PT', source: 'saved' });
-    expect(detectLocale({ saved: 'xx_XX', languages: ['es-CL'] })).toEqual({ locale: 'es_CL', source: 'device' });
-    expect(detectLocale({ languages: ['de-DE'], country: 'AR' })).toEqual({ locale: 'es_AR', source: 'ip' });
+    expect(detectLocale({ saved: 'pt_BR', languages: ['es-CL'] })).toEqual({ locale: 'pt_BR', source: 'saved' });
+    expect(detectLocale({ saved: 'pt_PT', languages: ['es-CL'] })).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
+    expect(detectLocale({ languages: ['de-DE'], country: 'AR' })).toEqual({ locale: 'es_CL', source: 'ip' });
     expect(detectLocale({ languages: ['de-DE'], timeZone: 'America/Santiago' })).toEqual({ locale: 'es_CL', source: 'timezone' });
-    expect(detectLocale({ timeZone: 'America/Argentina/Salta' })).toEqual({ locale: 'es_AR', source: 'timezone' });
-    expect(detectLocale({ languages: ['de'], extra: ['it-IT'] })).toEqual({ locale: 'it_IT', source: 'other' });
+    expect(detectLocale({ timeZone: 'America/Argentina/Salta' })).toEqual({ locale: 'es_CL', source: 'timezone' });
+    expect(detectLocale({ languages: ['de'], extra: ['pt-PT'] })).toEqual({ locale: 'pt_BR', source: 'other' });
     expect(detectLocale({ languages: ['de', 'ja'], timeZone: 'Asia/Tokyo' })).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
     expect(detectLocale({})).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
   });
 
-  it('takes the region from the tag, else from the country or the time zone, else the default of the language', () => {
-    expect(detectLocale({ languages: ['es_AR'] }).locale).toBe('es_AR');
-    expect(detectLocale({ languages: ['es-UY'] }).locale).toBe('es_AR');
-    expect(detectLocale({ languages: ['es-419'], country: 'MX' }).locale).toBe('es_MX');
-    expect(detectLocale({ languages: ['fr'], country: 'CA' }).locale).toBe('fr_CA');
-    expect(detectLocale({ languages: ['en'], country: 'IN' }).locale).toBe('en_IN');
-    expect(detectLocale({ languages: ['hi'], country: 'IN' }).locale).toBe('hi_IN');
-    expect(detectLocale({ languages: ['es'], timeZone: 'America/Mexico_City' }).locale).toBe('es_MX');
-    // A time zone of another language does not decide the region of this one
-    expect(detectLocale({ languages: ['pt'], timeZone: 'America/Santiago' }).locale).toBe('pt_BR');
-    expect(detectLocale({ languages: ['es'] }).locale).toBe('es_ES');
+  it.each([
+    ['es_AR', 'es_CL'], ['es-UY', 'es_CL'], ['es-419', 'es_CL'], ['es', 'es_CL'],
+    ['en-US', 'en_GB'], [' en-gb ', 'en_GB'], ['pt-PT', 'pt_BR'], ['pt', 'pt_BR'],
+    ['fr-CA', 'en_GB'], ['hi', 'en_GB'],
+  ])('maps browser language %s to %s', (tag, expected) => {
+    expect(detectLocale({ languages: [tag] }).locale).toBe(expected);
+  });
+
+  it('accepts only the canonical stored codes and rejects inherited lookup keys', () => {
     expect(isLocale('es_CL')).toBe(true);
-    expect(isLocale('es-CL')).toBe(false);
-    expect(isLocale(42)).toBe(false);
+    for (const invalid of ['es-CL', 'pt_PT', 'fr_CA', 'constructor', 42, null]) expect(isLocale(invalid)).toBe(false);
+    expect(detectLocale({ timeZone: 'constructor', extra: ['pt'] })).toEqual({ locale: 'pt_BR', source: 'other' });
   });
 
   it('reads the Accept-Language header by preference, ignoring junk and zero weights', () => {
@@ -53,14 +51,50 @@ describe('outside a browser', () => {
   });
 });
 
+describe('browser preference', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function browser(saved: string | null, cookie: string, protocol = 'https:') {
+    const setItem = vi.fn();
+    vi.stubGlobal('window', { localStorage: { getItem: () => saved, setItem }, location: { protocol } });
+    vi.stubGlobal('document', { cookie });
+    return setItem;
+  }
+
+  it('prefers storage and persists a choice to storage and a secure cookie', () => {
+    const setItem = browser('es_CL', 'ap_locale=pt_BR');
+    expect(readStoredLocale()).toBe('es_CL');
+    storeLocale('pt_BR');
+    expect(setItem).toHaveBeenCalledWith('ap:locale', 'pt_BR');
+    expect(document.cookie).toContain('ap_locale=pt_BR; Path=/;');
+    expect(document.cookie).toContain('SameSite=Lax; Secure');
+  });
+
+  it.each(['fr_CA', 'pt_PT', 'invalid!'])('uses en-GB for obsolete or malformed stored choice %s', (saved) => {
+    browser(saved, 'ap_locale=es_CL');
+    expect(readStoredLocale()).toBe(FALLBACK_LOCALE);
+  });
+
+  it('uses the exact cookie when storage is unavailable', () => {
+    browser(null, 'unrelated=one; ap_locale=pt_BR');
+    Object.defineProperty(window, 'localStorage', { get: () => { throw new Error('denied'); } });
+    expect(readStoredLocale()).toBe('pt_BR');
+  });
+
+  it('does not treat the valid prefix of a malformed cookie as a preference', () => {
+    browser(null, 'ap_locale=es_CL!');
+    expect(readStoredLocale()).toBe(FALLBACK_LOCALE);
+  });
+});
+
 describe('loading a language', () => {
   it('loads each language on demand, and English for a code it does not know', async () => {
-    const pt = await loadLocale('pt_PT');
-    expect(pt.locale).toBe('pt_PT');
+    const pt = await loadLocale('pt_BR');
+    expect(pt.locale).toBe('pt_BR');
     expect(pt.m.tabs.main).toBeTruthy();
     const unknown = await loadLocale('xx_XX' as never);
     expect(unknown.locale).toBe(FALLBACK_LOCALE);
-    expect(LOCALE_LIST.length).toBe(13);
+    expect(LOCALE_LIST.map(({ code }) => code)).toEqual(['es_CL', 'en_GB', 'pt_BR']);
   });
 
   it('builds the same messages again in 12 or 24 hours without loading them again', async () => {

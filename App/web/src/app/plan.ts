@@ -1,5 +1,7 @@
 import { evaluatePlan, type CompiledPlan, type Evaluation, type LineState, type NodeRecord, type PlanNode, type PlanResponse, type StateMap, type VersionedLineState, type VersionedRecord } from '@plan/core';
 import { loadPlanDocument, type PlanDocument } from '@plan/core/file';
+import { writeOfflineSnapshot } from './offline.ts';
+import { loadDevice } from './prefs.ts';
 import { getState, update, useStore } from './store.ts';
 import type { AppState, PlanData } from './types.ts';
 
@@ -17,9 +19,16 @@ export function compile(document: PlanDocument, issues: PlanResponse['issues']):
 }
 
 /** Everything the account has, as GET /api/plan sends it */
-export function applySnapshot(r: PlanResponse): void {
+export function applySnapshot(r: PlanResponse): boolean {
   const data = compile(r.document, r.issues);
+  if (!data) return false;
+  const state = getState();
+  const device = state.session?.role === 'user' && state.meta?.planUid !== r.document.plan.uid
+    ? loadDevice(state.session.uid, r.document.plan.uid) : state.device;
+  const tab = device.tab && r.tabs.some((entry) => entry.uid === device.tab) ? device.tab : null;
   update({
+    device: { ...device, tab },
+    prefs: { ...state.prefs, tab },
     meta: { rev: r.rev, hash: r.hash, updatedAt: r.updatedAt, planUid: r.document.plan.uid, backup: r.backup },
     data,
     nodes: r.nodes,
@@ -29,10 +38,28 @@ export function applySnapshot(r: PlanResponse): void {
     attachments: r.attachments,
     storage: r.storage,
     head: { seq: r.seq, hash: r.seqHash },
+    offlineAnchor: r.offlineAnchor ?? null,
+    offlineBaseData: null,
+    offlineProjection: {},
   });
-  // A tab that no longer exists falls back to the main tab
-  const tab = getState().prefs.tab;
-  if (tab && !r.tabs.some((t) => t.uid === tab)) update((s) => ({ prefs: { ...s.prefs, tab: null } }));
+  return true;
+}
+
+/** The store only contains confirmed state here. Failed IndexedDB writes retain the previous record. */
+export function rememberPlan(): void {
+  const { session, meta, data, nodes, lines, tabs, lineTabs, attachments, storage, head, device, prefs, conn, offlineAnchor, offlineBaseData } = getState();
+  if (conn !== 'live' || offlineBaseData || session?.role !== 'user' || !meta || !data || !storage || !head) return;
+  const savedAt = Date.now();
+  void writeOfflineSnapshot({
+    user: session,
+    device,
+    prefs,
+    savedAt,
+    plan: { document: data.document, rev: meta.rev, hash: meta.hash, updatedAt: meta.updatedAt, backup: meta.backup, nodes, lines, tabs, lineTabs, attachments, storage, issues: data.issues, seq: head.seq, seqHash: head.hash, ...(offlineAnchor ? { offlineAnchor } : {}) },
+  }).then((written) => {
+    const current = getState();
+    if (written && current.session?.uid === session.uid && current.conn === 'live') update({ offlineSavedAt: savedAt });
+  }).catch(() => undefined);
 }
 
 /** A new document after an edit (this device's or another one's) */
@@ -90,14 +117,15 @@ export function linesByKey(plan: CompiledPlan, lines: Record<string, LineState>)
 
 export const planOf = (s: Pick<AppState, 'data'>): CompiledPlan | null => s.data?.plan ?? null;
 
-let evCache: { plan: CompiledPlan | null; nodes: unknown; lines: unknown; now: number; ev: Evaluation | null } = { plan: null, nodes: null, lines: null, now: 0, ev: null };
+let evCache: { plan: CompiledPlan | null; nodes: unknown; projection?: unknown; lines: unknown; now: number; ev: Evaluation | null } = { plan: null, nodes: null, lines: null, now: 0, ev: null };
 
-export function evaluationOf(s: Pick<AppState, 'data' | 'nodes' | 'lines' | 'nowMs'>): Evaluation | null {
+export function evaluationOf(s: Pick<AppState, 'data' | 'nodes' | 'lines' | 'nowMs'> & Partial<Pick<AppState, 'offlineProjection'>>): Evaluation | null {
   const plan = planOf(s);
   if (!plan) return null;
-  if (evCache.plan === plan && evCache.nodes === s.nodes && evCache.lines === s.lines && evCache.now === s.nowMs) return evCache.ev;
-  const ev = evaluatePlan(plan, stateByKey(plan, s.nodes), new Date(s.nowMs), linesByKey(plan, s.lines));
-  evCache = { plan, nodes: s.nodes, lines: s.lines, now: s.nowMs, ev };
+  if (evCache.plan === plan && evCache.nodes === s.nodes && evCache.projection === s.offlineProjection && evCache.lines === s.lines && evCache.now === s.nowMs) return evCache.ev;
+  const nodes = s.offlineProjection && Object.keys(s.offlineProjection).length ? { ...s.nodes, ...s.offlineProjection } : s.nodes;
+  const ev = evaluatePlan(plan, stateByKey(plan, nodes), new Date(s.nowMs), linesByKey(plan, s.lines));
+  evCache = { plan, nodes: s.nodes, projection: s.offlineProjection, lines: s.lines, now: s.nowMs, ev };
   return ev;
 }
 

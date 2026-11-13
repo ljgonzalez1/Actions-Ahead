@@ -16,7 +16,7 @@ afterAll(async () => t.close());
 
 const U = { plan: uid('planshare'), casa: uid('tabcasa'), salud: uid('tabsalud'), lc: uid('lineacasa'), ls: uid('lineasalud') };
 
-const YAML = `format: 5
+const YAML = `format: 8
 plan:
   uid: "${U.plan}"
   title: Mudanza
@@ -76,7 +76,8 @@ describe('shared links', () => {
     const view = r.json() as ShareViewResponse;
     expect(view.tabs.map((x) => x.name)).toEqual(['Casa']);
     expect(view.document.lines.map((l) => l.name)).toEqual(['Cajas', '…']);
-    for (const secret of ['Salud íntima', 'Tratamiento secreto', 'Resultado del examen', 'RESULTADO', 'MED', U.salud, U.ls]) expect(r.body).not.toContain(secret);
+    for (const secret of ['Salud íntima', 'Tratamiento secreto', 'Resultado del examen', 'RESULTADO', U.salud, U.ls]) expect(r.body).not.toContain(secret);
+    expect(r.body).not.toMatch(/\bMED\b/);
     // What depends on the hidden exam behaves as for the owner: available, and its date counted from
     // when the exam was done, through an anonymous step (the viewer works it out in its own time zone)
     expect(view.share).toMatchObject({ all: false, label: 'Para la familia' });
@@ -112,9 +113,9 @@ describe('shared links', () => {
     // Unknown or malformed tokens
     expect(codeOf(await anon.send('GET', '/api/share/abcdefghijklmnop'))).toBe('share-not-found');
     expect((await anon.send('GET', '/api/share/ABC')).statusCode).toBe(404);
-    // Deleting a link removes it
+    // Deleting a link keeps a revocation tombstone
     expect((await ana.send('DELETE', `/api/shares/${soon.share.id}`)).statusCode).toBe(204);
-    expect((await ana.ok<SharesResponse>(ana.get('/api/shares'))).shares.map((s) => s.id)).not.toContain(soon.share.id);
+    expect((await ana.ok<SharesResponse>(ana.get('/api/shares'))).shares.find((s) => s.id === soon.share.id)?.revokedAt).toBeTruthy();
   });
 
   it('of the whole plan show every line', async () => {

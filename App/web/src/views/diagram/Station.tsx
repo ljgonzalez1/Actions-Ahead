@@ -16,6 +16,7 @@ interface Props {
   node: PlanNode;
   ne: NodeEval;
   layout: DiagramLayout;
+  stage: number;
   focused: boolean;
   selected: boolean;
   suggested: boolean;
@@ -29,6 +30,7 @@ interface Props {
   thumbUrl: string | null;
   /** The halo is drawn by the SVG (false: the canvas of effects draws it, see fx.ts) */
   svgHalo: boolean;
+  directCheck?: boolean;
   /** Registers the elements the transitions move */
   onRef: (id: string, g: SVGGElement | null, body: SVGPathElement | null) => void;
 }
@@ -38,7 +40,7 @@ const BADGE_TEXT = { size: 0.6875, weight: 800 };
 const KIND_TEXT = { size: 0.6875, weight: 650 };
 
 /** A station of the diagram. In a collapsed (narrow) line it is drawn as a dot */
-export const Station = memo(function Station({ plan, geo, node, ne, layout, focused, selected, suggested, goal, busy, aria, laneCode, now, files, thumbUrl, svgHalo, onRef }: Props) {
+export const Station = memo(function Station({ plan, geo, node, ne, layout, stage, focused, selected, suggested, goal, busy, aria, laneCode, now, files, thumbUrl, svgHalo, directCheck, onRef }: Props) {
   const { m, fmt } = useI18n();
   // The thumbnail that could not be loaded (by address: another one is tried again)
   const [thumbFailed, setThumbFailed] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export const Station = memo(function Station({ plan, geo, node, ne, layout, focu
       <g {...common}>
         {desc}
         {halo && <circle className={haloClass} cx={w / 2} cy={h / 2} r={rr} />}
-        <path className="body dot" d={bodyPath('junction', w, h, R)} />
+        <path data-check-node={directCheck ? node.id : undefined} className="body dot" d={bodyPath('junction', w, h, R)} />
         {ne.status === 'failed' && <circle className="dot-failed" cx={w / 2} cy={h / 2} r={Math.max(1, rr * S.failedDot)} />}
       </g>
     );
@@ -85,6 +87,10 @@ export const Station = memo(function Station({ plan, geo, node, ne, layout, focu
 
   const d = bodyPath(shape, w, h, R);
   const ring = S.ringGap;
+
+  if (stage < 2) {
+    return <g {...common}>{desc}<path className="body" d={d} /></g>;
+  }
 
   if (shape === 'junction') {
     return (
@@ -177,11 +183,14 @@ export const Station = memo(function Station({ plan, geo, node, ne, layout, focu
             <text className="kind" x={kindX} y={padTop + headerH / 2} dy="0.35em">
               {kindText}
             </text>
-            <SvgIcon className="status-icon" name={goal ? 'goal' : statusIcon(node.kind, ne)} x={w - padX - iconSize} y={padTop} size={iconSize} />
+            <g data-check-node={directCheck ? node.id : undefined} className={directCheck ? 'station-check-target' : undefined}>
+              {directCheck && <circle cx={w - padX - iconSize / 2} cy={padTop + iconSize / 2} r={iconSize * 0.85} fill="transparent"><title>{m.sheet.check}</title></circle>}
+              <SvgIcon className="status-icon" name={goal ? 'goal' : statusIcon(node.kind, ne)} x={w - padX - iconSize} y={padTop} size={iconSize} />
+            </g>
           </>
         )}
         {label}
-        {description}
+        {stage >= 3 && description}
         {geo.thumb && thumbUrl && (
           <g className="thumb">
             <clipPath id={clipId}>

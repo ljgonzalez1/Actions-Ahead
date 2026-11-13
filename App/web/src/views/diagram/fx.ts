@@ -99,9 +99,9 @@ function cumulative(pts: readonly number[]): Float64Array {
 }
 
 /** The routes in progress or taken (as the SVG decides them) and the halos of the steps */
-export function buildScene(layout: DiagramLayout, plan: CompiledPlan, ev: Evaluation): FxScene {
+export function buildScene(layout: DiagramLayout, plan: CompiledPlan, ev: Evaluation, drawRoutes = true): FxScene {
   const flows: FlowItem[] = [];
-  for (const e of layout.edges) {
+  for (const e of drawRoutes ? layout.edges : []) {
     const s = ev.edges[e.index] ?? 'pending';
     if ((s !== 'active' && s !== 'taken') || e.kind === 'link' || e.back || e.pts.length < 4) continue;
     const cum = cumulative(e.pts);

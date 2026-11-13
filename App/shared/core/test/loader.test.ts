@@ -10,7 +10,7 @@ const UID_B = 'b'.repeat(64);
 const NOW = new Date('2026-11-04T10:00');
 const codes = (r: { issues: { code: string }[] }) => r.issues.map((i) => i.code);
 
-describe('format 5: basic reading', () => {
+describe('format 8: basic reading', () => {
   it('the synthetic plan loads without blocking problems', () => {
     const r = loadFixture('engine.yaml', NOW);
     expect(blockingIssues(r.issues)).toEqual([]);
@@ -84,7 +84,7 @@ describe('format 5: basic reading', () => {
   });
 
   it('keys in other languages, synonyms and typos are rejected, naming the English key', () => {
-    const r = loadYaml('format: 5\nplan: { titulo: Mudanza, start: "2026-11-04" }\nlines:\n  - id: C\n    nombre: Casa\n    goal: C1\n    steps: [{ id: C1, Title: Pintar, fecha: "2026-11-10", tittle: x }]\n');
+    const r = loadYaml('format: 8\nplan: { titulo: Mudanza, start: "2026-11-04" }\nlines:\n  - id: C\n    nombre: Casa\n    goal: C1\n    steps: [{ id: C1, Title: Pintar, fecha: "2026-11-10", tittle: x }]\n');
     expect(r.ok).toBe(false);
     const wrong = r.issues.filter((i) => i.code === 'key-not-canonical').map((i) => [i.params['key'], i.params['expected']]);
     expect(wrong).toEqual(expect.arrayContaining([['titulo', 'title'], ['nombre', 'name'], ['Title', 'title'], ['fecha', 'date']]));
@@ -167,7 +167,7 @@ describe('format 5: basic reading', () => {
   it('an empty file (or only comments) is «empty»; the minimal document is valid', () => {
     expect(loadPlanText('').empty).toBe(true);
     // a list of dates is read as «the first of these that exists»
-    const firstOf = loadPlanText(`format: 5\nplan: { title: P, start: 2026-11-02 }\nlines:\n  - id: L\n    name: L\n    goal: B\n    steps:\n      - { id: A, title: A, date: 2026-11-10 }\n      - { id: B, title: B, not_before: [A.auto, A + 1 d] }\n`);
+    const firstOf = loadPlanText(`format: 8\nplan: { title: P, start: 2026-11-02 }\nlines:\n  - id: L\n    name: L\n    goal: B\n    steps:\n      - { id: A, title: A, date: 2026-11-10 }\n      - { id: B, title: B, not_before: [A.auto, A + 1 d] }\n`);
     expect(firstOf.issues.filter((i) => i.code === 'value-dropped')).toEqual([]);
     expect(firstOf.document?.lines[0]?.steps[1]?.not_before).toBe('A.auto | A + 1 d');
     expect(loadPlanText('\n# nothing\n   \n').empty).toBe(true);
@@ -179,10 +179,10 @@ describe('format 5: basic reading', () => {
   });
 
   it('control characters and custom YAML tags do not get through', () => {
-    const r = loadPlanText(`format: 5\nplan: { title: "Hello\u0007" }\nlines: []\n`);
+    const r = loadPlanText(`format: 8\nplan: { title: "Hello\u0007" }\nlines: []\n`);
     expect(r.ok).toBe(true);
     expect(r.definition!.title).toBe('Hello');
-    const evil = loadPlanText('format: 5\nplan: !!js/function "function(){}"\nlines: []\n');
+    const evil = loadPlanText('format: 8\nplan: !!js/function "function(){}"\nlines: []\n');
     // An unknown tag never creates functions or objects: at most it stays as text
     expect(typeof (evil.definition?.title ?? '')).toBe('string');
   });
@@ -203,7 +203,7 @@ describe('format 5: basic reading', () => {
   });
 });
 
-describe('format 5: contradictions are errors, unmet deadlines are warnings', () => {
+describe('format 8: contradictions are errors, unmet deadlines are warnings', () => {
   const steps = (s: string) => loadYaml(planWith(`  - id: A\n    name: A\n    goal: Z\n    steps:\n${s}      - { id: Z, type: milestone, title: End }\n`), NOW);
 
   it('a step scheduled after its own hard deadline', () => {
@@ -251,7 +251,7 @@ describe('uploading some lines («mode: lines»)', () => {
   );
 
   it('replaces the lines in the file, adds new ones and removes the listed ones', () => {
-    const text = 'format: 5\nmode: lines\nremove_lines: [B]\nlines:\n  - { id: A, name: A renamed, goal: A2, steps: [{ id: A1, title: One }, { id: A2, title: Two, requires: A1 }] }\n  - { id: C, name: C, goal: C1, steps: [{ id: C1, title: Three }] }\n';
+    const text = 'format: 8\nmode: lines\nremove_lines: [B]\nlines:\n  - { id: A, name: A renamed, goal: A2, steps: [{ id: A1, title: One }, { id: A2, title: Two, requires: A1 }] }\n  - { id: C, name: C, goal: C1, steps: [{ id: C1, title: Three }] }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(true);
     expect(r.mode).toBe('lines');
@@ -263,13 +263,12 @@ describe('uploading some lines («mode: lines»)', () => {
     expect(lines[0]!.steps.find((s) => s.id === 'A1')!.uid).toBe(current.document!.lines[0]!.steps[0]!.uid);
   });
 
-  it('problems point at the line of the file; problems elsewhere are marked «existing»', () => {
-    const text = 'format: 5\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: A1\n    steps:\n      - { id: A9, title: Other }\n';
+  it('preserves omitted steps in touched lines and locates problems in the upload', () => {
+    const text = 'format: 8\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: UNKNOWN\n    steps:\n      - { id: A9, title: Other }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(false);
-    // B1 requires A1, which the file removed
-    const missing = r.issues.find((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1' && i.nodeId === 'B1');
-    expect(missing?.existing).toBe(true);
+    expect(r.document?.lines[0]?.steps.map(({ id }) => id)).toEqual(['A1', 'A9']);
+    expect(r.issues.some((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1')).toBe(false);
     const goal = r.issues.find((i) => i.code === 'ref-unknown' && i.path?.[2] === 'goal');
     expect(goal?.line).toBe(6);
   });
@@ -292,8 +291,8 @@ describe('project files', () => {
       const r = loadPlanText(text, { now: NOW });
       expect(blockingIssues(r.issues), f).toEqual([]);
       expect(r.fixes, f).toEqual([]);
-      // canonical format 5: English keys, nothing for the tolerant reader to translate
-      expect(text, f).toMatch(/^format: 5$/m);
+      // canonical format 8: English keys, nothing for the tolerant reader to translate
+      expect(text, f).toMatch(/^format: 8$/m);
       expect(r.issues.filter((i) => i.severity !== 'info').map((i) => i.code), f).toEqual([]);
     }
   });

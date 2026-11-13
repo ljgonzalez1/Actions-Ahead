@@ -1,4 +1,5 @@
 import type { DateBase, DateExpr, DateField, DateOffset, DateUnit, Duration } from '../model.ts';
+import { wallDate } from '../timeZone.ts';
 import { ExprError } from './req.ts';
 
 /**
@@ -71,7 +72,7 @@ const RE_ZONE = /^(z|[+-]\d{2}:?\d{2})(?![\p{L}\p{N}])/iu;
 
 function validDate(y: number, m: number, d: number): boolean {
   if (m < 1 || m > 12 || d < 1) return false;
-  return d <= new Date(y, m, 0).getDate();
+  return d <= wallDate(y, m, 0).getUTCDate();
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -94,15 +95,15 @@ export function parseAbsolute(text: string): AbsoluteDate | null {
   else if ((m = RE_DMY.exec(text))) [y, mo, d, len] = [Number(m[3]), Number(m[2]), Number(m[1]), m[0].length];
   else return null;
   if (!validDate(y, mo, d)) throw new ExprError('invalid-date', 0, { value: text.slice(0, len) });
-  const iso = `${y}-${pad(mo)}-${pad(d)}`;
+  const iso = `${String(y).padStart(4, '0')}-${pad(mo)}-${pad(d)}`;
   const t = RE_TIME.exec(text.slice(len));
   if (t?.[1] && t[2]) {
     const h = Number(t[1]);
     const min = Number(t[2]);
-    if (h > 23 || min > 59) throw new ExprError('invalid-time', len, { value: t[0].trim() });
+    if (h > 23 || min > 59 || Number(t[3] ?? 0) > 59) throw new ExprError('invalid-time', len, { value: t[0].trim() });
     const after = len + t[0].length;
     if (RE_ZONE.test(text.slice(after))) throw new ExprError('timezone', after);
-    return { iso: `${iso}T${pad(h)}:${pad(min)}`, dateOnly: false, len: after };
+    return { iso: `${iso}T${pad(h)}:${pad(min)}${t[3] ? `:${t[3]}` : ''}`, dateOnly: false, len: after };
   }
   return { iso, dateOnly: true, len };
 }

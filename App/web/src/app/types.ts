@@ -11,6 +11,7 @@ import type {
   Issue,
   IssueParams,
   PlanDefinition,
+  OfflineAnchor,
   PublicConfig,
   SessionUser,
   StorageUsage,
@@ -22,6 +23,8 @@ import type {
   VersionedRecord,
 } from '@plan/core';
 import type { PlanDocument } from '@plan/core/file';
+import type { DiagramPreferences } from './diagramPreferences.ts';
+import type { NodeSearch } from './nodeIndex.ts';
 
 /** Replace the whole plan, or modify the current one (APP_RUTAS_REEMPLAZAR_MODIFICAR) */
 export type PlanRoute = 'replace' | 'modify';
@@ -62,6 +65,10 @@ export interface Prefs {
 
 /** Preferences of this screen only */
 export interface DeviceState {
+  tab?: string | null;
+  kanban?: boolean;
+  advancedEditor?: boolean;
+  diagram?: DiagramPreferences;
   sidebarOpen: boolean;
   view: View;
 }
@@ -90,14 +97,16 @@ export type Dialog =
   | { kind: 'error'; title: string; error: ErrorInfo }
   | { kind: 'confirm'; title: string; message: string; confirm: string; danger?: boolean; onConfirm: () => void | Promise<void> }
   | { kind: 'conflict' }
+  | { kind: 'offline-review' }
   | { kind: 'late'; nodeId: string; title: string; since: string; reason: 'late' | 'deadline' }
+  | { kind: 'correction'; uid: string; target: import('@plan/core').CorrectionTarget }
   | { kind: 'archive'; lineUid: string; name: string }
   /** The files chosen, shown before they are sent (APP_YAML_ADJUNTOS) */
-  | { kind: 'yamlFiles'; route: PlanRoute; files: File[] }
+  | { kind: 'yamlFiles'; route: PlanRoute; files: File[]; problem?: ErrorInfo }
   /** What an upload would change, and its confirmation (two for a replacement of a plan with content) */
-  | { kind: 'upload'; route: PlanRoute; files: UploadFileBody[]; preview: UploadPreviewResponse }
+  | { kind: 'upload'; route: PlanRoute; files: UploadFileBody[]; preview: UploadPreviewResponse; problem?: ErrorInfo }
   /** The two routes of a whole plan; `via` tells which entry opened it (an assistant or YAML) */
-  | { kind: 'routes'; via: 'ai' | 'yaml' | null }
+  | { kind: 'routes'; via: 'ai' | 'yaml' }
   /** The document for an assistant, for one route */
   | { kind: 'assistant'; route: PlanRoute }
   | { kind: 'input'; nodeId: string }
@@ -111,7 +120,7 @@ export type Dialog =
   | { kind: 'install' }
   | { kind: 'issues' }
   | { kind: 'viewer'; uid: string; list: string[] }
-  | { kind: 'wizard'; mode: 'step' | 'line'; line: string | null }
+  | { kind: 'wizard'; mode: 'step' | 'line'; line: string | null; date?: string; time?: string; connection?: import('@plan/core/edit').ConnectionRef }
   | { kind: 'tab'; uid: string | null }
   | { kind: 'lineTabs'; lineUid: string }
   | { kind: 'deleteStep'; uid: string }
@@ -152,11 +161,20 @@ export interface AdminState {
 export interface AppState {
   /** starting → (splash) → ready */
   boot: 'starting' | 'ready';
+  signingOut: boolean;
+  choosingTab: boolean;
   config: PublicConfig | null;
   /** undefined = not known yet; null = signed out */
   session: SessionUser | null | undefined;
   /** Connection with the API */
   conn: 'live' | 'offline' | 'checking';
+  offlineSavedAt: number | null;
+  offlineCacheProblem: import('./offline.ts').OfflineCacheProblem | null;
+  offlineAnchor: OfflineAnchor | null;
+  offlineCount: number;
+  offlineReview: boolean;
+  offlineProjection: Record<string, VersionedRecord>;
+  offlineBaseData: PlanData | null;
   /** Small notice: no contact with the server for 30 s, or contact again (APP_AVISO_CONEXION) */
   connNotice: 'lost' | 'recovered' | null;
   meta: PlanMeta | null;
@@ -176,19 +194,23 @@ export interface AppState {
   prefs: Prefs;
   device: DeviceState;
   section: Section | null;
+  search: (NodeSearch & { planUid: string }) | null;
   /** Selected step (key) and whether its sheet is open */
   selected: string | null;
+  multiSelection: string[];
   sheetOpen: boolean;
   /** Section the sheet was opened from (its list): the sheet offers to go back to it (APP_VOLVER) */
   sheetFrom: Section | null;
-  focus: { id: string; zoom: boolean; seq: number } | null;
+  focus: { id: string; zoom: boolean; seq: number; reveal?: boolean } | null;
   dialog: Dialog | null;
   editor: EditorTarget | null;
   snack: Snack | null;
   nowMs: number;
   fitSeq: number;
   pushEnabled: boolean;
+  pushUpdating: boolean;
   installPrompt: boolean;
+  installedApp: boolean;
   updateReady: boolean;
   celebrate: { id: number; lines: string[] } | null;
   admin: AdminState | null;

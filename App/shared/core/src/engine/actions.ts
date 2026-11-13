@@ -1,7 +1,9 @@
-import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap } from '../model.ts';
+import type { CompiledPlan, NodePatch, NodeRecord, Op, PlanNode, StateMap, WorkPhase } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
-import type { Evaluation } from './evaluate.ts';
+import type { Evaluation, NodeEval } from './evaluate.ts';
+import { applyDecisionFields, decisionStateOf, hasConfirmedDecision, sameConfirmedOptions } from './decision.ts';
+import { timerStart } from './stateRules.ts';
 
 /**
  * Applies a patch to a record. This is the single source of truth of how a record changes: the
@@ -11,18 +13,26 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   const base = prev ?? EMPTY_RECORD;
   const next: NodeRecord = {
     checked: patch.checked ?? base.checked,
-    choice: patch.choice !== undefined ? patch.choice : base.choice,
+    ...applyDecisionFields(base, patch),
     value: patch.value !== undefined ? patch.value : base.value,
     iteration: patch.iteration ?? base.iteration,
     doneAt: base.doneAt,
     failedAck: patch.failedAck === undefined ? base.failedAck : patch.failedAck ? (base.failedAck ?? nowIso) : null,
     updatedAt: nowIso,
   };
+  const phase = patch.phase !== undefined ? patch.phase : base.phase;
+  const startedAt = patch.startedAt !== undefined ? patch.startedAt : (phase === 'doing' && base.phase !== 'doing' ? nowIso : base.startedAt);
+  if (startedAt) next.startedAt = startedAt;
+  const isDone = next.checked || hasConfirmedDecision(next);
+  if (phase && !isDone) next.phase = phase;
+  const wasDone = base.checked || hasConfirmedDecision(base);
+  const changedState = isDone !== wasDone || phase !== base.phase || !sameConfirmedOptions(base, next);
+  const exceptions = patch.exceptions === undefined ? (changedState ? null : base.exceptions) : patch.exceptions;
+  if (exceptions && Object.keys(exceptions).length) next.exceptions = exceptions;
+  if (!isDone && (patch.timerPaused ?? (changedState ? false : base.timerPaused))) next.timerPaused = true;
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
-  const wasDone = base.checked || base.choice !== null;
-  const isDone = next.checked || next.choice !== null;
-  if (isDone && (!wasDone || (patch.choice !== undefined && patch.choice !== base.choice))) next.doneAt = nowIso;
+  if (isDone && (!wasDone || !sameConfirmedOptions(base, next))) next.doneAt = nowIso;
   if (isDone && patch.doneAt) next.doneAt = patch.doneAt;
   if (!isDone) next.doneAt = null;
   return next;
@@ -46,17 +56,21 @@ export function invertOps(state: StateMap, ops: readonly Op[]): Op[] {
     inv.push({
       nodeId: op.nodeId,
       action: 'undo',
-      patch: { checked: prev.checked, choice: prev.choice, value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [] },
+      patch: { phase: prev.phase ?? null, exceptions: prev.exceptions ?? null, timerPaused: !!prev.timerPaused, startedAt: prev.startedAt ?? null, checked: prev.checked, choice: prev.choice, ...(prev.decision ? { decision: prev.decision } : {}), value: prev.value, iteration: prev.iteration, failedAck: prev.failedAck !== null, checklist: prev.checklist ?? [], ...(prev.doneAt ? { doneAt: prev.doneAt } : {}) },
     });
   }
   return inv;
 }
 
 export type Intent =
+  | { type: 'phase'; nodeId: string; phase: WorkPhase | null }
   | { type: 'toggle'; nodeId: string; confirmLate?: boolean }
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
   | { type: 'uncheck'; nodeId: string }
+  | { type: 'retry'; nodeId: string }
   | { type: 'choose'; nodeId: string; option: string | null }
+  | { type: 'decide'; nodeId: string; options: string[] }
+  | { type: 'discard-option' | 'restore-option'; nodeId: string; option: string }
   | { type: 'value'; nodeId: string; value: string | null }
   /** Accept (or stop accepting) that a step failed */
   | { type: 'ack'; nodeId: string; value: boolean }
@@ -74,6 +88,10 @@ export const INTENT_CODES = [
   'decision-unavailable',
   'decision-reopened',
   'option-chosen',
+  'decision-options-confirmed',
+  'decision-selection-invalid',
+  'option-discarded',
+  'option-restored',
   'auto-step',
   'choose-needed',
   'unchecked',
@@ -113,10 +131,50 @@ export interface IntentResult {
   rejected?: boolean;
   /** The step failed for lack of time: checking it needs an explicit confirmation (it reopens its line) */
   needsLateConfirm?: boolean;
+  needsCorrection?: 'done' | 'pending';
 }
 
 const say = (code: IntentCode, params: Record<string, string | number> = {}): IntentMessage => ({ code, params });
 
+type DecisionIntent = Extract<Intent, { type: 'choose' | 'decide' | 'discard-option' | 'restore-option' }>;
+
+function planDecision(node: PlanNode, ne: NodeEval, options: Evaluation['options'][string], intent: DecisionIntent): IntentResult {
+  const title = node.title;
+  const reject = (code: IntentCode, option = ''): IntentResult => ({ ops: [], msg: say(code, { title, option }), rejected: true });
+  if (node.kind !== 'decision') return reject('not-decision');
+  const current = decisionStateOf(ne.record);
+  if (intent.type === 'discard-option' || intent.type === 'restore-option') {
+    const option = options.find((candidate) => candidate.label === intent.option);
+    const discard = intent.type === 'discard-option';
+    if (!option || current.confirmed.length || ne.status !== 'available') return reject('decision-unavailable', intent.option);
+    if (discard === option.discarded) return { ops: [], msg: say('decision-selection-invalid', { title }) };
+    if (discard && option.expired) return reject('option-expired', intent.option);
+    const discarded = discard ? [...current.discarded, option.label] : current.discarded.filter((label) => label !== option.label);
+    return {
+      ops: [{ nodeId: node.id, action: intent.type, patch: { decision: discarded.length ? { confirmed: [], discarded } : null } }],
+      msg: say(discard ? 'option-discarded' : 'option-restored', { title, option: option.label }),
+    };
+  }
+  if (node.decisionMode === 'many' && intent.type === 'choose' && intent.option !== null) return reject('decision-selection-invalid');
+  const selected = intent.type === 'decide' ? intent.options : intent.option === null ? [] : [intent.option];
+  if ((node.decisionMode !== 'many' && selected.length > 1) || new Set(selected).size !== selected.length) return reject('decision-selection-invalid');
+  if (selected.length) {
+    for (const label of selected) {
+      const option = options.find((candidate) => candidate.label === label);
+      if (!option || option.discarded || (option.disabled && !option.selected))
+        return reject(option?.expired ? 'option-expired' : 'decision-unavailable', label);
+    }
+  }
+  const confirmed = options.filter((option) => selected.includes(option.label)).map((option) => option.label);
+  const action = confirmed.length ? 'choose' : 'unchoose';
+  const patch: NodePatch = node.decisionMode === 'many' || current.discarded.length
+    ? { decision: { confirmed, discarded: [...current.discarded] } }
+    : { choice: confirmed[0] ?? null };
+  return {
+    ops: [{ nodeId: node.id, action, patch }],
+    msg: confirmed.length === 0 ? say('decision-reopened', { title }) : confirmed.length === 1 ? say('option-chosen', { title, option: confirmed[0]! }) : say('decision-options-confirmed', { title, option: confirmed.join(', ') }),
+  };
+}
 
 
 /** Why a step that is not available cannot be checked */
@@ -136,11 +194,28 @@ function rejection(ne: Evaluation['nodes'][string]): IntentMessage {
 }
 
 /** Turns a user intent into operations, following the rules. */
-export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): IntentResult {
+export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent, correction = false): IntentResult {
   const node = plan.nodes[intent.nodeId];
   const ne = ev.nodes[intent.nodeId];
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
   const title = node.title;
+
+  if (intent.type === 'phase') {
+    if (!node.checkable && node.kind !== 'decision') return { ops: [], msg: say('auto-step', { title }), rejected: true };
+    if (ne.done || (intent.phase === 'doing' && ne.status !== 'available')) return { ops: [], msg: rejection(ne), rejected: true };
+    return { ops: [{ nodeId: node.id, patch: { phase: intent.phase, timerPaused: intent.phase !== null && !!ne.record.timerPaused } }], msg: say('value-saved', { title }) };
+  }
+
+  if (intent.type === 'retry') {
+    const canRetry = ne.status === 'available' || (ne.failedBy === 'manual' && ne.ready && !ne.timing.notYet);
+    if (node.restarts !== node.id || !node.checkable || !canRetry || ne.record.iteration >= 2_147_483_646)
+      return { ops: [], msg: rejection(ne), rejected: true };
+    const iteration = ne.record.iteration + 1;
+    return {
+      ops: [{ nodeId: node.id, action: 'loop', patch: { checked: false, phase: null, startedAt: null, iteration, checklist: [], value: null, failedAck: false, exceptions: null, timerPaused: !!ne.record.timerPaused } }],
+      msg: say('loop-restarted', { title, attempt: iteration + 1 }),
+    };
+  }
 
   if (intent.type === 'value') {
     return { ops: [{ nodeId: node.id, action: 'value', patch: { value: intent.value } }], msg: say('value-saved', { title }) };
@@ -154,18 +229,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     };
   }
 
-  if (intent.type === 'choose') {
-    if (node.kind !== 'decision') return { ops: [], msg: say('not-decision', { title }), rejected: true };
-    if (intent.option !== null) {
-      const opt = ev.options[node.id]?.find((o) => o.label === intent.option);
-      if (!opt || (opt.disabled && !opt.selected))
-        return { ops: [], msg: say(opt?.expired ? 'option-expired' : 'decision-unavailable', { title, option: intent.option }), rejected: true };
-    }
-    return {
-      ops: [{ nodeId: node.id, action: intent.option === null ? 'unchoose' : 'choose', patch: { choice: intent.option } }],
-      msg: intent.option === null ? say('decision-reopened', { title }) : say('option-chosen', { title, option: intent.option }),
-    };
-  }
+  if (intent.type === 'choose' || intent.type === 'decide' || intent.type === 'discard-option' || intent.type === 'restore-option') return planDecision(node, ne, ev.options[node.id] ?? [], intent);
 
   if (intent.type === 'checklist') {
     const items = node.checklist ?? [];
@@ -187,7 +251,10 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   if (node.kind === 'decision') return { ops: [], msg: say('choose-needed', { title }), rejected: true };
   if (!node.checkable) return { ops: [], msg: say('auto-step', { title }), rejected: true };
 
-  const wantChecked = intent.type === 'toggle' ? !ne.record.checked : intent.type === 'check';
+  const scheduled = timerStart(node, ne);
+  const wantChecked = intent.type === 'toggle' ? !(ne.record.checked || scheduled !== undefined && ne.done) : intent.type === 'check';
+  if (!correction && scheduled !== undefined && (wantChecked ? !ne.done && !ne.record.timerPaused : ne.done || ne.record.checked))
+    return { ops: [], msg: say('requirements-pending', { title }), rejected: true, needsCorrection: wantChecked ? 'done' : 'pending' };
   if (!wantChecked) {
     return { ops: [{ nodeId: node.id, action: 'uncheck', patch: { checked: false } }], msg: say('unchecked', { title }) };
   }
@@ -214,7 +281,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
     const ops: Op[] = [];
     if (value) ops.push({ nodeId: node.id, action: 'value', patch: { value } });
     for (const m of loop.members) {
-      const patch: NodePatch = { checked: false, choice: null, checklist: [] };
+      const patch: NodePatch = { checked: false, choice: null, phase: null, checklist: [] };
       if (m === loop.head) patch.iteration = iteration;
       ops.push({ nodeId: m, action: 'loop', patch });
     }

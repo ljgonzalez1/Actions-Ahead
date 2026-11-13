@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
 import type { Selectable } from 'kysely';
-import { affected, nowIso, parseJson, withAccount } from '../db/util.ts';
+import { nowIso, parseJson, withAccount } from '../db/util.ts';
 import type { Actor, Audit } from './audit.ts';
 import { headOf } from './changes.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
@@ -77,10 +77,13 @@ export class Shares {
     if (!checked.ok) throw badRequest('share-invalid', `Invalid shared link (${checked.field})`, { params: { field: checked.field } });
     const req = checked.value;
     const created = await withAccount(this.db, user.id, null, async (trx) => {
+      const now = nowIso();
       const count = await trx
         .selectFrom('shares')
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .where('user_id', '=', user.id)
+        .where('revoked_at', 'is', null)
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', now)]))
         .executeTakeFirst();
       if (Number(count?.n ?? 0) >= SHARES.maxPerUser) throw badRequest('share-limit', 'Too many shared links', { params: { max: SHARES.maxPerUser } });
       if (!req.tabs.includes(SHARES.allTabs)) {
@@ -95,7 +98,7 @@ export class Shares {
         if (taken) continue;
         await trx
           .insertInto('shares')
-          .values({ user_id: user.id, token, label: req.label ?? null, tabs: JSON.stringify(req.tabs), created_at: nowIso(), expires_at: req.expiresAt ?? null, revoked_at: null, last_seen_at: null })
+          .values({ user_id: user.id, token, label: req.label ?? null, tabs: JSON.stringify(req.tabs), created_at: now, expires_at: req.expiresAt ?? null, revoked_at: null, last_seen_at: null })
           .execute();
         const row = await trx.selectFrom('shares').selectAll().where('token', '=', token).executeTakeFirstOrThrow();
         return info(row);
@@ -116,11 +119,6 @@ export class Shares {
     });
     await this.audit.log(user, 'share-revoked', row.label ?? row.token.slice(0, 4), ip);
     return info(row);
-  }
-
-  async remove(user: Actor & { id: number }, id: number): Promise<void> {
-    const n = await withAccount(this.db, user.id, null, async (trx) => affected(await trx.deleteFrom('shares').where('user_id', '=', user.id).where('id', '=', id).execute()));
-    if (!n) throw shareMissing();
   }
 
   /** The link, if it can be used now (404 unknown, 410 revoked or expired) */

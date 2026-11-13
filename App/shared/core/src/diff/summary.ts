@@ -2,6 +2,7 @@ import { SUMMARY_MAX_PER_KIND } from '@plan/config';
 import type { ChangeCode, ChangeItem, ChangeKind, ChangeSummary } from '../api.ts';
 import { atomsOf } from '../expr/req.ts';
 import type { DateExpr, NodeRecord, PlanDefinition, TaskDef } from '../model.ts';
+import { applyDecisionFields, decisionStateOf } from '../engine/decision.ts';
 
 /**
  * Plain summary of what changes when the plan is replaced (an upload or a rollback): what is
@@ -13,10 +14,29 @@ import type { DateExpr, NodeRecord, PlanDefinition, TaskDef } from '../model.ts'
 const src = (e: DateExpr | null): string => (e ? e.src : '');
 
 function hasProgress(r: NodeRecord | undefined): boolean {
-  return !!r && (r.checked || r.choice !== null || r.value !== null);
+  return !!r && (r.checked || r.choice !== null || r.value !== null || !!r.decision?.confirmed.length || !!r.decision?.discarded.length || !!r.phase || !!r.checklist?.length);
 }
 
 type Params = ChangeItem['params'];
+
+function indexTasks(definition: PlanDefinition) {
+  const steps = new Map<string, TaskDef>();
+  const byKey = new Map<string, TaskDef>();
+  const laneCounts = new Map<string, number>();
+  const series = new Map<string, TaskDef[]>();
+  for (const task of definition.tasks) {
+    byKey.set(task.id, task);
+    if (task.series) {
+      const instances = series.get(task.series.of);
+      if (instances) instances.push(task);
+      else series.set(task.series.of, [task]);
+    } else {
+      steps.set(task.uid, task);
+      laneCounts.set(task.lane, (laneCounts.get(task.lane) ?? 0) + 1);
+    }
+  }
+  return { steps, byKey, laneCounts, series, laneNames: new Map(definition.lanes.map((line) => [line.id, line.name])) };
+}
 
 /**
  * @param state progress of the steps (by uid)
@@ -29,13 +49,25 @@ export function summarizeChanges(
   files: Readonly<Record<string, number>> = {},
 ): ChangeSummary {
   const items: ChangeItem[] = [];
-  const add = (kind: ChangeKind, target: ChangeItem['target'], code: ChangeCode, params: Params = {}) => items.push({ kind, target, code, params });
-  const ownSteps = (def: PlanDefinition) => def.tasks.filter((t) => t.series === null);
+  const counts: Record<ChangeKind, number> = { create: 0, delete: 0, change: 0, connect: 0, disconnect: 0, state: 0, info: 0 };
+  const hidden = new Map<ChangeKind, number>();
+  const add = (kind: ChangeKind, target: ChangeItem['target'], code: ChangeCode, params: Params = {}) => {
+    counts[kind]++;
+    if (counts[kind] <= SUMMARY_MAX_PER_KIND) items.push({ kind, target, code, params });
+    else hidden.set(kind, (hidden.get(kind) ?? 0) + 1);
+  };
+  const finish = (samePlan: boolean, lostProgress: number): ChangeSummary => {
+    for (const [kind, count] of hidden) items.push({ kind, target: 'plan', code: 'more', params: { count } });
+    if (!items.length) items.push({ kind: 'info', target: 'plan', code: 'nothing', params: {} });
+    return { items, counts, samePlan, lostProgress };
+  };
 
   if (!prev) {
-    add('create', 'plan', 'plan-new', { title: next.title, lines: next.lanes.length, steps: ownSteps(next).length });
-    return finish(items, true, 0);
+    add('create', 'plan', 'plan-new', { title: next.title, lines: next.lanes.length, steps: next.tasks.filter((task) => task.series === null).length });
+    return finish(true, 0);
   }
+  const previous = indexTasks(prev);
+  const proposed = indexTasks(next);
 
   const samePlan = prev.uid === next.uid;
   if (!samePlan) add('info', 'plan', 'plan-different');
@@ -59,16 +91,15 @@ export function summarizeChanges(
   /* Lines */
   const prevLanes = new Map(prev.lanes.map((l) => [l.uid, l]));
   const nextLanes = new Map(next.lanes.map((l) => [l.uid, l]));
-  const countSteps = (def: PlanDefinition, laneId: string) => def.tasks.filter((t) => t.lane === laneId && t.series === null).length;
   for (const l of next.lanes) {
     const p = prevLanes.get(l.uid);
     if (!p) {
-      add('create', 'line', 'line-new', { name: l.name, steps: countSteps(next, l.id) });
+      add('create', 'line', 'line-new', { name: l.name, steps: proposed.laneCounts.get(l.id) ?? 0 });
       continue;
     }
     if (p.name !== l.name) add('change', 'line', 'line-renamed', { from: p.name, to: l.name });
     if ((p.objective ?? '') !== (l.objective ?? '')) {
-      const goal = next.tasks.find((t) => t.id === l.objective);
+      const goal = l.objective ? proposed.byKey.get(l.objective) : undefined;
       add('change', 'line', 'line-goal', { name: l.name, goal: goal?.title ?? '' });
     }
     if (p.cancelled !== l.cancelled) add('state', 'line', l.cancelled ? 'line-cancelled' : 'line-uncancelled', { name: l.name });
@@ -81,15 +112,12 @@ export function summarizeChanges(
       add('change', 'line', 'line-tabs', { name: l.name, tabs: names.join(', ') });
     }
   }
-  for (const p of prev.lanes) if (!nextLanes.has(p.uid)) add('delete', 'line', 'line-deleted', { name: p.name, steps: countSteps(prev, p.id) });
+  for (const p of prev.lanes) if (!nextLanes.has(p.uid)) add('delete', 'line', 'line-deleted', { name: p.name, steps: previous.laneCounts.get(p.id) ?? 0 });
 
   /* Steps (series instances are compared through the step that generates them) */
-  const own = (def: PlanDefinition) => new Map(ownSteps(def).map((t) => [t.uid, t]));
-  const prevTasks = own(prev);
-  const nextTasks = own(next);
-  const laneName = (def: PlanDefinition, id: string) => def.lanes.find((l) => l.id === id)?.name ?? id;
-  const prevByKey = new Map(prev.tasks.map((t) => [t.id, t]));
-  const nextByKey = new Map(next.tasks.map((t) => [t.id, t]));
+  const prevTasks = previous.steps;
+  const nextTasks = proposed.steps;
+  const laneName = (index: ReturnType<typeof indexTasks>, id: string) => index.laneNames.get(id) ?? id;
   let lostProgress = 0;
 
   /** Progress written in the file («state») that changes what is stored */
@@ -97,22 +125,38 @@ export function summarizeChanges(
     const d = t.declared;
     if (!d) return;
     const rec = state[t.uid];
-    const doneNow = !!rec && (rec.checked || rec.choice !== null);
-    const doneThen = d.choice !== undefined ? d.choice !== null || (d.checked ?? rec?.checked ?? false) : (d.checked ?? doneNow);
+    const before = decisionStateOf(rec);
+    const after = decisionStateOf(applyDecisionFields(rec, d));
+    const doneNow = !!rec?.checked || before.confirmed.length > 0;
+    const doneThen = (d.checked ?? rec?.checked ?? false) || after.confirmed.length > 0;
     if (doneThen && !doneNow) add('state', 'step', 'step-done', { title: t.title });
     else if (!doneThen && doneNow) add('state', 'step', 'step-undone', { title: t.title });
+    if (t.kind === 'decision' && (JSON.stringify(before.confirmed) !== JSON.stringify(after.confirmed) || JSON.stringify(before.discarded) !== JSON.stringify(after.discarded))) {
+      add('state', 'step', 'decision-options-changed', {
+        title: t.title,
+        previousConfirmed: before.confirmed.join(', '), confirmed: after.confirmed.join(', '),
+        previousDiscarded: before.discarded.join(', '), discarded: after.discarded.join(', '),
+      });
+    }
   };
 
   for (const t of nextTasks.values()) {
     const p = prevTasks.get(t.uid);
     declaredChange(t);
     if (!p) {
-      add('create', 'step', 'step-new', { title: t.title, line: laneName(next, t.lane) });
+      add('create', 'step', 'step-new', { title: t.title, line: laneName(proposed, t.lane) });
       continue;
     }
     if (p.title !== t.title) add('change', 'step', 'step-renamed', { from: p.title, to: t.title });
-    if (p.lane !== t.lane) add('change', 'step', 'step-moved', { title: t.title, from: laneName(prev, p.lane), to: laneName(next, t.lane) });
+    if (p.lane !== t.lane) add('change', 'step', 'step-moved', { title: t.title, from: laneName(previous, p.lane), to: laneName(proposed, t.lane) });
     if (p.kind !== t.kind) add('change', 'step', 'step-type', { title: t.title, from: p.kind, to: t.kind });
+    if (p.kind === 'decision' && t.kind === 'decision' && (p.decisionMode ?? 'one') !== (t.decisionMode ?? 'one'))
+      add('change', 'step', 'decision-mode-changed', { title: t.title, from: p.decisionMode ?? 'one', to: t.decisionMode ?? 'one' });
+    if (p.group?.parent !== t.group?.parent || p.group?.order !== t.group?.order || p.group?.container !== t.group?.container)
+      add('change', 'step', 'group-changed', {
+        title: t.title, from: p.group?.parent ? prevTasks.get(p.group.parent)?.title ?? '—' : '—', to: t.group?.parent ? nextTasks.get(t.group.parent)?.title ?? '—' : '—',
+        beforeOrder: p.group?.order ?? '—', order: t.group?.order ?? '—', beforeContainer: Number(!!p.group?.container), container: Number(!!t.group?.container),
+      });
     const cmp = (field: string, a: DateExpr | null, b: DateExpr | null) => {
       if (src(a) !== src(b)) add('change', 'step', 'step-date', { title: t.title, field, from: src(a), to: src(b) });
     };
@@ -122,18 +166,18 @@ export function summarizeChanges(
     cmp('deadline', p.timing.hard, t.timing.hard);
     const sharedA = new Set(p.shared);
     const sharedB = new Set(t.shared);
-    for (const x of sharedB) if (!sharedA.has(x)) add('change', 'step', 'step-shared', { title: t.title, line: laneName(next, x) });
-    for (const x of sharedA) if (!sharedB.has(x)) add('change', 'step', 'step-unshared', { title: t.title, line: laneName(prev, x) });
+    for (const x of sharedB) if (!sharedA.has(x)) add('change', 'step', 'step-shared', { title: t.title, line: laneName(proposed, x) });
+    for (const x of sharedA) if (!sharedB.has(x)) add('change', 'step', 'step-unshared', { title: t.title, line: laneName(previous, x) });
     if (p.options || t.options) {
       const a = new Set((p.options ?? []).map((o) => o.label));
       const b = new Set((t.options ?? []).map((o) => o.label));
       for (const x of b) if (!a.has(x)) add('change', 'step', 'option-added', { title: t.title, option: x });
       for (const x of a) if (!b.has(x)) add('change', 'step', 'option-removed', { title: t.title, option: x });
-      const rec = state[t.uid];
-      if (rec?.choice && !b.has(rec.choice)) add('state', 'step', 'choice-lost', { title: t.title, option: rec.choice });
+      const progress = decisionStateOf(state[t.uid]);
+      for (const option of progress.confirmed) if (!b.has(option)) add('state', 'step', 'choice-lost', { title: t.title, option });
     }
-    const seriesA = prev.tasks.filter((x) => x.series?.of === p.id).length;
-    const seriesB = next.tasks.filter((x) => x.series?.of === t.id).length;
+    const seriesA = previous.series.get(p.id)?.length ?? 0;
+    const seriesB = proposed.series.get(t.id)?.length ?? 0;
     if (seriesA !== seriesB) add('change', 'step', 'series-changed', { title: t.title, from: seriesA, to: seriesB });
     if ((p.kind === 'task' || p.kind === 'wait' || p.kind === 'doc' || p.kind === 'cloud') && (t.kind === 'milestone' || t.kind === 'junction') && state[t.uid]?.checked)
       add('state', 'step', 'now-automatic', { title: t.title });
@@ -146,14 +190,14 @@ export function summarizeChanges(
           .filter((x): x is TaskDef => !!x)
           .map((x) => [x.series ? (byKey.get(x.series.of)?.uid ?? x.uid) : x.uid, x.series ? (byKey.get(x.series.of)?.title ?? x.title) : x.title]),
       );
-    const ra = reqUids(p, prevByKey);
-    const rb = reqUids(t, nextByKey);
+    const ra = reqUids(p, previous.byKey);
+    const rb = reqUids(t, proposed.byKey);
     for (const [uid, title] of rb) if (!ra.has(uid)) add('connect', 'step', 'step-requires', { title: t.title, ref: title });
     for (const [uid, title] of ra) if (!rb.has(uid)) add('disconnect', 'step', 'step-unrequires', { title: t.title, ref: title });
   }
   for (const p of prevTasks.values()) {
     if (nextTasks.has(p.uid)) continue;
-    const instances = prev.tasks.filter((x) => x.series?.of === p.id);
+    const instances = previous.series.get(p.id) ?? [];
     const progress = hasProgress(state[p.uid]) || instances.some((x) => hasProgress(state[x.uid]));
     if (progress) lostProgress++;
     const count = files[p.uid] ?? 0;
@@ -161,23 +205,5 @@ export function summarizeChanges(
     else add('delete', 'step', progress ? 'step-deleted-progress' : 'step-deleted', { title: p.title });
   }
 
-  return finish(items, samePlan, lostProgress);
-}
-
-function finish(items: ChangeItem[], samePlan: boolean, lostProgress: number): ChangeSummary {
-  const counts: Record<ChangeKind, number> = { create: 0, delete: 0, change: 0, connect: 0, disconnect: 0, state: 0, info: 0 };
-  for (const it of items) counts[it.kind]++;
-  // Short: up to SUMMARY_MAX_PER_KIND items of each kind, plus one item telling how many more
-  const shown: ChangeItem[] = [];
-  const perKind = new Map<ChangeKind, number>();
-  const hiddenByKind = new Map<ChangeKind, number>();
-  for (const it of items) {
-    const n = perKind.get(it.kind) ?? 0;
-    if (n < SUMMARY_MAX_PER_KIND) shown.push(it);
-    else hiddenByKind.set(it.kind, (hiddenByKind.get(it.kind) ?? 0) + 1);
-    perKind.set(it.kind, n + 1);
-  }
-  for (const [kind, n] of hiddenByKind) shown.push({ kind, target: 'plan', code: 'more', params: { count: n } });
-  if (!items.length) shown.push({ kind: 'info', target: 'plan', code: 'nothing', params: {} });
-  return { items: shown, counts, samePlan, lostProgress };
+  return finish(samePlan, lostProgress);
 }

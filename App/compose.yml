@@ -1,0 +1,256 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Action Plan · Docker Compose
+#
+#  Services:
+#    gateway  → nginx, the only published port (HOST_PORT): balances the
+#               instances of web and api and adds the key the API expects
+#    web      → the site (WEB_REPLICAS instances, 1 or more)
+#    api      → the API (API_REPLICAS instances, 1 or more); writes ./data (backups)
+#    migrate  → runs once before the API: database, secrets, administrator
+#               and first user, the key of the gateway, and the bucket of files
+#    s3       → the file storage, S3-compatible (profile «s3», the default in
+#               .env): photos and documents as plain files of the folder ./s3
+#    db       → PostgreSQL 18 (profile «postgres», the default in .env)
+#  With an external database (e.g. AWS RDS) remove its profile from
+#  COMPOSE_PROFILES and fill DB_HOST, DB_USER, DB_PASSWORD and DB_SSL
+#  in .env. With an external S3 (AWS S3, Cloudflare R2…) remove «s3» and fill
+#  the S3_* settings.
+#
+#  Networks: only the gateway faces outside. web and api live in «app»
+#  (internal); the database lives in «data» and the file storage in «storage»
+#  (both internal, only api and migrate); the API also has «egress» to send
+#  push notifications (and to reach an external database or S3).
+#
+#  Folders of this computer (bind mounts, never deleted by Docker):
+#    ./data → backups of the plans (tasks.<user>.yaml)   ./s3 → the files
+#
+#  Use:   docker compose up -d --build
+#  Never run «docker compose down -v»: it deletes the volumes (the database).
+# ─────────────────────────────────────────────────────────────────────────────
+name: action-plan-v8
+
+x-api: &api
+  build:
+    context: .
+    dockerfile: api/Dockerfile
+    target: app
+  image: action-plan-api:${IMAGE_TAG:-8}
+  env_file:
+    - .env
+  environment:
+    DATA_DIR: /app/data
+    GATEWAY_KEY_FILE: /run/gateway/key
+    # Without the key of the gateway the API does not start (nothing reaches it any other way)
+    GATEWAY_REQUIRED: "true"
+  volumes:
+    - ./data:/app/data
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false
+    s3:
+      condition: service_healthy
+      required: false
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: action-plan-gateway:${IMAGE_TAG:-8}
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    # Only what the gateway needs (none of the passwords of .env)
+    environment:
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-98s}
+      TZ: ${TZ:-UTC}
+      API_UPSTREAM: ${API_UPSTREAM:-api:3001}
+      WEB_UPSTREAM: ${WEB_UPSTREAM:-web:3000}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
+    volumes:
+      - gateway-key:/run/gateway:ro
+    networks: [edge, app]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        BUILD_ID: ${BUILD_ID:-}
+    image: action-plan-web:${IMAGE_TAG:-8}
+    restart: unless-stopped
+    deploy:
+      replicas: ${WEB_REPLICAS:-1}
+    # Only what the site needs: the passwords of .env never reach these containers
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
+      TZ: ${TZ:-UTC}
+    networks: [app]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    <<: *api
+    command: ["node", "server.mjs", "migrate"]
+    restart: "no"
+    volumes:
+      - ./data:/app/data
+      - gateway-key:/run/gateway
+    # «egress» only matters with an external database or S3 (AWS RDS, AWS S3…)
+    networks: [data, storage, egress]
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    deploy:
+      replicas: ${API_REPLICAS:-1}
+    volumes:
+      - ./data:/app/data
+      - gateway-key:/run/gateway:ro
+    networks: [app, data, storage, egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  s3:
+    build:
+      context: .
+      dockerfile: storage/Dockerfile
+    image: action-plan-s3:${IMAGE_TAG:-8}
+    profiles: [s3]
+    restart: unless-stopped
+    # Only the keys of the storage (none of the other passwords of .env)
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:-}
+      VGW_REGION: ${S3_REGION:-us-east-1}
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
+      TZ: ${TZ:-UTC}
+    # A folder of this computer, not a Docker volume
+    volumes:
+      - ./s3:/data
+    networks: [storage]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    image: postgres:18.6-trixie
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-plan}
+      POSTGRES_USER: ${DB_USER:-plan}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+
+  backup-db:
+    image: postgres:18.6-trixie
+    profiles: [backup-postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
+      POSTGRES_USER: ${BACKUP_DB_USER:-plan_backup}
+      POSTGRES_PASSWORD: ${BACKUP_DB_PASSWORD:-}
+    volumes:
+      - backup-pgdata:/var/lib/postgresql
+    networks: [backup-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 6500ms
+      retries: 30
+
+  backup:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+      target: backup
+    image: action-plan-backup:${IMAGE_TAG:-8}
+    profiles: [backup]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      BACKUP_HOST: ${BACKUP_HOST:-backup-db}
+      BACKUP_PORT: ${BACKUP_PORT:-5432}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt:
+      - no-new-privileges:true
+    networks: [data, backup-data, storage, egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      backup-db:
+        condition: service_healthy
+        required: false
+
+networks:
+  # The published port of the gateway
+  edge: {}
+  # Gateway, site and API (no way out to the internet)
+  app:
+    internal: true
+  # API, migrate and the database (no way out to the internet)
+  data:
+    internal: true
+  # API, migrate and the file storage (no way out to the internet)
+  storage:
+    internal: true
+  # The API sends push notifications and e-mails (SMTP2Go), and reaches an external database or S3, through this one
+  egress: {}
+
+  backup-data:
+    internal: true
+
+volumes:
+  pgdata:
+  backup-pgdata:
+  # The key the gateway sends to the API (written by «migrate»)
+  gateway-key:

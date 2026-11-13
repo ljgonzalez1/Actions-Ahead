@@ -1,8 +1,11 @@
 import type { CompiledPlan, DateExpr, DateField, NodeRecord, PlanNode, ReqAtom, ReqExpr, Timing } from '../model.ts';
+import { amountAvailability } from '../engine/quantities.ts';
 import type { Evaluation } from '../engine/evaluate.ts';
 import { isoOf } from '../engine/consistency.ts';
+import { hasException } from '../engine/stateRules.ts';
 import { formatDateExpr } from '../expr/date.ts';
 import { formatReq, parseReqString } from '../expr/req.ts';
+import { wallAt } from '../timeZone.ts';
 import { deriveUid } from '../uid.ts';
 import type { LineDoc, PlanDocument, RequirementDoc, StepDoc, TimelineDoc } from './document.ts';
 
@@ -82,19 +85,25 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/;
  * device would show them in this time zone — no shift, no conversion done twice (APP_RELOJ).
  */
 export function localizeShareDates(doc: PlanDocument): PlanDocument {
-  const local = (v: string): string => (INSTANT.test(v) ? isoOf({ date: new Date(v), dateOnly: false }) : v);
-  const one = <T>(v: T): T => (typeof v === 'string' ? (local(v) as T) : v);
-  const range = <T>(v: T): T => {
-    if (typeof v === 'string') return local(v) as T;
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
-      const r = { ...(v as Record<string, unknown>) };
-      if (typeof r['from'] === 'string') r['from'] = local(r['from']);
-      if (typeof r['to'] === 'string') r['to'] = local(r['to']);
-      return r as T;
-    }
-    return v;
+  const local = (v: string, zone?: string): string => {
+    if (!INSTANT.test(v)) return v;
+    const instant = new Date(v);
+    return zone ? wallAt(instant, zone).toISOString().slice(0, 16).replace('T', ' ') : isoOf({ date: instant, dateOnly: false });
   };
   const step = (st: StepDoc): StepDoc => {
+    const repeat = typeof st.repeat === 'object' ? st.repeat : undefined;
+    const zone = repeat?.timezone ?? doc.plan.timezone;
+    const one = <T>(v: T): T => (typeof v === 'string' ? (local(v, zone) as T) : v);
+    const range = <T>(v: T): T => {
+      if (typeof v === 'string') return one(v);
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const r = { ...(v as Record<string, unknown>) };
+        if (typeof r['from'] === 'string') r['from'] = one(r['from']);
+        if (typeof r['to'] === 'string') r['to'] = one(r['to']);
+        return r as T;
+      }
+      return v;
+    };
     const out: StepDoc = { ...st };
     if (st.date !== undefined) out.date = range(st.date);
     if (st.expected !== undefined) out.expected = range(st.expected);
@@ -102,14 +111,22 @@ export function localizeShareDates(doc: PlanDocument): PlanDocument {
     if (st.due !== undefined) out.due = one(st.due);
     if (st.deadline !== undefined) out.deadline = one(st.deadline);
     if (st.auto_complete !== undefined) out.auto_complete = one(st.auto_complete);
-    if (st.input && typeof st.input === 'object') out.input = { ...st.input, ...(typeof st.input.min === 'string' ? { min: local(st.input.min) } : {}), ...(typeof st.input.max === 'string' ? { max: local(st.input.max) } : {}) };
-    if (st.options) out.options = st.options.map((o) => (typeof o === 'string' || typeof o.expires !== 'string' ? o : { ...o, expires: local(o.expires) }));
+    if (st.input && typeof st.input === 'object') out.input = { ...st.input, ...(typeof st.input.min === 'string' ? { min: one(st.input.min) } : {}), ...(typeof st.input.max === 'string' ? { max: one(st.input.max) } : {}) };
+    if (st.options) out.options = st.options.map((o) => (typeof o === 'string' || typeof o.expires !== 'string' ? o : { ...o, expires: one(o.expires) }));
+    if (repeat) out.repeat = {
+      ...repeat,
+      ...(repeat.closes ? { closes: one(repeat.closes) } : {}),
+      ...(repeat.occurrences ? { occurrences: repeat.occurrences.map((occurrence) =>
+        occurrence.date ? { ...occurrence, date: range(occurrence.date) } : occurrence) } : {}),
+    };
     return out;
   };
   return {
     ...doc,
     lines: doc.lines.map((l) => ({ ...l, steps: l.steps.map(step) })),
-    ...(doc.timeline ? { timeline: doc.timeline.map((e) => ({ ...e, ...(typeof e.date === 'string' ? { date: local(e.date) } : {}), ...(typeof e.end === 'string' ? { end: local(e.end) } : {}) })) } : {}),
+    ...(doc.timeline ? { timeline: doc.timeline.map((e) => ({
+      ...e, date: local(e.date, doc.plan.timezone), ...(e.end ? { end: local(e.end, doc.plan.timezone) } : {}),
+    })) } : {}),
   };
 }
 
@@ -153,7 +170,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
   const resolved = (e: DateExpr | null | undefined): string | null => {
     const r = e ? ev.dates.resolve(e) : null;
     if (!r) return null;
-    return !r.dateOnly && fromInstant(e) ? r.date.toISOString() : isoOf(r);
+    return !r.dateOnly && (r.zone || fromInstant(e)) ? r.date.toISOString() : isoOf(r);
   };
 
   // Keys taken (the anonymous steps and their line need keys of their own)
@@ -174,7 +191,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     if (known) return known;
     const key = freshKey(`EXT_${hidden.length + 1}`);
     const ne = ev.nodes[a.id];
-    const done = a.option ? ne?.choice === a.option : !!ne?.done;
+    const done = a.option ? !!ne?.confirmedOptions?.includes(a.option) : !!ne?.done;
     hidden.push({
       key,
       uid: deriveUid(input.seed, key),
@@ -191,7 +208,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
   const doneMoment = (id: string): string | null => {
     const r = ev.dates.field(id, 'done');
     if (!r) return null;
-    return !r.dateOnly && fromInstant(plan.nodes[id]?.timing.auto) ? r.date.toISOString() : isoOf(r);
+    return !r.dateOnly && (r.zone || fromInstant(plan.nodes[id]?.timing.auto)) ? r.date.toISOString() : isoOf(r);
   };
   /** A date of a shared step: counted from anonymous steps when it only needs when they were done */
   const remap = (e: DateExpr): DateExpr | null => {
@@ -224,11 +241,48 @@ export function shareDocument(input: ShareInput): ShareOutput {
     return out;
   };
 
+  const shownUids = new Set(shownLines.flatMap((line) => [line.uid, ...line.steps.map((step) => step.uid)]));
   const stepOut = (s: StepDoc, node: PlanNode | undefined): StepDoc => {
     const out: StepDoc = { ...s };
     delete out.state;
+    const record = node && records[node.uid];
+    if (node && record && hasException(record, node, 'manual')) delete out.blocked;
+    if (s.gate) {
+      const targets = s.gate.targets?.filter((uid) => shownUids.has(uid));
+      if (targets?.length && !s.gate.exclusive) out.gate = { ...s.gate, targets };
+      else delete out.gate; // Do not disclose names, membership or hidden UIDs from a private group.
+    }
+    const blocker = node && ev.nodes[node.id]?.blockReason;
+    if (blocker && 'controllers' in blocker &&
+      (blocker.kind === 'exclusive' || blocker.kind === 'gate-conflict' || blocker.controllers.some((key) => outside.has(key)))) out.blocked = true;
+    if (s.amounts?.items.some((item) => !shownUids.has(item.source))) {
+      delete out.amounts;
+      if (!amountAvailability(plan, s.amounts).ready) out.blocked = true;
+    }
+    if (typeof s.repeat === 'object') {
+      const repeat = { ...s.repeat };
+      if (mentionsOutside(repeat.closes)) {
+        const closes = dateOut(node?.successGoal?.closes);
+        if (closes) repeat.closes = closes;
+        else delete repeat.closes;
+      }
+      if (repeat.occurrences) repeat.occurrences = repeat.occurrences.flatMap<NonNullable<typeof repeat.occurrences>[number]>((occurrence) => {
+        const original = occurrence.date;
+        if (!original) return [];
+        const timing = plan.nodes[`${s.id}_${occurrence.n}`]?.timing;
+        if (typeof original === 'string') {
+          const date = mentionsOutside(original) ? dateOut(timing?.date) : original;
+          return date ? [{ n: occurrence.n, date }] : [];
+        }
+        const from = mentionsOutside(original.from) ? dateOut(timing?.date) : original.from;
+        const to = mentionsOutside(original.to) ? dateOut(timing?.dateEnd) : original.to;
+        return from ? [{ n: occurrence.n, date: { from, ...(to ? { to } : {}) } }] : [];
+      });
+      out.repeat = repeat;
+    }
     if (s.requires !== undefined) out.requires = rewriteReq(s.requires);
-    if (s.blocked_if !== undefined) out.blocked_if = rewriteReq(s.blocked_if);
+    if (node && record && hasException(record, node, 'condition')) delete out.blocked_if;
+    else if (s.blocked_if !== undefined) out.blocked_if = rewriteReq(s.blocked_if);
     if (s.suggested) {
       const keep = s.suggested.filter((k) => !outside.has(k));
       if (keep.length) out.suggested = keep;
@@ -335,7 +389,10 @@ export function shareDocument(input: ShareInput): ShareOutput {
   for (const id of inside) {
     const n = plan.nodes[id];
     const r = n ? records[n.uid] : undefined;
-    if (n && r) recs[n.uid] = { ...r };
+    if (n && r) {
+      const { exceptions: _privateScopes, ...visibleRecord } = r;
+      recs[n.uid] = visibleRecord;
+    }
   }
   for (const h of hidden) recs[h.uid] = { ...emptyRecord(), checked: h.done, doneAt: h.doneAt, failedAck: h.failedAck };
   return { document: out, records: recs, hiddenLine: hidden.length ? hiddenKey : null };

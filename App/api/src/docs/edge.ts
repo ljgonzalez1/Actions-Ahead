@@ -46,7 +46,7 @@ export interface EdgeExample {
 
 /** «…» stands for a uid: in a real file, 64 letters and digits between double quotes */
 const U = '"…"';
-/** A uid as it must look (never to be used: the document offers free ones in Part D) */
+/** A sample UID shape, for the example only. */
 const SAMPLE_UID = 'Hq3ZpW8mXc1RtY6uLk2VbN9sDf4GjA7eQo5IwE0rTy8UiPz3XcVbNm1LkJh2Gf4D';
 
 /** Only part of the name of an option (its last word): a different option, which the app rejects */

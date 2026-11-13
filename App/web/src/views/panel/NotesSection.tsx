@@ -1,5 +1,7 @@
+import { archiveNote } from '../../app/notes.ts';
 import { NOTES } from '@plan/config';
 import type { NoteInfo } from '@plan/core';
+import { useStore } from '../../app/store.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { addNote, editNote, loadNotes, noteFocused, removeNote, saveNote, useNotes } from '../../app/notes.ts';
 import { useI18n } from '../../i18n/index.ts';
@@ -15,6 +17,8 @@ import { Busy } from '../ui/Lottie.tsx';
 export default function NotesSection() {
   const { m } = useI18n();
   const s = useNotes();
+  const uid = useStore((state) => state.session?.uid);
+  const list = s.owner === uid ? s.list : null;
   useEffect(() => {
     void loadNotes();
   }, []);
@@ -25,7 +29,7 @@ export default function NotesSection() {
         <Icon name="add" />
         {m.notes.add}
       </button>
-      {s.list === null ? (
+      {list === null ? (
         s.failed ? (
           <div className="callout callout-error" role="alert">
             <Icon name="error" />
@@ -37,18 +41,20 @@ export default function NotesSection() {
         ) : (
           <Busy className="busy-lg self-center" label={m.common.loading} />
         )
-      ) : s.list.length === 0 ? (
+      ) : list.length === 0 ? (
         <div className="empty-state">
           <Icon name="note" size="2rem" />
           <p>{m.notes.empty}</p>
         </div>
       ) : (
         <ul className="notes-list" aria-label={m.notes.title}>
-          {s.list.map((n) => (
-            <NoteCard key={n.uid} note={n} />
-          ))}
+          {list.filter((note) => !note.archivedAt).map((note) => <NoteCard key={note.uid} note={note} />)}
         </ul>
       )}
+      {list?.some((note) => note.archivedAt) && <details className="details">
+        <summary>{m.nav.archive}</summary>
+        <ul className="notes-list">{list.filter((note) => note.archivedAt).map((note) => <NoteCard key={note.uid} note={note} />)}</ul>
+      </details>}
     </div>
   );
 }
@@ -73,7 +79,7 @@ function NoteCard({ note }: { note: NoteInfo }) {
   }, [s.fresh, note.uid]);
   const status = over ? m.errors['note-too-long']({ max: NOTES.bodyMax }) : saving ? m.common.saving : dirty ? m.notes.unsaved : m.notes.savedAt({ date: fmt.dateTime(note.updatedAt) });
   return (
-    <li className={`note-card ${dirty ? 'is-dirty' : ''}`}>
+    <li data-hotkey-editor className={`note-card ${dirty ? 'is-dirty' : ''}`}>
       <label htmlFor={id} className="sr-only">
         {m.notes.textLabel}
       </label>
@@ -87,13 +93,6 @@ function NoteCard({ note }: { note: NoteInfo }) {
         spellCheck
         aria-invalid={over || undefined}
         onChange={(e) => editNote(note.uid, e.target.value)}
-        onKeyDown={(e) => {
-          // Ctrl+S / ⌘S saves the note being written
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-            e.preventDefault();
-            void saveNote(note.uid);
-          }
-        }}
       />
       {asking ? (
         <div className="note-ask" role="group" aria-label={m.notes.deleteQuestion}>
@@ -110,7 +109,8 @@ function NoteCard({ note }: { note: NoteInfo }) {
           <span className={`small flex-1 ${over ? 'text-error' : dirty ? 'note-unsaved' : 'muted'}`} aria-live="polite">
             {status}
           </span>
-          {saving ? <Busy /> : <IconButton icon="save" label={m.notes.save} tone={dirty ? 'tonal' : 'default'} disabled={!dirty || over} onClick={() => void saveNote(note.uid)} />}
+          {saving ? <Busy /> : <IconButton data-hotkey-save icon="save" label={m.notes.save} tone={dirty ? 'tonal' : 'default'} disabled={!dirty || over} onClick={() => void saveNote(note.uid)} />}
+          <IconButton icon={note.archivedAt ? 'refresh' : 'archive'} label={note.archivedAt ? m.panels.restore : m.nav.archive} disabled={dirty || saving} onClick={() => void archiveNote(note.uid, !note.archivedAt)} />
           <IconButton icon="del" label={m.notes.delete} onClick={() => setAsking(true)} />
         </div>
       )}

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installErrorHandlers, reportError, startBootWatchdog } from './app/errors.ts';
+import { initPwa } from './app/pwa.ts';
 import { boot } from './app/session.ts';
 import { bootShare, shareTokenOf } from './app/share.ts';
 import { getState } from './app/store.ts';
@@ -16,6 +17,7 @@ import { ErrorBoundary } from './views/ui/ErrorBoundary.tsx';
  */
 async function start(): Promise<void> {
   installErrorHandlers();
+  initPwa();
   startBootWatchdog();
   // 12 or 24 hours as this device last had it (the account's choice arrives with the session)
   setHourCycle(getState().prefs.hourCycle);

@@ -30,3 +30,21 @@ function wrap<T>(value: T): T {
 export function buildMessages<M>(factory: (f: Fmt) => M, fmt: Fmt): M {
   return wrap(factory(fmt));
 }
+
+/** Merge a catalogue with the fallback while keeping every supplied translation. */
+export function fillMissingMessages<M>(value: M, fallback: M): M {
+  const fill = (translated: unknown, original: unknown): unknown => {
+    if (translated == null || translated === '' || typeof translated !== typeof original) return original;
+    if (Array.isArray(original)) {
+      if (!Array.isArray(translated)) return original;
+      return original.map((item: unknown, index) => fill(translated[index], item));
+    }
+    if (original && typeof original === 'object') {
+      if (Array.isArray(translated)) return original;
+      const copy = translated as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(original).map(([key, item]) => [key, fill(Object.hasOwn(copy, key) ? copy[key] : undefined, item)]));
+    }
+    return translated;
+  };
+  return fill(value, fallback) as M;
+}

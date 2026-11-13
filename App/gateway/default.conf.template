@@ -33,13 +33,13 @@ server {
   listen 8080 default_server;
   server_name _;
 
-  # Largest request (GATEWAY_BODY_MAX): 128000000 bytes = 128 MB by default, written in bytes because
-  # nginx reads «128m» as 128 MiB (134217728). It leaves room for a plan of 64 MB inside JSON.
+  # Largest request (GATEWAY_BODY_MAX): 134217728 bytes = 128 MiB by default, written in bytes because
+  # nginx reads «128m» as 128 MiB (134217728). It leaves room for a plan of 64 MiB encoded as base64.
   client_max_body_size ${GATEWAY_BODY_MAX};
-  client_body_timeout 30s;
-  client_header_timeout 15s;
-  keepalive_timeout 65s;
-  send_timeout 60s;
+  client_body_timeout 39s;
+  client_header_timeout 19500ms;
+  keepalive_timeout 84500ms;
+  send_timeout 78s;
   limit_conn per_ip ${GATEWAY_CONN_PER_IP};
 
   # What every instance receives (the locations below do not redefine headers, so they inherit these)
@@ -52,8 +52,8 @@ server {
   proxy_set_header X-Real-IP $remote_addr;
   proxy_set_header X-Forwarded-Proto $forwarded_proto;
   proxy_set_header X-Gateway-Key "${GATEWAY_KEY}";
-  proxy_connect_timeout 5s;
-  # GATEWAY_PROXY_TIMEOUT (10s by default): longest pause without reading from or writing to an instance
+  proxy_connect_timeout 6500ms;
+  # GATEWAY_PROXY_TIMEOUT (13s by default): longest pause without reading from or writing to an instance
   # (not a limit of the whole request). The API answers before it (a change still running is answered
   # «in progress» after OPS_EARLY_REPLY_MS and the browser asks for its result), so a 504 from here
   # means an instance that stopped answering.
@@ -82,13 +82,36 @@ server {
     proxy_pass http://api_pool;
   }
 
+  location = /api/auth/register {
+    limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_pass http://api_pool;
+  }
+
   # Sign-in, requests for accounts and passwords: a slower pace per address
   location ^~ /api/auth/ {
     limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
     proxy_pass http://api_pool;
   }
 
-  location ^~ /api/ {
+  location = /api/docs/assistant {
+    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_buffering off;
+    proxy_pass http://api_pool;
+  }
+
+  # File streams, large previews, SMTP and avatar processing need the transfer allowance.
+  location ~ ^/api/(?:plan(?:$|/yaml$|/upload/)|(?:steps|lines)/[^/]+/attachments$|attachments/|me/(?:profile|avatar)$|admin/(?:mail/test$|users/[^/]+/avatar$)) {
+    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
+    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
+    proxy_pass http://api_pool;
+  }
+
+  location /api/ {
     limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
     proxy_pass http://api_pool;
   }

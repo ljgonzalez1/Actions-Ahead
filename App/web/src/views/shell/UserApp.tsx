@@ -1,3 +1,4 @@
+import { Hotkeys } from './Hotkeys.tsx';
 import { MOTION } from '@plan/config';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseYaml } from '../../app/files.ts';
@@ -41,10 +42,7 @@ function EmptyBoard() {
             <Icon name="uploadFile" />
             {m.diagram.uploadFile}
           </button>
-          <button type="button" className="btn btn-text" onClick={() => openDialog({ kind: 'assistant', route: 'replace' })}>
-            <Icon name="smartToy" />
-            {m.docs.title}
-          </button>
+
         </div>
       </div>
     </div>
@@ -160,6 +158,7 @@ export function UserApp() {
   return (
     <div className={`app-shell ${compact ? 'is-compact' : 'is-wide'}`}>
       <style>{css}</style>
+      <Hotkeys compact={compact} />
       <a href="#main" className="skip-link">
         {m.nav.skipToContent}
       </a>

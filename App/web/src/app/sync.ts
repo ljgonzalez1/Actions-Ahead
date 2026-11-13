@@ -1,7 +1,10 @@
+import { replayPendingProgress } from './offlineProgress.ts';
+import { syncAssistantDrafts } from './assistantDrafts.ts';
 import type { Change, Head } from '@plan/core';
 import { planEdit } from '@plan/core/edit';
 import { api, ApiError } from './api.ts';
-import { applyDocument, applySnapshot, mergeLines, mergeRecords } from './plan.ts';
+import { applyDocument, applySnapshot, mergeLines, mergeRecords, rememberPlan } from './plan.ts';
+import { hidePrivateSession } from './privateSession.ts';
 import { applyTextSize, applyTheme, mergePrefs, savePrefsLocally } from './prefs.ts';
 import { getState, update } from './store.ts';
 
@@ -20,8 +23,10 @@ let timer: number | null = null;
 let running: Promise<void> | null = null;
 let lastRun = 0;
 let started = false;
+let listenersInstalled = false;
 
 function schedule(): void {
+  if (!started) return;
   if (timer !== null) clearTimeout(timer);
   const every = getState().config?.syncIntervalMs ?? 60_000;
   timer = window.setTimeout(() => void checkNow(), every);
@@ -31,6 +36,8 @@ export function startSync(): void {
   if (started) return;
   started = true;
   schedule();
+  if (listenersInstalled) return;
+  listenersInstalled = true;
   const soon = () => {
     if (Date.now() - lastRun > MIN_GAP_MS) void checkNow();
   };
@@ -46,13 +53,21 @@ export function startSync(): void {
 }
 
 export function stopSync(): void {
+  started = false;
   if (timer !== null) clearTimeout(timer);
   timer = null;
 }
 
 /** Everything again (another history, or after a change that collided) */
 export async function reloadSnapshot(): Promise<void> {
-  applySnapshot(await api.plan());
+  const uid = getState().session?.uid;
+  const plan = await api.plan();
+  if (uid !== getState().session?.uid) return;
+  if (!applySnapshot(plan)) throw new Error('The server returned an unreadable plan');
+  update({ conn: 'live', offlineProjection: {} });
+  rememberPlan();
+  replayPendingProgress(plan);
+  syncAssistantDrafts();
 }
 
 /** Asks for the changes since the head this client applied */
@@ -68,8 +83,19 @@ async function run(): Promise<void> {
   const s = getState();
   try {
     if (!s.session || s.session.role !== 'user' || !s.head) return;
+    if (s.conn !== 'live') {
+      const me = await api.me();
+      if (getState().session?.uid !== s.session.uid) return;
+      if (me.user.uid !== s.session.uid) {
+        stopSync();
+        hidePrivateSession();
+        return;
+      }
+      await reloadSnapshot();
+      return;
+    }
     const r = await api.sync(s.head.seq, s.head.hash);
-    update({ conn: 'live' });
+    if (getState().session?.uid !== s.session.uid) return;
     if (r.reset) {
       await reloadSnapshot();
       return;
@@ -80,9 +106,15 @@ async function run(): Promise<void> {
         return;
       }
     }
-    update({ head: { seq: r.seq, hash: r.hash } });
+    update({ head: { seq: r.seq, hash: r.hash }, ...(r.offlineAnchor ? { offlineAnchor: r.offlineAnchor } : {}) });
+    if (r.changes.length || r.offlineAnchor) rememberPlan();
+    if (getState().offlineCount && !getState().offlineReview) await reloadSnapshot();
   } catch (e) {
-    if (e instanceof ApiError && e.network) update({ conn: 'offline' });
+    if (getState().session?.uid !== s.session?.uid) return;
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      stopSync();
+      hidePrivateSession();
+    } else if (e instanceof ApiError && (e.network || e.status >= 500)) update({ conn: 'offline', connNotice: 'lost' });
   } finally {
     schedule();
   }
@@ -108,7 +140,7 @@ function applyChange(c: Change): boolean {
       return true;
     }
     case 'account': {
-      const prefs = mergePrefs(s.prefs, c.user.prefs);
+      const prefs = mergePrefs(s.prefs, { ...c.user.prefs, tab: s.prefs.tab });
       savePrefsLocally(prefs);
       if (prefs.theme !== s.prefs.theme) applyTheme(prefs.theme);
       if (prefs.textPhone !== s.prefs.textPhone || prefs.textDesktop !== s.prefs.textDesktop) applyTextSize(prefs);
@@ -137,6 +169,9 @@ function applyChange(c: Change): boolean {
  */
 export function advanceHead(h: Head): void {
   const s = getState();
-  if (s.head && h.seq === s.head.seq + 1) update({ head: { seq: h.seq, hash: h.hash } });
+  if (s.head && h.seq === s.head.seq + 1) {
+    update({ head: { seq: h.seq, hash: h.hash } });
+    rememberPlan();
+  }
   else if (!s.head || h.seq > s.head.seq) void checkNow();
 }

@@ -8,7 +8,8 @@ import type { Origin } from './normalize.ts';
  */
 
 /** Upper bound of alias expansions while converting the YAML to data */
-export const MAX_ALIAS_COUNT = 200;
+export const MAX_ALIAS_COUNT = 0;
+const MAX_DOCUMENT_DEPTH = 64;
 
 export type YamlErrorKind =
   | 'indent'
@@ -73,7 +74,12 @@ export interface ParsedYaml {
 
 export function parseYaml(text: string): ParsedYaml {
   const lc = new LineCounter();
-  const docs = parseAllDocuments(text, { lineCounter: lc, prettyErrors: false, merge: true, uniqueKeys: true, version: '1.2', strict: true, customTags: [] });
+  let docs: ReturnType<typeof parseAllDocuments>;
+  try {
+    docs = parseAllDocuments(text, { lineCounter: lc, prettyErrors: false, merge: false, uniqueKeys: true, version: '1.2', strict: true, customTags: [] });
+  } catch {
+    return { doc: null, documents: 0, lc, problems: [{ kind: 'other', detail: 'The YAML parser could not read this document' }] };
+  }
   const list = docs as unknown as Document.Parsed[];
   const stream = docs as unknown as { empty?: boolean; errors?: YAMLError[] };
   const raw: YAMLError[] = stream.empty ? (stream.errors ?? []) : list.flatMap((d) => d.errors);
@@ -89,6 +95,23 @@ export function parseYaml(text: string): ParsedYaml {
     problems.push({ ...classify(e.code, e.message), line: pos?.line, col: pos?.col });
   }
   const nonEmpty = stream.empty ? [] : list.filter((d) => !(isScalar(d.contents) && (d.contents.value === null || d.contents.value === '')) && d.contents !== null);
+  const stack: Array<{ node: unknown; depth: number }> = nonEmpty.map((doc) => ({ node: doc.contents, depth: 0 }));
+  while (stack.length) {
+    const next = stack.pop();
+    if (!next) break;
+    const { node, depth } = next;
+    if (depth > MAX_DOCUMENT_DEPTH) {
+      const range = rangeOf(node);
+      const pos = range ? lc.linePos(range.start) : undefined;
+      problems.push({ kind: 'other', detail: `YAML nesting exceeds ${MAX_DOCUMENT_DEPTH} levels`, line: pos?.line, col: pos?.col });
+      break;
+    }
+    if (isMap(node) || isSeq(node)) {
+      for (const item of node.items) stack.push({ node: item, depth: depth + 1 });
+    } else if (isPair(node)) {
+      stack.push({ node: node.key, depth }, { node: node.value, depth });
+    }
+  }
   return { doc: nonEmpty[0] ?? (stream.empty ? null : (list[0] ?? null)), documents: nonEmpty.length, lc, problems };
 }
 

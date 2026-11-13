@@ -8,6 +8,8 @@ export function errorAnswer(err: unknown, req: FastifyRequest): { status: number
   const body = (code: ApiErrorBody['error']['code'], message: string, params?: Record<string, string | number>): ApiErrorBody => ({ error: { code, message, ...(params ? { params } : {}) } });
   const e = (typeof err === 'object' && err !== null ? err : {}) as Partial<FastifyError>;
   switch (e.code) {
+    case '57P03':
+      return { status: 503, body: body('unavailable', 'The database is in maintenance. Try again shortly.') };
     case 'FST_ERR_CTP_BODY_TOO_LARGE':
       return { status: 413, body: body('upload-too-large', 'Too large', { max: Number(req.routeOptions.bodyLimit ?? 0) }) };
     case 'FST_ERR_CTP_INVALID_MEDIA_TYPE':

@@ -1,8 +1,10 @@
-import { PLAN_LIMITS, STEP_KEY_MAX } from '@plan/config';
-import type { CompiledPlan, PlanNode } from '@plan/core';
-import type { EditOp, StepPatch } from '@plan/core/edit';
-import { STEP_TYPES, type StepDoc, type StepFields, type StepType } from '@plan/core/file';
-import { useMemo, useState } from 'react';
+import { decisionMessages, v8Messages } from '@plan/i18n';
+import { priorityLabel } from '../../i18n/v8.ts';
+import { LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, type LinePriority } from '@plan/config';
+import type { CompiledPlan, DecisionMode, Issue, PlanNode } from '@plan/core';
+import type { EditOp, NewStep, StepPatch } from '@plan/core/edit';
+import { STEP_TYPES, type RepeatDoc, type StepDoc, type StepFields, type StepType } from '@plan/core/file';
+import { useMemo, useState, type ReactNode } from 'react';
 import { applyEdit } from '../../app/editing.ts';
 import { planOf, usePlan } from '../../app/plan.ts';
 import { getState, useStore } from '../../app/store.ts';
@@ -14,9 +16,14 @@ import { AttachmentList } from '../attachments/AttachmentList.tsx';
 import { SelectField, Switch, TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { AmountEditor, type AmountDraft } from './AmountEditor.tsx';
+import { DateWindow } from './DateWindow.tsx';
+import { EditorMode } from './EditorMode.tsx';
+import { GroupFields, groupDocumentOf, groupDraftOf, type GroupDraft } from './GroupFields.tsx';
+import { OccurrenceEditor } from './OccurrenceEditor.tsx';
 import { ChecklistEditor, docFromRows, rowsFromDoc, type CheckRow } from './ChecklistEditor.tsx';
 import { DateInput, DurationInput, MarkdownField, MultiPick, RowList, StepSelect } from './inputs.tsx';
-import { dateFromDoc, dateToDoc, durationFromDoc, durationToDoc, EMPTY_DATE, reqFromExpr, reqToDoc, same, type DateValue, type DurationValue, type ReqItem, type ReqValue } from './model.ts';
+import { dateFromDoc, dateToDoc, durationFromDoc, durationToDoc, EMPTY_DATE, reqFromDocument, reqFromExpr, reqToDoc, same, type DateValue, type DurationValue, type ReqItem, type ReqValue } from './model.ts';
 import { EditorShell, type EditorTab } from './Shell.tsx';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 
@@ -32,9 +39,10 @@ interface LinkRow {
   url: string;
 }
 
-interface Form {
+interface Form extends AmountDraft {
   title: string;
   type: StepType;
+  priority: LinePriority | '';
   line: string;
   key: string;
   label: string;
@@ -45,6 +53,8 @@ interface Form {
   restarts: string;
   annotates: string;
   options: OptionRow[];
+  decisionMode: DecisionMode;
+  group: GroupDraft;
   dateRange: boolean;
   date: DateValue;
   dateTo: DateValue;
@@ -67,9 +77,14 @@ interface Form {
   repeatEvery: DurationValue;
   repeatChained: boolean;
   repeatTitle: string;
+  repeatTimezone: string;
+  repeatSuccesses: string;
+  repeatCloses: DateValue;
+  repeatOccurrences: RepeatDoc['occurrences'];
   blockedOn: boolean;
   blockedReason: string;
   blockedIf: string;
+  gate: NonNullable<StepDoc['gate']> | null;
   address: string;
   links: LinkRow[];
   contacts: string[];
@@ -81,24 +96,27 @@ interface Form {
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 const DEFAULT_REPEAT = '2';
 
-function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form {
+function toForm(doc: NewStep | StepDoc | null, node: PlanNode | null, line: string): Form {
   const d = doc;
   const range = d?.date && typeof d.date === 'object' && !Array.isArray(d.date) ? d.date : null;
   const exp = d?.expected;
   const input = d?.input && typeof d.input === 'object' ? d.input : d?.input ? { label: typeof d.input === 'string' ? d.input : '' } : null;
-  const repeat = typeof d?.repeat === 'number' ? { times: d.repeat } : (d?.repeat ?? null);
+  const repeat: RepeatDoc | null = typeof d?.repeat === 'number' ? { times: d.repeat } : (d?.repeat ?? null);
   return {
     title: d?.title ?? '',
-    type: d?.type ?? 'task',
+    type: d?.type ?? (node?.group?.container ? 'milestone' : 'task'),
+    priority: d?.priority ?? '',
     line,
     key: d?.id ?? '',
     label: d?.label ?? '',
     description: d?.description ?? '',
-    req: node ? reqFromExpr(node.req) : { mode: 'all', items: [], text: '' },
+    req: node ? reqFromExpr(node.req) : reqFromDocument(d?.requires),
     suggested: d?.suggested ?? [],
     shared: d?.shared_with ?? [],
     restarts: d?.restarts ?? '',
     annotates: d?.annotates ?? '',
+    decisionMode: d?.decision_mode ?? 'one',
+    group: groupDraftOf(d?.group),
     options: (d?.options ?? []).map((o) => (typeof o === 'string' ? { name: o, note: '', expires: { ...EMPTY_DATE }, detour: false } : { name: o.name, note: o.note ?? '', expires: dateFromDoc(o.expires), detour: !!o.detour })),
     dateRange: !!range,
     date: range ? dateFromDoc(range.from) : dateFromDoc(typeof d?.date === 'string' ? d.date : undefined),
@@ -120,10 +138,18 @@ function toForm(doc: StepDoc | null, node: PlanNode | null, line: string): Form 
     repeatOn: !!repeat,
     repeatTimes: repeat ? String(repeat.times) : DEFAULT_REPEAT,
     repeatEvery: durationFromDoc(repeat && 'every' in repeat ? repeat.every : undefined),
-    repeatChained: !!(repeat && 'chained' in repeat && repeat.chained),
-    repeatTitle: repeat && 'title' in repeat ? (repeat.title ?? '') : '',
+    repeatChained: repeat?.chained ?? !repeat?.successes,
+    repeatTitle: repeat?.title ?? '',
+    repeatTimezone: repeat?.timezone ?? '',
+    repeatSuccesses: repeat?.successes === undefined ? '' : String(repeat.successes),
+    repeatCloses: dateFromDoc(repeat?.closes),
+    repeatOccurrences: repeat?.occurrences,
+    quantity: d?.quantity ?? null,
+    funds: d?.funds ?? null,
+    amounts: d?.amounts ?? null,
     blockedOn: d?.blocked !== undefined && d.blocked !== false,
     blockedReason: typeof d?.blocked === 'string' ? d.blocked : '',
+    gate: d?.gate ?? null,
     blockedIf: typeof d?.blocked_if === 'string' ? d.blocked_if : d?.blocked_if ? JSON.stringify(d.blocked_if) : '',
     address: d?.address ?? '',
     links: (d?.links ?? []).map((l) => (typeof l === 'string' ? { text: '', url: l } : { text: l.text ?? '', url: l.url })),
@@ -140,10 +166,13 @@ function toFields(f: Form): Fields {
   const date = f.dateRange ? (first(dateToDoc(f.date)) ? { from: first(dateToDoc(f.date)) as string, ...(first(dateToDoc(f.dateTo)) ? { to: first(dateToDoc(f.dateTo)) } : {}) } : undefined) : first(dateToDoc(f.date)) !== undefined ? dateToDoc(f.date) : undefined;
   const expFrom = first(dateToDoc(f.expFrom));
   const expTo = first(dateToDoc(f.expTo));
-  const times = Number.parseInt(f.repeatTimes, 10);
+  const times = Number(f.repeatTimes) || 0;
+  const repeatEvery = durationToDoc(f.repeatEvery);
+  const repeatCloses = first(dateToDoc(f.repeatCloses));
   const out: Fields = {
     title: cleanLine(f.title, PLAN_LIMITS.title),
     type: f.type,
+    priority: f.priority || undefined,
     id: f.key ? cleanLine(f.key, STEP_KEY_MAX).toUpperCase() : undefined,
     label: cleanLine(f.label, PLAN_LIMITS.label) || undefined,
     description: cleanText(f.description, PLAN_LIMITS.description) || undefined,
@@ -152,6 +181,8 @@ function toFields(f: Form): Fields {
     shared_with: f.shared.length ? f.shared : undefined,
     restarts: f.restarts || undefined,
     annotates: f.type === 'note' ? f.annotates || undefined : undefined,
+    decision_mode: f.type === 'decision' && f.decisionMode === 'many' ? 'many' : undefined,
+    group: groupDocumentOf(f.group, f.type === 'milestone'),
     options:
       f.type === 'decision' && f.options.some((o) => o.name.trim())
         ? f.options
@@ -181,9 +212,22 @@ function toFields(f: Form): Fields {
           ...(f.inputHelp.trim() ? { help: cleanLine(f.inputHelp, PLAN_LIMITS.label) } : {}),
         }
       : undefined,
-    repeat: f.repeatOn && times > 1 ? { times: Math.min(times, PLAN_LIMITS.repeatTimes), ...(durationToDoc(f.repeatEvery) ? { every: durationToDoc(f.repeatEvery) } : {}), ...(f.repeatChained ? { chained: true } : {}), ...(f.repeatTitle.trim() ? { title: cleanLine(f.repeatTitle, PLAN_LIMITS.title) } : {}) } : undefined,
+    repeat: f.repeatOn ? {
+      times,
+      chained: f.repeatChained,
+      ...(repeatEvery ? { every: repeatEvery } : {}),
+      ...(f.repeatSuccesses ? { successes: Number(f.repeatSuccesses) || 0 } : {}),
+      ...(repeatCloses ? { closes: repeatCloses } : {}),
+      ...(f.repeatTimezone.trim() ? { timezone: f.repeatTimezone.trim() } : {}),
+      ...(f.repeatOccurrences?.length ? { occurrences: f.repeatOccurrences } : {}),
+      ...(f.repeatTitle.trim() ? { title: cleanLine(f.repeatTitle, PLAN_LIMITS.title) } : {}),
+    } : undefined,
+    quantity: f.quantity ?? undefined,
+    funds: f.funds ?? undefined,
+    amounts: f.amounts ?? undefined,
     blocked: f.blockedOn ? cleanLine(f.blockedReason, PLAN_LIMITS.label) || true : undefined,
     blocked_if: cleanLine(f.blockedIf, PLAN_LIMITS.expression) || undefined,
+    gate: f.gate ? { ...f.gate, exclusive: cleanLine(f.gate.exclusive ?? '', 64) || undefined, reason: cleanLine(f.gate.reason ?? '', PLAN_LIMITS.label) || undefined } : undefined,
     address: cleanLine(f.address, PLAN_LIMITS.address) || undefined,
     links: f.links.some((l) => l.url.trim())
       ? f.links
@@ -214,22 +258,49 @@ type Tab = 'basics' | 'connections' | 'dates' | 'options' | 'checklist' | 'detai
 /** Steps checked by hand can have a checklist */
 const CHECKLIST_TYPES = new Set<StepType>(['task', 'wait', 'document', 'uncertainty']);
 const TAB_FIELDS: Record<Tab, readonly string[]> = {
-  basics: ['title', 'type', 'id', 'line', 'description'],
+  basics: ['title', 'type', 'id', 'line', 'description', 'group'],
   connections: ['requires', 'suggested', 'shared_with', 'restarts', 'annotates'],
   dates: ['date', 'end', 'duration', 'not_before', 'notBefore', 'due', 'deadline', 'auto', 'auto_complete', 'expected', 'validity'],
-  options: ['options'],
+  options: ['options', 'decision_mode'],
   checklist: ['checklist'],
   details: ['address', 'links', 'contacts', 'tags'],
   files: [],
-  advanced: ['label', 'input', 'repeat', 'blocked', 'blocked_if'],
+  advanced: ['label', 'input', 'repeat', 'blocked', 'blocked_if', 'gate', 'quantity', 'funds', 'amounts', 'repeat.timezone', 'repeat.closes'],
 };
 
 /** Everything about a step: what it is, what it needs, its dates, options, details, files and the advanced fields */
 export function StepEditor({ uid }: { uid: string }) {
-  const { m } = useI18n();
+  const plan = usePlan();
+  const key = plan?.uidToId[uid];
+  const node = key ? plan?.nodes[key] : undefined;
+  const series = node?.series;
+  const source = series ? plan?.nodes[series.of] : undefined;
+  if (plan && source && series && node) return <OccurrenceEditor plan={plan} uid={uid} source={source.uid} ordinal={series.n} title={node.title} />;
+  return <RegularStepEditor uid={uid} />;
+}
+
+export interface StepCreation {
+  operation: Extract<EditOp, { op: 'step.create' }>;
+  ops: EditOp[];
+  lineName: string;
+  lockKey: boolean;
+  files: ReactNode;
+  onCreate: (ops: EditOp[], title: string) => Promise<Issue[] | null>;
+  onBack: () => void;
+}
+
+export function StepCreationEditor({ creation }: { creation: StepCreation }) {
+  return <RegularStepEditor uid={creation.operation.uid!} creation={creation} />;
+}
+
+function RegularStepEditor({ uid, creation }: { uid: string; creation?: StepCreation }) {
+  const { m, locale } = useI18n();
+  const { gates, schedule } = v8Messages(locale);
+  const decisionText = decisionMessages(locale);
   const e = m.editor;
   const plan = usePlan() as CompiledPlan;
   const doc = useStore((s) => s.data?.document);
+  const advancedEditor = useStore((s) => s.device.advancedEditor === true);
   const selected = useStore((s) => s.selected);
   const found = useMemo(() => {
     if (!doc) return null;
@@ -238,12 +309,16 @@ export function StepEditor({ uid }: { uid: string }) {
   }, [uid, doc]);
   const key = plan.uidToId[uid];
   const node = key ? (plan.nodes[key] ?? null) : null;
-  const defaultLine = found?.line ?? (selected ? plan.lanes.find((l) => l.id === plan.nodes[selected]?.lane)?.uid : undefined) ?? plan.lanes.find((l) => !l.synthetic && !l.archived)?.uid ?? '';
-  const [initial] = useState(() => toForm(found?.step ?? null, node, defaultLine));
+  const defaultLine = creation?.operation.line ?? found?.line ?? (selected ? plan.lanes.find((l) => l.id === plan.nodes[selected]?.lane)?.uid : undefined) ?? plan.lanes.find((l) => !l.synthetic && !l.archived)?.uid ?? '';
+  const [initial] = useState(() => toForm(creation?.operation.step ?? found?.step ?? null, node, defaultLine));
   const [form, setForm] = useState<Form>(initial);
   const [tab, setTab] = useState<Tab>('basics');
   const [busy, setBusy] = useState(false);
-  const set = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
+  const [saveIssues, setSaveIssues] = useState<Issue[]>([]);
+  const set = (p: Partial<Form>) => {
+    setSaveIssues([]);
+    setForm((f) => ({ ...f, ...p }));
+  };
 
   const before = useMemo(() => toFields(initial), [initial]);
   const after = useMemo(() => toFields(form), [form]);
@@ -252,10 +327,19 @@ export function StepEditor({ uid }: { uid: string }) {
     if (!after.title) return null;
     const list: EditOp[] = [];
     const set = patchOf(before, after);
+    if (creation) {
+      const step: NewStep = { ...creation.operation.step, title: after.title };
+      for (const [field, value] of Object.entries(set)) {
+        if (value === null) delete (step as Record<string, unknown>)[field];
+        else (step as Record<string, unknown>)[field] = value;
+      }
+      if (!step.id) step.id = creation.operation.step.id;
+      return creation.ops.map((op) => op === creation.operation ? { ...creation.operation, step } : op);
+    }
     if (Object.keys(set).length) list.push({ op: 'step.update', uid, set });
     if (form.line && form.line !== initial.line) list.push({ op: 'step.move', uid, line: form.line });
     return list.length ? list : null;
-  }, [after, before, form.line, initial.line, uid]);
+  }, [after, before, form.line, initial.line, uid, creation]);
   const { issues, blocking, checking } = useEditCheck(ops);
   const dirty = ops !== null && ops.length > 0;
 
@@ -274,9 +358,17 @@ export function StepEditor({ uid }: { uid: string }) {
   const save = async () => {
     if (!ops) return;
     setBusy(true);
+    if (creation) {
+      try {
+        setSaveIssues((await creation.onCreate(ops, after.title ?? form.title)) ?? []);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const r = await applyEdit(ops, e.saved);
     setBusy(false);
-    if (!r.ok) return;
+    if (!r.ok) { setSaveIssues(r.issues); return; }
     closeEditor();
     const k = planOf(getState())?.uidToId[uid];
     if (k) openNode(k, { sheet: true });
@@ -300,22 +392,29 @@ export function StepEditor({ uid }: { uid: string }) {
 
   return (
     <EditorShell
-      title={e.editStep}
-      icon="edit"
+      title={creation ? m.wizard.newStep : e.editStep}
+      icon={creation ? 'add' : 'edit'}
       tabs={tabs}
       tab={tab}
       onTab={(t) => setTab(t as Tab)}
+      guided={!advancedEditor}
+      modeControl={<EditorMode />}
       dirty={dirty}
       busy={busy}
       checking={checking}
-      issues={issues}
+      issues={saveIssues.length ? saveIssues : issues}
       blocking={blocking.length}
       onSave={() => void save()}
-      extraActions={<IconButton icon="del" label={m.sheet.delete} onClick={() => openDialog({ kind: 'deleteStep', uid })} className="text-error" />}
+      saveLabel={creation ? m.common.create : undefined}
+      onDismiss={creation ? () => {
+        if (same(before, after) || window.confirm(e.discardHint)) creation.onBack();
+      } : undefined}
+      extraActions={creation ? undefined : <IconButton icon="del" label={m.sheet.delete} onClick={() => openDialog({ kind: 'deleteStep', uid })} className="text-error" />}
     >
       {tab === 'basics' && (
         <div className="form-grid">
           <TextField label={e.title} value={form.title} onChange={(v) => set({ title: v })} placeholder={e.titlePlaceholder} required autoFocus maxLength={PLAN_LIMITS.title} error={errorOf('title')} className="span-2" />
+          <SelectField label={m.priority.label} value={form.priority} onChange={(priority) => set({ priority })} options={(['', ...LINE_PRIORITIES] as const).map((value) => ({ value, label: priorityLabel(m, locale, value) }))} />
           <div className="field span-2">
             <span className="field-label">{e.type}</span>
             <div className="type-grid" role="radiogroup" aria-label={e.type}>
@@ -327,10 +426,14 @@ export function StepEditor({ uid }: { uid: string }) {
               ))}
             </div>
           </div>
-          <SelectField label={e.line} value={form.line} onChange={(v) => set({ line: v })} options={lanes.map((l) => ({ value: l.uid, label: l.name }))} error={errorOf('line')} />
+          {creation ? <TextField label={e.line} value={creation.lineName} readOnly onChange={() => undefined} /> :
+          <SelectField label={e.line} value={form.line} onChange={(line) => set({ line, group: { ...form.group, parent: '' } })} options={lanes.map((l) => ({ value: l.uid, label: l.name }))} error={errorOf('line')} />}
+          <GroupFields draft={form.group} onChange={(group) => set({ group })} plan={plan} laneUid={form.line} nodeId={key}
+            allowContainer={form.type === 'milestone'} error={errorOf('group', 'group.parent', 'group.order', 'group.container')} />
           <TextField
             label={e.key}
             value={form.key}
+            readOnly={creation?.lockKey}
             onChange={(v) => set({ key: v.toUpperCase().replace(/[^A-Z0-9_]/g, '_') })}
             hint={e.keyHint}
             maxLength={STEP_KEY_MAX}
@@ -351,7 +454,7 @@ export function StepEditor({ uid }: { uid: string }) {
             options={lanes.filter((l) => l.uid !== form.line).map((l) => ({ value: l.id, label: l.name }))}
             onChange={(v) => set({ shared: v })}
           />
-          <StepSelect plan={plan} value={form.restarts} onChange={(v) => set({ restarts: v })} label={e.restarts} exclude={key} />
+          <StepSelect plan={plan} value={form.restarts} onChange={(v) => set({ restarts: v })} label={e.restarts} />
           {form.type === 'note' && <StepSelect plan={plan} value={form.annotates} onChange={(v) => set({ annotates: v })} label={e.annotates} exclude={key} />}
           {(errorOf('restarts', 'annotates', 'shared_with', 'suggested') ?? '') && <p className="field-error span-2">{errorOf('restarts', 'annotates', 'shared_with', 'suggested')}</p>}
         </div>
@@ -362,10 +465,13 @@ export function StepEditor({ uid }: { uid: string }) {
           <div className="span-2 stack-sm">
             <Switch label={e.dateRange} checked={form.dateRange} onChange={(v) => set({ dateRange: v })} />
             {form.dateRange ? (
-              <div className="grid-2">
-                <DateInput label={e.from} value={form.date} onChange={(v) => set({ date: v })} plan={plan} self={key ?? null} modes={['none', 'day', 'time']} error={errorOf('date', 'end')} />
-                <DateInput label={e.to} value={form.dateTo} onChange={(v) => set({ dateTo: v })} plan={plan} self={key ?? null} modes={['none', 'day', 'time']} />
-              </div>
+              <>
+                <div className="grid-2">
+                  <DateInput label={e.from} value={form.date} onChange={(v) => set({ date: v })} plan={plan} self={key ?? null} error={errorOf('date', 'end')} />
+                  <DateInput label={e.to} value={form.dateTo} onChange={(v) => set({ dateTo: v })} plan={plan} self={key ?? null} />
+                </div>
+                <DateWindow from={form.date} to={form.dateTo} onChange={(date, dateTo) => set({ date, dateTo })} />
+              </>
             ) : (
               <DateInput label={e.date} value={form.date} onChange={(v) => set({ date: v })} plan={plan} self={key ?? null} error={errorOf('date', 'end')} />
             )}
@@ -389,7 +495,8 @@ export function StepEditor({ uid }: { uid: string }) {
 
       {tab === 'options' && (
         <div className="stack">
-          <p className="field-hint">{m.stepTypes.decision.hint}</p>
+          <SelectField label={decisionText.mode} value={form.decisionMode} onChange={(value) => set({ decisionMode: value === 'many' ? 'many' : 'one' })}
+            options={[{ value: 'one', label: decisionText.one }, { value: 'many', label: decisionText.many }]} error={errorOf('decision_mode')} />
           <RowList
             items={form.options}
             onChange={(options) => set({ options })}
@@ -446,10 +553,31 @@ export function StepEditor({ uid }: { uid: string }) {
         </div>
       )}
 
-      {tab === 'files' && <AttachmentList owner={uid} ownerKind="step" title={form.title} />}
+      {tab === 'files' && (creation ? creation.files : <AttachmentList owner={uid} ownerKind="step" title={form.title} />)}
 
       {tab === 'advanced' && (
         <div className="form-grid">
+          <div className="span-2 stack-sm">
+            <Switch label={gates.enable} checked={!!form.gate}
+              onChange={(on) => set({ gate: on ? { mode: 'doing', targets: [] } : null })} />
+            {form.gate && (() => {
+              const gate = form.gate;
+              return <div className="form-grid">
+                <SelectField label={gates.activation} value={gate.mode}
+                  options={[{ value: 'doing', label: gates.doing }, { value: 'scheduled', label: gates.scheduled }]}
+                  onChange={(value) => set({ gate: { ...gate, mode: value === 'scheduled' ? 'scheduled' : 'doing' } })} error={errorOf('gate')} />
+                <TextField label={gates.group} value={gate.exclusive ?? ''} maxLength={64}
+                  onChange={(exclusive) => set({ gate: { ...gate, exclusive } })} />
+                <MultiPick label={gates.targets} values={gate.targets ?? []}
+                  options={[...lanes.map((lane) => ({ value: lane.uid, label: lane.name })), ...stepOptions.flatMap((option) => {
+                    const step = plan.nodes[option.value];
+                    return step ? [{ value: step.uid, label: option.label }] : [];
+                  })]} onChange={(targets) => set({ gate: { ...gate, targets } })} />
+                <TextField label={gates.reason} value={gate.reason ?? ''} maxLength={PLAN_LIMITS.label}
+                  onChange={(reason) => set({ gate: { ...gate, reason } })} />
+              </div>;
+            })()}
+          </div>
           <TextField label={e.label} value={form.label} onChange={(v) => set({ label: v })} hint={e.labelHint} maxLength={PLAN_LIMITS.label} className="span-2" />
           <div className="span-2 stack-sm card-flat">
             <Switch label={e.input} checked={form.inputOn} onChange={(v) => set({ inputOn: v })} />
@@ -467,13 +595,21 @@ export function StepEditor({ uid }: { uid: string }) {
             <Switch label={e.repeat} checked={form.repeatOn} onChange={(v) => set({ repeatOn: v })} />
             {form.repeatOn && (
               <div className="form-grid">
-                <TextField label={e.repeatTimes} type="number" min={2} max={PLAN_LIMITS.repeatTimes} value={form.repeatTimes} onChange={(v) => set({ repeatTimes: v })} error={errorOf('repeat')} />
+                <TextField label={e.repeatTimes} type="number" min={1} max={PLAN_LIMITS.repeatTimes} value={form.repeatTimes} onChange={(v) => set({ repeatTimes: v })} error={errorOf('repeat')} />
                 <DurationInput label={e.repeatEvery} value={form.repeatEvery} onChange={(v) => set({ repeatEvery: v })} />
                 <Switch label={e.repeatChained} checked={form.repeatChained} onChange={(v) => set({ repeatChained: v })} />
                 <TextField label={e.repeatTitle} value={form.repeatTitle} onChange={(v) => set({ repeatTitle: v })} maxLength={PLAN_LIMITS.title} />
+                <TextField label={schedule.timezone} value={form.repeatTimezone} onChange={(repeatTimezone) => set({ repeatTimezone })}
+                  placeholder={plan.timezone ?? 'America/Santiago'} maxLength={80} error={errorOf('repeat.timezone')} />
+                <TextField label={schedule.successes} type="number" min={1} max={Number(form.repeatTimes) || undefined} value={form.repeatSuccesses}
+                  onChange={(repeatSuccesses) => set({ repeatSuccesses })} error={errorOf('repeat')} />
+                <DateInput label={schedule.closes} value={form.repeatCloses} onChange={(repeatCloses) => set({ repeatCloses })}
+                  plan={plan} self={key ?? null} error={errorOf('repeat.closes')} />
               </div>
             )}
           </div>
+          <AmountEditor value={form} plan={plan} self={uid} onChange={set} errorOf={errorOf}
+            changed={!same(form.quantity, initial.quantity) || !same(form.funds, initial.funds)} />
           <div className="span-2 stack-sm card-flat">
             <Switch label={e.blocked} checked={form.blockedOn} onChange={(v) => set({ blockedOn: v })} />
             {form.blockedOn && <TextField label={e.blockedReason} value={form.blockedReason} onChange={(v) => set({ blockedReason: v })} maxLength={PLAN_LIMITS.label} />}

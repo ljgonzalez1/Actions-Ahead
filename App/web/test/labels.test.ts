@@ -7,7 +7,7 @@ import { activityLabel } from '../src/lib/activity.ts';
 const ch = (...codes: number[]): string => String.fromCodePoint(...codes);
 
 describe('activity log labels', () => {
-  const en = localeSync('en_CA').m;
+  const en = localeSync('en_GB').m;
   const es = localeSync('es_CL').m;
 
   it('names known actions in the language of the interface', () => {

@@ -1,4 +1,5 @@
 import { ADMIN_UI } from '@plan/config';
+import { accountMessages } from '@plan/i18n';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../../app/store.ts';
 import { useI18n } from '../../i18n/index.ts';
@@ -10,9 +11,12 @@ import { ScrollRow } from '../ui/ScrollRow.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { LanguageButton } from '../ui/LanguageButton.tsx';
 import { Menu } from '../ui/Menu.tsx';
+import { AvatarPhoto } from '../ui/Avatar.tsx';
 import { AccountsPanel } from './AccountsPanel.tsx';
 import { IpsPanel } from './IpsPanel.tsx';
 import { LogPanel } from './LogPanel.tsx';
+import { MailPanel } from './MailPanel.tsx';
+import { BackupPanel } from './BackupPanel.tsx';
 import { TrimPanel } from './TrimPanel.tsx';
 
 /**
@@ -20,9 +24,9 @@ import { TrimPanel } from './TrimPanel.tsx';
  * accounts, the activity log, the addresses that make requests and the trimming of the database.
  */
 
-type AdminView = 'accounts' | 'log' | 'ips' | 'database';
-const VIEWS: readonly AdminView[] = ['accounts', 'log', 'ips', 'database'];
-const VIEW_ICONS: Record<AdminView, IconName> = { accounts: 'group', log: 'history', ips: 'network', database: 'broom' };
+type AdminView = 'accounts' | 'log' | 'ips' | 'database' | 'mail';
+const VIEWS: readonly AdminView[] = ['accounts', 'log', 'ips', 'database', 'mail'];
+const VIEW_ICONS: Record<AdminView, IconName> = { accounts: 'group', log: 'history', ips: 'network', database: 'broom', mail: 'mail' };
 
 function readView(): AdminView {
   try {
@@ -42,7 +46,7 @@ function saveView(v: AdminView): void {
 }
 
 export default function AdminApp() {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const session = useStore((s) => s.session);
   const pending = useStore((s) => s.admin?.users.filter((u) => u.status === 'pending').length ?? 0);
   const [view, setView] = useState<AdminView>(readView);
@@ -76,7 +80,9 @@ export default function AdminApp() {
           <h1 className="admin-title">{m.accounts.adminTitle}</h1>
         </div>
         <LanguageButton />
-        <IconButton icon="manageAccounts" label={m.session.account} aria-haspopup="menu" onClick={(e) => setAccount(e.currentTarget)} />
+        {session?.profile.avatarVersion
+          ? <button type="button" className="icon-btn" aria-label={m.session.account} aria-haspopup="menu" onClick={(e) => setAccount(e.currentTarget)}><AvatarPhoto version={session.profile.avatarVersion} small /></button>
+          : <IconButton icon="manageAccounts" label={m.session.account} aria-haspopup="menu" onClick={(e) => setAccount(e.currentTarget)} />}
       </header>
 
       <nav className="admin-nav" aria-label={m.accounts.adminTitle}>
@@ -97,7 +103,7 @@ export default function AdminApp() {
               onClick={() => choose(v)}
             >
               <Icon name={VIEW_ICONS[v]} />
-              <span className="admin-tab-label">{m.accounts.views[v]}</span>
+              <span className="admin-tab-label">{v === 'mail' ? accountMessages(locale).mail.title : m.accounts.views[v]}</span>
               {v === 'accounts' && pending > 0 && (
                 <span className="badge" aria-label={m.accounts.pendingCount({ n: pending })}>
                   {pending}
@@ -112,7 +118,8 @@ export default function AdminApp() {
         {view === 'accounts' && <AccountsPanel />}
         {view === 'log' && <LogPanel />}
         {view === 'ips' && <IpsPanel />}
-        {view === 'database' && <TrimPanel />}
+        {view === 'database' && <><BackupPanel /><TrimPanel /></>}
+        {view === 'mail' && <MailPanel />}
       </main>
 
       {account && (

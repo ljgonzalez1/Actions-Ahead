@@ -157,6 +157,7 @@ export function renameLineKey(doc: PlanDocument, from: string, to: string): void
 /** Every key a step's fields refer to (to know whether a step can be deleted) */
 export function referencesTo(doc: PlanDocument, key: string): string[] {
   const found = new Set<string>();
+  const group = doc.lines.find((line) => line.steps.some((step) => step.id === key && step.group?.container))?.steps.find((step) => step.id === key);
   const probe = (text: string | undefined, owner: string) => {
     if (text && renameInText(text, key, '\u0000') !== text) found.add(owner);
   };
@@ -173,6 +174,7 @@ export function referencesTo(doc: PlanDocument, key: string): string[] {
     if (line.goal === key) found.add(line.id);
     for (const s of line.steps) {
       if (s.id === key) continue;
+      if (group && s.group?.parent === group.uid) found.add(s.id);
       probeReq(s.requires, s.id);
       probeReq(s.blocked_if, s.id);
       if (s.suggested?.includes(key) || s.restarts === key || s.annotates === key) found.add(s.id);
@@ -206,6 +208,11 @@ export function stripStates(doc: PlanDocument): void {
   for (const line of doc.lines)
     for (const s of line.steps) {
       delete s.state;
+      if (typeof s.repeat === 'object' && s.repeat.occurrences) {
+        for (const occurrence of s.repeat.occurrences) delete occurrence.state;
+        s.repeat.occurrences = s.repeat.occurrences.filter((occurrence) => occurrence.date !== undefined);
+        if (!s.repeat.occurrences.length) delete s.repeat.occurrences;
+      }
       if (s.checklist) strip(s.checklist);
     }
 }
