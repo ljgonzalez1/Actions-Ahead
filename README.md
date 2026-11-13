@@ -280,7 +280,7 @@ Action-Plan/
 
 ```bash
 cd src
-npm ci --no-audit --no-fund --ignore-scripts   # every workspace (Node.js 24 or newer)
+npm ci --no-fund --ignore-scripts   # every workspace (Node.js 24 or newer)
 npm run lint            # oxlint (TypeScript and JavaScript) and the shell scripts
 npm run typecheck       # TypeScript 7 in every workspace
 npm test                # unit and integration tests of every workspace, and of the scripts
