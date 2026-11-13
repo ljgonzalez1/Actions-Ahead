@@ -49,10 +49,18 @@ function requestWithHost(
   path: string, method: 'POST' | 'PUT', headers: Record<string, string>, body?: unknown,
 ): Promise<{ status: number; headers: IncomingHttpHeaders; text: string }> {
   const data = body === undefined ? '' : JSON.stringify(body);
+  // A zero-length body is not JSON. Leaving an inherited application/json header
+  // makes Fastify respond with invalid-body (400) before the logout handler runs.
+  const wireHeaders: Record<string, string | number> = { ...headers, 'Content-Length': Buffer.byteLength(data) };
+  if (body === undefined) {
+    for (const key of Object.keys(wireHeaders)) {
+      if (key.toLowerCase() === 'content-type') delete wireHeaders[key];
+    }
+  }
   return new Promise((resolve, reject) => {
     const req = httpRequest(new URL(path, gateway), {
       method,
-      headers: { ...headers, 'Content-Length': Buffer.byteLength(data) },
+      headers: wireHeaders,
       timeout: 10_000,
     }, (res) => {
       const chunks: Buffer[] = [];
@@ -193,7 +201,8 @@ function requestWithHost(
     }, { locale: 'en_GB' });
     expect(foreign.status).toBe(403);
     expect(JSON.parse(foreign.text).error.code).toBe('forbidden');
-    const logout = await requestWithHost('/api/auth/logout', 'POST', cookieHeaders);
+    // Match normal clients: POST logout with a valid empty JSON object.
+    const logout = await requestWithHost('/api/auth/logout', 'POST', cookieHeaders, {});
     expect(logout.status, logout.text).toBe(204);
   });
 
