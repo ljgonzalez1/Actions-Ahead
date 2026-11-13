@@ -22,7 +22,7 @@ quota:
 
 Period boundaries are **timezone-qualified instants** and use `[start, end)`; the end is excluded. Their explicit UTC offsets must agree with `time_zone` at each boundary; this avoids silently shifting a period during daylight-saving transitions. Periods must be sorted and nonoverlapping. To close a period, it must have ended. Closing records the aggregate result and revision, separately from the latest outcome for each opportunity. A later correction of a closed period must have a reason and appends a new aggregate revision. The UI exposes manual closing. Expiration also affects impossibility without changing an event's historical audit trail.
 
-With no explicit periods the quota uses one effectively open-ended `default` period. With multiple periods, each opportunity must name its period. The active period determines current completion; older periods remain visible and can be corrected, but an old success does not automatically complete a new period. Explicit recurring plan steps can have their own quotas.
+With no explicit periods the quota uses one effectively open-ended `default` period. This synthetic all-time interval is independent of the selected IANA timezone: only **user-declared** period boundaries require an explicit offset matching that zone. With multiple periods, each opportunity must name its period. The active period determines current completion; older periods remain visible and can be corrected, but an old success does not automatically complete a new period. Explicit recurring plan steps can have their own quotas.
 
 ## 2. Partial quantities
 
@@ -45,7 +45,7 @@ requires:
     - { step: MEMBERSHIP, paid_at_least: '600' }
 ```
 
-`any` can be used instead of `all`; thresholds can be combined in nested requirement objects. The textual expression syntax still supports its existing expressions; partial and money thresholds are expressed with **structured** YAML or the structured requirement editor, not by introducing new string tokens.
+`any` can be used instead of `all`; thresholds can be combined in nested requirement objects. **Source state takes precedence over accumulated amounts**: an excluded, cancelled or failed source cannot satisfy `at_least` / `paid_at_least`, even if its history retains sufficient contributions or payments. Reopening a route restores eligibility without deleting historical entries. The textual expression syntax still supports its existing expressions; partial and money thresholds are expressed with **structured** YAML or the structured requirement editor, not by introducing new string tokens.
 
 ## 3. Shared exact monetary funds
 
@@ -90,9 +90,11 @@ The task sheet has a coarse 0–1000 position slider linked bidirectionally to a
 
 `node_state.metrics` is a nullable JSON payload added by migration `0003_quantitative_progress`. The corresponding histories are included in YAML `state.metrics` export and import. The importer validates the journal against its current summary and rejects malformed histories, unknown funds and overallocated capacity. Old plans that do not declare metrics continue to work.
 
+New positive quota successes, increased partial quantities, larger reservations and confirmed payments obey the same availability restrictions as regular completion (`blocked`, `locked`, `excluded`, `cancelled`, `failed` and future `not_before` prevent new forward progress). Exact totals are compared before and after an intent: valid reductions, corrections, refunds, historical quota closings and idempotent replays remain possible without bypassing authorization or financial confirmation rules. A previously completed step is not retrospectively undone merely because a new blocker activates, but new forward progress is still restricted.
+
 API intents (`POST /api/state/intent`) are `quota.result`, `quota.close`, `partial.update`, `money.set`, `money.pay`, `money.refund`. They use the same `version` and `nodeId` contract as existing state changes. The amount fields are **strings**. For money requests set `confirm: true`; refunds require `reason`.
 
 ## 6. Test and deployment requirements
 
-Run `npm ci`, `npm run typecheck`, `npm test`, `npm run coverage`, `npm run build`, `docker compose config --quiet` and finally execute cross-account and two-API-instance database tests. The core tests cover decimal precision, duplicated opportunity results, corrections, quota impossibility, IANA/DST boundaries, threshold rollback, payment/refund journals and tampered imports. The API integration tests use PGlite. Separate web tests verify slider precision and preservation above the target.
+Run `npm ci`, `npm run typecheck`, `npm test`, `npm run coverage`, `npm run build`, `docker compose config --quiet` and finally execute cross-account and two-API-instance database tests. The core tests cover decimal precision, duplicated opportunity results, corrections, quota impossibility, IANA/DST boundaries (including implicit periods in several zones), blocked/future progress, retained amounts on closed routes, threshold restoration, payment/refund journals and tampered imports. The API integration tests use PGlite. Separate web tests verify slider precision and preservation above the target.
 

@@ -42,6 +42,19 @@ describe('n-out-of-m opportunities and half-open periods', () => {
     // Explicit bounds remain strict even when the offset resembles the sentinel value.
     expect(() => validateQuotaSpec({ ...implicit, periods: [{ id: 'default', start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z' }] })).toThrow(/offset/i);
   });
+  it.each(['America/Santiago', 'Europe/Paris', 'America/New_York', 'Asia/Tokyo', 'UTC'])(
+    'accepts implicit open-ended quota periods in %s without accepting mismatched explicit offsets', (zone) => {
+      const implicit: QuotaSpec = {
+        ...quota, time_zone: zone, periods: [],
+        opportunities: quota.opportunities.map(({ period: _period, ...item }) => item),
+      };
+      expect(() => validateQuotaSpec(implicit)).not.toThrow();
+      const state = updateQuota(implicit, undefined,
+        { id: 'test', period: 'default', opportunity: 'try_1', outcome: 'success' },
+        at('2026-11-10T12:00:00Z'));
+      expect(quotaSummary(implicit, state, at('2026-11-10T12:00:00Z'))[0]?.successes).toBe(1);
+    },
+  );
   it('rejects n>m, duplicate opportunities and bad timezone', () => {
     validateQuotaSpec(quota);
     expect(() => validateQuotaSpec({ ...quota, required: 4 })).toThrow();

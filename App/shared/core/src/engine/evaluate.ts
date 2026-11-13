@@ -239,6 +239,11 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         }
         return { sat, ...NOT_DEAD, suspended: b === 'suspended', waiting: sat ? [] : [a.id] };
       }
+      // A threshold is not a shortcut around an excluded, cancelled or failed
+      // source. Its historical amounts remain stored for later route restoration,
+      // but must not unlock downstream work while its source route is closed.
+      if (ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled')
+        return { sat: false, dead: true, ...deadInfo(a.id), suspended: false, waiting: [] };
       if (a.atLeast && ne.metrics?.partial) {
         const decimals = plan.nodes[a.id]?.partial?.decimals ?? 0;
         let sat = false;
@@ -251,8 +256,6 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         try { sat = decimalUnits(ne.metrics.money.paid, fund?.decimals ?? 2) >= decimalUnits(a.paidAtLeast, fund?.decimals ?? 2); } catch { return { sat: false, dead: true, deadBy: ['fail'], failRoots: [a.id], suspended: false, waiting: [] }; }
         return { sat, ...NOT_DEAD, suspended: false, waiting: sat ? [] : [a.id] };
       }
-      const dead = ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled';
-      if (dead) return { sat: false, dead: true, ...deadInfo(a.id), suspended: false, waiting: [] };
       return { sat: ne.done, ...NOT_DEAD, suspended: false, waiting: ne.done ? [] : [a.id] };
     }
     // «not X»: holds while X is not done (or the option is not chosen)

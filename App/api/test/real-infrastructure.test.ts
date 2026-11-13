@@ -147,6 +147,35 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
     expect(parserError.status).not.toBe(413);
   });
 
+  it('preserves localhost:8080 through real nginx for authenticated writes and CSRF checks', async () => {
+    // The QA network is disposable. Set the browser-facing Host explicitly to emulate
+    // an ordinary host-browser deployment on port 8080 while exercising real nginx.
+    const host = 'localhost:8080';
+    const origin = `http://${host}`;
+    const headers = { Host: host, Origin: origin, 'Content-Type': 'application/json' };
+    const login = await fetch(gateway + '/api/auth/login', {
+      method: 'POST', headers,
+      body: JSON.stringify(ANA),
+    });
+    expect(login.status).toBe(200);
+    const session = login.headers.get('set-cookie')?.split(';')[0];
+    expect(session).toMatch(/^\S+=\S+/);
+    const cookieHeaders = { ...headers, Cookie: session! };
+    const write = await fetch(gateway + '/api/me/locale', {
+      method: 'PUT', headers: cookieHeaders, body: JSON.stringify({ locale: 'en_GB' }),
+    });
+    expect(write.status).toBe(200);
+    const foreign = await fetch(gateway + '/api/me/locale', {
+      method: 'PUT', headers: { ...cookieHeaders, Origin: 'http://attacker.example.invalid' },
+      body: JSON.stringify({ locale: 'en_GB' }),
+    });
+    expect(foreign.status).toBe(403);
+    const logout = await fetch(gateway + '/api/auth/logout', {
+      method: 'POST', headers: cookieHeaders,
+    });
+    expect(logout.status).toBe(204);
+  });
+
   it('uses PostgreSQL server (not PGlite), current schema and independent connections', async () => {
     expect(dbA.describe).not.toContain('pglite');
     expect((await dbA.kysely.selectFrom('users').select('id').execute()).length).toBeGreaterThan(0);

@@ -51,6 +51,19 @@ describe('Docker Compose configuration and browser-origin security', () => {
     expect(cookieOriginAllowed('null', 'http', 'plan.example.net', '*', 'https://plan.example.net')).toBe(false);
   });
 
+  it('supports browser cookie writes at http://localhost:8080 without PUBLIC_URL while rejecting foreign origins', async () => {
+    const app = await startApp({ ALLOWED_HOSTS: 'localhost', PUBLIC_URL: '', CORS_ORIGINS: '*' });
+    try {
+      const browser = app.client();
+      const headers = { host: 'localhost:8080', origin: 'http://localhost:8080' };
+      expect((await browser.post('/api/auth/login', ANA, headers)).statusCode).toBe(200);
+      expect((await browser.put('/api/me/locale', { locale: 'en_GB' }, headers)).statusCode).toBe(200);
+      expect((await browser.put('/api/me/locale', { locale: 'fr_FR' }, { ...headers, origin: 'http://other.example.invalid:8080' })).statusCode).toBe(403);
+      expect((await browser.post('/api/auth/logout', {}, headers)).statusCode).toBe(204);
+      expect(browser.cookie).toBeNull();
+    } finally { await app.close(); }
+  });
+
   it('allows admin → logout → initial user → logout → admin through a TLS-terminating proxy', async () => {
     const publicUrl = 'https://plan.example.net';
     const app = await startApp({ PUBLIC_URL: publicUrl, CORS_ORIGINS: '*' });

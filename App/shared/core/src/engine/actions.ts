@@ -171,7 +171,8 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   const title = node.title;
 
   if (intent.type.startsWith('quota.') || intent.type.startsWith('partial.') || intent.type.startsWith('money.')) {
-    if (ne.status === 'cancelled' || ne.status === 'excluded') return { ops: [], msg: rejection(ne), rejected: true };
+    // Reversals and corrections of existing audit entries remain possible even after a
+    // route closes or a controller blocks work. Only *forward* progress needs eligibility.
     try {
       const next = { ...(ne.record.metrics ?? {}) };
       const now = ev.now;
@@ -201,6 +202,25 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
         else next.money = updateMoney(node.money, fund, next.money, { id: intent.id, action: 'refund', amount: intent.amount, reason: intent.reason }, now);
       }
       const summary = metricSummary(node, { metrics: next }, plan.funds ?? [], {}, now);
+      // Compare effective totals, not the action name: a quota result can correct an
+      // earlier success to failure, a partial edit can reduce an amount, and a refund
+      // can reverse a payment. Neither those corrections nor idempotent replays must
+      // be blocked by a subsequently activated controller or a closed route.
+      const advancesQuota = (summary?.periods ?? []).some((period) =>
+        period.successes > (ne.metrics?.periods?.find((prior) => prior.period === period.period)?.successes ?? 0));
+      const advancesPartial = !!summary?.partial &&
+        decimalUnits(summary.partial.acquired, node.partial!.decimals) >
+        decimalUnits(ne.metrics?.partial?.acquired ?? '0', node.partial!.decimals);
+      const fund = node.money ? (plan.funds ?? []).find((f) => f.id === node.money?.fund) : undefined;
+      const advancesMoney = !!summary?.money && !!fund && (
+        decimalUnits(summary.money.reserved, fund.decimals) > decimalUnits(ne.metrics?.money?.reserved ?? '0', fund.decimals) ||
+        decimalUnits(summary.money.paid, fund.decimals) > decimalUnits(ne.metrics?.money?.paid ?? '0', fund.decimals));
+      const advances = advancesQuota || advancesPartial || advancesMoney;
+      // An already completed step may retain its historic state when a new block
+      // appears, but that does not permit additional forward progress while blocked.
+      const eligible = ne.status === 'available' || (ne.status === 'done' && ne.ready &&
+        ne.blockReason === null && ne.blockedBy.length === 0 && !ne.timing.notYet);
+      if (advances && !eligible) return { ops: [], msg: rejection(ne), rejected: true };
       const patch: NodePatch = { metrics: next, doneAt: summary?.completed ? (ne.metrics?.completed ? (ne.record.doneAt ?? now.toISOString()) : now.toISOString()) : undefined };
       return { ops: [{ nodeId: node.id, patch }], msg: say('value-saved', { title }) };
     } catch (e) {
