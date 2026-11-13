@@ -5,10 +5,13 @@ WORKDIR /qa
 RUN chown node:node /qa
 USER node
 # Create writable workspace directories before COPY, so npm workspace installs work as node.
-RUN mkdir -p shared/config shared/i18n shared/core api web data/examples data/schema backup gateway storage docs scripts qa
+RUN mkdir -p shared/config shared/i18n shared/core api web data/examples data/schema backup gateway storage docs scripts qa .qa-tmp
 ARG AP_TEST_MAX_WORKERS=8
 ENV AP_TEST_MAX_WORKERS=${AP_TEST_MAX_WORKERS}
 ENV CI=true
+# Docker's /tmp tmpfs is noexec. Mock executables must use a writable, executable
+# directory without relaxing the /tmp mount security policy.
+ENV TMPDIR=/qa/.qa-tmp
 COPY --chown=node:node package.json package-lock.json tsconfig.base.json ./
 COPY --chown=node:node shared/config/package.json shared/config/
 COPY --chown=node:node shared/i18n/package.json shared/i18n/
@@ -27,7 +30,7 @@ COPY --chown=node:node storage storage
 COPY --chown=node:node docs docs
 COPY --chown=node:node scripts scripts
 COPY --chown=node:node qa qa
-COPY --chown=node:node example.env template.env compose.yml README.md .dockerignore ./
+COPY --chown=node:node example.env template.env compose.yml README.md .dockerignore .gitignore ./
 # Vite only sets import.meta.env.PROD with NODE_ENV=production. The browser
 # suite must exercise the same production bootstrap and worker as the final image.
 # npm, Vite, and QA files were created by node, so no recursive ownership rewrite is needed.

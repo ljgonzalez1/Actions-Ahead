@@ -96,7 +96,8 @@ services:
       qa-browser: { condition: service_started }
     # Container filesystem is ephemeral; Vitest needs a writable cache directory.
     tmpfs:
-      - /tmp:size=256m
+      # Mocked CLI executables use /qa/.qa-tmp instead; keep /tmp non-executable.
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
     command: ["npm", "run", "qa:dev:docker:container"]
 networks:
   sandbox:

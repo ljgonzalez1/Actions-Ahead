@@ -9,6 +9,7 @@ test('QA network is isolated and every dependency is disposable and pinned', () 
   assert.match(text, /postgres:18\.6-trixie/);
   assert.match(text, /axllent\/mailpit:v\d+\.\d+\.\d+/);
   assert.match(text, /tmpfs:/);
+  assert.match(text, /\/tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777/);
   // postgres:18.6-trixie uses uid/gid 999 and its PGDATA directory is inside this tmpfs.
   // Root-owned mode=0700 makes the server fail before any integration test can start.
   assert.match(text, /\/var\/lib\/postgresql:size=512m,mode=0700,uid=999,gid=999/);

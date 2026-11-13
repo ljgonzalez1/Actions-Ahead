@@ -39,6 +39,7 @@ COPY qa qa
 COPY compose.yml example.env template.env README.md ./
 # Tests inspect the effective Docker context policy, including in clean image builds.
 COPY .dockerignore .dockerignore
+COPY .gitignore .gitignore
 COPY data/examples data/examples
 COPY data/schema data/schema
 FROM sources AS test

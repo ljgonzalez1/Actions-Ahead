@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const children = [
-  '.dockerignore', 'package.json', 'package-lock.json', 'tsconfig.base.json',
+  '.dockerignore', '.gitignore', 'package.json', 'package-lock.json', 'tsconfig.base.json',
   'shared', 'api', 'web', 'gateway', 'storage', 'backup', 'docs', 'scripts', 'qa',
   'compose.yml', 'example.env', 'template.env', 'README.md',
   'data/examples', 'data/schema',

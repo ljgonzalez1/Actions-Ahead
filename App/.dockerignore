@@ -31,4 +31,5 @@ data/*
 SOURCE.md*
 
 # Generated only inside the Docker builder; not a source artifact
+.qa-tmp
 api/.runtime-lock

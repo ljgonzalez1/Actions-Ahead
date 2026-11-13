@@ -1,7 +1,7 @@
 /** Execute one child command with live output and bounded test-summary memory. */
 import { spawn } from 'node:child_process';
 import { TestSummary } from './test-output-summary.mjs';
-export function execPhase(command, args, { cwd = process.cwd(), env = process.env, test = false } = {}) {
+export function execPhase(command, args, { cwd = process.cwd(), env = process.env, test = false, forwardOutput = true } = {}) {
   return new Promise((resolve) => {
     const summary = test ? new TestSummary() : null;
     const start = Date.now();
@@ -9,7 +9,7 @@ export function execPhase(command, args, { cwd = process.cwd(), env = process.en
     let error = null;
     const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const [stream, destination] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
-      stream.on('data', (chunk) => { destination.write(chunk); summary?.push(chunk, stream === child.stdout ? 'stdout' : 'stderr'); });
+      stream.on('data', (chunk) => { if (forwardOutput) destination.write(chunk); summary?.push(chunk, stream === child.stdout ? 'stdout' : 'stderr'); });
     }
     child.on('error', (err) => { error = err; });
     child.on('close', (code, signal) => {

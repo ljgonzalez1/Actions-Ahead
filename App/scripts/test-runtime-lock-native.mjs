@@ -63,4 +63,13 @@ test('Docker API runtime stage uses frozen npm ci rather than a second floating 
   assert.doesNotMatch(build, /writeRuntimeLock\([^\n]*dist\/package-lock\.json/);
   assert.match(readFileSync(new URL('../.dockerignore', import.meta.url), 'utf8'), /^api\/\.runtime-lock$/m);
   assert.match(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /^api\/\.runtime-lock\/$/m);
+  for (const name of ['api', 'web']) {
+    const file = readFileSync(new URL(`../${name}/Dockerfile`, import.meta.url), 'utf8');
+    assert.match(file, /^COPY \.gitignore \.gitignore$/m, `${name} test stage needs the public .gitignore contract`);
+  }
+  const qaDocker = readFileSync(new URL('../qa/Dockerfile', import.meta.url), 'utf8');
+  assert.match(qaDocker, /COPY --chown=node:node .*\.gitignore \.\//);
+  assert.match(qaDocker, /ENV TMPDIR=\/qa\/\.qa-tmp/);
+  const proof = readFileSync(new URL('../qa/prove-build-gates.mjs', import.meta.url), 'utf8');
+  assert.match(proof, /'\.dockerignore', '\.gitignore'/);
 });

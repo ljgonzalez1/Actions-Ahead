@@ -42,7 +42,9 @@ test('separate stdout/stderr fragments do not combine into phantom summaries', (
 test('phase runner rejects an earlier failing TAP block despite a later passing block and exit 0', async () => {
   const { execPhase } = await import('../qa/exec-phase.mjs');
   const js = `console.log('# tests 2\\n# pass 1\\n# fail 1\\n# skipped 0'); console.log('# tests 3\\n# pass 3\\n# fail 0\\n# skipped 0');`;
-  const result = await execPhase(process.execPath, ['-e', js], {test:true});
+  // Keep deliberately failing TAP fixtures out of the parent test runner's output.
+  // The nested execPhase still parses and rejects the failure.
+  const result = await execPhase(process.execPath, ['-e', js], { test: true, forwardOutput: false });
   assert.equal(result.code,0);
   assert.equal(result.passed,false);
   assert.equal(result.tests.tests,5);

@@ -54,3 +54,6 @@ reports/
 
 # Generated standalone runtime lock (never package it into the final API image)
 api/.runtime-lock/
+
+# Executable QA fixtures stay disposable and must never be committed.
+.qa-tmp/

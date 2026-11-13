@@ -98,3 +98,7 @@ available before declaring a production release. Static checks or mocked Docker 
 not prove the final images work.
 
 The gateway validates a rendered template using Nginx, including the `$http_host` → `$forward_host` mapping. Its earlier `$is_request_port` variable did not exist and prevented nginx startup. The mapping preserves explicit `Host: localhost:8080` for origin checks.
+
+### QA temp directory and mocked CLI regression tests
+
+The QA runner preserves Docker’s non-executable `/tmp` mount and sets `TMPDIR=/qa/.qa-tmp` (writable by the unprivileged `node` user) for mock `npm`/`docker` shell commands. The API, web and QA test stages copy the public `.gitignore` so runtime-lock contracts can be asserted in a clean context; no private `.env` is copied. Nested TAP fixtures are parsed by the targeted test only, not propagated to the outer test totals.
