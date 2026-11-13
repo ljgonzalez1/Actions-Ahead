@@ -1,3 +1,20 @@
 {
-  "files": []
+  "files": [
+    {
+      "path": "README.md",
+      "description": "Project overview, documented functionality, installation instructions, architecture, expected behavior, and operational assumptions. Use as contextual documentation, but verify claims against the implementation."
+    },
+    {
+      "path": "package.json",
+      "description": "Project dependencies, runtime assumptions, build scripts, test commands, typechecking, linting, and quality assurance commands. Use to identify available validation procedures and dependency-related risks."
+    },
+    {
+      "path": "compose.yml",
+      "description": "Docker Compose configuration, service dependencies, networking, storage persistence, health checks, runtime environment, and deployment assumptions. Use to investigate deployment safety, reliability, and data-integrity risks."
+    },
+    {
+      "path": "template.env",
+      "description": "Documented environment variables, configuration defaults, operational constraints, and optional integrations. Verify configuration compatibility without assuming that example credentials or placeholder values are real."
+    }
+  ]
 }
