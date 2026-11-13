@@ -1,8 +1,8 @@
 import type { Scenario } from './scenarios.ts';
 
 /**
- * The example requests in Portuguese (Brazil) for data/examples/pt: the same requests as the
- * Spanish ones, by example (its Spanish identity), written as a person would write them in Portuguese.
+ * The example requests in Portuguese (Brazil) for examples/pt: the same requests as the Spanish
+ * ones, by example (its English name), written as a person would write them in Portuguese.
  */
 export const SCENARIOS_PT: Record<string, Scenario> = {
   'demo-juan-pablo': `Sou o Juan Pablo, tenho 34 anos e moro em Santiago. Quero organizar tudo o que tenho entre novembro de 2026 e maio de 2027 (começo na quarta-feira, 4 de novembro). Trabalho de segunda a sexta; os feriados do período que me importam são 8 e 25 de dezembro, 1º de janeiro e 2 e 3 de abril. Para mim, o ano está cumprido se eu fechar a rodada da startup (ou decidirmos esperar), me casar, der a palestra em Austin e correr a maratona.
@@ -37,7 +37,7 @@ Tempo livre e outros: sou o mestre de uma campanha de RPG (6 sessões a cada 2 s
 
 Para me organizar quero abas: Saúde (check-up, dentes e maratona), Estudos e trabalho (especialização, startup, finanças e voluntariado), Família e casal (pedido e casamento, lua de mel, os 70 do pai, banheiro e finanças) e Viagens e trâmites (visto, viagens, trâmites e lua de mel). O prioritário é o check-up, a especialização, a startup, as finanças, o visto e o pedido; a maratona, as viagens e o banheiro são secundários, e o voluntariado é opcional.`,
 
-  mudanza: `Vamos nos mudar com a minha família (meu parceiro, nossos dois filhos e eu) de Santiago para Valdivia. A mudança é no sábado, 27 de março de 2027, a partir das 8:00, e o caminhão leva o dia todo. Começo a me organizar na segunda, 4 de janeiro.
+  'moving-house': `Vamos nos mudar com a minha família (meu parceiro, nossos dois filhos e eu) de Santiago para Valdivia. A mudança é no sábado, 27 de março de 2027, a partir das 8:00, e o caminhão leva o dia todo. Começo a me organizar na segunda, 4 de janeiro.
 
 Casa: precisamos procurar aluguel em Valdivia e visitar apartamentos nos fins de semana de janeiro. Quando encontrarmos um, nos candidatamos; o corretor costuma responder em uma ou duas semanas. Se não conseguirmos aluguel antes de 15 de fevereiro, vamos por um mês para um Airbnb enquanto continuamos procurando.
 
@@ -53,7 +53,7 @@ Ao chegar: transferir luz, água e internet (dá para pedir a partir de duas sem
 
 Organize em três abas: Lar (novo lar, apartamento atual e mudança), Família (escola e trabalho) e Trâmites (apartamento atual e trâmites ao chegar). O prioritário é o novo lar, a escola e a mudança; os trâmites ao chegar são secundários.`,
 
-  'lanzamiento-app': `Somos uma equipe pequena e vamos lançar nosso app de receitas no iOS e no Android na terça, 1º de junho de 2027, às 10:00. Começamos na segunda, 1º de fevereiro.
+  'app-launch': `Somos uma equipe pequena e vamos lançar nosso app de receitas no iOS e no Android na terça, 1º de junho de 2027, às 10:00. Começamos na segunda, 1º de fevereiro.
 
 Desenvolvimento: faltam quatro sprints de duas semanas, um depois do outro, a partir de 1º de fevereiro às 9:00. Ao terminar o terceiro, fazemos um beta fechado de duas semanas com 50 pessoas, que precisam ser recrutadas antes do fim desse sprint. Se o beta tiver muitos erros, adicionamos um sprint extra de correções (duas semanas) antes de dar a versão por terminada.
 
@@ -67,7 +67,7 @@ Uma semana depois do lançamento, revisamos as métricas.
 
 Quero duas abas: Produto (desenvolvimento, testes, lojas e lançamento) e Negócio (jurídico, marketing, lojas e lançamento). Desenvolvimento, testes, lojas e lançamento são prioritários; jurídico e marketing, normais.`,
 
-  'postulacion-magister': `Quero fazer um mestrado no Reino Unido que começa em setembro de 2027, com bolsa. Começo a me organizar na segunda, 11 de janeiro de 2027, e o voo seria no domingo, 12 de setembro, às 21:00.
+  'masters-application': `Quero fazer um mestrado no Reino Unido que começa em setembro de 2027, com bolsa. Começo a me organizar na segunda, 11 de janeiro de 2027, e o voo seria no domingo, 12 de setembro, às 21:00.
 
 Inglês: preciso de 7.0 no IELTS. Tenho que me inscrever antes do fim de janeiro; há datas de exame em 20 de fevereiro e 20 de março (ainda não sei qual será a minha). Os resultados chegam 13 dias depois do exame. Se a nota não for suficiente, faço de novo.
 
@@ -83,7 +83,7 @@ Viagem: com o financiamento garantido, peço o visto de estudante (leva de 2 a 4
 
 Use abas: Candidatura (inglês, documentos, cartas e universidades), Dinheiro (financiamento e viagem) e Viagem. Inglês, documentos, universidades e financiamento são prioritários; a viagem é secundária.`,
 
-  'remodelacion-cocina': `Vamos reformar a cozinha do apartamento para deixá-la aberta para a sala, com móveis planejados. Começamos na segunda, 1º de fevereiro de 2027, e ela precisa estar pronta antes de maio: no sábado, 1º de maio, minha família chega para uma visita e quero fazer um jantar de boas-vindas às 20:00 (se a obra começou e não terminou, não tem jantar em casa).
+  'kitchen-renovation': `Vamos reformar a cozinha do apartamento para deixá-la aberta para a sala, com móveis planejados. Começamos na segunda, 1º de fevereiro de 2027, e ela precisa estar pronta antes de maio: no sábado, 1º de maio, minha família chega para uma visita e quero fazer um jantar de boas-vindas às 20:00 (se a obra começou e não terminou, não tem jantar em casa).
 
 Projeto: tiramos medidas e fotos e encomendamos a planta a uma arquiteta (arquitecta@estudio.ejemplo), que leva entre uma e três semanas para mandar a proposta. Aí decidimos se fazemos ilha ou península; se for ilha, é preciso mudar o ralo, então primeiro orçamos essa mudança e depois aprovamos o projeto.
 
@@ -97,7 +97,7 @@ Enquanto durar a obra, cozinhamos em uma cozinha provisória na sala, que precis
 
 Agrupe em abas: Obra (projeto, autorização e obra), Compras e Vida em casa. A autorização e a obra são prioritárias; a vida durante a obra é opcional.`,
 
-  'organizar-conferencia': `Organizo a Jornada de Dados Abertos 2027: uma conferência de um dia, na sexta, 15 de outubro de 2027, a partir das 8:00 (umas 10 horas), para 250 pessoas. Começo na segunda, 1º de março. Os dias úteis são de segunda a sexta e os feriados do período são 21 de maio, 15 de agosto e 18 e 19 de setembro. Tudo termina com a prestação de contas aos patrocinadores e os vídeos publicados.
+  'organising-a-conference': `Organizo a Jornada de Dados Abertos 2027: uma conferência de um dia, na sexta, 15 de outubro de 2027, a partir das 8:00 (umas 10 horas), para 250 pessoas. Começo na segunda, 1º de março. Os dias úteis são de segunda a sexta e os feriados do período são 21 de maio, 15 de agosto e 18 e 19 de setembro. Tudo termina com a prestação de contas aos patrocinadores e os vídeos publicados.
 
 Local: orçar centros de eventos durante março e pedir o auditório da universidade, que é gratuito mas só confirma em junho (extension@universidad.ejemplo, +56 2 2345 6789). Com os orçamentos e a resposta da universidade, escolhemos: se for a universidade, assinamos um convênio; se for o centro de eventos, eles guardam a data até 15 de julho e é preciso pagar a reserva no máximo até 31 de julho.
 
@@ -113,21 +113,25 @@ Encerramento: enviar a pesquisa de satisfação dois dias úteis depois, publica
 
 Separe em abas: Conteúdo (programação e divulgação), Operação (local, logística e encerramento) e Finanças (patrocínios e encerramento). O local e a programação são prioritários; o encerramento é opcional.`,
 
-  // v0.8.3 examples of the format (one feature each)
-  'bloqueo-sala': `Coordeno a temporada de ensaios no salão comunitário a partir da segunda, 2 de novembro de 2026. Na segunda, 9 de novembro, das 9:00 às 18:00, há uma manutenção elétrica do salão: enquanto durar, nem o grupo de teatro nem o coral podem ensaiar. O grupo de teatro primeiro distribui o roteiro e depois faz o ensaio geral no salão. O coral também ensaia no salão, mas os dois grupos nunca podem usá-lo ao mesmo tempo. A estreia da temporada é quando os dois grupos tiverem ensaiado. O salão é o prioritário; o ensaio do coral é de baixa prioridade.`,
+  // Examples of the format (one feature each)
+  'room-blocking': `Coordeno a temporada de ensaios no salão comunitário a partir da segunda, 2 de novembro de 2026. Na segunda, 9 de novembro, das 9:00 às 18:00, há uma manutenção elétrica do salão: enquanto durar, nem o grupo de teatro nem o coral podem ensaiar. O grupo de teatro primeiro distribui o roteiro e depois faz o ensaio geral no salão. O coral também ensaia no salão, mas os dois grupos nunca podem usá-lo ao mesmo tempo. A estreia da temporada é quando os dois grupos tiverem ensaiado. O salão é o prioritário; o ensaio do coral é de baixa prioridade.`,
 
-  'meta-caminar': `A partir da segunda, 2 de novembro de 2026, quero voltar a caminhar: 30 minutos todos os dias às 7:00 até 27 de dezembro, e me basta cumprir cinco dos sete dias de cada semana. Na quinta, 5 de novembro, caminho às 19:30 em vez das 7:00. Já caminhei nos dias 2 e 3 de novembro. Também quero tirar a carteira de motorista: terminar as aulas de direção e fazer o exame prático; se for reprovado, faço de novo, no máximo três vezes. A carteira é retirada cinco dias úteis depois de passar no exame (8 de dezembro é feriado). A caminhada é o mais importante.`,
+  'walking-goal': `A partir da segunda, 2 de novembro de 2026, quero voltar a caminhar: 30 minutos todos os dias às 7:00 até 27 de dezembro, e me basta cumprir cinco dos sete dias de cada semana. Na quinta, 5 de novembro, caminho às 19:30 em vez das 7:00. Já caminhei nos dias 2 e 3 de novembro. Também quero tirar a carteira de motorista: terminar as aulas de direção e fazer o exame prático; se for reprovado, faço de novo, no máximo três vezes. A carteira é retirada cinco dias úteis depois de passar no exame (8 de dezembro é feriado). A caminhada é o mais importante.`,
 
-  'ahorro-matricula': `Quero juntar o dinheiro para o curso e me matricular; começo na segunda, 2 de novembro de 2026. Preciso de $600.000 de entrada (pesos chilenos): tenho $450.000 na conta, mas $50.000 estão reservados para o aluguel, e pedi uma bolsa de $200.000 que ainda não foi confirmada. Com metade da entrada já posso reservar a vaga, e depois pago a matrícula de $350.000 (conta quando o pagamento estiver confirmado). Além disso, para o clube de leitura do curso preciso ler 12 livros: li 4 em outubro e 2 em novembro, e para entrar no clube basta ter lido a metade.`,
+  'saving-for-tuition': `Quero juntar o dinheiro para o curso e me matricular; começo na segunda, 2 de novembro de 2026. Preciso de $600.000 de entrada (pesos chilenos): tenho $450.000 na conta, mas $50.000 estão reservados para o aluguel, e pedi uma bolsa de $200.000 que ainda não foi confirmada. Com metade da entrada já posso reservar a vaga, e depois pago a matrícula de $350.000 (conta quando o pagamento estiver confirmado). Além disso, para o clube de leitura do curso preciso ler 12 livros: li 4 em outubro e 2 em novembro, e para entrar no clube basta ter lido a metade.`,
 
-  'viaje-rutas': `Queremos percorrer o sul nas férias; começamos a nos organizar em 2 de novembro de 2026. Podemos combinar várias formas de viajar: ônibus, trem, carro alugado ou avião. Já escolhemos o ônibus e o trem, descartamos o avião e ainda não decidimos se também alugamos um carro. Para cada forma de viajar é preciso comprar as passagens (ou alugar o carro), e o transporte fica resolvido com qualquer uma delas.`,
+  'trip-routes': `Queremos percorrer o sul nas férias; começamos a nos organizar em 2 de novembro de 2026. Podemos combinar várias formas de viajar: ônibus, trem, carro alugado ou avião. Já escolhemos o ônibus e o trem, descartamos o avião e ainda não decidimos se também alugamos um carro. Para cada forma de viajar é preciso comprar as passagens (ou alugar o carro), e o transporte fica resolvido com qualquer uma delas.`,
 
-  'cajas-mudanza': `Precisamos embalar a casa para a mudança, a partir de 2 de novembro de 2026. Primeiro compramos caixas e fita. Depois embalamos a cozinha (a louça e as panelas) e os quartos (a roupa de cama e, no quarto das crianças, os brinquedos). Organize por caixas: a casa toda, a cozinha, os quartos e, dentro dos quartos, o quarto das crianças. A casa fica embalada quando tudo isso estiver pronto.`,
+  'moving-boxes': `Precisamos embalar a casa para a mudança, a partir de 2 de novembro de 2026. Primeiro compramos caixas e fita. Depois embalamos a cozinha (a louça e as panelas) e os quartos (a roupa de cama e, no quarto das crianças, os brinquedos). Organize por caixas: a casa toda, a cozinha, os quartos e, dentro dos quartos, o quarto das crianças. A casa fica embalada quando tudo isso estiver pronto.`,
 
-  'entrega-en-partes': `Organizo a feira do bairro a partir de 2 de novembro de 2026. É preciso pedir a licença da prefeitura; com a licença, distribuímos as barracas e depois avisamos os vizinhos. Também é preciso conseguir os toldos, que precisam da licença. A feira começa quando os vizinhos estiverem avisados e tivermos os toldos. Me entregue o plano em duas partes pequenas, mesmo que caiba em um único arquivo.`,
+  'delivery-in-parts': `Organizo a feira do bairro a partir de 2 de novembro de 2026. É preciso pedir a licença da prefeitura; com a licença, distribuímos as barracas e depois avisamos os vizinhos. Também é preciso conseguir os toldos, que precisam da licença. A feira começa quando os vizinhos estiverem avisados e tivermos os toldos. Me entregue o plano em duas partes pequenas, mesmo que caiba em um único arquivo.`,
 
-  'actualizar-sin-borrar': {
+  'update-without-deleting': {
     mode: 'update',
     request: `Troque «Arquivar os recibos» por «Arquivar os recibos por ano». Adicione uma etapa «Digitalizar os recibos importantes» depois de juntá-los. Apague «Revisar os papéis antigos», que não é mais necessária. Não mexa em mais nada.`,
+  },
+  'feature-tour': {
+    mode: 'update',
+    request: `Mude «Entregar o formulário» para «Entregar o formulário no escritório» e, depois dele, adicione uma etapa «Guardar uma cópia do comprovante». Não preciso mais da aba «Aba sobrando», da caixa «Caixa sobrando», da linha «Linha sobrando» nem da etapa «Imprimir o cartaz»: exclua-as. Não mexa em mais nada.`,
   },
 };

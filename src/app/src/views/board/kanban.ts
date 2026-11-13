@@ -17,16 +17,16 @@ import {
 } from '@plan/core';
 
 /**
- * AP2_KANBAN_VISTA, AP2_KANBAN_ARRASTRE, AP2_HACIENDO_UI (owner: «un kanban automático que lleve
- * cuenta de lo que estoy haciendo ahora»). Pure logic of the automatic board, apart from React so
+ * REQ_KANBAN_VIEW, REQ_KANBAN_DRAG, REQ_DOING_UI (owner: «an automatic kanban that keeps
+ * track of what I am doing now»). Pure logic of the automatic board, apart from React so
  * it can be tested as it is:
  *
- *  · buildKanban derives the three columns (Por hacer · Haciendo · Completado) from core's single
+ *  · buildKanban derives the three columns (To do · Doing · Done) from core's single
  *    classification (classifyNode), the same one the calendar, the Steps panel and the legend use.
  *    Nothing is stored for the board: the column of a card IS the state of its step, so a change made
  *    anywhere (the diagram, another device, the offline queue) moves the card by itself, and the Doing
  *    column always shows what is in «doing». Failed, cancelled and off-route steps go to a closed zone
- *    with their own category: never into Completado. No column has a limit: the counters count every
+ *    with their own category: never into Done. No column has a limit: the counters count every
  *    card the filters keep, the drawing is only windowed (KANBAN.windowCards).
  *  · planKanbanMove turns «drop this card in that column» into the progress intents of the step
  *    (start, pause, toggle/uncheck, uncancel), validated with the same engine as everywhere: what the
@@ -47,7 +47,7 @@ export interface KanbanCard {
   uid: string;
   category: EventCategory;
   zone: KanbanZone;
-  /** AP2_PRIORIDAD_DESTACAR: inside the highlight window of its effective priority */
+  /** REQ_PRIORITY_HIGHLIGHT: inside the highlight window of its effective priority */
   highlighted: boolean;
 }
 
@@ -70,10 +70,10 @@ export interface KanbanBoard {
   total: number;
 }
 
-/** Text for matching: lower case, without accents («Mudanza» finds «mudánza») */
+/** Text for matching: lower case, without accents («Cafe» finds «café») */
 export const foldText = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** The groups that contain a step, outermost first (AP2_SUBOBJ_VISTA: the container path of a card) */
+/** The groups that contain a step, outermost first (REQ_SUBGOAL_VIEW: the container path of a card) */
 export function groupPathOf(plan: CompiledPlan, nodeId: string): string[] {
   const g = plan.nodes[nodeId]?.group;
   const groups = plan.groups ?? {};
@@ -83,7 +83,7 @@ export function groupPathOf(plan: CompiledPlan, nodeId: string): string[] {
 
 const emptyCounts = (): Record<EventCategory, number> => Object.fromEntries(EVENT_CATEGORIES.map((c) => [c, 0])) as Record<EventCategory, number>;
 
-/** Stable order inside each zone: plan order; Doing by when it started; Completado by when it was done, newest first */
+/** Stable order inside each zone: plan order; Doing by when it started; Done by when it was done, newest first */
 function sortZone(zone: KanbanZone, cards: KanbanCard[], plan: CompiledPlan, ev: Evaluation): KanbanCard[] {
   const topo = (c: KanbanCard) => plan.nodes[c.id]?.topo ?? 0;
   const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 0);
@@ -143,7 +143,7 @@ export type KanbanMove =
   | { kind: 'intents'; intents: Intent[]; to: KanbanColumn }
   /** Refused by the rules: the card stays and `msg` says why (`rules`: what the transition would break) */
   | { kind: 'reject'; msg: IntentMessage; rules: BrokenRule[]; preview: TransitionPreview | null }
-  /** Only possible as a confirmed exception (AP2_FORZAR_ESTADO): ask first, then commit the forced transition */
+  /** Only possible as a confirmed exception (REQ_FORCE_STATE): ask first, then commit the forced transition */
   | { kind: 'force'; to: KanbanColumn; preview: TransitionPreview }
   /**
    * Allowed by the engine, but against a date of the step («not before» not arrived, a timer not due):
@@ -218,7 +218,7 @@ export function planKanbanMove(input: KanbanMoveInput, nodeId: string, to: Kanba
   // The late and the input dialogs of the normal flow ask by themselves
   if (r.needsLateConfirm || r.needsInput) return { kind: 'intents', intents, to };
   if (!r.rejected) {
-    // «Usar los avisos y acciones de forzado cuando haya … fechas incoherentes»: a date the move goes against
+    // «Use the warnings and forcing actions when there are … inconsistent dates»: a date the move goes against
     const p = preview();
     const dates = p.exceptionsNeeded.filter((x) => DATE_RULES.has(x));
     return dates.length ? { kind: 'confirm', intents, to, rules: dates, preview: p } : { kind: 'intents', intents, to };
@@ -233,7 +233,7 @@ export function planKanbanMove(input: KanbanMoveInput, nodeId: string, to: Kanba
 
 const COLUMNS: readonly KanbanColumn[] = ['todo', 'doing', 'done'];
 
-/** The column at `dir` of a zone (the closed zone moves back into Por hacer); null at the ends */
+/** The column at `dir` of a zone (the closed zone moves back into To do); null at the ends */
 export function adjacentColumn(zone: KanbanZone, dir: -1 | 1): KanbanColumn | null {
   if (zone === 'closed') return dir < 0 ? null : 'todo';
   const i = COLUMNS.indexOf(zone);

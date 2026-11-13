@@ -6,7 +6,7 @@ import { countdown, formatCountdown, lateCheck, nextTimer, stepTimers } from '..
 import { done, planWith, loadYaml, describeIssues } from './helpers.ts';
 import { local } from './waits.helpers.ts';
 
-/** APP_CASOS_BORDE: countdowns of the steps (starts, ends, all-day dates, the past) and the shape check of edits */
+/** REQ_CASES_EDGE: countdowns of the steps (starts, ends, all-day dates, the past) and the shape check of edits */
 
 const NOW = local('2026-11-10 12:00');
 
@@ -23,17 +23,17 @@ describe('countdowns', () => {
   const r = loadYaml(
     planWith(
       '  - id: A\n    name: A\n    steps:\n' +
-        '      - { id: DIA, title: Todo el día, date: 2026-11-12 }\n' +
-        '      - { id: TRAMO, title: Tramo, date: { from: "2026-11-09 10:00", to: "2026-11-11 18:00" } }\n' +
-        '      - { id: HECHO, title: Hecho, date: 2026-11-15 }\n' +
-        '      - { id: VENCIDO, title: Vencido, deadline: 2026-11-08 }\n' +
-        '      - { id: PASADO, title: Pasado, date: "2026-11-09 08:00" }\n',
+        '      - { id: DAY, title: All day, date: 2026-11-12 }\n' +
+        '      - { id: STRETCH, title: Stretch, date: { from: "2026-11-09 10:00", to: "2026-11-11 18:00" } }\n' +
+        '      - { id: FINISHED, title: Done, date: 2026-11-15 }\n' +
+        '      - { id: EXPIRED, title: Expired, deadline: 2026-11-08 }\n' +
+        '      - { id: PAST, title: Past, date: "2026-11-09 08:00" }\n',
     ),
     NOW,
   );
   if (!r.plan) throw new Error(describeIssues(r));
   const plan = r.plan;
-  const records: Record<string, NodeRecord | undefined> = { HECHO: done() };
+  const records: Record<string, NodeRecord | undefined> = { FINISHED: done() };
   const ev = evaluatePlan(plan, records, NOW);
   const ne = (id: string) => {
     const x = ev.nodes[id];
@@ -42,24 +42,24 @@ describe('countdowns', () => {
   };
 
   it('count to the start of an all-day date (its morning), and to the end of a range once started', () => {
-    const t = stepTimers(ne('DIA'));
+    const t = stepTimers(ne('DAY'));
     expect(t.start?.getTime()).toBe(local('2026-11-12 00:00').getTime());
     expect(t.end?.getTime()).toBe(local('2026-11-13 00:00').getTime());
-    expect(nextTimer(ne('DIA'), NOW)).toEqual({ kind: 'start', countdown: { days: 1, hours: 12, minutes: 0, past: false } });
-    expect(nextTimer(ne('TRAMO'), NOW)).toEqual({ kind: 'end', countdown: { days: 1, hours: 6, minutes: 0, past: false } });
+    expect(nextTimer(ne('DAY'), NOW)).toEqual({ kind: 'start', countdown: { days: 1, hours: 12, minutes: 0, past: false } });
+    expect(nextTimer(ne('STRETCH'), NOW)).toEqual({ kind: 'end', countdown: { days: 1, hours: 6, minutes: 0, past: false } });
   });
 
   it('show nothing for steps done, without dates ahead, or past', () => {
-    expect(nextTimer(ne('HECHO'), NOW)).toBeNull();
-    expect(nextTimer(ne('PASADO'), NOW)).toBeNull();
-    expect(stepTimers(ne('VENCIDO'))).toEqual({ start: null, end: null });
+    expect(nextTimer(ne('FINISHED'), NOW)).toBeNull();
+    expect(nextTimer(ne('PAST'), NOW)).toBeNull();
+    expect(stepTimers(ne('EXPIRED'))).toEqual({ start: null, end: null });
   });
 
   it('a step failed by its hard deadline can still be checked, counting from the end of that day', () => {
-    const late = lateCheck(ne('VENCIDO'));
-    expect(ne('VENCIDO').status).toBe('failed');
+    const late = lateCheck(ne('EXPIRED'));
+    expect(ne('EXPIRED').status).toBe('failed');
     expect(late).toEqual({ reason: 'deadline', since: local('2026-11-09 00:00') });
-    expect(lateCheck(ne('DIA'))).toBeNull();
+    expect(lateCheck(ne('DAY'))).toBeNull();
   });
 });
 

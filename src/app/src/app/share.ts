@@ -8,13 +8,13 @@ import { loadConfig, startClock } from './session.ts';
 import { getState, update } from './store.ts';
 
 /**
- * The view of a shared link (APP_LECTURA): no session, read only. v0.8.3 (AP2_COMPARTIR_RUTA): the link
+ * The view of a shared link (REQ_READ): no session, read only. (REQ_SHARE_PATH): the link
  * is «{site}/shr/{token}», on the same host as the site, and works when opened directly or reloaded
  * (the gateway and the site server answer /shr/… with the page). What it shows comes from the
  * public read API (/api/share/{token}), already reduced to the tabs of the link; it
  * follows the owner's changes the way the app does (asking for news every SYNC interval, when the
  * page comes back and at once when the link expires). A revoked or expired link (410) or an
- * unknown one (404) empties the screen: nothing of the plan stays on it (APP_REVOCAR).
+ * unknown one (404) empties the screen: nothing of the plan stays on it (REQ_REVOKE).
  */
 
 /** The base path of the site («/» or «/plan/»), always with a final slash */
@@ -61,7 +61,7 @@ let expiry: number | null = null;
 let checking: Promise<void> | null = null;
 
 function applyView(token: string, r: ShareViewResponse): void {
-  // Moments worked out by the server travel as instants: they become local times of this device (APP_RELOJ)
+  // Moments worked out by the server travel as instants: they become local times of this device (REQ_CLOCK)
   applySnapshot({ ...r, document: localizeShareDates(r.document) });
   const s = getState();
   // The tab open: the first one of the link (the main tab when it is the whole plan)

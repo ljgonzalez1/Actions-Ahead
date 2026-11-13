@@ -287,11 +287,11 @@ function RequestDownloadButton({ busy, empty, onDownload }: { busy: boolean; emp
 }
 
 /**
- * The single AI flow (v0.8.3 request: «one global AI flow from a robot button in the sidebar»): the
+ * The single AI flow (owner's request: «one global AI flow from a robot button in the sidebar»): the
  * person chooses to edit the current plan or to replace it, writes what they want (kept as a draft,
  * with a suggestion in the empty box), downloads ONE Word document for the assistant and uploads the
  * YAML it answers with — validated and previewed before anything changes. Closing it before the end
- * asks first (AP2_SUBIDA_SALIR); a completed import closes it.
+ * asks first (REQ_UPLOAD_LEAVE); a completed import closes it.
  */
 export function AiFlowDialog({ start = null }: { start?: PlanRoute | null }) {
   const { m } = useI18n();
@@ -310,7 +310,7 @@ export function AiFlowDialog({ start = null }: { start?: PlanRoute | null }) {
     if (!s) {
       s = createImportSession({
         route: r,
-        // An assistant's answer is a proposal: applying it needs the manifest the person saw (AP2_DOCX_VALIDAR_CAMBIOS)
+        // An assistant's answer is a proposal: applying it needs the manifest the person saw (REQ_DOCX_VALIDATE_CHANGES)
         source: 'assistant',
         limitBytes: getState().config?.yamlMaxBytes ?? FILE_LIMITS.yamlBytes,
         api: { preview: flowsApi.previewUpload, apply: flowsApi.applyUpload },

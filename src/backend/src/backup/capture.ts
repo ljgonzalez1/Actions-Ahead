@@ -4,7 +4,7 @@ import type { Database, TableDef } from '../db/schema.ts';
 import { currentSchema, quoteIdent, REPLICATED_TABLES, type Q } from './tables.ts';
 
 /**
- * Change capture of the main database (AP2_BACKUP_SYNC): design (b) of the spec, a transactional
+ * Change capture of the main database (REQ_BACKUP_SYNC): design (b) of the spec, a transactional
  * journal whose sequence follows the real commit order.
  *
  *  · A row trigger on every replicated table writes, in the same transaction as the change, a

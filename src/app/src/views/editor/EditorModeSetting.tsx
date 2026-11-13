@@ -4,7 +4,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { readEditorMode } from './draft/draft.ts';
 
 /**
- * AP2_EDITOR_AJUSTE: the checkbox of Settings «Show the advanced settings in the editor». Unchecked
+ * REQ_EDITOR_TUNING: the checkbox of Settings «Show the advanced settings in the editor». Unchecked
  * (the default) is the guided mode. It is a preference of THIS device (offline area: `editorMode`),
  * so another device of the same account keeps its own; an editor that is open changes its
  * presentation at once and keeps its draft.

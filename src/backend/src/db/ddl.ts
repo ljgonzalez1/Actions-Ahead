@@ -1,7 +1,7 @@
 import { sql, type ColumnDefinitionBuilder, type Kysely, type RawBuilder } from 'kysely';
 import type { ColType, Database, ForeignKeyDef, IndexDef, TableDef } from './schema.ts';
 
-/** Tables and indexes of the PostgreSQL schema (v0.8.3 runs only on PostgreSQL) */
+/** Tables and indexes of the PostgreSQL schema (Action Plan runs only on PostgreSQL) */
 
 export type AnyDb = Kysely<Database>;
 
@@ -86,7 +86,7 @@ export async function foreignKeyExists(db: AnyDb, table: string, name: string): 
 }
 
 /**
- * A foreign key of the main database (AP2_UID_DB), deferrable and checked at commit. Rows that would
+ * A foreign key of the main database (REQ_UID_DB), deferrable and checked at commit. Rows that would
  * break it (a restore copies tables without their foreign keys) are left alone: the constraint is
  * added NOT VALID then, so new writes are checked while the old rows wait for the next write of
  * their account (which rewrites them). Returns whether it was created.

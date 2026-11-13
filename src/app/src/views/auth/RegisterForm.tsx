@@ -16,7 +16,7 @@ import { AvatarPicker, initialsOf } from './AvatarPicker.tsx';
 
 /**
  * Request for an account: names, last names, birth date, phone, e-mail, username, password, an
- * optional profile picture (AP2_AVATAR_ALTA: checked and stored by the server as soon as it is
+ * optional profile picture (REQ_AVATAR_SIGNUP: checked and stored by the server as soon as it is
  * chosen, then linked to the request with a one-use token; it can be corrected or removed before
  * sending, and a failure never clears the rest of the form) and an optional note for the administrator. Everything is cleaned and checked here with the same
  * rules the server applies (and the server checks it again). The account works once the

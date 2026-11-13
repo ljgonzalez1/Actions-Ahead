@@ -6,7 +6,7 @@ import { buildScale, describeWall, marginOf, moveRangeEnd, positionOf, readWall,
 import { RangeSlider, type SliderMark, type SliderThumb } from './RangeSlider.tsx';
 
 /**
- * AP2_SLIDER_VISTA / _EDITAR / _SINCRONIZAR: a date, a range («from – to») or a window («17:30 ± 1 h»)
+ * REQ_SLIDER_VIEW / _EDITAR / _SINCRONIZAR: a date, a range («from – to») or a window («17:30 ± 1 h»)
  * edited with a slider AND exact fields, both on the same value of the draft.
  *
  *  · The exact fields are the browser's date and time inputs (an incomplete or invalid entry stays in

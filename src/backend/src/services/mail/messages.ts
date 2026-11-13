@@ -9,7 +9,7 @@ import { deliveryOf, type MailOutbox } from './outbox.ts';
 import type { MailSettings } from './settings.ts';
 
 /**
- * Messages the administrator writes to a user (AP2_CORREO_MENSAJES): pick any user account, write a
+ * Messages the administrator writes to a user (REQ_MAIL_MESSAGES): pick any user account, write a
  * subject and a text, see the recipient (and whether e-mail can be sent) in a preview, send.
  *  · The recipient's address is resolved on the server from the account (never typed by the panel).
  *  · The sending repeats what the preview showed (address and revision of the mail settings): when

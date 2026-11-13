@@ -5,7 +5,7 @@ import type { Db } from '../db/connection.ts';
 import { nowIso } from '../db/util.ts';
 
 /**
- * The rolling activity log (text only, AP2_LOG_RODANTE): who did what and when, in one table.
+ * The rolling activity log (text only, REQ_LOG_ROLLING): who did what and when, in one table.
  *  · Each account keeps its latest `userKeep` actions (ACTIVITY_LOG_USER_MAX, 700): its own history.
  *  · The administration (the administrator, the server, attempts without an account and accounts
  *    already deleted) keeps its latest `adminKeep` (ACTIVITY_LOG_ADMIN_MAX, 1000).

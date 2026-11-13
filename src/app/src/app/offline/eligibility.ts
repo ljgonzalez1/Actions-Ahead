@@ -4,7 +4,7 @@ import { touchedByEdit, withinReplayWindow, type SyncHelloResponse } from '@plan
 import type { QueueEntry, ReviewReason } from './vault.ts';
 
 /**
- * Pure decisions of the reconciliation (section 3, «Prioridad conectada y protocolo»): whether a
+ * Pure decisions of the reconciliation (section 3, «Connected priority and protocol»): whether a
  * queue may be replayed automatically, and on which base each command is sent. Nothing here reads
  * a clock or the network; the server's hello brings its time and its verdict on the anchor.
  */

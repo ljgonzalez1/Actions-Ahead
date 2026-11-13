@@ -6,9 +6,9 @@ import { parseIsoDay, type CalendarView } from './calendarMath.ts';
 import type { CalendarSummary } from './calendarData.ts';
 
 /**
- * Where the calendar was (AP2_CALENDARIO_NODO: «al volver, conservar rango, filtros, mes y
- * desplazamiento»; section 4: «conservar el cursor de fecha por dispositivo»). The view, the day it
- * shows, the Completo/Resumido real toggle and the hidden categories are preferences of THIS device
+ * Where the calendar was (REQ_CALENDAR_NODE: «when coming back, keep the range, filters, month and
+ * scroll»; section 4: «keep the date cursor per device»). The view, the day it
+ * shows, the Complete/Summary real toggle and the hidden categories are preferences of THIS device
  * (offline area's per-device record, key `calendar`: never another device's view). The picked day and
  * the scroll positions are kept while the page is open, so going to the diagram and back finds the
  * calendar exactly as it was.
@@ -33,7 +33,7 @@ let page: Partial<Omit<CalendarPlace, 'picked'>> = {};
 export const rememberCalendarScroll = (key: string, top: number): void => void scrolls.set(key, top);
 export const calendarScrollOf = (key: string): number | undefined => scrolls.get(key);
 
-/** The place stored on this device; anything missing or invalid takes its default (today, month, Completo) */
+/** The place stored on this device; anything missing or invalid takes its default (today, month, Complete) */
 export function readCalendarPlace(now: Date, fallbackView: CalendarView): CalendarPlace {
   const mem = getDevicePref('calendar');
   const cursor = page.cursor ?? (mem.cursor ? parseIsoDay(mem.cursor) : null) ?? startOfDay(now);
@@ -68,7 +68,7 @@ export function resetCalendarMemory(): void {
   page = {};
 }
 
-/* ───────────── The occurrence chosen when an event opens its step (AP2_CALENDARIO_NODO) ───────────── */
+/* ───────────── The occurrence chosen when an event opens its step (REQ_CALENDAR_NODE) ───────────── */
 
 let selectedOccurrence: { uid: string; key: string } | null = null;
 const occurrenceListeners = new Set<() => void>();

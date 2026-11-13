@@ -23,3 +23,4 @@ export * from './views.ts';
 export * from './flows.ts';
 export * from './platform.ts';
 export * from './examples.ts';
+export * from './version.ts';

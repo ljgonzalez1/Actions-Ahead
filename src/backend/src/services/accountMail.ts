@@ -9,7 +9,7 @@ import type { MailSettings, MailTestAttempt } from './mail/settings.ts';
 
 /**
  * The e-mails of the app, in the language of the person, from the no-reply sender of the mail
- * settings (AP2_CORREO_CUENTAS, AP2_CORREO_VERIFICAR, AP2_CORREO_MENSAJES, AP2_RECUPERAR_CONTRASENA):
+ * settings (REQ_MAIL_ACCOUNTS, REQ_MAIL_VERIFY, REQ_MAIL_MESSAGES, REQ_RECOVER_PASSWORD):
  *  · request received — to whoever asked for an account, and the request to the administrator;
  *  · account approved — when the administrator accepts the request;
  *  · account created — when the administrator makes an account for someone with an e-mail;
@@ -220,18 +220,18 @@ export class AccountMail {
   }
 
   /**
-   * An alert of the administration (for example a stuck backup, AP2_BACKUP_CORREO): sent to the
+   * An alert of the administration (for example a stuck backup, REQ_BACKUP_MAIL): sent to the
    * administrator's own address only when sending is enabled and verified, once per `key` (repeating
    * the same key never sends it again, whatever the instance). Returns what happened.
    */
-  async adminAlert(q: Q, key: string, alert: { subject: string; text: string }): Promise<{ queued: boolean; reason: 'queued' | 'duplicate' | 'not-ready' | 'no-address' }> {
+  async adminAlert(q: Q, key: string, alert: { subject: string; text: string }, kind: 'alert' | 'error' = 'alert'): Promise<{ queued: boolean; reason: 'queued' | 'duplicate' | 'not-ready' | 'no-address' }> {
     const ready = await this.settings.readiness(q);
     if (!ready.ready) return { queued: false, reason: 'not-ready' };
     const admin = await this.settings.adminAddress(q);
     if (!admin.email) return { queued: false, reason: 'no-address' };
     const { m, locale, site } = await this.parts(q, admin.locale);
     const subject = m.areas.services.mail.alert.subject({ site, subject: alert.subject });
-    const r = await this.outbox.enqueue(q, { dedupeKey: `alert:${key}`, kind: 'alert', to: admin.email, locale, gate: 'users', message: composeMail(m, locale, site, { subject, name: null, paragraphs: alert.text.split(/\n{2,}/).filter(Boolean) }) });
+    const r = await this.outbox.enqueue(q, { dedupeKey: `alert:${key}`, kind, to: admin.email, locale, gate: 'users', message: composeMail(m, locale, site, { subject, name: null, paragraphs: alert.text.split(/\n{2,}/).filter(Boolean) }) });
     if (r.created) this.outbox.kick();
     return { queued: r.created, reason: r.created ? 'queued' : 'duplicate' };
   }

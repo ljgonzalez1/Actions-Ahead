@@ -172,7 +172,7 @@ export function AccountsPanel() {
   const [filter, setFilter] = useState<Filter>('all');
   const [form, setForm] = useState<Form | null>(null);
   const q = useDeferredValue(query.trim().toLowerCase());
-  const all = admin?.users ?? [];
+  const all = useMemo(() => admin?.users ?? [], [admin?.users]);
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: all.length, pending: 0, active: 0, frozen: 0 };
     for (const u of all) c[u.status]++;

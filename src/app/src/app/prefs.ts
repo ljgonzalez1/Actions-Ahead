@@ -84,7 +84,7 @@ export function mergePrefs(base: Prefs, raw: Partial<Prefs> | UserPrefs | null |
   }
   if (typeof raw.localReminders === 'boolean') out.localReminders = raw.localReminders;
   if (raw.phoneView && VIEWS.includes(raw.phoneView)) out.phoneView = raw.phoneView;
-  // v0.8.3: the open tab belongs to each device (app/device.ts), never to the account: `tab` is ignored here
+  // The open tab belongs to each device (app/device.ts), never to the account: `tab` is ignored here
   if (raw.folders && typeof raw.folders === 'object') for (const f of SETTINGS_FOLDERS) if (typeof raw.folders[f] === 'boolean') out.folders[f] = raw.folders[f];
   if (isTextSize(raw.textPhone)) out.textPhone = raw.textPhone;
   if (isTextSize(raw.textDesktop)) out.textDesktop = raw.textDesktop;

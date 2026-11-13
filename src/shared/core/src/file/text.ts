@@ -17,7 +17,7 @@ export interface TextNote {
 /**
  * Invisible characters: zero-width spaces and joiners, direction marks, embeddings and overrides, word joiners,
  * soft hyphens, and the Unicode «tag» characters U+E0000–U+E007F (invisible, but read by language models: a
- * way to hide an order in a text, AP2_DOCX_INYECCION_QA)
+ * way to hide an order in a text, REQ_DOCX_INJECTION_QA)
  */
 const ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u00AD]|\uDB40[\uDC00-\uDC7F]/g;
 const ODD_SPACES = /[\u00A0\u2000-\u200A\u202F\u3000]/g;

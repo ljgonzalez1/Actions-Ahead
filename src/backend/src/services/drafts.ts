@@ -9,7 +9,7 @@ import { AppError, conflict, invalidBody } from './errors.ts';
 import type { Plans } from './plans.ts';
 
 /**
- * Drafts of the request for the assistant document (AP2_DOC_BORRADORES): the literal text a person
+ * Drafts of the request for the assistant document (REQ_DOC_DRAFTS): the literal text a person
  * writes, per account + flow (create · update) and, for an update, per plan. Every save raises the
  * revision; a save based on an older revision than the stored one is refused (409 draft-conflict with
  * the stored revision), so a late answer or another device never overwrites a newer text in silence.

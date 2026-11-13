@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_LANGUAGES, exampleIdOf, type ExampleLanguage } from '@plan/config';
+import { EXAMPLE_LANGUAGES, EXAMPLE_REFERENCE_LANGUAGE, FILES, exampleIdOf, type ExampleLanguage } from '@plan/config';
 import { buildExamplePrompt } from '../src/docs/examplePrompts.ts';
-import { SCENARIOS, SCENARIOS_BY_LANGUAGE } from '../src/docs/scenarios.ts';
+import { SCENARIOS_BY_LANGUAGE } from '../src/docs/scenarios.ts';
 import { TECH } from '../src/docs/text/tech.ts';
 import { readDocx, xmlProblems } from './docx.reader.ts';
 
 /**
- * The prompt.docx of data/examples/<language> are the documents the app generates for their scenarios
- * (owner: «los ejemplos en data/examples/*, cada uno con su prompt.docx»; v0.8.3: one folder per language,
- * es, en and pt). They are reproducible, so a test fails when one is stale: run `npm run docs` after
+ * The prompt.docx of examples/<language> are the documents the app generates for their scenarios
+ * (owner's request: «every example of examples/ with its prompt.docx»; one folder per language: es,
+ * en and pt). They are reproducible, so a test fails when one is stale: run `npm run docs` after
  * changing the document. «The same document» is the same entries, in the same order, with the same
  * uncompressed bytes: the compressed bytes also depend on the deflate library that wrote them (another
  * version of it compresses the same XML differently), which says nothing about the document.
@@ -21,7 +21,7 @@ function entriesOf(files: Record<string, Uint8Array>): [string, Buffer][] {
   return Object.entries(files).map(([name, data]) => [name, Buffer.from(data)]);
 }
 
-const EXAMPLES = join(__dirname, '../../data/examples');
+const EXAMPLES = join(__dirname, '../../..', FILES.examplesDir);
 
 /** The heading of Part 0 in the language of each folder of examples */
 const PART0: Record<ExampleLanguage, string> = { es: 'PARTE 0 · PARA TI', en: 'PART 0 · FOR YOU', pt: 'PARTE 0 · PARA VOCÊ' };
@@ -38,13 +38,13 @@ describe('the prompt.docx of every example is up to date, in the language of its
       : [],
   );
 
-  it('every example with a scenario has its prompt in every language (create, and the update of «actualizar-sin-borrar»)', () => {
-    for (const lang of EXAMPLE_LANGUAGES) expect(cases.filter(([l]) => l === lang).length, lang).toBeGreaterThanOrEqual(13);
+  it('every example with a scenario has its prompt in every language (create, and the updates of «update-without-deleting» and «feature-tour»)', () => {
+    for (const lang of EXAMPLE_LANGUAGES) expect(cases.filter(([l]) => l === lang).length, lang).toBeGreaterThanOrEqual(14);
     for (const [lang, n] of cases) expect(existsSync(join(EXAMPLES, lang, n, 'prompt.docx')), `${lang}/${n}`).toBe(true);
     for (const lang of EXAMPLE_LANGUAGES) {
-      expect(typeof SCENARIOS_BY_LANGUAGE[lang]['actualizar-sin-borrar'], lang).toBe('object');
+      for (const id of ['update-without-deleting', 'feature-tour']) expect(typeof SCENARIOS_BY_LANGUAGE[lang][id], `${lang}/${id}`).toBe('object');
       // The same requests in every language
-      expect(Object.keys(SCENARIOS_BY_LANGUAGE[lang]).sort(), lang).toEqual(Object.keys(SCENARIOS).sort());
+      expect(Object.keys(SCENARIOS_BY_LANGUAGE[lang]).sort(), lang).toEqual(Object.keys(SCENARIOS_BY_LANGUAGE[EXAMPLE_REFERENCE_LANGUAGE]).sort());
     }
   });
 

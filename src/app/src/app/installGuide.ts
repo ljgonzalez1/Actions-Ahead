@@ -1,5 +1,5 @@
 /**
- * AP2_PWA_GUIA_NAVEGADORES + AP2_PWA_GUIA_APPLE: which illustrated guide to show when the browser's
+ * REQ_PWA_GUIDE_BROWSERS + REQ_PWA_GUIDE_APPLE: which illustrated guide to show when the browser's
  * own install window cannot be opened. The browser is guessed from the user agent (only to choose
  * the guide: nothing else depends on it); when the guess is not sure the guide offers a picker.
  * The steps and names are localized (m.areas.flows.install.guides); the pictures of each step are

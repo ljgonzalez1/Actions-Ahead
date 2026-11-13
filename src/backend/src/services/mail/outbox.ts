@@ -10,7 +10,7 @@ import type { Mailer, MailMessage } from '../mailer.ts';
 import type { MailSettings } from './settings.ts';
 
 /**
- * The durable outbox of e-mails (AP2_CORREO_CUENTAS, AP2_CORREO_MENSAJES, AP2_CORREO_VERIFICAR):
+ * The durable outbox of e-mails (REQ_MAIL_ACCOUNTS, REQ_MAIL_MESSAGES, REQ_MAIL_VERIFY):
  *
  *  · Every logical e-mail is one row with a unique key (the transition or operation it belongs to:
  *    «approved:<user uid>», «message:<op id>»…), written in the same transaction as what it tells
@@ -27,7 +27,8 @@ import type { MailSettings } from './settings.ts';
  *    the time they are sent; otherwise they end «blocked» (the account state never changes because of
  *    an e-mail). The test of the settings is allowed meanwhile (gate «test», bound to its revision).
  *  · An address receives MAIL_OUTBOX.perAddressPerDay e-mails in 24 hours at most, counted
- *    in PostgreSQL under an advisory lock of the address (every instance agrees).
+ *    in PostgreSQL under an advisory lock of the address (every instance agrees). The kinds of
+ *    MAIL_OUTBOX.ownLimitKinds (the error e-mails) have a daily limit of their own instead.
  *  · Messages that carry a secret (a verification code, a recovery link) keep it in memory only: the
  *    row stores the message with a placeholder and is held by the instance that has the secret (it is
  *    written «sending» with a lease, so other instances never claim it; its retries happen in this
@@ -205,7 +206,7 @@ export class MailOutbox {
   async settle(): Promise<void> {
     while (this.running || this.heldRunning.size) {
       if (this.running) await this.running;
-      await Promise.allSettled([...this.heldRunning.values()]);
+      await Promise.allSettled(this.heldRunning.values());
     }
   }
 
@@ -333,7 +334,7 @@ export class MailOutbox {
       secret = this.secrets.get(id);
       if (secret === undefined) return end({ status: 'failed', error_kind: 'definitive', last_error: 'The secret of this e-mail is no longer available: ask for a new one' });
     }
-    if (!(await this.takeDailySlot(id, r.to_key))) return end({ status: 'limited', error_kind: 'definitive', last_error: `daily limit of this address (${MAIL_OUTBOX.perAddressPerDay})` });
+    if (!MAIL_OUTBOX.ownLimitKinds.includes(r.kind) && !(await this.takeDailySlot(id, r.to_key))) return end({ status: 'limited', error_kind: 'definitive', last_error: `daily limit of this address (${MAIL_OUTBOX.perAddressPerDay})` });
     const smtp = this.settings.smtpOf(cur);
     const put = (v: string) => (secret === undefined ? v : v.split(SECRET_PLACEHOLDER).join(secret));
     const outcome = await this.mailer.send(smtp, { to: r.to_address, subject: put(p.subject), text: put(p.text), html: put(p.html) }, r.kind);
@@ -359,6 +360,7 @@ export class MailOutbox {
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .where('to_key', '=', toKey)
         .where('id', '!=', id)
+        .where('kind', 'not in', [...MAIL_OUTBOX.ownLimitKinds])
         .where((eb) => eb.or([eb.and([eb('status', '=', 'sent'), eb('sent_at', '>', since)]), eb.and([eb('status', 'in', ['sending', 'ambiguous']), eb('updated_at', '>', since)])]))
         .executeTakeFirst();
       return Number(r?.n ?? 0) < MAIL_OUTBOX.perAddressPerDay;

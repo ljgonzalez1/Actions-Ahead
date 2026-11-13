@@ -2,10 +2,11 @@ import { localeSync } from '@plan/i18n/all';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_FORZAR_ESTADO, AP2_CANCELAR_NODO, AP2_HACIENDO_UI (runtime of the commands), AP2_NAVEGAR_AL_CREAR
- * (openCreateNode), AP2_SLIDER_VISTA / AP2_DINERO_CONTROLES (accessible markup of the controls).
+ * REQ_FORCE_STATE, REQ_CANCEL_NODE, REQ_DOING_UI (runtime of the commands), REQ_NAVIGATE_ON_CREATE
+ * (openCreateNode), REQ_SLIDER_VIEW / REQ_MONEY_CONTROLS (accessible markup of the controls).
  * The network is replaced: `runIntent` and the commit transport are spies.
  */
 
@@ -25,17 +26,17 @@ let runner: typeof import('../src/views/sheet/stepCommandRunner.ts');
 let create: typeof import('../src/views/editor/createNode.ts');
 let http: typeof import('../src/app/http.ts');
 
-const TEXT = `format: 0.8.3
+const TEXT = `format: ${FORMAT_VERSION}
 plan:
-  title: Casa
+  title: House
   start: "2026-11-01"
 lines:
-  - id: CASA
-    name: Casa
+  - id: HOUSE
+    name: House
     steps:
-      - { id: PINTAR, title: Pintar }
-      - { id: SECAR, title: Secar, requires: PINTAR }
-      - { id: BLOQ, title: Pedir el permiso, blocked: "Falta la firma" }
+      - { id: PAINT, title: Paint }
+      - { id: DRY, title: Dry, requires: PAINT }
+      - { id: BLOQ, title: Ask for the permit, blocked: "The signature is missing" }
 `;
 
 beforeAll(async () => {
@@ -70,25 +71,25 @@ const command = (id: string, cmd: string) => {
 
 describe('the commands at run time', () => {
   it('«Cancel» opens its effects first; closing the dialog sends nothing', () => {
-    runner.requestStepCommand('PINTAR', command('PINTAR', 'cancel'));
+    runner.requestStepCommand('PAINT', command('PAINT', 'cancel'));
     const d = runner.getStepCommandDialog();
     expect(d?.command.id).toBe('cancel');
-    expect(d?.preview?.effects.nowExcluded).toContain('SECAR');
+    expect(d?.preview?.effects.nowExcluded).toContain('DRY');
     runner.dismissStepCommand();
     expect(runner.getStepCommandDialog()).toBeNull();
     expect(runIntent).not.toHaveBeenCalled();
   });
 
   it('confirming sends the intent; when the state does not change the sheet is told', async () => {
-    runner.requestStepCommand('PINTAR', command('PINTAR', 'cancel'));
+    runner.requestStepCommand('PAINT', command('PAINT', 'cancel'));
     await runner.confirmStepCommand('');
-    expect(runIntent).toHaveBeenCalledWith({ type: 'cancel', nodeId: 'PINTAR' }, { quiet: true });
-    const uid = store.getState().data!.plan.nodes['PINTAR']!.uid;
+    expect(runIntent).toHaveBeenCalledWith({ type: 'cancel', nodeId: 'PAINT' }, { quiet: true });
+    const uid = store.getState().data!.plan.nodes['PAINT']!.uid;
     expect(runner.getStepCommandNote(uid)).toEqual({ kind: 'rejected', text: en.m.areas.editor.commands.notApplied });
   });
 
   it('«Mark as failed» computes its effects when its dialog opens', () => {
-    runner.requestStepCommand('PINTAR', command('PINTAR', 'fail'));
+    runner.requestStepCommand('PAINT', command('PAINT', 'fail'));
     expect(runner.getStepCommandDialog()?.preview?.to).toBe('failed');
   });
 
@@ -100,10 +101,10 @@ describe('the commands at run time', () => {
     // The server's preview: step uids, its own digest
     const p = forced.preview!;
     requestJson.mockResolvedValueOnce({ preview: { ...p, nodeId: uid, digest: 'server-digest', effects: { ...p.effects, nowAvailable: [] } }, rev: 3, version: 0 });
-    await runner.confirmStepCommand('  firma  en  trámite ');
+    await runner.confirmStepCommand('  signature  in  progress ');
     const [method, path, body] = sendCommand.mock.calls[0] as [string, string, Record<string, unknown>];
     expect([method, path]).toEqual(['POST', '/api/state/transition']);
-    expect(body).toMatchObject({ nodeId: uid, to: 'done', confirmed: ['blocked'], digest: p.digest, version: 0, reason: 'firma en trámite' });
+    expect(body).toMatchObject({ nodeId: uid, to: 'done', confirmed: ['blocked'], digest: p.digest, version: 0, reason: 'signature in progress' });
     expect(requestJson).toHaveBeenCalledWith('POST', '/api/state/transition/preview', { nodeId: uid, to: 'done' }, expect.anything());
     const d = runner.getStepCommandDialog();
     expect(d?.reconfirm).toBe(true);
@@ -111,9 +112,9 @@ describe('the commands at run time', () => {
     expect(d?.preview?.nodeId).toBe('BLOQ');
     sendCommand.mockResolvedValueOnce({ records: {}, preview: {}, audit: {}, seq: 1, hash: 'h' });
     await runner.confirmStepCommand('');
-    expect((sendCommand.mock.calls[1]?.[2] as Record<string, unknown>)['digest']).toBe('server-digest');
+    expect((sendCommand.mock.calls[1]![2] as Record<string, unknown>)['digest']).toBe('server-digest');
     expect(runner.getStepCommandDialog()).toBeNull();
-    expect(showSnack).toHaveBeenCalledWith(en.m.areas.editor.force.recorded({ title: 'Pedir el permiso' }));
+    expect(showSnack).toHaveBeenCalledWith(en.m.areas.editor.force.recorded({ title: 'Ask for the permit' }));
     await expect(outcome).resolves.toBe('done');
     expect(sendCommand).toHaveBeenCalledTimes(2);
   });
@@ -126,7 +127,7 @@ describe('the commands at run time', () => {
     const p = forced.preview!;
     requestJson.mockResolvedValueOnce({ preview: { ...p, nodeId: uid, digest: 'server-digest-7' }, rev: 4, version: 7 });
     await runner.confirmStepCommand('');
-    expect((sendCommand.mock.calls[0]?.[2] as Record<string, unknown>)['version']).toBe(0);
+    expect((sendCommand.mock.calls[0]![2] as Record<string, unknown>)['version']).toBe(0);
     expect(runner.getStepCommandDialog()?.version).toBe(7);
     sendCommand.mockResolvedValueOnce({ records: {}, preview: {}, audit: {}, seq: 2, hash: 'h2' });
     await runner.confirmStepCommand('');
@@ -161,14 +162,14 @@ describe('the commands at run time', () => {
 
   it('a shared link offers no commands and no forced transition', async () => {
     store.update({ share: { token: 't' } as never });
-    expect(runner.currentStepCommands('PINTAR')).toEqual([]);
+    expect(runner.currentStepCommands('PAINT')).toEqual([]);
     await expect(runner.requestForcedTransition({ nodeId: 'BLOQ', to: 'done' })).resolves.toBe('cancelled');
   });
 });
 
-describe('AP2_NAVEGAR_AL_CREAR · openCreateNode', () => {
+describe('REQ_NAVIGATE_ON_CREATE · openCreateNode', () => {
   it('opens the common editor with the context; a shared link creates nothing', () => {
-    const lane = store.getState().data!.plan.lanes.find((l) => l.id === 'CASA')!.uid;
+    const lane = store.getState().data!.plan.lanes.find((l) => l.id === 'HOUSE')!.uid;
     expect(create.openCreateNode({ date: '2026-12-03', allDay: true, lineUid: lane })).toBe(true);
     expect(store.getState().editor).toEqual({ kind: 'create', request: { date: '2026-12-03', allDay: true, lineUid: lane } });
     store.update({ share: { token: 't' } as never, editor: null });

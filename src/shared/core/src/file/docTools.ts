@@ -23,7 +23,7 @@ export function applyFixes(doc: unknown, fixes: readonly DocFix[]): void {
   for (const f of fixes) setAt(doc, f.path, f.value);
 }
 
-/** Every uid of a plan (AP2_UID_DB: unique across the plan, tabs, groups, lines and steps) */
+/** Every uid of a plan (REQ_UID_DB: unique across the plan, tabs, groups, lines and steps) */
 export function allUids(doc: PlanDocument): Set<string> {
   const out = new Set<string>([doc.plan.uid]);
   for (const t of doc.tabs ?? []) out.add(t.uid);
@@ -138,7 +138,7 @@ export function renameStepKey(doc: PlanDocument, from: string, to: string): void
         if (s.input.max) s.input.max = renameInText(s.input.max, from, to);
       }
       if (s.options) s.options = s.options.map((o) => (typeof o === 'object' && o.expires ? { ...o, expires: renameInText(o.expires, from, to) } : o));
-      // v0.8.3: retry exits and conditions, blocking targets
+      // Retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit) s.retry.exit = s.retry.exit.map((x) => (x === from ? to : x));
         if (s.retry.until !== undefined) s.retry.until = renameInReq(s.retry.until, from, to);

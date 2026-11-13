@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { FALLBACK_LOCALE, LOCALES, OFFLINE } from '@plan/config';
+import { APP_VERSION, FALLBACK_LOCALE, LOCALES, OFFLINE } from '@plan/config';
 import { localeSync } from '@plan/i18n/all';
 import type { OutputBundle, OutputChunk } from 'rolldown';
 import type { Plugin, ResolvedConfig } from 'vite';
@@ -10,18 +10,18 @@ import type { Plugin, ResolvedConfig } from 'vite';
  * seo.json (texts of every language for the page metadata, made from the messages files).
  *
  * Service worker:
- *  · Precaches only the core (page, entry code, styles, fonts, icons): the app opens offline.
- *  · v0.8.3: a version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
- *    the previous version's files are kept; pages open from the installed interface; thumbnails
- *    are kept too (see the comment inside the template).
- *  · Code loaded on demand (languages, editor, viewers) is cached the first time it is used;
- *    old versions are deleted when the site updates; the runtime cache keeps a bounded number
- *    of entries.
- *  · The user's files (/api/attachments/<uid>, at any address of the API and under any
- *    API_BASE_PATH) are kept for offline viewing with limits on count and size (least recently
- *    used go first) and erased when signing out.
- *  · The rest of the API is never cached (progress lives in IndexedDB and on the server).
- *  · Push notifications: shows them and opens the step when tapped.
+ * Precaches only the core (page, entry code, styles, fonts, icons): the app opens offline.
+ * A version installs whole or not at all and waits for the page to allow it (SKIP_WAITING);
+ * The previous version's files are kept; pages open from the installed interface; thumbnails
+ * Are kept too (see the comment inside the template).
+ * Code loaded on demand (languages, editor, viewers) is cached the first time it is used;
+ * Old versions are deleted when the site updates; the runtime cache keeps a bounded number
+ * Of entries.
+ * The user's files (/api/attachments/<uid>, at any address of the API and under any
+ * API_BASE_PATH) are kept for offline viewing with limits on count and size (least recently
+ * Used go first) and erased when signing out.
+ * The rest of the API is never cached (progress lives in IndexedDB and on the server).
+ * Push notifications: shows them and opens the step when tapped.
  */
 
 function listFiles(dir: string, base = dir): string[] {
@@ -35,7 +35,7 @@ function listFiles(dir: string, base = dir): string[] {
 }
 
 /** Public files that are not precached (big pictures used only by some screens) */
-const NOT_PRECACHED = /^(login\/|og-image|icons\/(dark|glass)\/)/;
+const NOT_PRECACHED = /^(login\/|screens\/|og-image|icons\/(dark|glass)\/)/;
 const COMPRESSED = /\.(gz|br)$/;
 
 /**
@@ -46,7 +46,7 @@ const COMPRESSED = /\.(gz|br)$/;
  */
 const NOT_INSTALLED = /(^|\/)(pdf|webp_|dotlottie|AdminApp|ShareApp)/;
 
-/** Entry chunks and everything they import statically, plus the views needed offline (v0.8.3) */
+/** Entry chunks and everything they import statically, plus the views needed offline */
 function coreFiles(bundle: OutputBundle): string[] {
   const chunks = Object.values(bundle).filter((c): c is OutputChunk => c.type === 'chunk');
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
@@ -62,7 +62,7 @@ function coreFiles(bundle: OutputBundle): string[] {
     }
   };
   for (const c of chunks) if (c.isEntry) visit(c);
-  // v0.8.3 · AP2_OFFLINE_ABRIR: the diagram, the board and the calendar (and the editors) open offline
+  // REQ_OFFLINE_OPEN: the diagram, the board and the calendar (and the editors) open offline
   for (const c of chunks) if (c.isDynamicEntry && !NOT_INSTALLED.test(c.fileName) && !NOT_INSTALLED.test(c.name)) visit(c);
   for (const f of Object.keys(bundle)) if (f.endsWith('.css') || f.endsWith('.woff2')) out.add(f);
   return [...out];
@@ -81,14 +81,14 @@ const RUNTIME_MAX = ${OFFLINE.runtimeCacheMaxEntries};
 const FILES_MAX = ${OFFLINE.attachmentCacheMaxEntries};
 const FILES_MAX_BYTES = ${OFFLINE.attachmentCacheMaxBytes};
 const THUMBS_MAX = ${OFFLINE.thumbCacheMaxEntries};
-// A file of a step or its thumbnail, at any address of the API and under any API_BASE_PATH (AP2_API_CADENA, AP2_API_RUTA)
+// A file of a step or its thumbnail, at any address of the API and under any API_BASE_PATH (REQ_API_CHAIN, REQ_API_PATH)
 const ATTACHMENT = /^\\/api\\/(?:[A-Za-z0-9._~-]+\\/)*attachments\\/([A-Za-z0-9]{64})(\\/thumb)?$/;
 const NAV_TIMEOUT = ${OFFLINE.navigationTimeoutMs};
 /** Versions whose files are kept: this one and the previous one (a page of the old version still loads its code) */
 const KEEP_VERSIONS = 2;
 
 /*
- * v0.8.3 (AP2_OFFLINE_ABRIR, AP2_PWA_MANIFEST): the interface of each version is installed whole or
+ * (REQ_OFFLINE_OPEN, REQ_PWA_MANIFEST) The interface of each version is installed whole or
  * not at all (a build with a missing file never installs: the previous version keeps working, so
  * the interface and the data kept on the device stay a compatible pair). A new version waits until
  * the page says nothing would be interrupted (app/pwa.ts sends SKIP_WAITING): the update of the
@@ -294,7 +294,7 @@ export function pwaPlugin(build: string): Plugin {
         .sort()
         .map((f) => `/${f}`);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: SW_TEMPLATE(build, files) });
-      this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ build })}\n` });
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ build, version: APP_VERSION })}\n` });
       this.emitFile({ type: 'asset', fileName: 'seo.json', source: seoTexts() });
     },
   };

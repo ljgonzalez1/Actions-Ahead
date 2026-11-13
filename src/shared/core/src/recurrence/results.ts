@@ -2,7 +2,7 @@ import { expandOccurrences, getEarliestStart, resolveOccurrence, type Occurrence
 import { getLocalDateKey } from './zone.ts';
 
 /**
- * Progress of every occurrence of a series (AP2_REC_CUMPLIMIENTO, AP2_BUCLE_RECURRENTE): one
+ * Progress of every occurrence of a series (REQ_RECURRENCE_COMPLETION, REQ_LOOP_RECURRING): one
  * result per occurrence key, so two occurrences can end differently (one done, the next
  * cancelled) without duplicating the node. Recording a result again for the same key updates the
  * same record (a retry or a sync never creates a second one); undoing sets it back to pending.

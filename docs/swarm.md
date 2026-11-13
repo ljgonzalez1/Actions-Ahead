@@ -1,6 +1,6 @@
-# Several hosts: Docker Swarm (AP2_REPLICAS, AP2_ENTRADA_REDUNDANTE)
+# Several hosts: Docker Swarm (REQ_REPLICAS, REQ_INPUT_REDUNDANT)
 
-`stack.yml` deploys Action Plan v0.8.3 on a Docker Swarm cluster: independent replicas of the site
+`stack.yml` deploys Action Plan on a Docker Swarm cluster: independent replicas of the site
 (`app`) and of the API (`backend`) that Swarm spreads over the nodes, two gateways, health checks,
 rolling updates with rollback, secrets, and `migrate` as a one-shot job. `compose.yml` stays the
 simpler choice for one host.
@@ -49,9 +49,10 @@ so a request can be answered by any replica and losing one loses nothing.
 
    ```bash
    docker compose build
+   TAG=$(node -p "require('./src/package.json').version")   # the version of the app
    for s in gateway app backend s3; do
-     docker tag action-plan-$s:0.8.3 registry.example.com/action-plan-$s:0.8.3
-     docker push registry.example.com/action-plan-$s:0.8.3
+     docker tag action-plan-$s:$TAG registry.example.com/action-plan-$s:$TAG
+     docker push registry.example.com/action-plan-$s:$TAG
    done
    ```
 
@@ -95,7 +96,7 @@ so a request can be answered by any replica and losing one loses nothing.
    replica; its health is the age of `/tmp/plan-backup.alive`) and `db-backup` (on the data node)
    are part of the stack; remove them to run without the backup.
 
-## A redundant entrance (AP2_ENTRADA_REDUNDANTE)
+## A redundant entrance (REQ_INPUT_REDUNDANT)
 
 One gateway, one external balancer or two containers on the same host do **not** survive the loss
 of a host. What each environment needs:

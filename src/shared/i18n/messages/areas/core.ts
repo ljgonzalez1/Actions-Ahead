@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · core: Plan engine and format 0.8.3: states (doing, cancelled…), priorities, decisions, blocking events, XOR groups, goals, money, event classification.
+ * Messages · core: Plan engine and the plan format: states (doing, cancelled…), priorities, decisions, blocking events, XOR groups, goals, money, event classification.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */
@@ -86,7 +86,7 @@ const en_US = (f: Fmt) => {
     },
     /** Synthetic entry of the real summary of the calendar (buildRealSummary) */
     decideFor: (p: T) => `Decide for «${p.title}»`,
-    /** Changes made elsewhere when a step is deleted (DetachChange: v0.8.3 kinds) */
+    /** Changes made elsewhere when a step is deleted (DetachChange: kinds) */
     detach: {
       retry: (p: P) => `«${p.step}» no longer retries towards it (its retry exit or condition is removed).`,
       blocks: (p: P) => `«${p.step}» no longer blocks it while it is active.`,

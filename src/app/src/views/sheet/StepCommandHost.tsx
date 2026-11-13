@@ -14,7 +14,7 @@ import '../editor/editor.css';
 
 /**
  * Mounted once by the app: adds the state commands to the menu of every step and shows the dialog
- * of a command that needs a confirmation (AP2_CANCELAR_NODO effects, AP2_FORZAR_ESTADO exceptions).
+ * of a command that needs a confirmation (REQ_CANCEL_NODE effects, REQ_FORCE_STATE exceptions).
  */
 export function StepCommandHost() {
   useEffect(() => installStepCommandActions(), []);

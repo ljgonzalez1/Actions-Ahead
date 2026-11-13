@@ -1,7 +1,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.3 · Docker Compose (one host). For several hosts use stack.yml (Docker Swarm).
+#  Action Plan · Docker Compose (one host). For several hosts use stack.yml (Docker Swarm).
 #
-#  Services (one folder of src/ per image, each with its own Dockerfile):
+#  Services (one folder of src/ per image, each with its own Dockerfile; the build context is this
+#  folder, and .dockerignore lets only src/, examples/, schema/ and the documented examples in):
 #    gateway  → src/gateway, nginx: the only published port (HOST_PORT). Balances the
 #               instances of app and backend, adds the key the API expects, serves
 #               /shr/{token} (shared views) from the site and /api/ from the API
@@ -19,7 +20,7 @@
 #    db-backup→ PostgreSQL 18, the bundled backup database (profile «backup-db»)
 #  With an external database (AWS RDS…) remove «postgres» from COMPOSE_PROFILES and fill the
 #  DB_* settings (or DATABASE_URL) in .env. With an external S3 (AWS S3, Cloudflare R2…) remove
-#  «s3» and fill the S3_* settings. PostgreSQL is the only database engine of v0.8.3 (AP2_POSTGRES).
+#  «s3» and fill the S3_* settings. PostgreSQL is the only database engine of Action Plan (REQ_POSTGRES).
 #
 #  Networks: only the gateway faces outside. app and backend live in «app» (internal); the
 #  database lives in «data» and the file storage in «storage» (both internal: only backend and
@@ -39,9 +40,15 @@ name: action-plan
 
 x-backend: &backend
   build:
-    context: ./src
-    dockerfile: backend/Dockerfile
-  image: action-plan-backend:${IMAGE_TAG:-0.8.3}
+    context: .
+    dockerfile: src/backend/Dockerfile
+    # BUILD_CA_FILE: the authority of a proxy that inspects TLS, for npm and the packages (optional)
+    secrets: [build_ca]
+    # Base images: the Node.js images (empty = the recommended Alpine one)
+    args:
+      BACKEND_NODE_BUILD_IMAGE: ${BACKEND_NODE_BUILD_IMAGE:-}
+      BACKEND_NODE_RUNTIME_IMAGE: ${BACKEND_NODE_RUNTIME_IMAGE:-}
+  image: action-plan-backend:${IMAGE_TAG:-0.8.4}
   env_file:
     - .env
   environment:
@@ -64,9 +71,13 @@ x-backend: &backend
 services:
   gateway:
     build:
-      context: ./src
-      dockerfile: gateway/Dockerfile
-    image: action-plan-gateway:${IMAGE_TAG:-0.8.3}
+      context: .
+      dockerfile: src/gateway/Dockerfile
+      # BUILD_CA_FILE: the authority of a proxy that inspects TLS, for the packages (optional)
+      secrets: [build_ca]
+      args:
+        GATEWAY_NGINX_IMAGE: ${GATEWAY_NGINX_IMAGE:-}
+    image: action-plan-gateway:${IMAGE_TAG:-0.8.4}
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-8080}:8080"
@@ -74,7 +85,7 @@ services:
     environment:
       GATEWAY_SECRET: ${GATEWAY_SECRET:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      # AP2_API_RUTA: the public path of the API (only in .env)
+      # REQ_API_PATH: the public path of the API (only in .env)
       API_BASE_PATH: ${API_BASE_PATH:-/api/}
       GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
       GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
@@ -105,11 +116,15 @@ services:
 
   app:
     build:
-      context: ./src
-      dockerfile: app/Dockerfile
+      context: .
+      dockerfile: src/app/Dockerfile
+      # BUILD_CA_FILE: the authority of a proxy that inspects TLS, for npm and the packages (optional)
+      secrets: [build_ca]
       args:
         BUILD_ID: ${BUILD_ID:-}
-    image: action-plan-app:${IMAGE_TAG:-0.8.3}
+        APP_NODE_BUILD_IMAGE: ${APP_NODE_BUILD_IMAGE:-}
+        APP_NODE_RUNTIME_IMAGE: ${APP_NODE_RUNTIME_IMAGE:-}
+    image: action-plan-app:${IMAGE_TAG:-0.8.4}
     restart: unless-stopped
     deploy:
       replicas: ${APP_REPLICAS:-1}
@@ -119,12 +134,12 @@ services:
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       API_BASE_PATH: ${API_BASE_PATH:-/api/}
-      # AP2_API_CADENA, AP2_RED_PANEL: the site asks the API (through the gateway) for its identity,
+      # REQ_API_CHAIN, REQ_NETWORK_PANEL: the site asks the API (through the gateway) for its identity,
       # its addresses in force and the hosts the administration allows
       API_INTERNAL_URL: http://gateway:8080
       SITE_NAME: ${SITE_NAME:-}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
-      # AP2_PORTADA_IDIOMA: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
+      # REQ_LANDING_LANGUAGE: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
       SITE_NAME_ES: ${SITE_NAME_ES:-}
       SITE_NAME_EN: ${SITE_NAME_EN:-}
       SITE_NAME_PT: ${SITE_NAME_PT:-}
@@ -169,7 +184,7 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # AP2_BACKUP_*: the separate backup process (same image as the API), profile «backup». It copies
+  # REQ_BACKUP_*: the separate backup process (same image as the API), profile «backup». It copies
   # every committed change to the backup PostgreSQL; on/off and restore are in the administration.
   # Without BACKUP_DB_HOST or BACKUP_DATABASE_URL it says so and stops (exit 0, not restarted).
   backup:
@@ -204,9 +219,13 @@ services:
 
   s3:
     build:
-      context: ./src
-      dockerfile: s3/Dockerfile
-    image: action-plan-s3:${IMAGE_TAG:-0.8.3}
+      context: .
+      dockerfile: src/s3/Dockerfile
+      # BUILD_CA_FILE: the authority of a proxy that inspects TLS, for the packages (optional)
+      secrets: [build_ca]
+      args:
+        S3_VERSITYGW_IMAGE: ${S3_VERSITYGW_IMAGE:-}
+    image: action-plan-s3:${IMAGE_TAG:-0.8.4}
     profiles: [s3]
     restart: unless-stopped
     # Only the keys of the storage (none of the other passwords of .env)
@@ -228,7 +247,8 @@ services:
       - no-new-privileges:true
 
   db:
-    image: postgres:18.6-trixie
+    # The PostgreSQL image (empty = the recommended Alpine one)
+    image: ${POSTGRES_COMPOSE_IMAGE:-postgres:18.7-alpine3.24}
     profiles: [postgres]
     restart: unless-stopped
     environment:
@@ -249,7 +269,8 @@ services:
   # The bundled backup PostgreSQL (profile «backup-db»): a second server with its own volume. The
   # API instances reach it too (the clean-up of files reads what the backup still needs).
   db-backup:
-    image: postgres:18.6-trixie
+    # Empty: the same image as «db»
+    image: ${BACKUP_POSTGRES_COMPOSE_IMAGE:-${POSTGRES_COMPOSE_IMAGE:-postgres:18.7-alpine3.24}}
     profiles: [backup-db]
     restart: unless-stopped
     environment:
@@ -266,6 +287,11 @@ services:
       interval: 5s
       timeout: 6.5s
       retries: 30
+
+# Build only: the certificate authority of a proxy that inspects TLS (BUILD_CA_FILE; empty: none)
+secrets:
+  build_ca:
+    file: ${BUILD_CA_FILE:-/dev/null}
 
 networks:
   # The published port of the gateway

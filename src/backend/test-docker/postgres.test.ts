@@ -6,11 +6,11 @@ import { ANA, codeOf, uid, type Client } from '../test/helpers.ts';
 import { emptyDatabase, hasRealServices, migrateInstance, realConfig, REAL, sameSessionOn, startInstance, type Instance } from './harness.ts';
 
 /**
- * AP2_TEST_ENTORNO / AP2_TEST_CI: the API on a REAL PostgreSQL and a REAL S3-compatible storage
+ * REQ_TEST_ENVIRONMENT / REQ_TEST_CI: the API on a REAL PostgreSQL and a REAL S3-compatible storage
  * (versitygw), started by test-docker/run.sh inside the test stage of the image.
- *  · AP2_INSTANCIA_NUEVA, AP2_POSTGRES: a new, empty instance is initialized by «migrate» (one
+ *  · REQ_INSTANCE_NEW, REQ_POSTGRES: a new, empty instance is initialized by «migrate» (one
  *    initial migration), and a second run changes nothing.
- *  · AP2_REPLICAS: two API instances on the same database and storage: a session, a change with
+ *  · REQ_REPLICAS: two API instances on the same database and storage: a session, a change with
  *    its identifier and a shared link work whichever instance answers; a change replayed on the
  *    other instance is never applied twice.
  *  · Files: a photo goes to the real S3 and comes back through the other instance.
@@ -33,7 +33,7 @@ describe.skipIf(!hasRealServices)('real PostgreSQL and S3 (npm run test:docker)'
     await b?.close();
   });
 
-  it('AP2_INSTANCIA_NUEVA: «migrate» initializes an empty PostgreSQL with the single initial migration, and can run again', async () => {
+  it('REQ_INSTANCE_NEW: «migrate» initializes an empty PostgreSQL with the single initial migration, and can run again', async () => {
     const first = await migrateInstance(realConfig());
     expect(first).toEqual(['0001_initial']);
     const again = await migrateInstance(realConfig());
@@ -53,20 +53,20 @@ describe.skipIf(!hasRealServices)('real PostgreSQL and S3 (npm run test:docker)'
     }
   });
 
-  it('AP2_REPLICAS: a session made on one instance works on the other (shared state, nothing local)', async () => {
+  it('REQ_REPLICAS: a session made on one instance works on the other (shared state, nothing local)', async () => {
     anaA = await a.login(ANA);
     anaB = sameSessionOn(b, anaA);
     const me = await anaB.ok<{ user: { username: string } }>(anaB.get('/api/auth/me'));
     expect(me.user.username).toBe(ANA.username);
   });
 
-  it('AP2_REPLICAS: a change made on A is seen by B; replayed on B with the same identifier it is not applied twice', async () => {
+  it('REQ_REPLICAS: a change made on A is seen by B; replayed on B with the same identifier it is not applied twice', async () => {
     const p = await anaA.ok<PlanResponse>(anaA.get('/api/plan'));
     const body = {
       rev: p.rev,
       ops: [
-        { op: 'line.create', uid: LINE, line: { name: 'Trámites' } },
-        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Renovar el carnet' } },
+        { op: 'line.create', uid: LINE, line: { name: 'Paperwork' } },
+        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Renew the ID card' } },
       ],
     };
     const id = 'docker-op-000000000001';
@@ -103,7 +103,7 @@ describe.skipIf(!hasRealServices)('real PostgreSQL and S3 (npm run test:docker)'
     expect(thumb.statusCode).toBe(200);
   });
 
-  it('AP2_COMPARTIR_RUTA: a link made on A is read on B, and revoked on B it is gone (410) on A too', async () => {
+  it('REQ_SHARE_PATH: a link made on A is read on B, and revoked on B it is gone (410) on A too', async () => {
     const created = await anaA.ok<{ share: ShareInfo }>(anaA.post('/api/shares', { tabs: ['*'] }));
     const anon = b.client();
     expect((await anon.get(`/api/share/${created.share.token}`)).statusCode).toBe(200);
@@ -114,7 +114,7 @@ describe.skipIf(!hasRealServices)('real PostgreSQL and S3 (npm run test:docker)'
     expect((await a.client().get('/api/share/abcdefghij012345')).statusCode).toBe(404);
   });
 
-  it('AP2_REPLICAS: when one instance stops, the other keeps answering the same session', async () => {
+  it('REQ_REPLICAS: when one instance stops, the other keeps answering the same session', async () => {
     await a.close();
     const plan = await anaB.ok<PlanResponse>(anaB.get('/api/plan'));
     expect(plan.document.lines.some((l) => l.uid === LINE)).toBe(true);

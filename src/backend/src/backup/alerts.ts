@@ -3,7 +3,7 @@ import type { BackupIncident, BackupMode } from '@plan/core';
 import type { Q } from './tables.ts';
 
 /**
- * E-mails about a stalled backup (AP2_BACKUP_CORREO): while the backup is enabled and stuck, one
+ * E-mails about a stalled backup (REQ_BACKUP_MAIL): while the backup is enabled and stuck, one
  * e-mail to the administrator per interval (6 hours by default) counted from the start of the stall.
  *
  * Durable queue with one key per stall and interval («<incident>:<n>», backup_alerts): inserting it

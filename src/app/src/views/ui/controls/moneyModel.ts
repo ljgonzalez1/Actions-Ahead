@@ -1,7 +1,7 @@
 import { formatMoney, getCurrencyMinorDigits, isCurrencyCode, parseMoneyAmount, readDecimal } from '@plan/core';
 
 /**
- * AP2_DINERO_CONTROLES: the model of the money and partial-progress controls (a slider and an exact
+ * REQ_MONEY_CONTROLS: the model of the money and partial-progress controls (a slider and an exact
  * field on the same value), apart from any component.
  *
  *  · Amounts are exact integers of the currency's minor unit (CLP 0 decimals, USD 2, KWD 3):
@@ -152,7 +152,7 @@ export function describeTarget(requiredMinor: number, haveMinor: number): { miss
   return { missing: Math.max(0, requiredMinor - haveMinor), excess: Math.max(0, haveMinor - requiredMinor), ratio: requiredMinor > 0 ? haveMinor / requiredMinor : 0 };
 }
 
-/* ───────────── Partial quantities (AP2_PARCIAL_MODELO) ───────────── */
+/* ───────────── Partial quantities (REQ_PARTIAL_MODEL) ───────────── */
 
 /** Reads a contribution («2,5» or «2.5»), up to `decimals` decimals; null when invalid */
 export function readQuantityText(text: string, decimals: number): number | null {

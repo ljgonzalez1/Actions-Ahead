@@ -70,7 +70,7 @@ export function DateInput({
   self: string | null;
   error?: string | null;
   modes?: DateMode[];
-  /** v0.8.3 AP2_FECHAS_HABILES_EDITOR: offer «N business days after completing a step» */
+  /** REQ_DATES_BUSINESS_DAYS_EDITOR: offer «N business days after completing a step» */
   businessDays?: { ev: Evaluation | null };
   id?: string;
 }) {
@@ -280,7 +280,7 @@ export function MultiPick({ label, values, options, onChange, hint }: { label: s
   );
 }
 
-/** A description in Markdown (APP_MARKDOWN): the box, a hint of what works, and a preview */
+/** A description in Markdown (REQ_MARKDOWN): the box, a hint of what works, and a preview */
 export function MarkdownField({ label, value, onChange, rows = 4, maxLength, className = '', hint }: { label: string; value: string; onChange: (v: string) => void; rows?: number; maxLength?: number; className?: string; hint?: string }) {
   const { m } = useI18n();
   const id = useId();

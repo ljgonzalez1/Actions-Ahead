@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/index.ts';
 import { Icon } from './Icon.tsx';
 
 /**
- * The small notice of the connection with the server (APP_AVISO_CONEXION): «Lost connection with
+ * The small notice of the connection with the server (REQ_NOTICE_CONNECTION): «Lost connection with
  * the server» after 30 s without contact, «Connection with the server recovered» for a few seconds
  * when it comes back. It takes very little space and never covers anything that can be tapped.
  */

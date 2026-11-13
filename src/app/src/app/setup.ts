@@ -5,9 +5,9 @@ import { openDialog } from './ui.ts';
 
 /**
  * The first steps of a new account (SETUP_STEPS), after its language: the sizes of the text and of
- * the interface with previews (APP_ALTA_TEXTO, APP_ALTA_UI), then the tutorial (APP_TUTORIAL). The
+ * the interface with previews (REQ_SIGNUP_TEXT, REQ_SIGNUP_UI), then the tutorial (REQ_TUTORIAL). The
  * step still to do is kept in the account, so closing the app halfway brings it back next time.
- * AP2_ADMIN_SIN_TUTORIAL: the administrator never gets any of them (lib/firstSteps.ts).
+ * REQ_ADMIN_NO_TUTORIAL: the administrator never gets any of them (lib/firstSteps.ts).
  */
 
 /** Opens the next first step, if one is left and nothing else is on the screen */

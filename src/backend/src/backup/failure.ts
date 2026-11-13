@@ -2,7 +2,7 @@ import { BACKUP } from '@plan/config';
 import { randomBytes } from 'node:crypto';
 
 /**
- * Failures of the backup (AP2_BACKUP_ALERTAS): what went wrong, said with codes and object names
+ * Failures of the backup (REQ_BACKUP_ALERTS): what went wrong, said with codes and object names
  * only. The messages of PostgreSQL may carry row values («Key (email)=(ana@…) already exists»,
  * «Failing row contains …»): they are never stored, logged or shown. What remains is the SQLSTATE,
  * the table, column and constraint names, the operation and a masked primary key.

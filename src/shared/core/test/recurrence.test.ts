@@ -57,12 +57,12 @@ function findChange(zone: string, year: number, direction: 'forward' | 'back'): 
   throw new Error(`no change in ${zone}`);
 }
 
-describe('zone arithmetic (AP2_REC_MODELO)', () => {
+describe('zone arithmetic (REQ_RECURRENCE_MODEL)', () => {
   it('reads local date-times strictly', () => {
     expect(readLocalDateTime('2026-11-02 07:00')).toEqual({ local: { year: 2026, month: 11, day: 2, hour: 7, minute: 0, second: 0 }, dateOnly: false });
     expect(readLocalDateTime('2026-11-02T07:00')?.dateOnly).toBe(false);
     expect(readLocalDateTime('2026-11-02')?.dateOnly).toBe(true);
-    for (const bad of ['2026-02-30', '2026-13-01', '2026-11-02 24:00', '02/11/2026', '', 'mañana']) expect(readLocalDateTime(bad)).toBeNull();
+    for (const bad of ['2026-02-30', '2026-13-01', '2026-11-02 24:00', '02/11/2026', '', 'tomorrow']) expect(readLocalDateTime(bad)).toBeNull();
     expect(readLocalDateTime('2028-02-29')).not.toBeNull();
     expect(readLocalDateTime('2027-02-29')).toBeNull();
   });
@@ -106,7 +106,7 @@ describe('zone arithmetic (AP2_REC_MODELO)', () => {
   });
 });
 
-describe('series and occurrences (AP2_REC_MODELO)', () => {
+describe('series and occurrences (REQ_RECURRENCE_MODEL)', () => {
   it('a weekly series keeps 07:00 local across a DST change, with a moved and a cancelled exception', () => {
     const change = findChange(SCL, 2026, 'forward');
     const changeDay = getLocalDateKey(change, SCL);
@@ -160,7 +160,7 @@ describe('series and occurrences (AP2_REC_MODELO)', () => {
     expect(findOccurrenceIndex(rule, '2026-11-02T18:00')).toBeNull();
   });
 
-  it('monthly series clamp the day and cross the year boundary (AP2_REC_CALENDARIO)', () => {
+  it('monthly series clamp the day and cross the year boundary (REQ_RECURRENCE_CALENDAR)', () => {
     const rule = ruleOf({ every: '1 mo', from: '2026-10-31 10:00', zone: MAD });
     const occ = keysIn(rule, '2026-12-01 00:00', '2027-04-01 00:00');
     expect(occ.map((o) => o.key)).toEqual(['2026-12-31T10:00', '2027-01-31T10:00', '2027-02-28T10:00', '2027-03-31T10:00']);
@@ -182,7 +182,7 @@ describe('series and occurrences (AP2_REC_MODELO)', () => {
     expect(first && first.end && (first.end.getTime() - first.start.getTime()) / 60_000).toBe(90);
   });
 
-  it('a query uses the half-open interval [from, to) of the EFFECTIVE start; moved occurrences appear once, only on their new date (AP2_REC_CALENDARIO)', () => {
+  it('a query uses the half-open interval [from, to) of the EFFECTIVE start; moved occurrences appear once, only on their new date (REQ_RECURRENCE_CALENDAR)', () => {
     const rule = ruleOf({
       every: '1 w',
       from: '2026-10-05 07:00',
@@ -210,7 +210,7 @@ describe('series and occurrences (AP2_REC_MODELO)', () => {
     expect(expandOccurrences(rule, at('2026-11-09 07:00', SCL), at('2026-11-09 07:00', SCL)).occurrences).toEqual([]);
   });
 
-  it('months far in the future and across the year boundary, independent of today (AP2_REC_CALENDARIO)', () => {
+  it('months far in the future and across the year boundary, independent of today (REQ_RECURRENCE_CALENDAR)', () => {
     const rule = ruleOf({ every: '1 d', from: '2026-11-02 07:00', zone: SCL });
     const t0 = Date.now();
     const march2040 = keysIn(rule, '2040-03-01 00:00', '2040-04-01 00:00');
@@ -240,7 +240,7 @@ describe('series and occurrences (AP2_REC_MODELO)', () => {
   });
 });
 
-describe('reading «recurrence» (AP2_REC_MODELO)', () => {
+describe('reading «recurrence» (REQ_RECURRENCE_MODEL)', () => {
   const codes = (raw: unknown, defaultZone = SCL) => readRecurrence(raw, { defaultZone }).problems.map((p) => `${p.severity}:${p.code}`);
 
   it('reads a complete rule with the plan zone as default', () => {
@@ -261,7 +261,7 @@ describe('reading «recurrence» (AP2_REC_MODELO)', () => {
     expect(codes({ every: '1 d' })).toEqual(['error:recurrence-invalid']);
     expect(codes({ every: '1 h', from: '2026-11-02' })).toEqual(['error:recurrence-every-invalid']);
     expect(codes({ every: '0 d', from: '2026-11-02' })).toEqual(['error:recurrence-every-invalid']);
-    expect(codes({ every: '1 d', from: 'mañana' })).toEqual(['error:recurrence-from-invalid']);
+    expect(codes({ every: '1 d', from: 'tomorrow' })).toEqual(['error:recurrence-from-invalid']);
     expect(codes({ every: '1 d', from: '2026-11-02', zone: 'Chile/Marte' })).toEqual(['error:recurrence-zone-invalid']);
     expect(codes({ every: '1 d', from: '2026-11-02', until: '2026-11-01' })).toEqual(['error:recurrence-until-before-start']);
     expect(codes({ every: '1 d', from: '2026-11-02', until: 'nunca' })).toEqual(['error:recurrence-until-invalid']);
@@ -307,7 +307,7 @@ describe('reading «recurrence» (AP2_REC_MODELO)', () => {
     expect(codes({ every: '1 d', from: '2026-11-02', on: ['mon'] })).toEqual(['warning:recurrence-on-ignored']);
   });
 
-  it('validates the goal «n of m» (AP2_MATH_CUENTAS)', () => {
+  it('validates the goal «n of m» (REQ_MATH_ACCOUNTS)', () => {
     expect(codes({ every: '1 d', from: '2026-11-02', goal: { successes: 8, of: 7, period: '1 w' } })).toEqual(['error:goal-invalid']);
     expect(codes({ every: '1 d', from: '2026-11-02', goal: { successes: 0, period: '1 w' } })).toEqual(['error:goal-invalid']);
     expect(codes({ every: '1 d', from: '2026-11-02', goal: { successes: 2.5, period: '1 w' } })).toEqual(['error:goal-invalid']);
@@ -327,11 +327,11 @@ describe('reading «recurrence» (AP2_REC_MODELO)', () => {
     expect(readDurationMinutes('1 d')).toBe(1440);
     expect(readDurationMinutes('1 h 30 min')).toBe(90);
     expect(readDurationMinutes('0 min')).toBeNull();
-    expect(readDurationMinutes('una hora')).toBeNull();
+    expect(readDurationMinutes('one hour')).toBeNull();
   });
 });
 
-describe('results of the occurrences (AP2_REC_CUMPLIMIENTO, AP2_BUCLE_RECURRENTE)', () => {
+describe('results of the occurrences (REQ_RECURRENCE_COMPLETION, REQ_LOOP_RECURRING)', () => {
   const rule = ruleOf({ every: '1 d', from: '2026-11-02 07:00', zone: SCL, exceptions: [{ original: '2026-11-04 07:00', moved_to: '2026-11-05 20:00' }] });
 
   it('one record per occurrence key: recording again updates it, undo sets it back to pending', () => {
@@ -349,7 +349,7 @@ describe('results of the occurrences (AP2_REC_CUMPLIMIENTO, AP2_BUCLE_RECURRENTE
     expect(recordOccurrenceResult(results, '2026-11-02T07:00', { status: 'ok' as 'done', at: null })).toMatchObject({ ok: false, code: 'occurrence-status-invalid' });
   });
 
-  it('two occurrences of the same node keep different results in the history (AP2_BUCLE_RECURRENTE)', () => {
+  it('two occurrences of the same node keep different results in the history (REQ_LOOP_RECURRING)', () => {
     let results: OccurrenceResults = {};
     results = recordOccurrenceResult(results, '2026-11-02T07:00', { status: 'done', at: '2026-11-02T10:10:00.000Z' }).results;
     results = recordOccurrenceResult(results, '2026-11-03T07:00', { status: 'cancelled', at: '2026-11-03T09:00:00.000Z' }).results;

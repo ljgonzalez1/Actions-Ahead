@@ -10,7 +10,7 @@ import { Modal } from '../../ui/Modal.tsx';
 import { GuideIcon } from './GuideIcon.tsx';
 
 /**
- * The install guide (AP2_PWA_GUIA_NAVEGADORES, AP2_PWA_GUIA_APPLE), shown when the browser's own
+ * The install guide (REQ_PWA_GUIDE_BROWSERS, REQ_PWA_GUIDE_APPLE), shown when the browser's own
  * window cannot be opened: the steps of the browser detected, with the picture of each control and
  * its name in words; a picker when the detection is not sure (or to correct it); the address to
  * copy and open in Safari or another browser when this one cannot install. If an install event

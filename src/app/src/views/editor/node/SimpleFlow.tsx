@@ -26,7 +26,7 @@ import {
 } from './fields.tsx';
 
 /**
- * AP2_EDITOR_SIMPLE: the guided mode (the default). One question per stage — what it is, where it
+ * REQ_EDITOR_SIMPLE: the guided mode (the default). One question per stage — what it is, where it
  * goes, what it is like, what it depends on — and a review before saving. The stages can be visited
  * in any order and nothing typed is lost going back; what is missing is said at its stage once the
  * stage was left (or on «Save»). Complex cases (a decision of several routes inside a sub-box, a date

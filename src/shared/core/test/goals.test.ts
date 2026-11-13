@@ -45,7 +45,7 @@ function mark(results: OccurrenceResults, days: string[], status: 'done' | 'fail
   return r;
 }
 
-describe('goals of n successes in m opportunities (AP2_MATH_CUENTAS)', () => {
+describe('goals of n successes in m opportunities (REQ_MATH_ACCOUNTS)', () => {
   it('5 of 7: four successes and one pending are still viable; four with every opportunity closed are not', () => {
     expect(evaluateCountGoal({ n: 5, m: 7, opportunities: opp(['success', 'success', 'success', 'success', 'failure', 'failure', 'pending']) })).toMatchObject({ successes: 4, pending: 1, missing: 1, status: 'viable' });
     expect(evaluateCountGoal({ n: 5, m: 7, opportunities: opp(['success', 'success', 'success', 'success', 'failure', 'failure', 'failure']) })).toMatchObject({ successes: 4, pending: 0, status: 'impossible' });
@@ -88,7 +88,7 @@ describe('goals of n successes in m opportunities (AP2_MATH_CUENTAS)', () => {
   });
 });
 
-describe('periods of a recurring goal (AP2_MATH_CADUCIDAD)', () => {
+describe('periods of a recurring goal (REQ_MATH_EXPIRY)', () => {
   const { rule, goal } = seriesOf(WALK);
   const week = (text: string) => {
     const p = findGoalPeriod(rule, goal, at(text));

@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon.tsx';
 import type { IconName } from '../../lib/icons.ts';
 
 /**
- * AP2_GRAFO_VECINOS: the direct requirements and successors of a step in its sheet, each with its
+ * REQ_GRAPH_NEIGHBORS: the direct requirements and successors of a step in its sheet, each with its
  * title and where it is (line, and the tab that shows it when the open one does not), a filter
  * when there are many, and a bounded height (the sheet never overflows: 100 requirements and 50
  * successors scroll inside their lists). One click takes the person to the neighbour: its tab, its

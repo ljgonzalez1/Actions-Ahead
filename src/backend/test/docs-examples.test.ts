@@ -1,4 +1,4 @@
-import { LOCALES, PRIORITY_LEVELS, PROGRESS_STATUSES } from '@plan/config';
+import { FORMAT_VERSION, LOCALES, PRIORITY_LEVELS, PROGRESS_STATUSES } from '@plan/config';
 import { evaluatePlan, type StateMap } from '@plan/core';
 import { describeFormatObjects, loadDelivery, loadPlanText, normalizeYamlFileName, normalizeYamlFileNames, ROOT_SPEC, STEP_SPEC } from '@plan/core/file';
 import { execFileSync } from 'node:child_process';
@@ -15,8 +15,8 @@ import { codeBlocks, readDocx, type CodeBlock } from './docx.reader.ts';
 import { NOW } from './edge.harness.ts';
 
 /**
- * AP2_DOC_WORD_VALIDAR and AP2_DOC_EJEMPLOS: the YAML blocks are EXTRACTED from the generated .docx (as a
- * text extractor reads them) and run through the real importer of v0.8.3. A ✓ block must load without errors
+ * REQ_DOC_WORD_VALIDATE and REQ_DOC_EXAMPLES: the YAML blocks are EXTRACTED from the generated.docx (as a
+ * text extractor reads them) and run through the real importer. A ✓ block must load without errors
  * or warnings, a ✗ block must be refused with the code its label names, a ⚠ block accepted with that
  * warning; an update runs over its BASE block, a part over the other parts of its delivery. The build
  * fails if the Word documents a field or a value the app rejects.
@@ -25,7 +25,7 @@ import { NOW } from './edge.harness.ts';
 const PLAN_UID = 'Pl4nCatalogTestPl4nCatalogTestPl4nCatalogTestPl4nCatalogTestPl4n';
 
 async function docOf(locale: string, mode: 'create' | 'update' = 'create') {
-  const out = await buildAssistantDocx({ mode, locale, request: 'x', yaml: `format: 0.8.3\nplan:\n  uid: "${PLAN_UID}"\n  title: "T"\nlines: []\n`, planUid: PLAN_UID, today: '2026-11-07', planTitle: 'T', appName: 'Action Plan' });
+  const out = await buildAssistantDocx({ mode, locale, request: 'x', yaml: `format: ${FORMAT_VERSION}\nplan:\n  uid: "${PLAN_UID}"\n  title: "T"\nlines: []\n`, planUid: PLAN_UID, today: '2026-11-07', planTitle: 'T', appName: 'Action Plan' });
   return readDocx(concatChunks(out));
 }
 
@@ -65,7 +65,7 @@ function blocksByVariant(blocks: readonly CodeBlock[]): Map<string, Array<{ name
 
 const TEXTS = [...new Map(LOCALES.map((l) => [wordsFor(l.code), l.code])).values()];
 
-describe('the examples of the Word load with the real importer, exactly as the document prints them (AP2_DOC_WORD_VALIDAR)', () => {
+describe('the examples of the Word load with the real importer, exactly as the document prints them (REQ_DOC_WORD_VALIDATE)', () => {
   it.each(TEXTS)('%s: every block of B.23 has the verdict its label says', async (locale) => {
     const d = await docOf(locale);
     const byVariant = blocksByVariant(codeBlocks(d.paras));
@@ -97,7 +97,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
     expect(checked).toBeGreaterThanOrEqual(50);
   });
 
-  it('there are at least two examples of every case, a ✓ and a ✗ for every new feature (AP2_DOC_EJEMPLOS)', () => {
+  it('there are at least two examples of every case, a ✓ and a ✗ for every new feature (REQ_DOC_EXAMPLES)', () => {
     const cases = exampleCases(wordsFor('es_CL').catalog);
     const keys = cases.map((c) => c.key);
     for (const k of ['minimal', 'dates', 'business-days', 'recurrence', 'retry', 'states', 'cancel', 'waits', 'quantity', 'money', 'decisions', 'groups', 'blocks', 'exclusive', 'priorities', 'identity', 'deduce', 'parts', 'names', 'references'])
@@ -113,7 +113,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
     }
   });
 
-  it('the update example keeps the uids and everything out of its scope (AP2_UID_OCUPADOS, AP2_ACTUALIZAR_SIN_BORRAR)', () => {
+  it('the update example keeps the uids and everything out of its scope (REQ_UID_TAKEN, REQ_UPDATE_NO_DELETE)', () => {
     const c = exampleCases(wordsFor('es_CL').catalog).find((x) => x.key === 'identity');
     const v = c?.variants[0];
     if (!c?.base || !v) throw new Error('no identity case');
@@ -173,7 +173,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
   it('every pair of B.1 is what the app does: the left side is rejected, the right side accepted', () => {
     const plan = (opts: { root?: string; line?: string; x?: string; xName?: boolean }) =>
       [
-        'format: 0.8.3',
+        `format: ${FORMAT_VERSION}`,
         ...(opts.root ? [opts.root] : []),
         'plan:',
         '  title: "T"',
@@ -215,7 +215,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
       base: 'plan',
       language: 'Spanish',
       l: {
-        format: '0.8.3',
+        format: FORMAT_VERSION,
         uid: 64,
         stepKeyMax: 48,
         lineKeyMin: 2,
@@ -250,7 +250,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
     walk(TECH.partB.procedure({ ...sample, create: true }), 'create');
     const enums = new Map<string, Set<string>>();
     for (const o of describeFormatObjects()) for (const f of o.fields) if (/^`[^`]+`(, `[^`]+`)*$/.test(f.values)) enums.set(f.key, new Set([...(enums.get(f.key) ?? []), ...f.values.split(', ').map((x) => x.replace(/`/g, ''))]));
-    enums.set('state', new Set([...PROGRESS_STATUSES]));
+    enums.set('state', new Set(PROGRESS_STATUSES));
     const problems: string[] = [];
     for (const text of all)
       for (const m of text.matchAll(/«(\w+): (\w+)»/g)) {
@@ -262,7 +262,7 @@ describe('the examples of the Word load with the real importer, exactly as the d
     expect(enums.get('priority')).toEqual(new Set(PRIORITY_LEVELS));
   });
 
-  it('the field reference of B.25 is the specification the importer runs (AP2_DOC_SCHEMA)', async () => {
+  it('the field reference of B.25 is the specification the importer runs (REQ_DOC_SCHEMA)', async () => {
     const lines = fieldReferenceLines();
     const d = await docOf('es_CL');
     for (const l of lines) expect(d.text).toContain(l);
@@ -299,7 +299,7 @@ function checkNames(text: string): void {
   }
 }
 
-describe('the uid generator of B.6 (AP2_UID_GENERAR)', () => {
+describe('the uid generator of B.6 (REQ_UID_GENERATE)', () => {
   const code = uidGenerator(64);
 
   it('uses secrets.choice over string.ascii_letters + string.digits, 64 characters, the occupied set and a retry', () => {
@@ -326,7 +326,7 @@ describe('the uid generator of B.6 (AP2_UID_GENERAR)', () => {
     try {
       writeFileSync(join(dir, 'uids.py'), code);
       const occupied = 'Pl4nOccupiedPl4nOccupiedPl4nOccupiedPl4nOccupiedPl4nOccupiedPl4n';
-      writeFileSync(join(dir, 'current.yaml'), `format: 0.8.3\nplan:\n  uid: "${occupied}"\n`);
+      writeFileSync(join(dir, 'current.yaml'), `format: ${FORMAT_VERSION}\nplan:\n  uid: "${occupied}"\n`);
       const out = execFileSync('python3', ['-I', 'uids.py'], { cwd: dir, encoding: 'utf8' }).trim().split('\n');
       expect(out[0]).toBe('1 occupied uids');
       expect(out[1]).toBe('collision: trying again');

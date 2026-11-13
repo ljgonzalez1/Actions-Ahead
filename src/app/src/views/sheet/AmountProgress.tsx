@@ -14,7 +14,7 @@ import { newEntryId, previewAmountIntent, type AmountPreview } from './amountMod
 import { listTitles } from './stepCommands.ts';
 
 /**
- * AP2_DINERO_CONTROLES, AP2_PARCIAL_MODELO (sheet): the money a step needs, has and pays — required,
+ * REQ_MONEY_CONTROLS, REQ_PARTIAL_MODEL (sheet): the money a step needs, has and pays — required,
  * available, reserved, free, paid (confirmed) and expected shown apart — or the progress of a partial
  * quantity, with a control (slider + exact field) to record an amount. Before anything is sent the
  * change is simulated: whether the requirement becomes met or stops being met, and which steps open

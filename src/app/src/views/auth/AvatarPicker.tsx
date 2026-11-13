@@ -9,7 +9,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import '../../styles/services.css';
 
 /**
- * Profile pictures (AP2_AVATAR_SUBIR, AP2_AVATAR_ALTA, AP2_AVATAR_AJUSTES): the picture of an
+ * Profile pictures (REQ_AVATAR_UPLOAD, REQ_AVATAR_SIGNUP, REQ_AVATAR_SETTINGS): the picture of an
  * account with its initials as fallback, and the picker that chooses a file, checks it quickly
  * (size, that it is a picture, its smallest side) and lets the person place the square that is
  * kept (drag or arrows to move, slider, + or − to zoom, pinch on touch screens). The server
@@ -28,7 +28,7 @@ export interface AvatarSelection {
 export function AvatarImage({ url: given, initials, alt, size = 'md' }: { url: string | null | undefined; initials: string; alt: string; size?: 'sm' | 'md' | 'lg' }) {
   const [failed, setFailed] = useState<string | null>(null);
   const sizeClass = size === 'md' ? '' : ` avatar-${size}`;
-  // A picture of the API (/api/…) at the address in use, with its short key on another origin (AP2_API_CADENA)
+  // A picture of the API (/api/…) at the address in use, with its short key on another origin (REQ_API_CHAIN)
   const url = given ? mediaUrl(given) : given;
   if (!url || failed === url)
     return (
@@ -130,7 +130,8 @@ export function AvatarPicker({ label, hint, current, confirmedPreview, initials,
   const [asking, setAsking] = useState(false);
 
   // The local copy of the file is released when it is no longer shown
-  useEffect(() => () => (editing ? URL.revokeObjectURL(editing.url) : undefined), [editing?.url]);
+  const editingUrl = editing?.url;
+  useEffect(() => () => (editingUrl ? URL.revokeObjectURL(editingUrl) : undefined), [editingUrl]);
 
   // '' as confirmedPreview: a picture is chosen but this browser cannot draw it (the initials stand for it)
   const shownUrl = confirmedPreview ?? current?.url ?? null;

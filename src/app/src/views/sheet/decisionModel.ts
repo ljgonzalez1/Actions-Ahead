@@ -2,7 +2,7 @@ import type { DecisionSelection } from '@plan/config';
 import { applyOps, evaluatePlan, planIntent, type CompiledPlan, type Evaluation, type Intent, type LineStateMap, type StateMap } from '@plan/core';
 
 /**
- * AP2_DEC_RUTAS_UI and AP2_DEC_DESCARTAR_UI: what the decision card shows and sends.
+ * REQ_DECISION_ROUTES_UI and REQ_DECISION_DISCARD_UI: what the decision card shows and sends.
  *
  *  · Single selection → radios, multiple → checkboxes. What the person marks is a provisional
  *    selection (a draft) apart from the saved result; the main action says how many routes it
@@ -177,7 +177,7 @@ export interface CardinalityChange {
 }
 
 /**
- * AP2_DEC_RUTAS_UI: going from multiple to single with several routes chosen must be resolved
+ * REQ_DECISION_ROUTES_UI: going from multiple to single with several routes chosen must be resolved
  * explicitly (which route stays); nothing is unchosen silently and the progress of each branch is
  * shown. Going to multiple, or with at most one route chosen, needs nothing.
  */

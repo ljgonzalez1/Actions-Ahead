@@ -4,7 +4,7 @@ import { computeViewportVars, installViewportVars, KEYBOARD_MIN_PX } from '../..
 import { installMatchMedia, loadLanguage } from './dom.ts';
 
 /**
- * AP2_UI_PANTALLAS (the visible space: keyboard, orientation, installed app) and AP2_UI_IDIOMAS (the
+ * REQ_UI_SCREENS (the visible space: keyboard, orientation, installed app) and REQ_UI_LANGUAGES (the
  * optional layout values of each language as CSS variables, the shared defaults otherwise).
  */
 
@@ -15,7 +15,7 @@ beforeAll(async () => {
   i18n = await loadLanguage('en_US');
 });
 
-describe('AP2_UI_PANTALLAS · the visible space', () => {
+describe('REQ_UI_SCREENS · the visible space', () => {
   it('tells a keyboard from the browser bars: just below, at and above the threshold', () => {
     const base = { innerWidth: 375, innerHeight: 667 };
     expect(computeViewportVars({ ...base, vvHeight: 667 })).toEqual({ vvh: 667, kb: 0, keyboard: false, orientation: 'portrait' });
@@ -40,7 +40,7 @@ describe('AP2_UI_PANTALLAS · the visible space', () => {
   });
 });
 
-describe('AP2_UI_IDIOMAS · optional layout values per language', () => {
+describe('REQ_UI_LANGUAGES · optional layout values per language', () => {
   it('applies the values of the language and the shared defaults for one without them', async () => {
     const root = document.documentElement;
     await i18n.setLocale('fr_CA');

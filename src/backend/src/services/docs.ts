@@ -28,7 +28,7 @@ export const docsTimeout = (timeoutMs: number) => new AppError(503, 'docs-timeou
  * «update» (changes to the current plan, which goes inside the document complete, with its identifiers).
  * ONE .docx per operation whatever the size of the plan, written as a stream: the YAML of the plan is
  * rendered one line at a time and the document is kept only compressed. The generation is bounded by
- * DOCX_GENERATION.timeoutMs (the owner's item «Ampliar el límite de generación del Word»: 2.5 × the
+ * DOCX_GENERATION.timeoutMs (the owner's item «Extend the time limit for generating the Word document»: 2.5 × the
  * timeout adjusted by 1.3): past it, it is aborted and answered with the recoverable error docs-timeout.
  */
 export class Docs {

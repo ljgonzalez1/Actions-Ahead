@@ -10,7 +10,7 @@ import { buildDecisionView, draftIntent, simulateIntent, toggleDraftOption, type
 import { listTitles } from './stepCommands.ts';
 
 /**
- * The decision card of the sheet (AP2_DEC_RUTAS_UI, AP2_DEC_DESCARTAR_UI): radios for one route,
+ * The decision card of the sheet (REQ_DECISION_ROUTES_UI, REQ_DECISION_DISCARD_UI): radios for one route,
  * checkboxes for several; what is marked is a provisional selection until «Confirm N routes»;
  * «Discard» / «Restore» next to every option (the same button, so the focus stays on its row);
  * discarding an option whose branch has progress asks first, showing which steps leave the route.

@@ -1,5 +1,5 @@
 /**
- * Words of the document for assistants in the person's language (AP2_DOC_IDIOMAS). The instructions of
+ * Words of the document for assistants in the person's language (REQ_DOC_LANGUAGES). The instructions of
  * the document are English (text/en.ts, TECH) and Part 0 comes from the interface messages
  * (m.areas.docx); what follows the person's language here are the TEXTS of the YAML examples (titles,
  * names, options, comments): keys and fixed values are never translated.

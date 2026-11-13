@@ -1,7 +1,7 @@
 {
   "name": "action-plan",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "workspaces": [
     "shared/config",
@@ -14,13 +14,26 @@
     "dev:backend": "npm run dev -w backend",
     "dev:app": "npm run dev -w app",
     "build": "npm run build -w app && npm run build -w backend",
-    "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p backend --noEmit && tsc -p app --noEmit",
-    "test": "npm test -w shared/core && npm test -w shared/i18n && npm test -w backend && npm test -w app",
-    "test:docker": "npm run test:docker -w backend",
-    "test:e2e": "npm run test:e2e -w app",
-    "coverage": "npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w backend && npm run coverage -w app",
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings && node scripts/lint-sh.mjs",
+    "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p backend --noEmit && tsc -p app --noEmit && tsc -p app/tsconfig.node.json --noEmit",
+    "test": "npm test -w shared/config && npm test -w shared/core && npm test -w shared/i18n && npm test -w backend && npm test -w app && npm run test:scripts",
+    "test:scripts": "node --test --test-concurrency=2 scripts/test/*.test.mjs qa/test/*.test.mjs",
+    "coverage": "npm run coverage -w shared/config && npm run coverage -w shared/core && npm run coverage -w shared/i18n && npm run coverage -w backend && npm run coverage -w app && npm run coverage:check",
+    "coverage:check": "node scripts/coverage.mjs",
+    "check": "node scripts/version.mjs check && node scripts/check-docs.mjs",
+    "version:check": "node scripts/version.mjs check",
+    "version:sync": "node scripts/version.mjs sync",
+    "version:set": "node scripts/version.mjs set",
     "schema": "npm run schema -w shared/core",
-    "docs": "npm run docs -w backend"
+    "docs": "npm run docs -w backend",
+    "docs:env": "node scripts/env-reference.mjs",
+    "qa": "npm run lint && npm run typecheck && npm run check && npm run coverage && npm run test:scripts",
+    "qa:docker": "node qa/docker.mjs",
+    "qa:images": "node qa/images.mjs",
+    "qa:e2e": "sh app/e2e/run.sh",
+    "qa:build-gates": "node qa/build-gates.mjs",
+    "screenshots": "node qa/docker.mjs --only=screens",
+    "qa:all": "npm run qa && npm run qa:docker && npm run qa:images && npm run qa:e2e"
   },
   "engines": {
     "node": ">=24"
@@ -28,6 +41,7 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "5.1.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "oxlint": "1.93.0"
   }
 }

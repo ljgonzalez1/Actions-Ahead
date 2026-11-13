@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ACCOUNT, OTHER } from './offline/fakeServer.ts';
 
 /**
- * AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER, AP2_OFFLINE_ABRIR: how the start reads the network (a
+ * REQ_OFFLINE_CONNECTION, REQ_LOAD_RENDER, REQ_OFFLINE_OPEN: how the start reads the network (a
  * missing network is never a revocation; only the API's own answers decide) and the race between
  * the local copy, a slow or late network answer and the watchdog — the bug seen on phones was the
  * «try again» screen replacing a valid copy.
@@ -35,38 +35,42 @@ const fakeFetch =
     return typeof r === 'function' ? r(url, init) : Promise.resolve(r.clone());
   };
 
-describe('AP2_OFFLINE_CONEXION · what the server answered', () => {
+describe('REQ_OFFLINE_CONNECTION · what the server answered', () => {
   const quick = { pingTimeoutMs: 40, sessionTimeoutMs: 60 };
 
   it('a valid session: ok (with the settings)', async () => {
-    const r = await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/me': json(200, me), '/api/config': json(200, { version: '8' }) }), quick);
+    const r = await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/session': json(200, me), '/api/config': json(200, { version: '8' }) }), quick);
     expect(r).toMatchObject({ kind: 'ok', user: { uid: ACCOUNT.uid }, config: { version: '8' } });
   });
 
+  it('no session ({ user: null }, 200: nothing failed in the console): definitive', async () => {
+    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/session': json(200, { user: null }) }), quick)).toEqual({ kind: 'auth' });
+  });
+
   it('the API itself asks to sign in (401 with its error body): definitive', async () => {
-    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/me': json(401, { error: { code: 'unauthorized', message: 'x' } }) }), quick)).toEqual({ kind: 'auth' });
+    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/session': json(401, { error: { code: 'unauthorized', message: 'x' } }) }), quick)).toEqual({ kind: 'auth' });
   });
 
   it('the API refuses the account (403): definitive', async () => {
-    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/me': json(403, { error: { code: 'forbidden', message: 'x' } }) }), quick)).toEqual({ kind: 'denied' });
+    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/session': json(403, { error: { code: 'forbidden', message: 'x' } }) }), quick)).toEqual({ kind: 'denied' });
   });
 
   it('a 401 that is not the API (a proxy page) is NOT a revocation: captive', async () => {
-    expect(await checkServer(fakeFetch({ '/api/ping': html(401), '/api/auth/me': html(401) }), quick)).toEqual({ kind: 'captive' });
+    expect(await checkServer(fakeFetch({ '/api/ping': html(401), '/api/auth/session': html(401) }), quick)).toEqual({ kind: 'captive' });
   });
 
   it('a network portal answering 200 with its page, or redirecting: captive (the ping does not confirm access)', async () => {
-    expect(await checkServer(fakeFetch({ '/api/ping': html(200), '/api/auth/me': html(200) }), quick)).toEqual({ kind: 'captive' });
-    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/me': json(200, {}, { redirected: true }) }), quick)).toEqual({ kind: 'captive' });
+    expect(await checkServer(fakeFetch({ '/api/ping': html(200), '/api/auth/session': html(200) }), quick)).toEqual({ kind: 'captive' });
+    expect(await checkServer(fakeFetch({ '/api/ping': new Response(null, { status: 204 }), '/api/auth/session': json(200, {}, { redirected: true }) }), quick)).toEqual({ kind: 'captive' });
   });
 
   it('a gateway error (502/503/504): the server is unreachable', async () => {
-    expect(await checkServer(fakeFetch({ '/api/ping': html(502), '/api/auth/me': html(503) }), quick)).toEqual({ kind: 'unreachable', cause: 'server' });
+    expect(await checkServer(fakeFetch({ '/api/ping': html(502), '/api/auth/session': html(503) }), quick)).toEqual({ kind: 'unreachable', cause: 'server' });
   });
 
   it('a slow server: bounded waits, then unreachable (timeout)', async () => {
     const t0 = Date.now();
-    expect(await checkServer(fakeFetch({ '/api/ping': 'hang', '/api/auth/me': 'hang' }), quick)).toEqual({ kind: 'unreachable', cause: 'timeout' });
+    expect(await checkServer(fakeFetch({ '/api/ping': 'hang', '/api/auth/session': 'hang' }), quick)).toEqual({ kind: 'unreachable', cause: 'timeout' });
     expect(Date.now() - t0).toBeLessThan(1000);
   });
 
@@ -153,7 +157,7 @@ function effects(opts: { local: Promise<LocalStart>; server: Promise<ServerCheck
 
 const ok = (uid = ACCOUNT.uid): ServerCheck => ({ kind: 'ok', user: { ...me.user, uid } as never, config: null });
 
-describe('AP2_CARGA_RENDER · the race of the start', () => {
+describe('REQ_LOAD_RENDER · the race of the start', () => {
   it('cold start in airplane mode with a valid copy: the copy shows and stays; never the retry screen', async () => {
     const server = deferred<ServerCheck>();
     const { fx, screen } = effects({ local: Promise.resolve(copyOf()), server: server.promise });

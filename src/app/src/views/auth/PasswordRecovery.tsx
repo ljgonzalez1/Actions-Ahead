@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Busy, Lottie } from '../ui/Lottie.tsx';
 
 /**
- * Password recovery by e-mail (AP2_RECUPERAR_CONTRASENA). The sign-in screen only offers it when
+ * Password recovery by e-mail (REQ_RECOVER_PASSWORD). The sign-in screen only offers it when
  * the server says the mail is on and verified (and checks it again on every request). Asking for
  * a link always answers the same, whether the address has an account or not; the link
  * («…/#reset=<token>», a fragment that never reaches a server) works once and for a while.

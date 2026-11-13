@@ -1,4 +1,4 @@
-import { FILE_LIMITS, PLAN_LIMITS, PLAN_STEPS_DEFAULT } from '@plan/config';
+import { FILE_LIMITS, FORMAT_VERSION, PLAN_LIMITS, PLAN_STEPS_DEFAULT } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { checkPlanNodeLimit, countDeclaredNodes, countPlanNodes, loadPlanParts, loadPlanText } from '../src/file/index.ts';
 import { planWith } from './helpers.ts';
@@ -7,7 +7,7 @@ const NOW = new Date(2026, 10, 7, 12, 0);
 
 /** A line with `entries` steps, each repeated `times` times (none when 1) */
 function plan(entries: number, times: number): string {
-  const steps = Array.from({ length: entries }, (_, i) => `{ id: A${i + 1}, title: "Paso ${i + 1}"${times > 1 ? `, repeat: { times: ${times}, every: 1 d }` : ''} }`);
+  const steps = Array.from({ length: entries }, (_, i) => `{ id: A${i + 1}, title: "Step ${i + 1}"${times > 1 ? `, repeat: { times: ${times}, every: 1 d }` : ''} }`);
   return planWith(`  - { id: A, name: A, goal: A1, steps: [${steps.join(', ')}] }\n`);
 }
 
@@ -15,12 +15,12 @@ const nodesIssue = (text: string, maxSteps?: number) => loadPlanText(text, { now
 
 /** A document (already as JS) with `plain` steps and `repeated` steps of «repeat: times» */
 const doc = (plain: number, repeated: number, times: number) => ({
-  format: '0.8.3',
+  format: FORMAT_VERSION,
   plan: { title: 'x' },
   lines: [{ id: 'A', name: 'A', steps: [...Array.from({ length: plain }, (_, i) => ({ id: `P${i}`, title: 'p' })), ...Array.from({ length: repeated }, (_, i) => ({ id: `R${i}`, title: 'r', repeat: { times } }))] }],
 });
 
-describe('the limits of nodes (AP2_LIMITE_NODOS)', () => {
+describe('the limits of nodes (REQ_LIMIT_NODES)', () => {
   it('are 16 384 per file, 1 048 576 per plan, and the assistant writes at most 10 000 per file', async () => {
     expect(FILE_LIMITS.nodesPerFile).toBe(16_384);
     expect(FILE_LIMITS.planNodes).toBe(1_048_576);
@@ -87,7 +87,7 @@ describe('the limits of nodes (AP2_LIMITE_NODOS)', () => {
   });
 });
 
-describe('the limit of YAML bytes (AP2_LIMITE_YAML)', () => {
+describe('the limit of YAML bytes (REQ_LIMIT_YAML)', () => {
   it('is 64 MiB (67 108 864 bytes) for the whole delivery, measured in UTF-8 before parsing', () => {
     expect(FILE_LIMITS.yamlBytes).toBe(67_108_864);
     const text = plan(2, 1);
@@ -99,7 +99,7 @@ describe('the limit of YAML bytes (AP2_LIMITE_YAML)', () => {
   });
 
   it('counts multibyte characters by their bytes and sums every part', () => {
-    const accented = plan(1, 1).replace('Paso 1', 'Señal € 😀');
+    const accented = plan(1, 1).replace('Step 1', 'Sign € 😀');
     const bytes = new TextEncoder().encode(accented).length;
     expect(bytes).toBeGreaterThan(accented.length);
     expect(loadPlanText(accented, { now: NOW, maxBytes: bytes }).issues.some((i) => i.code === 'yaml-bytes-exceeded')).toBe(false);

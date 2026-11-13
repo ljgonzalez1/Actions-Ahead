@@ -147,7 +147,7 @@ export function warnStorage(): void {
 /* ───────────── The plan as a file ───────────── */
 
 /**
- * v0.8.3 · Options: the whole plan in ONE YAML file, whatever its size (also beyond the threshold of the
+ * Options: the whole plan in ONE YAML file, whatever its size (also beyond the threshold of the
  * deliveries in parts). `privateCopy` adds the owner-only sections (shared links, notes, S3 references).
  * Returns whether the file was saved (the caller keeps its own message on failure).
  */
@@ -165,8 +165,8 @@ export async function downloadYaml(opts: { privateCopy?: boolean } = {}): Promis
 }
 
 /**
- * The two routes of a whole plan (APP_RUTAS_REEMPLAZAR_MODIFICAR): «replace» loads a new plan in
- * place of the current one; «modify» updates the current plan. v0.8.3: both live in the AI flow (robot
+ * The two routes of a whole plan (REQ_ROUTES_REPLACE_MODIFY): «replace» loads a new plan in
+ * place of the current one; «modify» updates the current plan. both live in the AI flow (robot
  * button) and in the direct YAML upload of Options (dialogs/AiFlowDialog.tsx, YamlImportDialog.tsx).
  */
 export type { PlanRoute } from './types.ts';

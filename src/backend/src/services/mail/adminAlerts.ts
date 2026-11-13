@@ -10,7 +10,7 @@ import { readSecretsKey, SecretBox } from './secrets.ts';
 import { MailSettings } from './settings.ts';
 
 /**
- * The mail side of the backup's alerts (AP2_BACKUP_CORREO, AP2_ADMIN_PERFIL): implements the
+ * The mail side of the backup's alerts (REQ_BACKUP_MAIL, REQ_ADMIN_PROFILE): implements the
  * AdminAlertSender port of backend/src/backup/alerts.ts over the services' mail.
  *  · isReady: the administrator's own profile has an e-mail address AND sending is enabled AND the
  *    current mail settings are verified (and the SMTP password is readable with this server's key).

@@ -23,7 +23,7 @@ export const SETTING_VAPID_PRIVATE = 'vapid_private';
 /** Sent reminders are remembered this long */
 const SENT_KEEP_DAYS = 90;
 const ENDPOINT_MAX = 2048;
-/** AP2_TIMEOUT_AUMENTAR: 10 s × 1.3 = 13 s */
+/** REQ_TIMEOUT_INCREASE: 10 s × 1.3 = 13 s */
 const PUSH_TIMEOUT_MS = NOTIFICATIONS.pushTimeoutMs;
 const HTTP_GONE = [404, 410];
 const KEY_PATTERN = /^[A-Za-z0-9_\-+/=]{8,200}$/;
@@ -106,7 +106,7 @@ export class Notifications {
   }
 
   /**
-   * AP2_PUSH_SUSCRIPCION: one subscription per account + device, idempotent. The same endpoint again
+   * REQ_PUSH_SUBSCRIPTION: one subscription per account + device, idempotent. The same endpoint again
    * updates its keys; a device that subscribes with a new endpoint (rotated by the browser) replaces its
    * old one. Without a device (older clients) the endpoint alone identifies it.
    */
@@ -146,7 +146,7 @@ export class Notifications {
   transport: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, body: string, opts: Record<string, unknown>) => Promise<unknown> = (sub, body, opts) => webpush.sendNotification(sub, body, opts as webpush.RequestOptions);
 
   /**
-   * AP2_PUSH_ENVIAR: one message to every subscribed device of an account, with a stable topic (a retry
+   * REQ_PUSH_SEND: one message to every subscribed device of an account, with a stable topic (a retry
    * replaces an undelivered copy instead of adding one). 404/410 retire the subscription at once.
    */
   async deliver(userId: number, payload: { title: string; body: string; tag: string; url: string }, topic: string): Promise<{ delivered: number; gone: number; transient: number; devices: number }> {

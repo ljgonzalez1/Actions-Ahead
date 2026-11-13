@@ -3,7 +3,7 @@ import type { FlagCode } from '@plan/config';
 
 /**
  * Small flags of the language selector (simplified, drawn in SVG: no images to download, they work
- * offline) and a globe for «other languages». All flags use a 3:2 box (30 × 20). v0.8.3 draws the
+ * offline) and a globe for «other languages». All flags use a 3:2 box (30 × 20). draws the
  * flags its selector shows (Spain, the United Kingdom, Portugal, France) and the United States.
  */
 

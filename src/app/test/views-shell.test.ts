@@ -5,13 +5,14 @@ import { localeSync } from '@plan/i18n/all';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { setDevicePrefsBackend } from '../src/app/devicePrefsAdapter.ts';
 import { FreshLoginWatcher } from '../src/views/shell/freshLogin.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_TABS_INICIO (a new sign-in vs a reload or an offline start), AP2_TABLERO_MOVIL_MEMORIA (the filter
+ * REQ_TABS_START (a new sign-in vs a reload or an offline start), REQ_BOARD_MOBILE_MEMORY (the filter
  * and the line of the board, and the column of the Kanban, per plan tab and device, with their fallbacks),
- * the views of v0.8.3 (the Kanban and the board by line are two views), the owner's hotkey of the
+ * the views (the Kanban and the board by line are two views), the owner's hotkey of the
  * automatic Kanban (in the registry: listed, rebindable, no conflict), the Steps panel without the events blocked
- * for more than three days (and back when they can be done), AP2_BLOQUEO_UI (what blocks a step, told
+ * for more than three days (and back when they can be done), REQ_BLOCKING_UI (what blocks a step, told
  * apart), and the shared category helpers.
  */
 
@@ -45,7 +46,7 @@ beforeAll(async () => {
 
 const user = (uid: string): SessionUser => ({ uid, role: 'user', username: uid }) as unknown as SessionUser;
 
-describe('tab chooser after a NEW sign-in (AP2_TABS_INICIO)', () => {
+describe('tab chooser after a NEW sign-in (REQ_TABS_START)', () => {
   it('a reload with a valid session, or opening the cached copy offline, restores the last view: no chooser', () => {
     const w = new FreshLoginWatcher();
     w.observe(undefined);
@@ -90,7 +91,7 @@ describe('tab chooser after a NEW sign-in (AP2_TABS_INICIO)', () => {
   });
 });
 
-describe('board memory per plan tab and device (AP2_TABLERO_MOVIL_MEMORIA)', () => {
+describe('board memory per plan tab and device (REQ_BOARD_MOBILE_MEMORY)', () => {
   const L1 = 'a'.repeat(64);
   const L2 = 'b'.repeat(64);
   it('the board starts on «to do» and the first line; a stored choice comes back; what disappeared falls back to a valid one', () => {
@@ -112,17 +113,17 @@ describe('board memory per plan tab and device (AP2_TABLERO_MOVIL_MEMORIA)', () 
     const tab = 't'.repeat(64);
     expect(checkDevicePref('board', { main: { filter: 'todo' }, [tab]: { filter: 'all', lane: L1 } })).toEqual({ main: { filter: 'todo' }, [tab]: { filter: 'all', lane: L1 } });
     expect(checkDevicePref('kanban', { main: { column: 'doing' }, [tab]: { column: 'done' } })).toEqual({ main: { column: 'doing' }, [tab]: { column: 'done' } });
-    // The inner tab of the board is gone (v0.8.3): an old key is dropped, never kept
+    // The inner tab of the board is gone: an old key is dropped, never kept
     expect(checkDevicePref('board', { main: { inner: 'lines', filter: 'done' } })).toEqual({ main: { filter: 'done' } });
     expect(checkDevicePref('board', { main: { filter: '<script>', lane: 'x y' } })).toEqual({});
     expect(checkDevicePref('kanban', { main: { column: 'x y' } })).toEqual({});
-    // The calendar: Completo / Resumido real and the hidden categories of this device
+    // The calendar: Complete / Summary real and the hidden categories of this device
     expect(checkDevicePref('calendar', { summary: 'real', hide: ['done', 'done', 'nope', 7], cursor: '2027-01-05', mode: 'week' })).toEqual({ summary: 'real', hide: ['done'], cursor: '2027-01-05', mode: 'week' });
     expect(sanitizeDevicePrefs({ calendar: { summary: 'everything' } }).calendar).toEqual({});
   });
 });
 
-describe('the hotkey of the automatic Kanban (owner: «Agrega el hotkey correspondiente»)', () => {
+describe('the hotkey of the automatic Kanban (owner: «Add the matching hotkey»)', () => {
   it('is a command of the registry: listed in the key map group «views», Alt+2 (its place in the side bar) and the numpad twin, rebindable, no conflict with the defaults', () => {
     commands.registerDefaultCommands();
     const off = kanbanCmd.registerKanbanCommand();
@@ -182,27 +183,27 @@ describe('the hotkey of the automatic Kanban (owner: «Agrega el hotkey correspo
 });
 
 const NOW = new Date('2026-11-10T12:00:00');
-const STEPS = `format: 0.8.3
+const STEPS = `format: ${FORMAT_VERSION}
 plan:
-  title: Pasos
+  title: Steps
   start: "2026-11-01"
 lines:
   - id: L
-    name: Línea
+    name: Line
     steps:
-      - { id: YA, title: Disponible }
-      - { id: LEJOS, title: Disponible en cinco días, not_before: "2026-11-15 12:00" }
-      - { id: JUSTO, title: Disponible en tres días justos, not_before: "2026-11-13 12:00" }
-      - { id: DESPUES, title: Después de lejos, requires: LEJOS }
-      - { id: HACIENDO, title: En curso }
-      - { id: LISTO, title: Hecho }
-  - id: SALA
-    name: Sala
+      - { id: NOW_ONE, title: Available }
+      - { id: FAR, title: Available in five days, not_before: "2026-11-15 12:00" }
+      - { id: EXACT, title: Available in exactly three days, not_before: "2026-11-13 12:00" }
+      - { id: AFTERWARDS, title: After far away, requires: FAR }
+      - { id: DOING, title: In progress }
+      - { id: READY, title: Done }
+  - id: ROOM
+    name: Room
     steps:
-      - { id: MANT, title: Mantención de la sala, date: { from: "2026-11-10 09:00", to: "2026-11-16 13:00" }, blocks: { targets: [ENSAYO], reason: Pintura } }
-      - { id: ENSAYO, title: Ensayar }
-      - { id: CORTO, title: Corte breve, date: { from: "2026-11-10 09:00", to: "2026-11-10 18:00" }, blocks: { targets: [PRUEBA] } }
-      - { id: PRUEBA, title: Probar luces, requires: YA }
+      - { id: MANT, title: Room maintenance, date: { from: "2026-11-10 09:00", to: "2026-11-16 13:00" }, blocks: { targets: [REHEARSAL], reason: Paint } }
+      - { id: REHEARSAL, title: Rehearse }
+      - { id: SHORT, title: Short cut, date: { from: "2026-11-10 09:00", to: "2026-11-10 18:00" }, blocks: { targets: [TRIAL] } }
+      - { id: TRIAL, title: Test the lights, requires: NOW_ONE }
 `;
 
 function stepsPlan(): CompiledPlan {
@@ -216,8 +217,8 @@ describe('Steps panel: events blocked for more than three days out of the action
     applyOps(
       {},
       [
-        { nodeId: 'HACIENDO', action: 'start', patch: { phase: 'doing' } },
-        { nodeId: 'LISTO', action: 'check', patch: { checked: true } },
+        { nodeId: 'DOING', action: 'start', patch: { phase: 'doing' } },
+        { nodeId: 'READY', action: 'check', patch: { checked: true } },
       ],
       NOW.toISOString(),
     );
@@ -227,17 +228,17 @@ describe('Steps panel: events blocked for more than three days out of the action
     const ev = evaluatePlan(plan, state(), NOW);
     const all = plan.topo.filter((id) => plan.nodes[id]?.kind !== 'start');
     const pending = all.filter((id) => steps.stepMatches('pending', plan, ev, id));
-    expect(pending).not.toContain('LISTO');
-    expect(all.filter((id) => steps.stepMatches('doing', plan, ev, id))).toEqual(['HACIENDO']);
-    expect(all.filter((id) => steps.stepMatches('done', plan, ev, id))).toEqual(['LISTO']);
+    expect(pending).not.toContain('READY');
+    expect(all.filter((id) => steps.stepMatches('doing', plan, ev, id))).toEqual(['DOING']);
+    expect(all.filter((id) => steps.stepMatches('done', plan, ev, id))).toEqual(['READY']);
     const split = steps.splitLongBlocked(plan, ev, pending, 'pending');
     // Five days away, and what depends on it; an event blocking for six days: out of the actions
-    expect(split.longBlocked.sort()).toEqual(['DESPUES', 'ENSAYO', 'LEJOS']);
+    expect(split.longBlocked.sort()).toEqual(['AFTERWARDS', 'FAR', 'REHEARSAL']);
     // Exactly 72 h is not «more than three days»; a block that ends today is not either
-    expect(split.actions).toEqual(expect.arrayContaining(['YA', 'JUSTO', 'HACIENDO', 'PRUEBA']));
-    expect(steps.canCheckInPanel(plan, ev, 'LEJOS')).toBe(false);
-    expect(steps.canCheckInPanel(plan, ev, 'YA')).toBe(true);
-    expect(steps.canCheckInPanel(plan, ev, 'LISTO')).toBe(true);
+    expect(split.actions).toEqual(expect.arrayContaining(['NOW_ONE', 'EXACT', 'DOING', 'TRIAL']));
+    expect(steps.canCheckInPanel(plan, ev, 'FAR')).toBe(false);
+    expect(steps.canCheckInPanel(plan, ev, 'NOW_ONE')).toBe(true);
+    expect(steps.canCheckInPanel(plan, ev, 'READY')).toBe(true);
     // «All» and «done» keep every step where it is
     expect(steps.splitLongBlocked(plan, ev, pending, 'all').longBlocked).toEqual([]);
   });
@@ -246,46 +247,46 @@ describe('Steps panel: events blocked for more than three days out of the action
     const plan = stepsPlan();
     // 71 h before the event ends, 47 h before the «not before»
     const later = evaluatePlan(plan, state(), new Date('2026-11-13T14:00:00'));
-    expect(steps.splitLongBlocked(plan, later, ['LEJOS', 'ENSAYO'], 'available').longBlocked).toEqual([]);
+    expect(steps.splitLongBlocked(plan, later, ['FAR', 'REHEARSAL'], 'available').longBlocked).toEqual([]);
     const arrived = evaluatePlan(plan, state(), new Date('2026-11-15T12:00:00'));
-    expect(steps.canCheckInPanel(plan, arrived, 'LEJOS')).toBe(true);
+    expect(steps.canCheckInPanel(plan, arrived, 'FAR')).toBe(true);
   });
 });
 
-describe('what blocks a step, told apart (AP2_BLOQUEO_UI, views part)', () => {
+describe('what blocks a step, told apart (REQ_BLOCKING_UI, views part)', () => {
   it('a blocking event (which one, until when), a requirement, a «not before»; the event says what it holds', () => {
     const plan = stepsPlan();
     const ev = evaluatePlan(plan, {}, NOW);
-    expect(cats.describeBlock(plan, ev, 'ENSAYO')).toMatchObject({ kind: 'event', controllers: ['MANT'], reason: 'Pintura' });
-    expect(cats.describeBlock(plan, ev, 'ENSAYO')?.until?.getTime()).toBe(new Date('2026-11-16T13:00:00').getTime());
+    expect(cats.describeBlock(plan, ev, 'REHEARSAL')).toMatchObject({ kind: 'event', controllers: ['MANT'], reason: 'Paint' });
+    expect(cats.describeBlock(plan, ev, 'REHEARSAL')?.until?.getTime()).toBe(new Date('2026-11-16T13:00:00').getTime());
     // Blocked by an event AND still waiting for a requirement afterwards
-    const prueba = cats.describeBlock(plan, evaluatePlan(plan, {}, NOW), 'PRUEBA');
+    const prueba = cats.describeBlock(plan, evaluatePlan(plan, {}, NOW), 'TRIAL');
     expect(prueba?.kind).toBe('event');
-    expect(prueba?.remaining).toEqual(['YA']);
-    expect(cats.describeBlock(plan, ev, 'DESPUES')).toMatchObject({ kind: 'requirements', remaining: ['LEJOS'] });
-    expect(cats.describeBlock(plan, ev, 'LEJOS')).toMatchObject({ kind: 'not-before' });
-    expect(cats.describeBlock(plan, ev, 'YA')).toBeNull();
-    expect(cats.describeBlocking(plan, ev, 'MANT')).toMatchObject({ lines: [], steps: ['Ensayar'] });
+    expect(prueba?.remaining).toEqual(['NOW_ONE']);
+    expect(cats.describeBlock(plan, ev, 'AFTERWARDS')).toMatchObject({ kind: 'requirements', remaining: ['FAR'] });
+    expect(cats.describeBlock(plan, ev, 'FAR')).toMatchObject({ kind: 'not-before' });
+    expect(cats.describeBlock(plan, ev, 'NOW_ONE')).toBeNull();
+    expect(cats.describeBlocking(plan, ev, 'MANT')).toMatchObject({ lines: [], steps: ['Rehearse'] });
     // Another client ends the event: the next evaluation has nothing blocking
     const ended = applyOps({}, [{ nodeId: 'MANT', action: 'check', patch: { checked: true } }], NOW.toISOString());
     const after = evaluatePlan(plan, ended, NOW);
-    expect(cats.describeBlock(plan, after, 'ENSAYO')).toBeNull();
+    expect(cats.describeBlock(plan, after, 'REHEARSAL')).toBeNull();
     expect(cats.describeBlocking(plan, after, 'MANT')).toBeNull();
     // A step already done keeps its history: no block shown
-    const done = applyOps({}, [{ nodeId: 'ENSAYO', action: 'check', patch: { checked: true } }], '2026-11-09T10:00:00.000Z');
-    expect(cats.describeBlock(plan, evaluatePlan(plan, done, NOW), 'ENSAYO')).toBeNull();
+    const done = applyOps({}, [{ nodeId: 'REHEARSAL', action: 'check', patch: { checked: true } }], '2026-11-09T10:00:00.000Z');
+    expect(cats.describeBlock(plan, evaluatePlan(plan, done, NOW), 'REHEARSAL')).toBeNull();
   });
 
   it('a discarded option and a manual block are not «pending requirements»', () => {
     const r = loadPlanText(
-      `format: 0.8.3\nplan:\n  title: D\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: DEC, title: Elegir, type: decision, selection: multiple, options: [Uno, Dos] }\n      - { id: UNO, title: Con uno, requires: "DEC=«Uno»" }\n      - { id: MANO, title: Bloqueado, blocked: "Esperando al técnico" }\n`,
+      `format: ${FORMAT_VERSION}\nplan:\n  title: D\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n      - { id: DEC, title: Choose, type: decision, selection: multiple, options: [One, Two] }\n      - { id: ONE, title: With one, requires: "DEC=«One»" }\n      - { id: HAND, title: Blocked, blocked: "Waiting for the technician" }\n`,
       { now: NOW },
     );
     const plan = r.plan!;
-    const s = applyOps({}, [{ nodeId: 'DEC', action: 'discard', patch: { discarded: ['Uno'] } }], NOW.toISOString());
+    const s = applyOps({}, [{ nodeId: 'DEC', action: 'discard', patch: { discarded: ['One'] } }], NOW.toISOString());
     const ev = evaluatePlan(plan, s, NOW);
-    expect(cats.describeBlock(plan, ev, 'UNO')?.kind).toBe('discarded');
-    expect(cats.describeBlock(plan, ev, 'MANO')).toMatchObject({ kind: 'manual', reason: 'Esperando al técnico' });
+    expect(cats.describeBlock(plan, ev, 'ONE')?.kind).toBe('discarded');
+    expect(cats.describeBlock(plan, ev, 'HAND')).toMatchObject({ kind: 'manual', reason: 'Waiting for the technician' });
   });
 
   it('category helpers: the eight categories in core order, unknown values dropped, toggling keeps the order', () => {

@@ -7,7 +7,7 @@ import { reducedMotion } from '../../lib/platform.ts';
  *  · drag: move   · pinch / Ctrl + wheel: zoom   · wheel / trackpad: scroll
  *  · keyboard (in the diagram): Shift + arrows or WASD move, + and − zoom, 0 shows everything
  *
- * APP_DIAGRAMA_RENDIMIENTO. The drawing is in SVG layers; each one sits in a «stage» a little larger
+ * REQ_DIAGRAM_PERFORMANCE. The drawing is in SVG layers; each one sits in a «stage» a little larger
  * than the screen (DIAGRAM_PERF.stagePad on every side). While the view changes, the stages are
  * moved and scaled with a CSS transform, which the compositor applies to what is already drawn
  * (on the GPU when there is one): the SVG is not styled, laid out or painted again on each frame,
@@ -150,7 +150,7 @@ export function usePanZoom(layers: PanZoomLayers, opts: Options): PanZoomApi {
   const commit = useCallback(() => {
     if (settle.current !== null) clearTimeout(settle.current);
     settle.current = null;
-    // AP2_TIPOGRAFIA_ZOOM: the layers are drawn at whole pixels (texts are not blurred by a fraction of a pixel)
+    // REQ_TYPOGRAPHY_ZOOM: the layers are drawn at whole pixels (texts are not blurred by a fraction of a pixel)
     const v = { ...view.current, x: Math.round(view.current.x), y: Math.round(view.current.y) };
     view.current = v;
     drawn.current = { ...v };

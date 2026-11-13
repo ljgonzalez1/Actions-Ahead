@@ -1,19 +1,19 @@
 import { readDevicePref, writeDevicePref } from './devicePrefsAdapter.ts';
 
 /**
- * AP2_ATAJOS_DEFINIR, AP2_ATAJOS_IMPLEMENTAR: one declarative registry of the keyboard commands of
- * the app (action, keys, platform, context, availability). The key map (AP2_ATAJOS_CTRL), the
+ * REQ_SHORTCUTS_DEFINE, REQ_SHORTCUTS_IMPLEMENT: one declarative registry of the keyboard commands of
+ * the app (action, keys, platform, context, availability). The key map (REQ_SHORTCUTS_CTRL), the
  * shortcut settings and the dispatcher are all generated from it, so what the help shows is what
  * runs, with the keys the person chose on this device.
  *
- *  · Keys are written as «Mod+Shift+KeyE», «Alt+Digit1», «Shift+F10», «Escape»: `Mod` is Ctrl
- *    (⌘ on Apple devices); the last part is a physical KeyboardEvent.code. Letters also match the
- *    letter printed on the key (e.key), so Ctrl+Z is the key labelled Z on any layout; digits on the
- *    top row and on the numpad are the same command (Digit1 / Numpad1).
- *  · Repeat and IME composition never run a command; `preventDefault` is called only when a command
- *    runs (and the event is cancelable). Text fields keep their own keys unless a command says
- *    otherwise (Ctrl+S saves the form you are typing in).
- *  · Other areas add their commands with `registerCommand` (see docs/v0.8.3/contracts/diagram.md).
+ * Keys are written as «Mod+Shift+KeyE», «Alt+Digit1», «Shift+F10», «Escape»: `Mod` is Ctrl
+ * (⌘ on Apple devices); the last part is a physical KeyboardEvent.code. Letters also match the
+ * Letter printed on the key (e.key), so Ctrl+Z is the key labelled Z on any layout; digits on the
+ * Top row and on the numpad are the same command (Digit1 / Numpad1).
+ * Repeat and IME composition never run a command; `preventDefault` is called only when a command
+ * Runs (and the event is cancelable). Text fields keep their own keys unless a command says
+ * Otherwise (Ctrl+S saves the form you are typing in).
+ * Other areas add their commands with `registerCommand` (see docs//contracts/diagram.md).
  */
 
 /* ───────────── Chords ───────────── */

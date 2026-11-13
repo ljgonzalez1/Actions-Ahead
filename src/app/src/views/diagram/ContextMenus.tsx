@@ -9,7 +9,7 @@ import { toggleHighlight, useHighlight } from './highlight.ts';
 import { nodeActions } from './nodeActions.ts';
 
 /**
- * AP2_MENU_NODO, AP2_MENU_LINEA (LaneMenu.tsx), AP2_MENU_FONDO, AP2_INSERTAR_NODO, AP2_ORDEN_CRITERIO:
+ * REQ_MENU_NODE, REQ_MENU_LINE (LaneMenu.tsx), REQ_MENU_BACKGROUND, REQ_INSERT_NODE, REQ_ORDER_CRITERIA:
  * the menus of the diagram. Each one is the same whatever opened it — right click, Shift+F10 or the
  * Menu key, the visible options button, a long press — and acts on the thing under the pointer (its
  * uid), even when another one is selected. They open inside the visible part of the screen.
@@ -122,7 +122,7 @@ export function BackgroundMenu({
   return <Menu anchor={{ x, y }} label={d.menu} items={items} onClose={onClose} returnFocus={returnFocus} />;
 }
 
-/** AP2_ORDEN_CRITERIO: the order of the lines of this device, the active one marked, and back to the plan's */
+/** REQ_ORDER_CRITERIA: the order of the lines of this device, the active one marked, and back to the plan's */
 export function OrderMenu({
   anchor,
   current,

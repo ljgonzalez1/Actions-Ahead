@@ -1,7 +1,7 @@
 import { FORMAT_VERSION, ROOT_SPEC, type ObjectSpec, type Spec } from './spec.ts';
 
 /**
- * The field reference of the format manual (data/README.md, AP2_DOC_SCHEMA), generated from the same
+ * The field reference of the format manual (data/README.md, REQ_DOC_SCHEMA), generated from the same
  * specification the reader and the JSON Schema use: one table per kind of object with every field,
  * its type, whether it is required, its allowed values or limits, and its description (defaults
  * and units are part of the descriptions). `npm run schema` rewrites it between the markers below;
@@ -112,8 +112,8 @@ export interface FormatObject {
 }
 
 /**
- * Every kind of object of format 0.8.3 with its fields, from the specification the importer uses: the source
- * of the manual's reference (below) and of the field reference of the Word for an assistant (AP2_DOC_SCHEMA).
+ * Every kind of object of the plan format with its fields, from the specification the importer uses: the source
+ * of the manual's reference (below) and of the field reference of the Word for an assistant (REQ_DOC_SCHEMA).
  * Values are written as in Markdown (`value`).
  */
 export function describeFormatObjects(opts: { omitRoot?: readonly string[] } = {}): FormatObject[] {
@@ -132,9 +132,9 @@ export function buildFormatReference(): string {
   const out: string[] = [
     FORMAT_REFERENCE_BEGIN,
     '',
-    `## Field reference (format ${FORMAT_VERSION})`,
+    '## Field reference',
     '',
-    'Generated from the specification the importer uses. «Required» fields must be written; every other field is optional. Defaults and units are given in the descriptions.',
+    `Generated from the specification the importer uses (format ${FORMAT_VERSION}, the version of the app). «Required» fields must be written; every other field is optional. Defaults and units are given in the descriptions.`,
     '',
   ];
   for (const o of describeFormatObjects()) {

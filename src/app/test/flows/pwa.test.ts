@@ -6,8 +6,8 @@ import { GUIDE_IDS, GUIDE_PICTURES, guessInstallGuide, appAddress } from '../../
 import { buttonByText, click, dialogs, flush, installMatchMedia, loadLanguage, mount } from './dom.ts';
 
 /**
- * AP2_PWA_PROMPT (install controller), AP2_PWA_GUIA_NAVEGADORES + AP2_PWA_GUIA_APPLE (guides) and
- * AP2_PWA_QA (automated part): prompt() is called synchronously in the gesture — the fake event
+ * REQ_PWA_PROMPT (install controller), REQ_PWA_GUIDE_BROWSERS + REQ_PWA_GUIDE_APPLE (guides) and
+ * REQ_PWA_QA (automated part): prompt() is called synchronously in the gesture — the fake event
  * throws when it is called outside of it, as browsers do —, each event is used once, and every
  * path (accepted, dismissed, unavailable, error, installed) has its own outcome.
  */
@@ -73,7 +73,7 @@ describe('the install guide dialog', () => {
   });
 });
 
-describe('AP2_PWA_PROMPT · the install controller', () => {
+describe('REQ_PWA_PROMPT · the install controller', () => {
   it('keeps the event from the start (preventDefault) and opens the browser window inside the same gesture', async () => {
     const c = pwa.createInstallController({ standalone: () => false });
     const { e, prompts } = fakeInstallEvent('accepted');
@@ -167,7 +167,7 @@ describe('AP2_PWA_PROMPT · the install controller', () => {
   });
 });
 
-describe('AP2_PWA_GUIA_NAVEGADORES + AP2_PWA_GUIA_APPLE · which guide', () => {
+describe('REQ_PWA_GUIDE_BROWSERS + REQ_PWA_GUIDE_APPLE · which guide', () => {
   const UA = {
     chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
     samsung: 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36',

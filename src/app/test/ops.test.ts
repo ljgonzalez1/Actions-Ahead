@@ -2,7 +2,7 @@ import type { OpInfo } from '@plan/core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
- * The browser side of changes that can be asked about (APP_TIMEOUT_FRONTEND / _ROLLBACK), against
+ * The browser side of changes that can be asked about (REQ_TIMEOUT_FRONTEND / _ROLLBACK), against
  * a fake API that keeps the result of each identifier like the real one (api/test/ops.test.ts
  * checks the server side): late answers, «in progress», 504 of a proxy, cut connections, retries
  * and lost confirmations.

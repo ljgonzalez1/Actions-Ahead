@@ -1,22 +1,22 @@
 import { SECOND_MS } from './units.ts';
 
 /**
- * Timeouts of v0.8.3 (AP2_TIMEOUT_AUMENTAR and the owner's item «Aumentar 30 % los timeouts
- * predeterminados»). Every reference timeout that covers a request or a transfer is multiplied
+ * Timeouts (REQ_TIMEOUT_INCREASE and the owner's item «Increase the default timeouts by
+ * 30 %»). Every reference timeout that covers a request or a transfer is multiplied
  * by TIMEOUT_FACTOR (1.30); intervals, margins, retries and processing limits keep their reference value.
  * Values set explicitly in .env are kept as they are (only the defaults change).
  *
- * The reference starting points are written here once (REFERENCE_TIMEOUTS_MS) and every v0.8.3 default is derived
+ * The reference starting points are written here once (REFERENCE_TIMEOUTS_MS) and every default is derived
  * from them, so docs/timeouts.md, the tests and the code cannot drift apart. The layers are
  * ordered so that the inner one can answer an error before the outer one closes the connection:
- *   API early reply (10.4 s) < gateway idle read (13 s) < client request watchdog (26 s)
- *   DOCX: API generation (65 s) < gateway DOCX route (67 s) < client DOCX download (69 s)
+ * API early reply (10.4 s) < gateway idle read (13 s) < client request watchdog (26 s)
+ * DOCX: API generation (65 s) < gateway DOCX route (67 s) < client DOCX download (69 s)
  */
 
-/** AP2_TIMEOUT_AUMENTAR: factor applied to the reference request and transfer timeouts */
+/** REQ_TIMEOUT_INCREASE: factor applied to the reference request and transfer timeouts */
 export const TIMEOUT_FACTOR = 1.3;
 
-/** The owner's item «Ampliar el límite de generación del Word»: 150 % more on top of the adjusted value (2.5 × 1.3 = 3.25 × the reference) */
+/** The owner's item «Extend the time limit for generating the Word document»: 150 % more on top of the adjusted value (2.5 × 1.3 = 3.25 × the reference) */
 export const DOCX_TIMEOUT_FACTOR = 2.5;
 
 /**
@@ -101,12 +101,12 @@ export const REFERENCE_TIMEOUTS_MS = {
 
 export type TimeoutName = keyof typeof REFERENCE_TIMEOUTS_MS;
 
-/** The v0.8.3 default of every timeout of the inventory (reference × 1.30) */
+/** The default of every timeout of the inventory (reference × 1.30) */
 export const TIMEOUTS_MS: Readonly<Record<TimeoutName, number>> = Object.fromEntries(Object.entries(REFERENCE_TIMEOUTS_MS).map(([k, v]) => [k, scaleTimeoutMs(v)])) as Record<TimeoutName, number>;
 
 /**
  * Generation of the Word document for an assistant, to replace or to edit the plan (the owner's
- * item «Ampliar el límite de generación del Word»). The reference bound is the client request
+ * item «Extend the time limit for generating the Word document»). The reference bound is the client request
  * watchdog (20 s; the gateway's 10 s idle read is stricter, but the spec takes the more permissive
  * value of one operation): 20 s × 1.3 = 26 s, × 2.5 = 65 s (3.25 × 20 s).
  *  · `timeoutMs`: what the API gives the generation (the Word engineer aborts it after this and
@@ -123,7 +123,7 @@ export const DOCX_GENERATION = {
 } as const;
 
 /**
- * E-mails the administration waits for (a test e-mail, a message to a user: AP2_CORREO_PANEL): the
+ * E-mails the administration waits for (a test e-mail, a message to a user: REQ_MAIL_PANEL): the
  * API waits at most `apiMs` for the mail server and then answers «queued»; the mail routes of the
  * gateway get one layer margin more (GATEWAY_MAIL_TIMEOUT, default «27s»: the ordinary 13 s would
  * cut the answer), and the browser two.

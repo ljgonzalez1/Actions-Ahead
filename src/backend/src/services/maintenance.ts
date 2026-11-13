@@ -7,7 +7,7 @@ import type { Q } from '../db/util.ts';
 import { AppError } from './errors.ts';
 
 /**
- * Write barrier of a restore (AP2_BACKUP_RESTAURAR, AP2_DB_ESCRITURAS). Two layers, both shared by
+ * Write barrier of a restore (REQ_BACKUP_RESTORE, REQ_DB_WRITES). Two layers, both shared by
  * every API replica because both live in the main database:
  *  · the HTTP layer: a row «maintenance_barrier» (with a lease the restore renews). Each replica
  *    reads it (cached for a second) and answers every write with 503 «maintenance», a Retry-After

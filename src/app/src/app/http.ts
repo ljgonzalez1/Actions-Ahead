@@ -7,7 +7,7 @@ import { forgetApiSession } from './endpoint.ts';
 export type AckSize = 'minor' | 'major';
 
 /*
- * Where the API is (AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA): endpoint.ts. Every request of
+ * Where the API is (REQ_URL_SERVICES, REQ_API_CHAIN, REQ_API_PATH): endpoint.ts. Every request of
  * the app goes through apiFetch (or openApiXhr for uploads with progress), and every address of a
  * picture or a file through mediaUrl.
  */
@@ -73,7 +73,7 @@ export async function readError(res: Response, path: string): Promise<{ error: A
     parsed = null;
   }
   if (res.status === 401 && !path.endsWith('/login') && !path.endsWith('/password') && !path.endsWith('/register')) {
-    // The session ended: the one kept for another origin is forgotten too (AP2_API_CADENA)
+    // The session ended: the one kept for another origin is forgotten too (REQ_API_CHAIN)
     forgetApiSession();
     onUnauthorized();
   }

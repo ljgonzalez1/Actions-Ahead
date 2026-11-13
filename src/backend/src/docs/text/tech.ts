@@ -1,7 +1,7 @@
 /**
  * Document for an assistant · the technical text (Parts A, B, D, E, F and the delimiters of Part C).
- * Always English (AP2_DOC_IDIOMAS): assistants follow English best and the rules never change between
- * languages. American spelling like the base locale, EXCEPT the fixed value «cancelled» of format 0.8.3,
+ * Always English (REQ_DOC_LANGUAGES): assistants follow English best and the rules never change between
+ * languages. American spelling like the base locale, EXCEPT the fixed value «cancelled» of the plan format,
  * which is written with its double «l» everywhere (also in prose) so it is never copied wrongly into a
  * file. Every value quoted here is checked against the importer by test/docs-contract.test.ts.
  */
@@ -181,7 +181,7 @@ export const TECH = {
     ],
     idsHeading: 'B.6 Identifiers: key (id) and uid; occupied and new uids',
     ids: (c: TechContext) => [
-      'B.6.1 The key (id) is readable and refers to an element from others (requires, dates, goal, tabs, group, parent, targets…). The uid is the identity in the database and is never used in references.',
+      'B.6.1 The key (id) is readable and refers to an element from others (requires, dates, goal, tabs, group, parent, targets…). The uid is the identity in the database and is never used in references. YOU choose the key of every new element (the person never writes keys, and Part C never has to give them): short and readable, following the rules of B.7 and B.8; keep the key of an element that already exists.',
       `B.6.2 The plan, every tab, group, line and step has a uid: EXACTLY ${c.l.uid} characters, only A-Z, a-z and 0-9 (the pattern ^[A-Za-z0-9]{${c.l.uid}}$), written between double quotes.`,
       `B.6.3 OCCUPIED uids. Every uid that already appears in Part D belongs to its element. ${c.create ? 'In a new plan only the uid of the plan is occupied: keep it.' : 'All of them are occupied: when you write an existing element, copy its uid character by character, also when you rename it, move it to another line or group, change its type or reorder it.'} Never give an occupied uid to another element, never reuse the uid of a deleted element, never «fix» a uid, and never use the uids of the examples of this document.`,
       `B.6.4 NEW uids. Every new element needs a new uid that is not occupied and was not generated before in the same answer. Generate it with a secure random source and check it, as the Python program below does: it reads the occupied uids from the file of Part D, draws ${c.l.uid} characters with secrets.choice over string.ascii_letters + string.digits, checks the pattern, tries again when the candidate is occupied or was already generated, and records it before generating the next one. The demonstration at its end creates three uids and shows a retry after a collision.`,
@@ -314,7 +314,7 @@ export const TECH = {
     goodLabel: '✓ RIGHT',
     badLabel: '✗ WRONG',
     referenceHeading: 'B.25 Field reference (generated from the specification the importer runs)',
-    referenceIntro: 'Every key of format 0.8.3, by kind of object, as the importer reads it: «key (type; required; values or limits): description». Only these keys exist; defaults and units are in the descriptions. A key that is not here is rejected.',
+    referenceIntro: `Every key of format ${FORMAT_VERSION}, by kind of object, as the importer reads it: «key (type; required; values or limits): description». Only these keys exist; defaults and units are in the descriptions. A key that is not here is rejected.`,
     checklistHeading: 'B.26 Checklist (go through it before answering)',
     checklist: (c: TechContext) => [
       `V1. After the comment with its name, the first line of every file is «format: ${c.l.format}».`,
@@ -456,7 +456,7 @@ export const TECH = {
 } as const;
 
 /**
- * B.6.4 (AP2_UID_GENERAR): an executable Python program that generates new uids. It reads the occupied
+ * B.6.4 (REQ_UID_GENERATE): an executable Python program that generates new uids. It reads the occupied
  * uids from the file of Part D (saved next to it as «current.yaml»; without it, the occupied set starts
  * empty), never repeats one, checks the pattern and records every uid before generating the next one.
  * The demonstration forces a collision with a controlled source to show the retry.

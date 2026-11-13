@@ -3,7 +3,7 @@ import type { ActivityKeep, AdminUser, ApiErrorCode, AttachmentMeta, AuditEntry,
 import type { PlanDocument } from '@plan/core/file';
 import type { DeviceView } from '@plan/core/offline';
 
-/** Replace the whole plan, or modify the current one (APP_RUTAS_REEMPLAZAR_MODIFICAR) */
+/** Replace the whole plan, or modify the current one (REQ_ROUTES_REPLACE_MODIFY) */
 export type PlanRoute = 'replace' | 'modify';
 
 /** Application state. Views read it; the controllers in app/ change it. */
@@ -65,7 +65,7 @@ export interface ErrorInfo {
 }
 
 /**
- * v0.8.3 (editor area): a new step from any context — the calendar's «Crear evento», a menu, the board.
+ * (editor area): a new step from any context — the calendar's «Create event», a menu, the board.
  * See `views/editor/createNode.ts` (`openCreateNode`).
  */
 export interface CreateNodeRequest {
@@ -96,18 +96,18 @@ export interface CreateNodeRequest {
 export type EditorTarget = { kind: 'step'; uid: string; tab?: 'files' | 'state' } | { kind: 'line'; uid: string; tab?: 'files' } | { kind: 'plan' } | { kind: 'create'; request: CreateNodeRequest } | { kind: 'group'; uid: string | null; parent?: string | null };
 
 export type Dialog =
-  | { kind: 'error'; title: string; error: ErrorInfo }
+  | { kind: 'error'; title: string; error: ErrorInfo; hint?: string }
   | { kind: 'confirm'; title: string; message: string; confirm: string; danger?: boolean; onConfirm: () => void | Promise<void> }
   | { kind: 'conflict' }
   | { kind: 'late'; nodeId: string; title: string; since: string; reason: 'late' | 'deadline' }
   | { kind: 'archive'; lineUid: string; name: string }
   /**
-   * v0.8.3 · the single AI flow (robot button of the side bar): edit or replace the plan, the request
+   * The single AI flow (robot button of the side bar): edit or replace the plan, the request
    * with its draft, one Word document, and the import of the assistant's answer. `start` opens it on
    * a route (the empty plan's «create with an assistant»)
    */
   | { kind: 'ai'; start?: PlanRoute | null }
-  /** v0.8.3 · the direct upload of YAML from Options (validated and previewed), on a route chosen inside */
+  /** The direct upload of YAML from Options (validated and previewed), on a route chosen inside */
   | { kind: 'yamlImport'; route?: PlanRoute | null }
   | { kind: 'input'; nodeId: string }
   | { kind: 'language'; first: boolean }
@@ -117,7 +117,7 @@ export type Dialog =
   | { kind: 'tutorial'; first: boolean }
   | { kind: 'password' }
   | { kind: 'profile'; required: boolean }
-  /** The install guide; `reason`: why the browser's own window did not open (v0.8.3 AP2_PWA_PROMPT) */
+  /** The install guide; `reason`: why the browser's own window did not open (REQ_PWA_PROMPT) */
   | { kind: 'install'; reason?: 'installed' | 'unavailable' | 'error' }
   | { kind: 'issues' }
   | { kind: 'viewer'; uid: string; list: string[] }
@@ -132,7 +132,7 @@ export type Dialog =
   | { kind: 'appearance' }
   /** The lines of a tab: any line can be added (archived ones at the end) */
   | { kind: 'tabLines'; tabUid: string }
-  /** Read-only links to some tabs (APP_COMPARTIR); `tab`: the tab chosen to start with */
+  /** Read-only links to some tabs (REQ_SHARE); `tab`: the tab chosen to start with */
   | { kind: 'share'; tab: string | null };
 
 export interface PlanMeta {
@@ -154,7 +154,7 @@ export interface PlanData {
 export interface AdminState {
   users: AdminUser[];
   audit: AuditEntry[] | null;
-  /** What the rolling log keeps (AP2_LOG_RODANTE) */
+  /** What the rolling log keeps (REQ_LOG_ROLLING) */
   auditKeep: ActivityKeep | null;
   ips: IpRow[] | null;
   trim: TrimPreview | null;
@@ -162,7 +162,7 @@ export interface AdminState {
 }
 
 /**
- * Why there is no plan on the screen at start (v0.8.3, section 3): the screen explains it and offers to
+ * Why there is no plan on the screen at start (section 3): the screen explains it and offers to
  * try again. first-visit: no copy on this device yet · evicted: the browser deleted the copy ·
  * corrupt: the copy cannot be read · incompatible: written by a newer version · unreachable /
  * captive: the server cannot be reached (or a network portal answers instead) · denied: the server
@@ -173,7 +173,7 @@ export type OfflineProblem = 'first-visit' | 'evicted' | 'corrupt' | 'incompatib
 /** Review of the queue: why it is not sent automatically (see app/offline/vault.ts ReviewReason) */
 export type OfflineReview = 'stale' | 'missing-anchor' | 'invalid-anchor' | 'scope' | 'epoch' | 'clock' | 'account' | 'plan' | 'device' | 'version' | 'permission';
 
-/** Working without a connection (AP2_OFFLINE_ABRIR, AP2_OFFLINE_COLA, AP2_OFFLINE_SINCRONIZAR) */
+/** Working without a connection (REQ_OFFLINE_OPEN, REQ_OFFLINE_QUEUE, REQ_OFFLINE_SYNC) */
 export interface OfflineState {
   /** Where the plan on the screen comes from: the server, or the copy kept on this device */
   source: 'server' | 'local' | null;
@@ -196,7 +196,7 @@ export interface OfflineState {
 }
 
 export interface AppState {
-  /** v0.8.3 · working without a connection */
+  /** Working without a connection */
   offline: OfflineState;
   /** starting → (splash) → ready */
   boot: 'starting' | 'ready';
@@ -205,7 +205,7 @@ export interface AppState {
   session: SessionUser | null | undefined;
   /** Connection with the API */
   conn: 'live' | 'offline' | 'checking';
-  /** Small notice: no contact with the server for 30 s, or contact again (APP_AVISO_CONEXION) */
+  /** Small notice: no contact with the server for 30 s, or contact again (REQ_NOTICE_CONNECTION) */
   connNotice: 'lost' | 'recovered' | null;
   meta: PlanMeta | null;
   data: PlanData | null;
@@ -227,7 +227,7 @@ export interface AppState {
   /** Selected step (key) and whether its sheet is open */
   selected: string | null;
   sheetOpen: boolean;
-  /** Section the sheet was opened from (its list): the sheet offers to go back to it (APP_VOLVER) */
+  /** Section the sheet was opened from (its list): the sheet offers to go back to it (REQ_BACK) */
   sheetFrom: Section | null;
   focus: { id: string; zoom: boolean; seq: number } | null;
   dialog: Dialog | null;
@@ -240,8 +240,20 @@ export interface AppState {
   updateReady: boolean;
   celebrate: { id: number; lines: string[] } | null;
   admin: AdminState | null;
-  /** A shared link is being viewed (read only, no session: APP_LECTURA) */
+  /** A shared link is being viewed (read only, no session: REQ_READ) */
   share: ShareState | null;
+  /** The guided practice after the tour, while it runs (app/practice.ts) */
+  practice: PracticeState | null;
+}
+
+/** The guided practice (an optional exercise: two lines built by hand, lib/practiceModel.ts) */
+export interface PracticeState {
+  /** When it started (ms) */
+  startedAt: number;
+  /** Uids of the lines the plan had then (only lines created after count) */
+  baseline: string[];
+  /** The instructions folded into a small bar */
+  collapsed: boolean;
 }
 
 /** The view of a shared link */

@@ -2,9 +2,9 @@ import { RATE_LIMITS, YAML_PARTS } from '@plan/config';
 import { orderParts, type PartFile } from '@plan/core/file';
 import { AppError, badRequest, invalidBody, tooMany } from '../services/errors.ts';
 
-/** More YAML than a delivery may have (AP2_LIMITE_YAML): 413, the limit in bytes and the file that went over it */
+/** More YAML than a delivery may have (REQ_LIMIT_YAML): 413, the limit in bytes and the file that went over it */
 export const yamlTooLarge = (max: number, file?: string) => new AppError(413, 'upload-too-large', `The YAML is larger than ${max} bytes`, { params: { max, ...(file ? { file } : {}) } });
-/** A request body larger than the transport allows (the API's own copy of the gateway's limit, AP2_LIMITE_NGINX) */
+/** A request body larger than the transport allows (the API's own copy of the gateway's limit, REQ_LIMIT_NGINX) */
 export const requestTooLarge = (max: number) => new AppError(413, 'request-too-large', `The request is larger than ${max} bytes`, { params: { max } });
 
 /**
@@ -75,7 +75,7 @@ function readFileText(b: Record<string, unknown>, maxBytes: number, field: strin
   return decodeFileBytes(buf, maxBytes, field, typeof b['name'] === 'string' ? b['name'] : undefined);
 }
 
-/** The raw bytes of a YAML file (measured BEFORE they are decoded: AP2_LIMITE_YAML), read as text */
+/** The raw bytes of a YAML file (measured BEFORE they are decoded: REQ_LIMIT_YAML), read as text */
 export function decodeFileBytes(buf: Buffer, maxBytes: number, field: string, name?: string): { text: string; bytes: number } {
   if (buf.length > maxBytes) throw yamlTooLarge(maxBytes, name);
   if (!buf.length) throw badRequest('upload-empty', 'The file is empty', name ? { params: { file: name } } : {});
@@ -95,7 +95,7 @@ export interface UploadFiles {
 }
 
 /**
- * The YAML files of an upload (APP_YAML_MULTIPLES, APP_YAML_EXTENSIONES): `{ files: [{ name, text |
+ * The YAML files of an upload (REQ_YAML_MULTIPLE, REQ_YAML_EXTENSIONS): `{ files: [{ name, text |
  * base64 }…] }`, or one file as before (`{ fileName, text | base64 }`). Only .yaml and .yml (any
  * case); several files must be the parts of one plan (orderParts: the same rules as the browser).
  */
@@ -127,7 +127,7 @@ export function readUploadFiles(body: unknown, maxBytes: number): UploadFiles {
   return { files, bytes };
 }
 
-/* ───────────── multipart/form-data (AP2_LIMITE_YAML, AP2_LIMITE_NGINX) ───────────── */
+/* ───────────── multipart/form-data (REQ_LIMIT_YAML, REQ_LIMIT_NGINX) ───────────── */
 
 /** One part of a multipart body: a form field or a file */
 export interface MultipartPart {
@@ -234,7 +234,7 @@ export function splitMultipart(body: Buffer, boundary: string, limits: Pick<Mult
 }
 
 /**
- * The YAML files of a multipart upload (AP2_YAML_TXT, AP2_LIMITE_YAML): every `file` part (names
+ * The YAML files of a multipart upload (REQ_YAML_TXT, REQ_LIMIT_YAML): every `file` part (names
  * normalized and ordered by the same rules as the browser), or the pasted `text` field as one file;
  * the other fields (`route`/`intent`, `source`) come back apart.
  */

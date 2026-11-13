@@ -20,7 +20,7 @@ export function full(d: ResolvedDate | Date): string {
   return d instanceof Date || d.dateOnly ? f.day(date) : `${f.day(date)}, ${f.time(date)}`;
 }
 
-/** First letter in upper case («noviembre de 2026» → «Noviembre de 2026») */
+/** First letter in upper case («november 2026» → «November 2026»: some languages write month names in lower case) */
 export const cap = (s: string): string => (s ? s.charAt(0).toLocaleUpperCase(fmt().tag) + s.slice(1) : s);
 
 export const monthName = (year: number, month: number): string => cap(fmt().month(year, month));

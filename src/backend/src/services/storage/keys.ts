@@ -3,7 +3,7 @@ import type { StorageObjectKind } from '@plan/core';
 import { userPrefix } from './objectStore.ts';
 
 /**
- * Keys of stored objects (AP2_S3_CLAVES_USUARIO):
+ * Keys of stored objects (REQ_S3_KEYS_USER):
  *
  *   users/{userUid}/documents/{sha256}-{timestamp}.{ext}    the file attached to a step or a line
  *   users/{userUid}/thumbnails/{sha256}-{timestamp}.{ext}   its square thumbnail

@@ -5,7 +5,7 @@ import { getState } from '../../app/store.ts';
 import { t } from '../../i18n/index.ts';
 
 /**
- * AP2_BUSCADOR_UI: whether the search box is open (one for the whole app), and its command in the
+ * REQ_SEARCH_UI: whether the search box is open (one for the whole app), and its command in the
  * keyboard registry (listed in the key map, rebindable). The visible button of the top bar opens it too.
  */
 

@@ -1,5 +1,5 @@
 /**
- * AP2_CARGA_FLUIDA: gives the browser a turn (the person's clicks and keys, painting) before long
+ * REQ_LOAD_SMOOTH: gives the browser a turn (the person's clicks and keys, painting) before long
  * work goes on. scheduler.yield where the browser has it (the work goes on before other tasks of the
  * page), else a new task through a message channel (a 0 ms timer would be slowed down to 4 ms or
  * more after a few in a row), else a timer.

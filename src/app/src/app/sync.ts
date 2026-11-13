@@ -102,7 +102,7 @@ function applyChange(c: Change): boolean {
       return true;
     case 'tabs':
       setTabs(c.tabs, c.lineTabs);
-      // The open tab of this device was deleted elsewhere: this device falls back (AP2_VISTA_DISPOSITIVO)
+      // The open tab of this device was deleted elsewhere: this device falls back (REQ_VIEW_DEVICE)
       ensureDeviceTab();
       return true;
     case 'files': {

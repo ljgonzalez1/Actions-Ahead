@@ -179,7 +179,7 @@ function loading() {
 }
 
 /*
- * Icons that move (APP_LOTTIES). Their colour is a slot («ink»): the page gives it the colour of the
+ * Icons that move (REQ_LOTTIES). Their colour is a slot («ink»): the page gives it the colour of the
  * text around them (light and dark themes), so they look like the other icons.
  */
 const INK = 'ink';

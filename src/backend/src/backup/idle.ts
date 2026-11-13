@@ -1,5 +1,5 @@
 /**
- * When to apply a batch (AP2_BACKUP_SYNC): after an idle interval with no new commit (5 s by
+ * When to apply a batch (REQ_BACKUP_SYNC): after an idle interval with no new commit (5 s by
  * default). Every commit the worker observes (the head of the journal moved) restarts the interval.
  * Optionally, a cap (BACKUP_MAX_WAIT_MS) lets a batch through once the oldest pending change has
  * waited that long even if commits keep arriving: it never applies at rest, because at rest the idle

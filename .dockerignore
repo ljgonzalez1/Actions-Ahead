@@ -1,0 +1,31 @@
+# The build context is the root of the repository. Allow-list: everything is left out except what the
+# Dockerfiles copy, so .env, the s3/ folder (your files), backups and builds never reach an image.
+*
+!src
+!examples
+!schema
+!docs/format.md
+!example.env
+!compose.yml
+!stack.yml
+
+# Inside the allowed folders: never dependencies, builds, reports or secrets
+**/node_modules
+**/dist
+**/coverage
+**/coverage-docker
+**/reports
+**/test-results
+**/playwright-report
+**/e2e/out
+**/qa/out
+**/*.log
+**/.DS_Store
+**/.vite
+**/.cache
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.zip

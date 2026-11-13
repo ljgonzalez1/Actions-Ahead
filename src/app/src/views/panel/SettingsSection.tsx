@@ -2,6 +2,7 @@ import { API_TOKENS, HOUR_CYCLES, localeLabel, SETTINGS_FOLDERS, type HourCycleP
 import type { AuditEntry, TokenCreated, TokenInfo } from '@plan/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createToken, listTokens, revokeToken, setPrefs, toggleFolder } from '../../app/account.ts';
+import { startPractice } from '../../app/practice.ts';
 import { api } from '../../app/api.ts';
 import { exportDiagramPng } from '../../app/exporter.ts';
 import { downloadYaml, restoreBackup } from '../../app/files.ts';
@@ -9,7 +10,7 @@ import { currentPushStatus, disablePush, enablePush, pushHelpPlace } from '../..
 import { install, installMode } from '../../app/pwa.ts';
 import { logout } from '../../app/session.ts';
 import { getState, useStore } from '../../app/store.ts';
-import { confirmAction, openDialog } from '../../app/ui.ts';
+import { closeSection, confirmAction, openDialog } from '../../app/ui.ts';
 import { BUILD_ID } from '../../config.ts';
 import { Flag } from '../../i18n/flags.tsx';
 import { hourExample, useI18n } from '../../i18n/index.ts';
@@ -68,7 +69,7 @@ function Toggle({ icon, label, hint, checked, onChange, disabled }: { icon: Icon
 }
 
 /**
- * Notifications with the app closed (AP2_PUSH_SUSCRIPCION): the state of this device — on, off,
+ * Notifications with the app closed (REQ_PUSH_SUBSCRIPTION): the state of this device — on, off,
  * blocked, needs the installed app, or not possible in this browser — with its own button (the
  * permission is asked only from it) and, when the permission is blocked, where to change it.
  */
@@ -132,7 +133,7 @@ function PushControl() {
 /** Rows of the history drawn at a time */
 const ACTIVITY_PAGE = 40;
 
-/** What the account did, newest first (text only): all it keeps (AP2_LOG_RODANTE), drawn in pages */
+/** What the account did, newest first (text only): all it keeps (REQ_LOG_ROLLING), drawn in pages */
 function Activity() {
   const { m } = useI18n();
   const [items, setItems] = useState<AuditEntry[] | null>(null);
@@ -271,7 +272,7 @@ export default function SettingsSection() {
   const content: Record<SettingsFolder, ReactNode> = {
     appearance: (
       <div className="stack-sm">
-        {/* AP2_APARIENCIA_ICONOS: computer (this device), sun, moon */}
+        {/* REQ_APPEARANCE_ICONS: computer (this device), sun, moon */}
         <AppearancePicker />
         <SizesPanel />
         <div className="card card-list">
@@ -292,7 +293,7 @@ export default function SettingsSection() {
     ),
     notifications: (
       <div className="stack-sm">
-        {/* AP2_PUSH_SUSCRIPCION: an explicit button and the state of this device */}
+        {/* REQ_PUSH_SUBSCRIPTION: an explicit button and the state of this device */}
         <PushControl />
         <div className="card card-list">
           <Toggle icon="schedule" label={m.settings.localReminders} hint={m.settings.localRemindersHint} checked={prefs.localReminders} onChange={(v) => setPrefs({ localReminders: v })} />
@@ -301,7 +302,7 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
-        {/* v0.8.3 · the direct YAML operations (the AI flow is the robot button of the side bar) */}
+        {/* The direct YAML operations (the AI flow is the robot button of the side bar) */}
         <Row icon="download" label={m.areas.flows.options.downloadYaml} hint={m.areas.flows.options.downloadYamlHint} onClick={() => void downloadYaml()} />
         <Row icon="lock" label={m.areas.flows.options.downloadPrivate} hint={m.areas.flows.options.downloadPrivateHint} onClick={() => void downloadYaml({ privateCopy: true })} />
         <Row icon="uploadFile" label={m.areas.flows.options.uploadYaml} hint={m.areas.flows.options.uploadYamlHint} onClick={() => openDialog({ kind: 'yamlImport' })} />
@@ -316,7 +317,7 @@ export default function SettingsSection() {
         />
       </div>
     ),
-    // v0.8.3 request: the keyboard shortcuts of this device, rebound here (AP2_ATAJOS_*)
+    // Owner's request: the keyboard shortcuts of this device, rebound here (REQ_SHORTCUTS_*)
     shortcuts: <ShortcutSettings compact={compact} />,
     files: storage ? (
       <div className="stack-sm">
@@ -330,7 +331,7 @@ export default function SettingsSection() {
     apps: (
       <div className="stack-sm">
         <div className="card card-list">
-          {/* AP2_PWA_PROMPT: the browser's own window opens in this same tap; inside the installed app it only says so */}
+          {/* REQ_PWA_PROMPT: the browser's own window opens in this same tap; inside the installed app it only says so */}
           {installMode() === 'installed' ? (
             <Row icon="checkCircle" label={m.areas.flows.install.installedHere} />
           ) : (
@@ -355,6 +356,10 @@ export default function SettingsSection() {
     about: (
       <div className="card card-list">
         <Row icon="school" label={m.tutorial.open} hint={m.tutorial.openHint} onClick={() => openDialog({ kind: 'tutorial', first: false })} />
+        {session?.role === 'user' && <Row icon="route" label={m.areas.practice.settingsButton} hint={m.areas.practice.settingsHint} onClick={() => {
+              startPractice();
+              closeSection();
+            }} />}
         <Row icon="info" label={m.settings.version({ v: BUILD_ID })} hint={m.app.tagline} />
       </div>
     ),

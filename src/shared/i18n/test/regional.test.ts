@@ -4,10 +4,10 @@ import { localeSync } from '../src/all.ts';
 import { findRegionalSlips, TYPOGRAPHY_RULES } from '../src/regional.ts';
 
 /**
- * AP2_IDIOMAS_TRES, AP2_UI_IDIOMAS and the v0.8.3 request on regional variants: every locale is written
+ * REQ_LANGUAGES_THREE, REQ_UI_LANGUAGES and the owner's request on regional variants: every locale is written
  * with the usage of its own region (en-US, en-GB, es-CL with tú, fr-CA, pt-BR), never with the forms of
  * the sister region, and never says which region it is. Every sentence of every locale is built, also
- * the v0.8.3 messages of every area, so a string added later with a foreign form fails here.
+ * the messages of every area, so a string added later with a foreign form fails here.
  */
 
 /** Placeholders that are numbers or dates (the rest are texts) */
@@ -139,7 +139,7 @@ function slipsOf(code: LocaleCode): string[] {
   return found;
 }
 
-describe('every locale uses the forms of its own region (AP2_IDIOMAS_TRES)', () => {
+describe('every locale uses the forms of its own region (REQ_LANGUAGES_THREE)', () => {
   it.each(LOCALES.map((l) => l.code))('%s has no form of another region', (code) => {
     expect(slipsOf(code)).toEqual([]);
   });

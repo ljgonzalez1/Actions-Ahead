@@ -10,7 +10,7 @@ import { addItems } from './menus.ts';
 import { VIEW_ICONS } from './Sidebar.tsx';
 
 /**
- * Phones: the four views around the big «add» button in the middle (v0.8.3: the Kanban and the board by
+ * Phones: the four views around the big «add» button in the middle (the Kanban and the board by
  * line are two views of their own). The other sections, the next steps included, are in the menu.
  */
 export function BottomNav() {

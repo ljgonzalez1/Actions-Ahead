@@ -52,7 +52,7 @@ export function usernameProblems(name: string): UsernameRule[] {
 
 /**
  * Usernames the administrator chooses (and the ones of .env): the rules people follow when they
- * ask for an account do not apply («Ana María», «ana@casa», «Ñ» are fine). Only what would make
+ * ask for an account do not apply («Ana María», «ana@home», «Ñ» are fine). Only what would make
  * the account impossible to sign in to is refused: an empty or too long name, line breaks,
  * control or invisible characters, spaces at the edges or several spaces together (the sign-in
  * form removes them). A username can never be changed: it identifies the account.
@@ -125,7 +125,7 @@ export function cleanNotes(v: string, max: number = PROFILE_POLICY.notesMax): st
 }
 
 /**
- * The text of a note (APP_NOTAS): plain text as written — line breaks as «\n», tabs and blank
+ * The text of a note (REQ_NOTES): plain text as written — line breaks as «\n», tabs and blank
  * lines kept — without control characters nor invisible format characters (bidirectional
  * overrides could disguise it), in NFC, without trailing spaces at the end. Not cut: the length is
  * checked apart (a note too long is refused, never shortened in silence).

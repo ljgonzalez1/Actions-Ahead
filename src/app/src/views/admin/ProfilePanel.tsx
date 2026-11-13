@@ -12,7 +12,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import '../../styles/services.css';
 
 /**
- * The administrator's own profile (AP2_ADMIN_PERFIL): name, e-mail, phone and picture. The
+ * The administrator's own profile (REQ_ADMIN_PROFILE): name, e-mail, phone and picture. The
  * identity of the account (username, role, permissions) comes from the server configuration and
  * never changes here; the e-mail saved here receives the alerts of the administration.
  */

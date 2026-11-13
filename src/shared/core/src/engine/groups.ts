@@ -3,7 +3,7 @@ import type { CompiledPlan, GroupDef } from '../model.ts';
 import type { Evaluation } from './evaluate.ts';
 
 /**
- * Groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO).
+ * Groups (boxes) of steps and sub-groups (REQ_SUBGOAL_MODEL).
  *
  * Containment is a tree separate from the requirement graph: a step belongs to at most one group
  * («group: KEY»), a group to at most one parent group («parent: KEY»), at any depth up to

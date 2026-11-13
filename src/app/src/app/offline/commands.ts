@@ -13,11 +13,11 @@ import type { QueueEntry } from './vault.ts';
 
 /**
  * Changes of the plan from the interface: sent at once while connected, or saved in the offline
- * queue (AP2_OFFLINE_COLA) when the server cannot be reached and the change can be checked with the
+ * queue (REQ_OFFLINE_QUEUE) when the server cannot be reached and the change can be checked with the
  * copy kept on the device (fields of a step, progress). Everything else needs the connection and
  * says so; the form stays open with what was typed.
  *
- * «Volver a intentar» (the request «Permitir volver a intentar una edición fallida»): a change
+ * «Try again» (the request «Allow trying a failed edit again»): a change
  * that failed is remembered with its identifier and its base. Sending the same change again first
  * asks the server what happened to the first attempt (GET /api/ops/:id): applied → its answer is
  * used (never applied twice); still unknown → the same identifier again; given up → a new one on
@@ -179,7 +179,7 @@ function onEpochChange(e: unknown): boolean {
   return true;
 }
 
-/** Whether an error of a submission is worth «Volver a intentar» (not a refusal of the rules) */
+/** Whether an error of a submission is worth «Try again» (not a refusal of the rules) */
 export function retryable(e: unknown): boolean {
   if (e instanceof QueueError) return e.reason === 'quota' || e.reason === 'storage' || e.reason === 'full';
   if (!(e instanceof ApiError)) return false;

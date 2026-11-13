@@ -7,14 +7,14 @@ import type { AppDeps } from '../context.ts';
 
 /** Health check (containers), public configuration and the language hint (before signing in) */
 export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
-  // The lightest answer possible (APP_PING_CONEXION): no session, no database, nothing to cache
+  // The lightest answer possible (REQ_PING_CONNECTION): no session, no database, nothing to cache
   app.get('/api/ping', { config: { public: true } }, async (_req, reply) => {
     reply.header('Cache-Control', 'no-store');
     return reply.code(204).send();
   });
 
   /*
-   * AP2_API_CADENA: who this API is, for the app that tries the addresses of PUBLIC_API_URL in order
+   * REQ_API_CHAIN: who this API is, for the app that tries the addresses of PUBLIC_API_URL in order
    * and for the site server (which writes the identity and the addresses in the page). With a
    * challenge and an account, the proof made with the key that account's app received with its session.
    */
@@ -41,8 +41,9 @@ export function publicRoutes(app: FastifyInstance, deps: AppDeps): void {
       ackMinorMs: deps.cfg.ack.minorMs,
       ackMajorMs: deps.cfg.ack.majorMs,
       syncIntervalMs: deps.cfg.syncIntervalMs,
-      registration: deps.cfg.registration,
-      // Only while e-mail is enabled and its settings verified (AP2_RECUPERAR_CONTRASENA)
+      // REGISTRATION_ENABLED and a working mail server: the applicant and the administrator are written to
+      registration: await deps.accounts.registrationOpen(true),
+      // Only while e-mail is enabled and its settings verified (REQ_RECOVER_PASSWORD)
       passwordReset: await deps.recovery.available(true),
       quotaBytes: deps.cfg.quota.bytes,
       quotaWarnBytes: deps.cfg.quota.warnBytes,

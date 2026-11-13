@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · editor: Node editor: simple and advanced modes, sliders, money, decisions, priorities, blocking rules, groups.
+ * Messages · editor: Node editor: simple and advanced modes, sliders, money, decisions, priorities, blocking rules, groups.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */
@@ -19,7 +19,7 @@ type When = { when: string };
 type DateP = { date: string };
 
 const en_US = (f: Fmt) => ({
-  /** What a transition does to the other steps (AP2_CANCELAR_NODO) */
+  /** What a transition does to the other steps (REQ_CANCEL_NODE) */
   effects: {
     andMore: (p: ListN) => `${p.list} and ${f.plural(p.n, { one: '# more', other: '# more' })}`,
     excluded: (p: Steps) => `Leave the route: ${p.steps}.`,
@@ -30,7 +30,7 @@ const en_US = (f: Fmt) => ({
     dates: (p: Steps) => `Their dates change: ${p.steps}.`,
     none: 'No other step changes.',
   },
-  /** State commands of a step (AP2_HACIENDO_UI, AP2_FORZAR_ESTADO) */
+  /** State commands of a step (REQ_DOING_UI, REQ_FORCE_STATE) */
   commands: {
     start: 'Start',
     startHint: 'It goes to «Doing»: in progress, not done yet.',
@@ -71,7 +71,7 @@ const en_US = (f: Fmt) => ({
     failed: 'It could not be saved. Your confirmation was kept: try again.',
     recorded: (p: Title) => `Exception recorded on «${p.title}».`,
   },
-  /** Why a step cannot be done and the plan to unblock it (AP2_EXPLICAR_BLOQUEOS) */
+  /** Why a step cannot be done and the plan to unblock it (REQ_EXPLAIN_BLOCKERS) */
   explain: {
     label: 'What to do to unblock it',
     rules: {
@@ -88,7 +88,7 @@ const en_US = (f: Fmt) => ({
     until: (p: DateP) => `by itself on ${p.date}`,
     alternatives: (p: List) => `Other routes still open: ${p.list}.`,
   },
-  /** The state block of the sheet (AP2_HACIENDO_UI) */
+  /** The state block of the sheet (REQ_DOING_UI) */
   state: {
     label: 'State',
     since: (p: When) => `since ${p.when}`,
@@ -97,7 +97,7 @@ const en_US = (f: Fmt) => ({
     queued: 'Saved on this device only: it is sent when the connection is back.',
     why: 'Why can’t it be done, and what to do?',
   },
-  /** Decisions of one or several routes (AP2_DEC_RUTAS_UI, AP2_DEC_DESCARTAR_UI) */
+  /** Decisions of one or several routes (REQ_DECISION_ROUTES_UI, REQ_DECISION_DISCARD_UI) */
   decision: {
     modeSingle: 'Choose one route',
     modeMultiple: 'Choose one or more routes',
@@ -508,7 +508,7 @@ const node_en_US = (f: Fmt) => ({
     simpleHint: 'Off: a guided editor, one question at a time.',
     advancedHint: 'On: every field grouped, for quick changes. Your draft stays as it is.',
   },
-  /** The row of Settings (AP2_EDITOR_AJUSTE) */
+  /** The row of Settings (REQ_EDITOR_TUNING) */
   setting: {
     label: 'Show the advanced settings in the editor',
     hint: 'Off (recommended): a guided editor, one question at a time. On: every field grouped for quick changes. Saved on this device only.',

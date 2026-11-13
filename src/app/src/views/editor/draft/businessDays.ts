@@ -2,7 +2,7 @@ import { addBusinessDays, isBusinessDay, makeCalendar, startOfDay, toISODate, ty
 import { EMPTY_DATE, type DateValue } from '../model.ts';
 
 /**
- * AP2_FECHAS_HABILES_EDITOR: the rule «N business days after completing X» (`X.done + N bd`) of any
+ * REQ_DATES_BUSINESS_DAYS_EDITOR: the rule «N business days after completing X» (`X.done + N bd`) of any
  * date of a step, edited in both modes with the same pieces: the requirement chosen by its uid (kept
  * as its key in the document), an integer N ≥ 0, the date of the step it computes, and a preview with
  * the working calendar of the plan (its workdays and holidays) from the real completion of X — or the

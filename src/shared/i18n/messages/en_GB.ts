@@ -243,7 +243,7 @@ export default function messages(f: Fmt) {
     'color-reserved': (p) => `The colour ${q(p['value'])} of line ${q(p['line'])} is the green of goals, which only goals use: the line gets a nearby colour instead.`,
     'checklist-empty': (p) => `An item of the checklist of ${q(p['step'])} has no text: it is left out.`,
     'checklist-ignored': (p) => `${q(p['step'])} completes by itself or is a decision or a note: it cannot have a checklist (it is left out).`,
-    // v0.8.3 · files, parts and limits
+    // Files, parts and limits
     'yaml-bytes-exceeded': (p) => `The YAML of this delivery has ${f.number(Number(p['bytes']))} bytes, and the most is ${f.number(Number(p['max']))} bytes (64 MiB) for all its files together${p['file'] ? ` (the largest is ${q(p['file'])})` : ''}. Leave out content you do not need or deliver a smaller plan.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} declares ${f.number(Number(p['count']))} nodes (steps and groups), and one file or part can have at most ${f.number(Number(p['max']))}. Split it into more parts: a line can continue in the next part with the same uid.`,
     'plan-nodes-exceeded': (p) => `The plan would have ${f.number(Number(p['count']))} nodes counting every repetition of ${q('repeat')}, and the most is ${f.number(Number(p['max']))}. Use fewer repetitions or split the plan.`,
@@ -257,11 +257,11 @@ export default function messages(f: Fmt) {
     'part-name-mismatch': (p) => `${q(p['file'])} says it is part ${s(p['index'])}, so its name should be ${q(p['expected'])}. Rename the file or check its header.`,
     'part-version-mixed': (p) => `${q(p['file'])} is format ${q(p['found'])}, but every part must be format ${s(p['version'])}. Generate the parts again with the same version.`,
     'part-count-mismatch': (p) => `The footer of ${q(p['file'])} counts ${s(p['declared'])} ${p['what'] === 'lines' ? 'lines' : 'steps'}, but the file has ${s(p['found'])}: the part is incomplete or was changed by hand. Upload the complete part again.`,
-    // v0.8.3 · updates never delete by absence
+    // Updates never delete by absence
     'delete-unknown': (p) => (p['found'] ? `The uid ${q(p['uid'])} to delete belongs to a ${kindName(p['found'])}, not to a ${kindName(p['kind'])}: correct its ${q('kind')}.` : `There is no ${kindName(p['kind'])} with uid ${q(p['uid'])} in the current plan: check the uid you want to delete.`),
     'delete-kept': (p) => `The ${kindName(p['kind'])} with uid ${q(p['uid'])} is written in the file and also listed in ${q('delete')}: keep it in only one of the two.`,
     'delete-mode': () => `${q('delete')} is only used with ${q('mode: update')}. A whole plan (${q('mode: full')}) simply leaves out what it does not keep.`,
-    // v0.8.3 · fields of format 0.8.3
+    // Fields of the plan format
     'zone-invalid': (p) => `${q(p['value'])} is not a time zone. Use an IANA name such as ${q('America/Santiago')} or ${q('Europe/Madrid')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} is a ${kindLabels[s(p['type'])] ?? s(p['type'])}, so it cannot be ${q(p['status'])}. Use a state its kind admits.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} admits only one route, but ${q(p['chosen'])} are chosen. Keep one of them, or set ${q('selection: multiple')}.`,
@@ -312,7 +312,6 @@ export default function messages(f: Fmt) {
     'checklist-locked': (p) => `${s(p['title'])} is done: uncheck it before changing its checklist`,
     'checklist-saved': (p) => `${s(p['title'])}: ${f.number(Number(p['done']))} of ${f.number(Number(p['total']))} done`,
     'checklist-unknown': () => 'That item of the checklist no longer exists',
-    // v0.8.3
     started: (p) => `Started: ${s(p['title'])}`,
     paused: (p) => `Back to pending: ${s(p['title'])}`,
     cancelled: (p) => `Cancelled: ${s(p['title'])}`,
@@ -396,9 +395,9 @@ export default function messages(f: Fmt) {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v0.8.3 services (storage, avatars, mail, password recovery)
+    // Services (storage, avatars, mail, password recovery)
     ...servicesErrors.en_GB(f),
-    // v0.8.3 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.en_GB(f),
     unauthorized: () => 'Your session has ended. Sign in again.',
     forbidden: () => 'You do not have access to this.',
@@ -1683,8 +1682,8 @@ export default function messages(f: Fmt) {
       completeAction: 'Complete',
     },
     register: {
-      title: 'Request an account',
-      button: 'Request an account',
+      title: 'Request a free account',
+      button: 'Request a free account',
       hint: 'Fill in your details. The administration reviews the request; you can sign in once it is approved.',
       notes: 'Message for the administration',
       notesHint: 'Anything that helps to approve the request.',
@@ -1895,6 +1894,12 @@ export default function messages(f: Fmt) {
       title: 'Something went wrong',
       body: 'This part of the screen stopped working. Your plan is safe on the server.',
       snack: 'Something went wrong. If it happens again, reload the app.',
+      hint: 'It was recorded. If it keeps happening, copy the details below and send them to whoever runs this site.',
+      fatalTitle: 'Action Plan could not go on',
+      fatalBody: 'Your plan is safe on the server. Reload the page to continue; if this page comes back, reload everything (the app is downloaded again; changes not sent yet stay on this device).',
+      fatalReload: 'Reload',
+      fatalReset: 'Reload everything',
+      fatalDetails: 'Technical details',
     },
     connection: {
       lost: 'Lost connection with the server',
@@ -2065,6 +2070,8 @@ export default function messages(f: Fmt) {
       skip: 'Skip',
       finish: 'Got it',
       firstLine: 'Create my first line',
+      practiceStart: 'Start the practice',
+      notNow: 'Not now',
       steps: {
         welcome: {
           title: 'Welcome',
@@ -2073,6 +2080,15 @@ export default function messages(f: Fmt) {
         add: {
           title: 'Add',
           body: 'Add steps, lines and tabs with this button. From the account menu you can also load a file, or ask an AI assistant to write the plan.',
+        },
+        ai: {
+          title: 'Let an AI write your plan',
+          body: 'The robot button prepares one Word document for an AI assistant. Give it to the assistant, download the .yaml file it answers with and upload it here: you see every change before it is applied.',
+          points: [
+            'Assistants that hand back files: Claude (free or paid, with file creation turned on), ChatGPT (a paid subscription, with a Thinking model at medium or high effort) and Gemini (it can export its answer as a file).',
+            'Only text, no file? Paste it into Notepad or another plain text editor, save it as plan.yaml and upload that file.',
+            'The name does not matter as long as it ends in .yaml or .yml: what counts is the content.',
+          ],
         },
         tabs: {
           title: 'Tabs',
@@ -2101,6 +2117,10 @@ export default function messages(f: Fmt) {
         done: {
           title: 'All set',
           body: 'That is all you need to start. What you save is kept on the server and shows up on your other devices.',
+        },
+        practice: {
+          title: 'Optional: a practice round',
+          body: 'If you like, a guided exercise shows how to build a plan by hand: two lines, seven steps, a step that waits for the other line, a time window and a deadline. It takes about 10 minutes, it is optional, and you can repeat it whenever you want from Settings → About.',
         },
       },
     },

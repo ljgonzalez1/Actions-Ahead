@@ -3,9 +3,10 @@ import { loadPlanText } from '@plan/core/file';
 import { localeSync } from '@plan/i18n/all';
 import { describe, expect, it } from 'vitest';
 import { describeEffects, inverseIntent, listStepCommands, listTitles, type StepCommandId } from '../src/views/sheet/stepCommands.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_HACIENDO_UI, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR, AP2_EXPLICAR_BLOQUEOS:
+ * REQ_DOING_UI, REQ_CANCEL_NODE, REQ_FORCE_STATE, REQ_TIMERS_FORCE, REQ_EXPLAIN_BLOCKERS:
  * the state commands of a step are the same list for the menu, the sheet and the editor; a rejected
  * one says why; an overridable rule offers a forced variant with its preview; a rule that can never
  * be forced does not.
@@ -15,24 +16,24 @@ const NOW = new Date(2026, 10, 10, 12, 0);
 const m = localeSync('en_US').m;
 const es = localeSync('es_CL').m;
 
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
-  title: Casa
+  title: House
   start: "2026-11-01"
 lines:
-  - id: CASA
-    name: Casa
+  - id: HOUSE
+    name: House
     steps:
-      - { id: PINTAR, title: Pintar la pieza }
-      - { id: SECAR, title: Esperar que seque, requires: PINTAR }
-      - { id: MUEBLES, title: Volver a poner los muebles, requires: "PINTAR or LIMPIAR" }
-      - { id: LIMPIAR, title: Limpiar }
-      - { id: VISITA, title: Visita técnica, not_before: "2026-12-01" }
-      - { id: BLOQ, title: Pedir el permiso, blocked: "Falta la firma" }
-      - { id: CARTA, type: wait, title: Esperar la carta, date: "2026-11-20" }
-      - { id: NOTA, type: note, title: Nota, annotates: PINTAR }
-      - { id: RUTA, type: decision, title: Elegir color, options: [Blanco, Gris] }
-      - { id: BLANCO, title: Comprar blanco, requires: "RUTA=«Blanco»" }
+      - { id: PAINT, title: Paint the room }
+      - { id: DRY, title: Wait for it to dry, requires: PAINT }
+      - { id: FURNITURE, title: Put the furniture back, requires: "PAINT or CLEAN" }
+      - { id: CLEAN, title: Clean }
+      - { id: VISIT, title: Technical visit, not_before: "2026-12-01" }
+      - { id: BLOQ, title: Ask for the permit, blocked: "The signature is missing" }
+      - { id: LETTER, type: wait, title: Wait for the letter, date: "2026-11-20" }
+      - { id: NOTE, type: note, title: Note, annotates: PAINT }
+      - { id: ROUTE, type: decision, title: Choose a colour, options: [White, Grey] }
+      - { id: WHITE, title: Buy white, requires: "ROUTE=«White»" }
 `;
 
 function fixture(): CompiledPlan {
@@ -50,29 +51,29 @@ function commands(id: string, state: StateMap = {}, readOnly = false, msgs = m) 
 }
 const ids = (list: ReturnType<typeof commands>): StepCommandId[] => list.map((c) => c.id);
 
-describe('AP2_HACIENDO_UI · start and pause', () => {
+describe('REQ_DOING_UI · start and pause', () => {
   it('an available step can be started; nothing is forced', () => {
-    const list = commands('PINTAR');
+    const list = commands('PAINT');
     expect(ids(list)).toEqual(['start', 'cancel', 'fail']);
     const start = list[0];
     expect(start?.disabled).toBe(false);
-    expect(start?.intent).toEqual({ type: 'start', nodeId: 'PINTAR' });
+    expect(start?.intent).toEqual({ type: 'start', nodeId: 'PAINT' });
     expect(start?.confirm).toBe('none');
   });
 
   it('a step in doing offers pause (and no start)', () => {
-    const list = commands('PINTAR', { PINTAR: rec({ phase: 'doing', startedAt: '2026-11-10T10:00:00.000Z' }) });
+    const list = commands('PAINT', { PAINT: rec({ phase: 'doing', startedAt: '2026-11-10T10:00:00.000Z' }) });
     expect(ids(list)).toContain('pause');
     expect(ids(list)).not.toContain('start');
-    expect(list.find((c) => c.id === 'pause')?.intent).toEqual({ type: 'pause', nodeId: 'PINTAR' });
+    expect(list.find((c) => c.id === 'pause')?.intent).toEqual({ type: 'pause', nodeId: 'PAINT' });
   });
 
   it('a done step has no state commands', () => {
-    expect(commands('PINTAR', { PINTAR: rec({ checked: true, doneAt: '2026-11-09T10:00:00.000Z' }) })).toEqual([]);
+    expect(commands('PAINT', { PAINT: rec({ checked: true, doneAt: '2026-11-09T10:00:00.000Z' }) })).toEqual([]);
   });
 
   it('start of a step whose requirements are pending is disabled with the reason, never forced', () => {
-    const list = commands('SECAR');
+    const list = commands('DRY');
     const start = list.find((c) => c.id === 'start');
     expect(start?.disabled).toBe(true);
     expect(start?.hint).toBe(m.intents['requirements-pending']({}));
@@ -80,17 +81,17 @@ describe('AP2_HACIENDO_UI · start and pause', () => {
     expect(ids(list)).not.toContain('complete-forced');
     // The preview says the rule cannot be overridden and carries the staged plan to solve it
     expect(start?.preview?.forbidden).toContain('requirements');
-    expect(start?.preview?.explanation?.stages.at(-1)?.steps.map((s) => s.node)).toContain('SECAR');
+    expect(start?.preview?.explanation?.stages.at(-1)?.steps.map((s) => s.node)).toContain('DRY');
   });
 });
 
-describe('AP2_FORZAR_ESTADO / AP2_TIMERS_FORZAR · forced variants', () => {
+describe('REQ_FORCE_STATE / REQ_TIMERS_FORCE · forced variants', () => {
   it('a manual block: start anyway and complete anyway need the exception', () => {
     const list = commands('BLOQ');
     const force = list.find((c) => c.id === 'force-start');
     expect(force?.confirm).toBe('exception');
     expect(force?.intent).toBeNull();
-    expect(force?.hint).toBe(m.intents['blocked-manual']({ reason: 'Falta la firma' }));
+    expect(force?.hint).toBe(m.intents['blocked-manual']({ reason: 'The signature is missing' }));
     expect(force?.preview?.exceptionsNeeded).toEqual(['blocked']);
     expect(force?.preview?.forbidden).toEqual([]);
     const done = list.find((c) => c.id === 'complete-forced');
@@ -100,13 +101,13 @@ describe('AP2_FORZAR_ESTADO / AP2_TIMERS_FORZAR · forced variants', () => {
   });
 
   it('«not before» is guidance of the engine: starting is a normal transition', () => {
-    const list = commands('VISITA');
+    const list = commands('VISIT');
     expect(list.find((c) => c.id === 'start')?.disabled).toBe(false);
     expect(ids(list)).not.toContain('force-start');
   });
 
   it('a wait before its time: «complete before its time» (timer-early)', () => {
-    const list = commands('CARTA');
+    const list = commands('LETTER');
     const early = list.find((c) => c.id === 'complete-forced');
     expect(early?.label).toBe(m.areas.editor.commands.completeEarly);
     expect(early?.preview?.exceptionsNeeded).toContain('timer-early');
@@ -119,32 +120,32 @@ describe('AP2_FORZAR_ESTADO / AP2_TIMERS_FORZAR · forced variants', () => {
   });
 });
 
-describe('AP2_CANCELAR_NODO · cancel, its effects and restore', () => {
+describe('REQ_CANCEL_NODE · cancel, its effects and restore', () => {
   it('the hint separates the successors that leave the route from those still open through an alternative', () => {
-    const cancel = commands('PINTAR').find((c) => c.id === 'cancel');
+    const cancel = commands('PAINT').find((c) => c.id === 'cancel');
     expect(cancel?.confirm).toBe('effects');
     expect(cancel?.danger).toBe(true);
     // The note of the step follows it: it is not told as an effect
-    expect(cancel?.preview?.effects.nowExcluded).toContain('SECAR');
-    expect(cancel?.hint).not.toContain('Nota');
-    expect(cancel?.preview?.effects.stillOpen).toContain('MUEBLES');
-    expect(cancel?.hint).toContain(m.areas.editor.effects.excluded({ steps: 'Esperar que seque' }));
-    expect(cancel?.hint).toContain('Volver a poner los muebles');
+    expect(cancel?.preview?.effects.nowExcluded).toContain('DRY');
+    expect(cancel?.hint).not.toContain('Note');
+    expect(cancel?.preview?.effects.stillOpen).toContain('FURNITURE');
+    expect(cancel?.hint).toContain(m.areas.editor.effects.excluded({ steps: 'Wait for it to dry' }));
+    expect(cancel?.hint).toContain('Put the furniture back');
   });
 
   it('a step without successors says nothing else changes', () => {
-    expect(commands('LIMPIAR').find((c) => c.id === 'cancel')?.hint).toContain(m.areas.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }).slice(0, 10));
-    expect(commands('VISITA').find((c) => c.id === 'cancel')?.hint).toBe(m.areas.editor.commands.cancelNoEffects);
+    expect(commands('CLEAN').find((c) => c.id === 'cancel')?.hint).toContain(m.areas.editor.effects.stillOpen({ steps: 'Put the furniture back' }).slice(0, 10));
+    expect(commands('VISIT').find((c) => c.id === 'cancel')?.hint).toBe(m.areas.editor.commands.cancelNoEffects);
   });
 
   it('a cancelled step offers to undo the cancellation only', () => {
-    const list = commands('PINTAR', { PINTAR: rec({ phase: 'cancelled', phaseAt: '2026-11-10T09:00:00.000Z' }) });
+    const list = commands('PAINT', { PAINT: rec({ phase: 'cancelled', phaseAt: '2026-11-10T09:00:00.000Z' }) });
     expect(ids(list)).toEqual(['uncancel']);
-    expect(list[0]?.intent).toEqual({ type: 'uncancel', nodeId: 'PINTAR' });
+    expect(list[0]?.intent).toEqual({ type: 'uncancel', nodeId: 'PAINT' });
   });
 
   it('a failed step can still be cancelled but not failed again nor started', () => {
-    const list = commands('PINTAR', { PINTAR: rec({ phase: 'failed', phaseAt: '2026-11-10T09:00:00.000Z' }) });
+    const list = commands('PAINT', { PAINT: rec({ phase: 'failed', phaseAt: '2026-11-10T09:00:00.000Z' }) });
     expect(ids(list)).not.toContain('start');
     expect(ids(list)).not.toContain('fail');
   });
@@ -152,34 +153,34 @@ describe('AP2_CANCELAR_NODO · cancel, its effects and restore', () => {
 
 describe('scope of the commands', () => {
   it('a shared link (read only), a note and the start have none', () => {
-    expect(commands('PINTAR', {}, true)).toEqual([]);
-    expect(commands('NOTA')).toEqual([]);
+    expect(commands('PAINT', {}, true)).toEqual([]);
+    expect(commands('NOTE')).toEqual([]);
     expect(commands('missing')).toEqual([]);
   });
 
   it('a decision is cancelled or failed, never started', () => {
-    const list = ids(commands('RUTA'));
+    const list = ids(commands('ROUTE'));
     expect(list).not.toContain('start');
     expect(list).toContain('cancel');
   });
 
   it('labels follow the language of the person', () => {
-    expect(commands('PINTAR', {}, false, es)[0]?.label).toBe('Empezar');
+    expect(commands('PAINT', {}, false, es)[0]?.label).toBe(es.areas.editor.commands.start);
   });
 });
 
 describe('helpers', () => {
   it('lists titles with «and N more»', () => {
-    expect(listTitles(plan, ['PINTAR', 'SECAR'], m)).toBe('Pintar la pieza, Esperar que seque');
-    expect(listTitles(plan, ['PINTAR', 'SECAR', 'LIMPIAR', 'VISITA'], m, 2)).toBe('Pintar la pieza, Esperar que seque and 2 more');
+    expect(listTitles(plan, ['PAINT', 'DRY'], m)).toBe('Paint the room, Wait for it to dry');
+    expect(listTitles(plan, ['PAINT', 'DRY', 'CLEAN', 'VISIT'], m, 2)).toBe('Paint the room, Wait for it to dry and 2 more');
   });
 
   it('describes every kind of effect, and none', () => {
-    const e = { nowAvailable: ['LIMPIAR'], nowWaiting: ['VISITA'], nowExcluded: ['SECAR'], nowFailed: ['CARTA'], stillOpen: ['MUEBLES', 'SECAR'], datesChanged: ['BLANCO'] };
+    const e = { nowAvailable: ['CLEAN'], nowWaiting: ['VISIT'], nowExcluded: ['DRY'], nowFailed: ['LETTER'], stillOpen: ['FURNITURE', 'DRY'], datesChanged: ['WHITE'] };
     const lines = describeEffects(plan, e, m);
     expect(lines).toHaveLength(6);
     // A step that leaves the route is never also «still open»
-    expect(lines[1]).toBe(m.areas.editor.effects.stillOpen({ steps: 'Volver a poner los muebles' }));
+    expect(lines[1]).toBe(m.areas.editor.effects.stillOpen({ steps: 'Put the furniture back' }));
     expect(describeEffects(plan, { nowAvailable: [], nowWaiting: [], nowExcluded: [], nowFailed: [], stillOpen: [], datesChanged: [] }, m)).toEqual([]);
   });
 

@@ -29,7 +29,7 @@ import type { View } from './types.ts';
 import { openDialog, showOnDiagram, showSnack } from './ui.ts';
 
 /**
- * Start-up and session (v0.8.3: AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER).
+ * Start-up and session (REQ_OFFLINE_OPEN, REQ_OFFLINE_CONNECTION, REQ_LOAD_RENDER).
  *
  * While the loading animation plays, two things run in parallel: the copy kept on this device is
  * read (IndexedDB) and the server is checked with bounded waits (offline/start.ts). The splash
@@ -38,11 +38,11 @@ import { openDialog, showOnDiagram, showSnack } from './ui.ts';
  * never replace a local copy on the screen by the «try again» screen; only a definitive answer of
  * the API (sign in again, access denied, another account) hides it.
  *
- *  · connected: the server's settings, the session, the plan; the device is registered, its view
- *    preferences and its queue are opened, the copy is kept from then on, and the queue is sent;
- *  · offline with a copy: the copy of the last account of this installation, its last view and its
- *    pending changes, with the notice «Sin conexión», the age of the data and what is pending;
- *  · offline without a copy (first visit, evicted, unreadable): the cause and «try again».
+ * Connected: the server's settings, the session, the plan; the device is registered, its view
+ * Preferences and its queue are opened, the copy is kept from then on, and the queue is sent;
+ * Offline with a copy: the copy of the last account of this installation, its last view and its
+ * Pending changes, with the notice «Offline», the age of the data and what is pending;
+ * Offline without a copy (first visit, evicted, unreadable): the cause and «try again».
  * When the server is reached again the page brings itself up to date (refreshAfterReconnect).
  */
 
@@ -135,7 +135,7 @@ async function startSession(user: SessionUser): Promise<void> {
   adoptAccountPrefs(user);
   if (user.locale) await setLocale(user.locale);
   else if (asksLanguageFirst(user)) openDialog({ kind: 'language', first: true });
-  // AP2_ADMIN_SIN_TUTORIAL: the administrator gets no welcome step; the language shown is kept quietly
+  // REQ_ADMIN_NO_TUTORIAL: the administrator gets no welcome step; the language shown is kept quietly
   else void api.setLocale(i18n().locale).catch(() => undefined);
   // A first step left halfway (sizes, tutorial) comes back
   continueSetup();
@@ -336,7 +336,7 @@ export async function logout(): Promise<void> {
   await api.logout().catch(() => {
     ended = false;
   });
-  // A session kept for an API on another origin is forgotten here (AP2_API_CADENA)
+  // A session kept for an API on another origin is forgotten here (REQ_API_CHAIN)
   forgetApiSession();
   if (!ended) {
     try {
@@ -363,7 +363,7 @@ export async function retryStart(): Promise<void> {
 let refreshing: Promise<void> | null = null;
 
 /**
- * The server is reached again (the request «Actualizar el plan al recuperar la conexión»): the
+ * The server is reached again (the request «Update the plan when the connection is back»): the
  * recent version of the page and its data are fetched; the view and the copy are updated when the
  * load completes; if it fails, the last usable copy stays on the screen. Then the queue is sent.
  */

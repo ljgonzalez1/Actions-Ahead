@@ -9,7 +9,7 @@ import { userOf, type AppDeps } from './context.ts';
 import { RateLimiter } from './input.ts';
 
 /**
- * Routes of changes that can be asked about (APP_TIMEOUT_BACKEND). A route marked
+ * Routes of changes that can be asked about (REQ_TIMEOUT_BACKEND). A route marked
  * `{ config: { op: true } }` that receives «X-Op-Id»:
  *  · runs once per identifier: a retry gets the answer kept (or «in progress», 202);
  *  · answers «in progress» (202 { op }) when it is still running after OPS_EARLY_REPLY_MS (8 s,
@@ -31,7 +31,7 @@ function replay(reply: FastifyReply, op: OpInfo): FastifyReply {
 }
 
 /**
- * The fingerprint of a request (AP2_DB_ESCRITURAS): route and body. JSON bodies are hashed as parsed
+ * The fingerprint of a request (REQ_DB_WRITES): route and body. JSON bodies are hashed as parsed
  * (key order of the client), raw bodies (files) by their bytes, multipart by every part.
  */
 export function fingerprintOf(route: string, body: unknown): string {

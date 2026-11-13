@@ -89,10 +89,9 @@ const EDGE_LABEL_H = 1.3;
 
 /** The diagram is measured from the text rem (rem × --tx): it follows the text size, not the interface size */
 function useRem(): number {
-  const read = textRemPx;
-  const [rem, setRem] = useState(read);
+  const [rem, setRem] = useState(textRemPx);
   useEffect(() => {
-    const check = () => setRem(read());
+    const check = () => setRem(textRemPx());
     window.addEventListener('resize', check);
     window.addEventListener(TEXT_SIZE_EVENT, check);
     document.addEventListener('visibilitychange', check);
@@ -152,7 +151,7 @@ const Lanes = memo(function Lanes({ layout, lanes, reg }: { layout: DiagramLayou
   );
 });
 
-/** The tracks: static lines (v0.8.3 request: no moving marks along the routes), their status in their colour, width and dashes */
+/** The tracks: static lines (owner's request: no moving marks along the routes), their status in their colour, width and dashes */
 const Tracks = memo(function Tracks({ layout, ev, visible, reg, highlight }: { layout: DiagramLayout; ev: Evaluation; visible: Visible; reg: Registry; highlight: ReadonlySet<number> | null }) {
   const statuses = ev.edges;
   const sorted = useMemo(
@@ -200,7 +199,7 @@ export function tabOfLine(lineUid: string, tabs: readonly TabInfo[], lineTabs: R
 
 /**
  * Tracks that come from lines outside the open tab (or archived): a short stub with a cap. Those
- * of another tab carry the name of that tab, well visible; a tap opens it at the step (APP_CONEXIONES).
+ * of another tab carry the name of that tab, well visible; a tap opens it at the step (REQ_CONNECTIONS).
  */
 const Stubs = memo(function Stubs({
   layout,
@@ -499,7 +498,7 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.s
 
 /* ───────────── Diagram ───────────── */
 
-/** The connections of a step (its tracks, its neighbours) for the highlight (AP2_HERRAMIENTAS) */
+/** The connections of a step (its tracks, its neighbours) for the highlight (REQ_TOOLS) */
 function connectionsOf(plan: CompiledPlan, id: string): { edges: Set<number>; nodes: Set<string> } {
   const edges = new Set<number>();
   const nodes = new Set<string>();
@@ -586,7 +585,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     return { thumbs: t, thumbUrls: urls, fileCount: count };
   }, [attachments, plan]);
 
-  /* AP2_ORDEN_CRITERIO, AP2_ORDEN_FLECHAS: the order of the lines on this device */
+  /* REQ_ORDER_CRITERIA, REQ_ORDER_ARROWS: the order of the lines on this device */
   const [laneOrder, setLaneOrder] = useState<LaneOrderPref>(() => loadLaneOrder(plan.uid));
   const changeLaneOrder = useCallback(
     (next: LaneOrderPref) => {
@@ -609,7 +608,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     [plan, rem, measure, factors, thumbs, m, columnOrder],
   );
   /*
-   * AP2_CARGA_FLUIDA: a plan with many visible steps is laid out in slices, the browser getting a turn
+   * REQ_LOAD_SMOOTH: a plan with many visible steps is laid out in slices, the browser getting a turn
    * between them (the page keeps answering). Until the layout of the current inputs is ready, the
    * diagram keeps the one it shows (or says that it is being prepared, the first time).
    */
@@ -650,14 +649,14 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const updating = !target && !preparing;
   const goals = useMemo(() => new Set(plan.lanes.map((l) => l.objective).filter((x): x is string => !!x)), [plan]);
   const laneCode = useMemo(() => new Map(plan.lanes.map((l) => [l.id, l.synthetic ? '' : l.id.slice(0, LH.codeMax)])), [plan]);
-  // AP2_ESCALA_RENDER: stations and tracks found by place (culling, the hit test of the menus)
+  // REQ_SCALE_RENDER: stations and tracks found by place (culling, the hit test of the menus)
   const index = useMemo(() => timed('ap:diagram:index', () => indexLayout(layout), Object.keys(layout.nodes).length + layout.edges.length), [layout]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const indexRef = useRef(index);
   indexRef.current = index;
 
-  // AP2_SUBOBJ_VISTA: the boxes of the groups (and sub-boxes), collapsed ones per device
+  // REQ_SUBGOAL_VIEW: the boxes of the groups (and sub-boxes), collapsed ones per device
   const groupBoxes = useMemo(() => layoutGroupBoxes(plan, layout), [plan, layout]);
   const collapsedGroups = useCollapsedGroups(plan);
   const groupEvals = useMemo(() => (groupBoxes.length ? evaluateGroups(plan, ev) : {}), [groupBoxes, plan, ev]);
@@ -681,7 +680,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     [],
   );
 
-  /* Long press (touch): the menu of the place the finger rests on (AP2_MENU_PULSACION) */
+  /* Long press (touch): the menu of the place the finger rests on (REQ_MENU_LONG_PRESS) */
   const longPress = useRef<LongPress | null>(null);
 
   /** The diagram point (px of the layout) under a screen point */
@@ -691,7 +690,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     return { x: (clientX - (r?.left ?? 0) - v.x) / v.k, y: (clientY - (r?.top ?? 0) - v.y) / v.k, k: v.k };
   }, []);
 
-  /** Opens the menu of what is at a screen point (AP2_MENU_NODO, _LINEA, _FONDO and the connections) */
+  /** Opens the menu of what is at a screen point (REQ_MENU_NODE, _LINEA, _FONDO and the connections) */
   const openMenuAt = useCallback(
     (clientX: number, clientY: number, el: Element | null) => {
       const lay = layoutRef.current;
@@ -756,13 +755,13 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     const el = target?.closest('[data-node]');
     const id = el?.getAttribute('data-node');
     setMenu(null);
-    // v0.8.3: Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
+    // Ctrl-click (⌘-click) selects several steps, on the desktop and with a mouse or a pen
     const additive = (isApplePlatform() ? e.metaKey : e.ctrlKey) && e.pointerType !== 'touch' && !isCompactNow();
     if (id && additive) {
       toggleInSelection(id, getState().selected);
       return;
     }
-    // v0.8.3: the circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
+    // The circle of a step completes it (same rules and permissions as the sheet; a refusal says why)
     const check = target?.closest('[data-check]')?.getAttribute('data-check');
     const st = getState();
     const p = planOf(st);
@@ -802,7 +801,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const apiRef = useRef<PanZoomApi | null>(null);
   apiRef.current = api2;
 
-  // The view the navigation controller comes back to (AP2_NAVEGAR_AL_CREAR)
+  // The view the navigation controller comes back to (REQ_NAVIGATE_ON_CREATE)
   useEffect(() => {
     registerCamera({ get: () => api2.get(), set: (v) => api2.set(v, true) });
     return () => registerCamera(null);
@@ -825,7 +824,10 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     window.setTimeout(() => openNode(from.id, { sheet: false, zoom: true }), UI_TIMING.focusDelayMs);
   };
 
-  /* AP2_MENU_PULSACION: the long press and the right click; AP2_MENU_ACCESIBLE: Shift+F10 and the Menu key */
+  /* REQ_MENU_LONG_PRESS: the long press and the right click; REQ_MENU_ACCESSIBLE: Shift+F10 and the Menu key */
+  // The menu of a step looks it up in the plan of the last render (not the one of the first one)
+  const planRef = useRef(plan);
+  planRef.current = plan;
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -867,7 +869,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       const station = target.closest('[data-node]');
       if (station) {
         const b = station.getBoundingClientRect();
-        const uid = plan.nodes[station.getAttribute('data-node') ?? '']?.uid;
+        const uid = planRef.current.nodes[station.getAttribute('data-node') ?? '']?.uid;
         if (!uid) return false;
         setMenu({ kind: 'node', uid, x: b.left + Math.min(b.width, 24), y: b.bottom, returnFocus: station as HTMLElement });
         return true;
@@ -902,7 +904,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   /*
    * Culling: only what is on the screen (plus a margin) is drawn in big plans. Worked out from the
    * view the layers are drawn at (between two commits the stages only move what is drawn), with the
-   * spatial index (AP2_ESCALA_RENDER), and rendered only when what is drawn changes (a view that
+   * spatial index (REQ_SCALE_RENDER), and rendered only when what is drawn changes (a view that
    * holds the whole plan draws it all: null).
    */
   const big = Object.keys(layout.nodes).length >= DIAGRAM_PERF.cullMinNodes;
@@ -928,7 +930,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     return api2.subscribeCommit(compute);
   }, [big, api2, layout, index]);
 
-  /* AP2_RENDER_FASES: a big diagram is drawn in stages; a new tab or plan starts again (stale work cancelled) */
+  /* REQ_RENDER_PHASES: a big diagram is drawn in stages; a new tab or plan starts again (stale work cancelled) */
   const [phase, setPhase] = useState(LAST_PHASE);
   const runner = useRef<PhaseRunner | null>(null);
   runner.current ??= new PhaseRunner(browserPhaseHost, setPhase);
@@ -938,7 +940,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   }, [plan.uid, tab, staged]);
   useEffect(() => () => runner.current?.dispose(), []);
 
-  // Exporting the picture (APP_EXPORTAR): everything is drawn for a moment, not only what is on screen
+  // Exporting the picture (REQ_EXPORT): everything is drawn for a moment, not only what is on screen
   const [exporting, setExporting] = useState<((layers: SVGSVGElement[], lay: DiagramLayout) => void) | null>(null);
   useEffect(() => {
     setDiagramSource(() => new Promise((resolve) => setExporting(() => (layers: SVGSVGElement[], lay: DiagramLayout) => resolve({ layers, width: lay.width, height: lay.height }))));
@@ -951,7 +953,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     done([underSvg.current, overSvg.current], layoutRef.current);
   }, [exporting]);
 
-  /* The halos (APP_RUTAS_RENDIMIENTO): on a canvas when it can be used, else in the SVG */
+  /* The halos (REQ_ROUTES_PERFORMANCE): on a canvas when it can be used, else in the SVG */
   const [fxMode, setFxMode] = useState<FxMode>(() => fxModeOf(browserFxEnvironment));
   const onFxUnavailable = useCallback(() => setFxMode('svg'), []);
   // The picture of the diagram has them in its SVG (a canvas is not part of it)
@@ -962,7 +964,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const visible: Visible = exporting ? null : culled;
   const drawPhase = exporting ? LAST_PHASE : phase;
   const detail = stationDetail(drawPhase);
-  // v0.8.3 (views): core's category of each step (class «cat-<category>», the same tokens as every view)
+  // (views): core's category of each step (class «cat-<category>», the same tokens as every view)
   const categoryOf = useMemo(() => {
     const cache = new Map<string, string | null>();
     return (id: string): string | null => {
@@ -1147,7 +1149,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   }, [rem, api2]);
 
   /*
-   * A step asked for (a list, the search, the calendar, a menu, a new node: AP2_NAVEGAR_AL_CREAR):
+   * A step asked for (a list, the search, the calendar, a menu, a new node: REQ_NAVIGATE_ON_CREATE):
    * centred at the right zoom. While its line expands or its tab's layout arrives, the view follows
    * it for a moment; the navigation controller can ask for the keyboard focus too.
    */
@@ -1320,7 +1322,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     [reg],
   );
 
-  /* AP2_ORDEN_FLECHAS: moving a line among the ones shown (the manual order of this device) */
+  /* REQ_ORDER_ARROWS: moving a line among the ones shown (the manual order of this device) */
   const shownLanes = useMemo(() => orderUids.filter((u) => !hidden.has(plan.lanes.find((l) => l.uid === u)?.id ?? '')), [orderUids, hidden, plan.lanes]);
   const movesOf = (uid: string): LaneMoves => {
     const can = canMoveLane(shownLanes, uid);

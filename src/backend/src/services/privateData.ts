@@ -7,8 +7,8 @@ import { ATTACHMENT_ENTITY } from './attachments/service.ts';
 import type { StorageCatalog } from './storage/catalog.ts';
 
 /**
- * The owner-only sections of the private YAML export (owner's request «Compartidos, notas, YAML y
- * Word»): the share-link history (active, expired and revoked), the standalone notes (active and
+ * The owner-only sections of the private YAML export (owner's request «Shares, notes,
+ * YAML and Word»): the share-link history (active, expired and revoked), the standalone notes (active and
  * archived) and the authorised references to the account's S3 objects (attachments with their
  * thumbnails, the avatar). Read from the database for `GET /api/plan/yaml?private=1`, merged back on
  * an upload that carries them (`mergePrivateSections` of the core: upsert by token / uid, never a

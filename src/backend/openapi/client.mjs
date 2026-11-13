@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Action Plan v0.8.3 · a client of the API with no code of the web app and no dependencies (Node 18+:
+// Action Plan · a client of the API with no code of the web app and no dependencies (Node 18+:
 // global fetch). It walks the sequence of docs/api/README.md (at the root of the project): configuration, sign in, device,
 // read the plan with its ETag, a guarded edit with an operation id, its retry (replayed, never applied
 // twice), a stale precondition (412), progress, search, the YAML download and the change channel.
@@ -70,7 +70,7 @@ step('not-modified', { status: again.status });
 const lineUid = newUid();
 const stepUid = newUid();
 const id = opId();
-const edit = { rev: plan.data.rev, ops: [{ op: 'line.create', uid: lineUid, line: { id: 'CLI', name: 'Desde la API' } }, { op: 'step.create', uid: stepUid, line: lineUid, step: { id: 'CLI1', title: 'Paso creado por un cliente externo' } }] };
+const edit = { rev: plan.data.rev, ops: [{ op: 'line.create', uid: lineUid, line: { id: 'CLI', name: 'From the API' } }, { op: 'step.create', uid: stepUid, line: lineUid, step: { id: 'CLI1', title: 'Step created by an external client' } }] };
 const first = await call('POST', '/api/plan/edit', { body: edit, headers: { ...deviceHeaders, 'x-op-id': id, 'if-match': etag } });
 step('edit', { rev: first.data.rev });
 
@@ -79,14 +79,14 @@ const retry = await call('POST', '/api/plan/edit', { body: edit, headers: { ...d
 step('retry', { replay: retry.headers.get('x-op-replay'), sameRev: retry.data.rev === first.data.rev });
 
 // A precondition on the old revision: 412, nothing written
-const stale = await call('POST', '/api/plan/edit', { body: { rev: first.data.rev, ops: [{ op: 'step.update', uid: stepUid, set: { title: 'Tarde' } }] }, headers: { ...deviceHeaders, 'x-op-id': opId(), 'if-match': etag }, expect: [412] });
+const stale = await call('POST', '/api/plan/edit', { body: { rev: first.data.rev, ops: [{ op: 'step.update', uid: stepUid, set: { title: 'Too late' } }] }, headers: { ...deviceHeaders, 'x-op-id': opId(), 'if-match': etag }, expect: [412] });
 step('stale', { status: stale.status, code: stale.data.error.code });
 
 plan = await call('GET', '/api/plan', { headers: deviceHeaders });
 const done = await call('POST', '/api/state/intent', { body: { intent: { type: 'check', nodeId: stepUid }, version: plan.data.nodes[stepUid]?.version ?? 0 }, headers: { ...deviceHeaders, 'x-op-id': opId() } });
 step('progress', { checked: done.data.records[stepUid]?.checked === true });
 
-const found = await call('GET', `/api/search?q=${encodeURIComponent('cliente externo')}`);
+const found = await call('GET', `/api/search?q=${encodeURIComponent('external client')}`);
 step('search', { results: found.data.results.length, first: found.data.results[0]?.uid === stepUid });
 
 const yaml = await call('GET', '/api/plan/yaml?stamp=2026-11-10_09.30');

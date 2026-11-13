@@ -9,7 +9,7 @@ import splashJson from '../src/assets/lottie/splash.json?raw';
 import { edgeStretch } from '../src/views/ui/ScrollRow.tsx';
 import { slotColor } from '../src/views/ui/LottieIcon.tsx';
 
-/** APP_LOTTIES, APP_ANIMAR_TABS: the icons that move and the elastic ends of the tabs */
+/** REQ_LOTTIES, REQ_ANIMATE_TABS: the icons that move and the elastic ends of the tabs */
 
 const FILES: Record<string, string> = { chevron: chevronJson, menu: menuJson, splash: splashJson, done: doneJson, empty: emptyJson, loading: loadingJson };
 const lottie = (name: string) => JSON.parse(FILES[name] ?? '{}') as Record<string, unknown>;

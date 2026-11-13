@@ -6,7 +6,7 @@ import { ADMIN, ANA, codeOf, startApp, type Client, type TestApp } from './helpe
 import { decodedMail, sinkTransport, startSmtpSink, type SmtpSink } from './smtpSink.ts';
 
 /**
- * AP2_RECUPERAR_CONTRASENA: «Recover password» only while e-mail is enabled and verified (in the
+ * REQ_RECOVER_PASSWORD: «Recover password» only while e-mail is enabled and verified (in the
  * interface and in the endpoints), a one-use link that expires, uniform answers, limits, and the
  * sessions closed by the change. No real inbox is used (a local SMTP server).
  */
@@ -16,7 +16,7 @@ let t: TestApp;
 let admin: Client;
 let clock = Date.now();
 const now = () => clock;
-const NEW_PASSWORD = 'Nueva-cl4ve-segura9';
+const NEW_PASSWORD = 'New-cl4ve-segura9';
 let tests = 0;
 
 async function mailSettings(): Promise<MailSettingsView> {
@@ -52,7 +52,7 @@ beforeAll(async () => {
   const ana = await t.deps.accounts.byUsername(ANA.username);
   await t.db.kysely
     .updateTable('users')
-    .set({ email: 'ana@example.com', email_key: 'ana@example.com', locale: 'es_CL' })
+    .set({ email: 'ana@example.com', email_key: 'ana@example.com', locale: 'en_US' })
     .where('id', '=', ana?.id ?? 0)
     .execute();
   t.deps.accounts.forget(ana?.id ?? 0);
@@ -62,7 +62,7 @@ afterAll(async () => {
   await sink.close();
 });
 
-describe('AP2_RECUPERAR_CONTRASENA', () => {
+describe('REQ_RECOVER_PASSWORD', () => {
   it('is offered only while e-mail is enabled and verified (the public configuration and the endpoints)', async () => {
     const cfg = await t.client().ok<PublicConfig>(t.client().get('/api/config'));
     expect(cfg.passwordReset).toBe(false);
@@ -106,7 +106,7 @@ describe('AP2_RECUPERAR_CONTRASENA', () => {
     // The token is stored nowhere else either (the outbox keeps a placeholder)
     expect(JSON.stringify(await t.db.kysely.selectFrom('mail_outbox').selectAll().execute())).not.toContain(token);
     const text = decodedMail([...sink.inbox].reverse().find((m) => m.to.some((x) => x.includes('ana@example.com'))) as NonNullable<SmtpSink['inbox'][0]>);
-    expect(text).toContain('Elige una contraseña nueva');
+    expect(text).toContain('Choose a new password');
     expect(text).not.toContain(ANA.password);
     // The administrator (whose password lives in .env) never gets one
     await t.db.kysely.updateTable('users').set({ email: 'boss@example.com', email_key: 'boss@example.com' }).where('role', '=', 'admin').execute();
@@ -127,10 +127,10 @@ describe('AP2_RECUPERAR_CONTRASENA', () => {
     // Weak passwords are refused (the link stays usable)
     expect(codeOf(await c.post('/api/auth/password-reset/confirm', { token, password: 'corta' }))).toBe('password-policy');
     // Two confirmations at once: one wins
-    const [a, b] = await Promise.all([c.post('/api/auth/password-reset/confirm', { token, password: NEW_PASSWORD }), c.post('/api/auth/password-reset/confirm', { token, password: 'Otra-cl4ve-segura7' })]);
+    const [a, b] = await Promise.all([c.post('/api/auth/password-reset/confirm', { token, password: NEW_PASSWORD }), c.post('/api/auth/password-reset/confirm', { token, password: 'Other-cl4ve-segura7' })]);
     expect([a.statusCode, b.statusCode].sort()).toEqual([204, 400]);
     expect(codeOf(a.statusCode === 400 ? a : b)).toBe('reset-invalid');
-    const winner = a.statusCode === 204 ? NEW_PASSWORD : 'Otra-cl4ve-segura7';
+    const winner = a.statusCode === 204 ? NEW_PASSWORD : 'Other-cl4ve-segura7';
     // The old session ended; the old password no longer works; the new one does
     expect((await session.get('/api/auth/me')).statusCode).toBe(401);
     expect((await t.client('10.7.0.7').post('/api/auth/login', ANA)).statusCode).toBe(401);

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { pngName } from '../src/lib/exportPng.ts';
 import { isShareRoute, shareLink, shareTokenOf } from '../src/app/share.ts';
 
-/** APP_COMPARTIR / APP_EXPORTAR helpers of the browser */
+/** REQ_SHARE / REQ_EXPORT helpers of the browser */
 
-describe('shared links in the address (AP2_COMPARTIR_RUTA: /shr/{token} on the host of the site)', () => {
+describe('shared links in the address (REQ_SHARE_PATH: /shr/{token} on the host of the site)', () => {
   it('the token is the segment after /shr/: exactly 16 lowercase letters and digits', () => {
     expect(shareTokenOf('/shr/abcdefghij012345')).toBe('abcdefghij012345');
     expect(shareTokenOf('/shr/abcdefghij012345/')).toBe('abcdefghij012345');
@@ -47,7 +47,7 @@ describe('shared links in the address (AP2_COMPARTIR_RUTA: /shr/{token} on the h
 
 describe('the picture of the diagram', () => {
   it('is named after the plan, without characters files cannot have', () => {
-    expect(pngName('Mudanza a Valdivia', new Date(2026, 10, 7))).toBe('Mudanza a Valdivia 2026-11-07.png');
+    expect(pngName('Move to Valdivia', new Date(2026, 10, 7))).toBe('Move to Valdivia 2026-11-07.png');
     expect(pngName('a/b:c*?"<>|d', new Date(2026, 0, 2))).toBe('a b c d 2026-01-02.png');
     expect(pngName('   ', new Date(2026, 0, 2))).toBe('plan 2026-01-02.png');
   });

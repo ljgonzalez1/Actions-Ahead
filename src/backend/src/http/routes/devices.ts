@@ -8,8 +8,8 @@ import { userOf, type AppDeps } from '../context.ts';
 import { objectBody, RateLimiter } from '../input.ts';
 
 /**
- * Devices of the signed-in account and their own view preferences (AP2_DISPOSITIVO_UUID,
- * AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO). Every route resolves the device and checks it
+ * Devices of the signed-in account and their own view preferences (REQ_DEVICE_UUID,
+ * REQ_DEVICE_AUTH, REQ_VIEW_DEVICE). Every route resolves the device and checks it
  * belongs to the session's account; the session decides what can be read or changed.
  *
  *  POST   /api/devices                          register (idempotent) → { device, created, epoch }

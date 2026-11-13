@@ -2,7 +2,7 @@ import type { BackupStatus, BackupTask } from '@plan/core';
 import { describe, expect, it } from 'vitest';
 import { availableActions, BACKUP_POLL, cleanTargetName, healthTone, isTaskActive, missingObjectsFailure, pollDelayMs, restoreRequest, targetConfirmed } from '../src/app/backup.ts';
 
-/** AP2_BACKUP_TOGGLE · AP2_BACKUP_RESTAURAR: what the backup panel offers from the state */
+/** REQ_BACKUP_TOGGLE · REQ_BACKUP_RESTORE: what the backup panel offers from the state */
 
 const task = (over: Partial<BackupTask> = {}): BackupTask => ({
   id: 't',

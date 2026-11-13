@@ -1,4 +1,4 @@
-import { ACK, API_ROUTE, AUDIT_LOG, DATABASE, FILE_LIMITS, FILES, IP_COUNTRY, JWT_SECRET_MIN, LOGIN_PASSWORD_MAX, MIB, OPS, PLAN_STEPS_DEFAULT, SECOND_MS, SECRETS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, STORAGE, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY, normalizeApiBasePath, parseApiAddresses } from '@plan/config';
+import { ACK, API_ROUTE, APP_VERSION, AUDIT_LOG, DATABASE, ERROR_REPORTS, FILE_LIMITS, FILES, IP_COUNTRY, JWT_SECRET_MIN, LOGIN_PASSWORD_MAX, MIB, normalizeApiBasePath, OPS, parseApiAddresses, PLAN_STEPS_DEFAULT, SECOND_MS, SECRETS, SERVER, SESSION_DAYS_DEFAULT, SESSION_DAYS_MAX, SESSION_DAYS_MIN, SHARES, STORAGE, SYNC, USER_QUOTA_BYTES, USER_QUOTA_WARN_BYTES, USERNAME_POLICY } from '@plan/config';
 import { adminUsernameProblems, cleanProfileText, profileProblems, type ProfileFields } from '@plan/core/policy';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { isHostAllowed, parseAllowedHosts, type AllowedHosts } from './hosts.ts'
  * operational values the .env may override). An invalid value stops the start with a clear message.
  */
 
-/** v0.8.3 (AP2_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
+/** (REQ_POSTGRES): PostgreSQL is the only supported engine, for the main and the backup database */
 export type DbClient = 'postgres';
 export type DbSsl = 'off' | 'on' | 'require' | 'aws-rds';
 
@@ -63,17 +63,20 @@ export interface ServerConfig {
   sessionDays: number;
   db: DbConfig;
   logLevel: string;
-  /** Data folder: examples and schema (read only; v0.8.3 writes no plan copies there) */
+  /**
+   * The folder that holds examples/ and schema/ (read only, used by the «docs» command): DATA_DIR, or
+   * the root of the repository found upwards from the working directory (development)
+   */
   dataDir: string;
-  /** PUBLIC_APP_URL: the public address of the site (links of e-mails and shared links, AP2_URL_SERVICIOS) */
+  /** PUBLIC_APP_URL: the public address of the site (links of e-mails and shared links, REQ_URL_SERVICES) */
   publicUrl: string | null;
   /**
-   * PUBLIC_API_URL (AP2_API_CADENA): the addresses browsers try for the API, in this order: «self»
+   * PUBLIC_API_URL (REQ_API_CHAIN): the addresses browsers try for the API, in this order: «self»
    * (the address the site is opened on) and origins (scheme://host[:port]). Default: ['self'].
-   * The administration may replace the list (AP2_RED_PANEL, services/network.ts).
+   * The administration may replace the list (REQ_NETWORK_PANEL, services/network.ts).
    */
   apiAddresses: string[];
-  /** API_BASE_PATH (AP2_API_RUTA): the public path of the API on every address («/api/»); only in .env */
+  /** API_BASE_PATH (REQ_API_PATH): the public path of the API on every address («/api/»); only in .env */
   apiBasePath: string;
   /** SameSite of the session cookie (SESSION_COOKIE_SAMESITE); the app on another origin uses «Authorization: Bearer» instead */
   cookieSameSite: CookieSameSite;
@@ -88,11 +91,11 @@ export interface ServerConfig {
   /** Requests come through a proxy (client container, CDN): trust X-Forwarded-* */
   trustProxy: boolean;
   vapid: { publicKey: string | null; privateKey: string | null; subject: string | null };
-  /** Largest YAML accepted on upload, in bytes (MAX_UPLOAD_BYTES; the sum of the files of a split plan, AP2_LIMITE_YAML) */
+  /** Largest YAML accepted on upload, in bytes (MAX_UPLOAD_BYTES; the sum of the files of a split plan, REQ_LIMIT_YAML) */
   maxUploadBytes: number;
   /**
    * Largest request body the transport carries (GATEWAY_BODY_MAX, shared with the gateway): the API's own
-   * copy of that limit, so a multipart upload past it is refused as «request-too-large» (AP2_LIMITE_NGINX)
+   * copy of that limit, so a multipart upload past it is refused as «request-too-large» (REQ_LIMIT_NGINX)
    */
   transportMaxBytes: number;
   /** Steps a plan may have, «repeat» instances included (PLAN_STEPS_MAX) */
@@ -109,7 +112,9 @@ export interface ServerConfig {
   quota: { bytes: number; warnBytes: number };
   /** The sign-in screen offers to ask for an account */
   registration: boolean;
-  /** The rolling activity log (AP2_LOG_RODANTE): ACTIVITY_LOG_USER_MAX, ACTIVITY_LOG_ADMIN_MAX, ACTIVITY_LOG_ADMIN_PER_USER */
+  /** Error e-mails to the administrator (ERROR_MAIL_DAILY_MAX; the administration may override it) */
+  errorMails: { dailyMax: number };
+  /** The rolling activity log (REQ_LOG_ROLLING): ACTIVITY_LOG_USER_MAX, ACTIVITY_LOG_ADMIN_MAX, ACTIVITY_LOG_ADMIN_PER_USER */
   activityLog: { userKeep: number; adminKeep: number; adminPerUser: number };
   /** Origins allowed by CORS: «*» (any) or a list */
   corsOrigins: '*' | string[];
@@ -121,17 +126,17 @@ export interface ServerConfig {
   /** Where the files are stored (required in production; without it, development keeps them in memory) */
   s3: S3Config | null;
   /**
-   * Shared links (AP2_COMPARTIR_RUTA): «{PUBLIC_APP_URL}/shr/{token}», on the same host as the site.
+   * Shared links (REQ_SHARE_PATH): «{PUBLIC_APP_URL}/shr/{token}», on the same host as the site.
    * null (PUBLIC_APP_URL empty): the site builds the link with the address it is opened on.
    */
   share: { baseUrl: string | null };
   /**
    * The key that encrypts the secrets kept in the database (the SMTP password of the mail panel,
-   * AP2_CORREO_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. v0.8.3 has
+   * REQ_MAIL_PANEL): SECRETS_KEY, or the file SECRETS_KEY_FILE that «migrate» writes once. has
    * no mail settings in .env: the administration panel configures e-mail.
    */
   secrets: { key: string | null; keyFile: string };
-  /** The backup PostgreSQL and its timings (AP2_BACKUP_SYNC); null: BACKUP_* empty, the feature is unavailable */
+  /** The backup PostgreSQL and its timings (REQ_BACKUP_SYNC); null: BACKUP_* empty, the feature is unavailable */
   backup: BackupConfig | null;
 }
 
@@ -144,7 +149,7 @@ export class ConfigError extends Error {
 /** Largest port number */
 const PORT_MAX = 65_535;
 /**
- * Bounds of MAX_UPLOAD_BYTES (AP2_LIMITE_YAML): from 16 000 bytes to 512 MiB. The default is the v0.8.3 limit
+ * Bounds of MAX_UPLOAD_BYTES (REQ_LIMIT_YAML): from 16 000 bytes to 512 MiB. The default is the limit
  * of 64 MiB = 67 108 864 bytes (FILE_LIMITS.yamlBytes).
  * Above 64 MiB raise GATEWAY_BODY_MAX too (twice the value, for a JSON upload: SERVER.yamlRequestFactor).
  */
@@ -207,7 +212,7 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
     secretKey,
     forcePathStyle: bool(env['S3_FORCE_PATH_STYLE'], true),
     prefix: prefixRaw && !prefixRaw.endsWith('/') ? `${prefixRaw}/` : prefixRaw,
-    // AP2_TIMEOUT_AUMENTAR: 39 s by default (30 s × 1.3); a value set in .env is kept
+    // REQ_TIMEOUT_INCREASE: 39 s by default (30 s × 1.3); a value set in .env is kept
     timeoutMs: int(env['S3_TIMEOUT_S'], STORAGE.requestTimeoutS, STORAGE.requestTimeoutMinS, STORAGE.requestTimeoutMaxS) * SECOND_MS,
     conditional: conditionalFrom(env['S3_CONDITIONAL_WRITES']),
   };
@@ -235,23 +240,23 @@ function bool(v: string | undefined, def: boolean): boolean {
   return /^(1|true|yes|on)$/i.test(v.trim());
 }
 
-/** Engines offered by earlier versions: v0.8.3 refuses to start with them and says what to change */
+/** Engines offered by earlier versions: Action Plan refuses to start with them and says what to change */
 const RETIRED_ENGINES = /^(mysql|aurora-mysql|aurora|mariadb|sqlite|sqlite3)$/;
 
 /**
- * The database engine. v0.8.3 only supports PostgreSQL (AP2_POSTGRES): a retired engine in DB_CLIENT or
+ * The database engine. Action Plan only supports PostgreSQL (REQ_POSTGRES): a retired engine in DB_CLIENT or
  * in the scheme of DATABASE_URL stops the start before any request is accepted.
  */
 export function clientFrom(raw: string | undefined, url: string | null, variable = 'DB_CLIENT', urlVariable = 'DATABASE_URL'): DbClient {
   const value = (raw ?? '').trim().toLowerCase();
-  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan v0.8.3 only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
+  if (RETIRED_ENGINES.test(value)) throw new ConfigError(`${variable}=«${raw}» is no longer supported: Action Plan only runs on PostgreSQL. Set ${variable}=postgres (or leave it empty) and point the DB_* settings to a PostgreSQL server`);
   if (value && !/^(postgres|postgresql|pg|aurora-postgresql)$/.test(value)) throw new ConfigError(`${variable}=«${raw}» is not valid: use postgres (or leave it empty)`);
   const scheme = url ? (url.split(':')[0] ?? '').toLowerCase() : '';
-  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// or postgresql:// (Action Plan v0.8.3 only runs on PostgreSQL); «${scheme}://» is not supported`);
+  if (url && !/^(postgres|postgresql)$/.test(scheme)) throw new ConfigError(`${urlVariable} must start with postgres:// Or postgresql:// (Action Plan only runs on PostgreSQL); «${scheme}://» is not supported`);
   return 'postgres';
 }
 
-/** DB_SSL (and BACKUP_DB_SSL for the backup database, AP2_BACKUP_SYNC) */
+/** DB_SSL (and BACKUP_DB_SSL for the backup database, REQ_BACKUP_SYNC) */
 export function sslFrom(raw: string | undefined, variable = 'DB_SSL'): DbSsl {
   const v = (raw ?? '').trim().toLowerCase();
   if (!v || /^(0|false|no|off|disable|disabled)$/.test(v)) return 'off';
@@ -261,32 +266,16 @@ export function sslFrom(raw: string | undefined, variable = 'DB_SSL'): DbSsl {
   throw new ConfigError(`${variable}=«${raw}» is not valid: use false, true, require or aws-rds`);
 }
 
-/** Looks for data/ upwards from the working directory (development) */
+/** Looks upwards from the working directory for the root of the repository (development) */
 function findDataDir(from: string): string | null {
   let dir = resolve(from);
   for (let i = 0; i < DATA_SEARCH_DEPTH; i++) {
-    const cand = join(dir, 'data');
-    if (existsSync(join(cand, FILES.examplesDir)) || existsSync(join(cand, FILES.schemaDir))) return cand;
+    if (existsSync(join(dir, FILES.examplesDir)) && existsSync(join(dir, FILES.schemaDir))) return dir;
     const up = dirname(dir);
     if (up === dir) break;
     dir = up;
   }
   return null;
-}
-
-declare const __APP_VERSION__: string | undefined;
-
-/** The version when neither the bundle nor package.json says it */
-const APP_VERSION_FALLBACK = '0.8.3';
-
-function readVersion(): string {
-  if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__) return __APP_VERSION__;
-  try {
-    const p = new URL('../../package.json', import.meta.url);
-    return String((JSON.parse(readFileSync(p, 'utf8')) as { version?: string }).version ?? APP_VERSION_FALLBACK);
-  } catch {
-    return process.env['APP_VERSION'] ?? APP_VERSION_FALLBACK;
-  }
 }
 
 function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean, dev: Credentials | null): Credentials | null {
@@ -306,7 +295,7 @@ function credentials(env: NodeJS.ProcessEnv, prefix: string, required: boolean, 
 }
 
 /**
- * Secrets that may come from a file instead of the environment (AP2_REPLICAS: Docker secrets of
+ * Secrets that may come from a file instead of the environment (REQ_REPLICAS: Docker secrets of
  * Swarm, mounted at /run/secrets/…): «NAME_FILE=/run/secrets/name». Setting both NAME and
  * NAME_FILE stops the start (it would be unclear which one is used). Other areas add their secrets
  * here (for example the backup database: BACKUP_DB_PASSWORD, BACKUP_DATABASE_URL).
@@ -406,14 +395,14 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
 
   const ipFile = env['IP_COUNTRY_FILE']?.trim();
   const earlyReplyMs = int(env['OPS_EARLY_REPLY_MS'], OPS.earlyReplyMs, OPS.minMs, OPS.maxMs);
-  // AP2_TIMEOUT_AUMENTAR: the «in progress» answer must reach the gateway before its idle read closes
+  // REQ_TIMEOUT_INCREASE: the «in progress» answer must reach the gateway before its idle read closes
   // the request (.env is shared by compose.yml: the API sees GATEWAY_PROXY_TIMEOUT too)
   const gatewayMs = nginxTimeMs(env['GATEWAY_PROXY_TIMEOUT']);
   if (gatewayMs !== null && earlyReplyMs >= gatewayMs) urls.warnings.push(`OPS_EARLY_REPLY_MS (${earlyReplyMs} ms) is not below GATEWAY_PROXY_TIMEOUT (${gatewayMs} ms): slow changes would end in a 504 of the gateway instead of «in progress». Lower OPS_EARLY_REPLY_MS or raise GATEWAY_PROXY_TIMEOUT`);
   return {
     host: env['HOST'] || '0.0.0.0',
     port: int(env['PORT'], SERVER.port, 1, PORT_MAX),
-    version: readVersion(),
+    version: APP_VERSION,
     admin,
     initialUser,
     jwtSecret,
@@ -448,6 +437,7 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): ServerConfi
     syncIntervalMs: syncS * SECOND_MS,
     quota: { bytes: quotaMb * MIB, warnBytes: warnMb * MIB },
     registration: bool(env['REGISTRATION_ENABLED'], true),
+    errorMails: { dailyMax: int(env['ERROR_MAIL_DAILY_MAX'], ERROR_REPORTS.dailyMaxDefault, ERROR_REPORTS.dailyMaxMin, ERROR_REPORTS.dailyMaxMax) },
     activityLog: activityLogConfig(env),
     corsOrigins,
     gatewaySecret,
@@ -473,7 +463,7 @@ export function corsOriginsFrom(raw: string | undefined, name: string): '*' | st
   return list;
 }
 
-/** AP2_LOG_RODANTE: how many actions the rolling activity log keeps (of each account, of the administration) */
+/** REQ_LOG_ROLLING: how many actions the rolling activity log keeps (of each account, of the administration) */
 export function activityLogConfig(env: NodeJS.ProcessEnv): { userKeep: number; adminKeep: number; adminPerUser: number } {
   const userKeep = int(env['ACTIVITY_LOG_USER_MAX'], AUDIT_LOG.userKeep, AUDIT_LOG.keepMin, AUDIT_LOG.keepMax);
   const adminKeep = int(env['ACTIVITY_LOG_ADMIN_MAX'], AUDIT_LOG.adminKeep, AUDIT_LOG.keepMin, AUDIT_LOG.keepMax);
@@ -503,15 +493,15 @@ function hostOfUrl(url: string): string {
 }
 
 /**
- * AP2_URL_SERVICIOS: the public addresses (what browsers and other clients use), apart from the
+ * REQ_URL_SERVICES: the public addresses (what browsers and other clients use), apart from the
  * internal ones of the services (db, s3, backend…, which never leave the Docker networks).
  *   PUBLIC_APP_URL   the site, e.g. https://plan.example.com (shared links: …/shr/{token})
- *   PUBLIC_API_URL   AP2_API_CADENA: the addresses of the API, tried in this order until one of them
+ *   PUBLIC_API_URL   REQ_API_CHAIN: the addresses of the API, tried in this order until one of them
  *                    answers as this same API (checked with its identity): «self» (the address the
  *                    site is opened on) and origins such as https://api.example.com or
  *                    http://10.0.0.5:8080. Empty: «self». On another origin the app keeps its session
  *                    as «Authorization: Bearer» (no third-party cookie involved).
- *   API_BASE_PATH    AP2_API_RUTA: the path of the API on every address, «/api/» or below it
+ *   API_BASE_PATH    REQ_API_PATH: the path of the API on every address, «/api/» or below it
  *                    («/api/beta/v1/»). Only in .env: the API belongs to its database.
  *   SESSION_COOKIE_SAMESITE  lax (default) | strict | none (HTTPS only)
  * Invalid combinations stop the start with a message that names the setting to change.

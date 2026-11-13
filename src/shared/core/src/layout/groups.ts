@@ -4,7 +4,7 @@ import type { CompiledPlan } from '../model.ts';
 import type { DiagramLayout, LayoutNode } from './diagram.ts';
 
 /**
- * AP2_SUBOBJ_VISTA: the boxes (groups) and sub-boxes of the diagram, from a finished layout. A group's
+ * REQ_SUBGOAL_VIEW: the boxes (groups) and sub-boxes of the diagram, from a finished layout. A group's
  * steps may sit in several lines and rows: in each column, every run of consecutive stations that all
  * belong to the group becomes one rectangle (a station of another group or of none between them splits
  * the run, so a box never covers what it does not contain). A box is padded by one step per level of

@@ -4,7 +4,7 @@ import type { CompiledPlan } from '../model.ts';
 import type { NodeEval } from './evaluate.ts';
 
 /**
- * Priorities (AP2_PRIORIDAD_EDITAR) and the highlight of upcoming events (AP2_PRIORIDAD_DESTACAR).
+ * Priorities (REQ_PRIORITY_EDIT) and the highlight of upcoming events (REQ_PRIORITY_HIGHLIGHT).
  * One function for the effective priority and one predicate for the highlight, used by the diagram,
  * the board, the calendar and every list (the same rule everywhere).
  */

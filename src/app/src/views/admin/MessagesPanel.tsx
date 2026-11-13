@@ -16,7 +16,7 @@ import { deliveryOutcome } from './mailText.ts';
 import '../../styles/services.css';
 
 /**
- * A message from the administrator to one person (AP2_CORREO_MENSAJES). The preview shows the
+ * A message from the administrator to one person (REQ_MAIL_MESSAGES). The preview shows the
  * recipient's address as the server resolves it and whether e-mails can leave now; sending
  * repeats what the preview showed (address and mail settings), so a change in between stops it
  * and asks for a new preview. One identifier per message: a double click or a retry after a lost

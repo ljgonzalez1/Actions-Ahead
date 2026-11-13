@@ -2,14 +2,14 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · docx: Word documents for assistants (create and edit): part 0 for the person, suggestions.
+ * Messages · docx: Word documents for assistants (create and edit): part 0 for the person, suggestions.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  *
  * Part 0 («FOR YOU») is the part of the document for the person, so it follows the active language of
  * the interface (owner's item «Localizar el paso cero del Word»); the technical parts of the document
- * stay in English (AP2_DOC_IDIOMAS). `suggestions` are the placeholders of the empty request field
- * (AP2_DOC_SUGERENCIAS): 20 to create and 20 to modify per language. A suggestion is only shown as a
+ * stay in English (REQ_DOC_LANGUAGES). `suggestions` are the placeholders of the empty request field
+ * (REQ_DOC_SUGGESTIONS): 20 to create and 20 to modify per language. A suggestion is only shown as a
  * placeholder: it never enters the draft, the Word or the YAML.
  */
 
@@ -463,11 +463,11 @@ const pt_BR = (f: Fmt): Shape => {
 
 export const docx: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = { en_US, en_GB, es_CL, fr_CA, pt_BR };
 
-/** Suggestions of each flow per locale (AP2_DOC_SUGERENCIAS): exactly this many */
+/** Suggestions of each flow per locale (REQ_DOC_SUGGESTIONS): exactly this many */
 export const DOC_SUGGESTIONS_PER_FLOW = 20;
 
 /**
- * One suggestion of a list, chosen at random every time the flow opens (AP2_DOC_SUGERENCIAS). Pure:
+ * One suggestion of a list, chosen at random every time the flow opens (REQ_DOC_SUGGESTIONS). Pure:
  * the source of randomness is injectable (tests pass a fixed one). An empty list gives ''.
  */
 export function pickSuggestion(list: readonly string[], random: () => number = Math.random): string {

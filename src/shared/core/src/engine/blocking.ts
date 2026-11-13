@@ -3,7 +3,7 @@ import type { CompiledPlan, PlanNode } from '../model.ts';
 import type { NodeEval } from './evaluate.ts';
 
 /**
- * Blocking events and XOR groups (AP2_BLOQUEO_MODELO, AP2_BLOQUEO_EVAL): pure functions over an
+ * Blocking events and XOR groups (REQ_BLOCKING_MODEL, REQ_BLOCKING_EVAL): pure functions over an
  * evaluation, applied by evaluatePlan after its forward pass (a blocked step is not done either
  * way, so its successors are not affected by when the block is applied).
  *

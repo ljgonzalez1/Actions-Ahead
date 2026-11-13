@@ -6,13 +6,13 @@ import type { ReqAtom, ReqExpr } from '../model.ts';
 import { suggestStepKey, type EditOp, type NewStep } from './ops.ts';
 
 /**
- * AP2_INSERTAR_NODO: «Add a node here» on a connection A → B of the diagram. The new node N takes
+ * REQ_INSERT_NODE: «Add a node here» on a connection A → B of the diagram. The new node N takes
  * over the part of B's requirement that this connection stands for (A, or A=«option» for a branch
  * of a decision, with its label and style), and B's expression gets N in place of that reference
  * only: every other requirement, operator and branch of B stays as it was.
  *
- *   before:  B.requires = «D=«Sí» and (C or E)»        connection D=«Sí» → B
- *   after:   N.requires = «D=«Sí»»   B.requires = «N and (C or E)»
+ *   before:  B.requires = «D=«Yes» and (C or E)»       connection D=«Yes» → B
+ *   after:   N.requires = «D=«Yes»»  B.requires = «N and (C or E)»
  *
  * Everything here is pure (no network, no store): the client builds the operations, shows the
  * proposal (before/after), checks them with `planEdit` and sends them as ONE batch, which the server
@@ -81,7 +81,7 @@ export function substituteAtom(e: ReqExpr, m: AtomMatch, replacement: ReqAtom): 
   return { expr: count ? { op: e.op, items } : e, count };
 }
 
-/** The atom of a single-atom text («A», «DEC=«Sí»»), or null */
+/** The atom of a single-atom text («A», «DEC=«Yes»»), or null */
 function singleAtom(text: string): ReqAtom | null {
   const r = parseReqLenient(text);
   return r.expr && r.expr.op === 'atom' ? r.expr.atom : null;

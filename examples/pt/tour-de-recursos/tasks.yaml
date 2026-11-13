@@ -1,0 +1,464 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Tour de recursos: um plano pequeno que usa todas as partes do formato. A descrição de cada etapa diz
+# o que ela mostra. Envie-o (Opções → Enviar um YAML) para ver como o app desenha e avalia cada recurso.
+format: 0.8.4
+
+plan:
+  uid: "PFdVJ4oHvdnDiiNP7Er1iTU66bngIIHwto4Cvsm6Dz78DXvwClYkg4lIUrM0dj5x"
+  title: "Tour de recursos"
+  subtitle: "Todas as partes do formato em um plano pequeno"
+  start: 2026-11-02
+  goal: TOUR_DONE
+  workdays: [mon, tue, wed, thu, fri]
+  holidays: [2026-12-08, 2026-12-25]
+  zone: America/Santiago
+
+tabs:
+  - { uid: "ueDMZdxzqFUZBjp17CrM3cPJEI2L2BooFnpZXrlluFX9EUfD833OLvHri7oaTxe6", id: HOME, name: "Casa", icon: house, color: blue, order: 1 }
+  - { uid: "ZYUGOIj0YZcB4q10AY5ctF3VSYvkb7Zh23AMFcllJ4CiWB9IkvbHyZSHSlYOtPGe", id: WORK, name: "Trabalho", icon: briefcase, color: 210, order: 2 }
+  - { uid: "iRcdrLNVHHnv8VoP45bSYHU6PWE3I0LxsvkjWHxZ0p5WBhNj7Ne7tQuswagz9oPu", id: SPARE, name: "Aba sobrando", icon: star, color: "#8e24aa", order: 3 }
+
+groups:
+  - { uid: "ympcl5w64uuAkTKQj2abTYlWHLgpvuJfkIAVBz70dfGmrPO4ecCufBMY9JX0uBZ0", id: MOVE_BOX, name: "Caixas da mudança", description: "Uma caixa desenhada em volta de etapas de várias linhas", order: 1 }
+  - { uid: "po91M0RaNIlqxPLShHeyndPXgOeLbqxE7dobAgKHpkU0i1GbvTkcmQq4Gjb4L2QR", id: KITCHEN_BOX, name: "Cozinha", description: "Uma caixa dentro de outra caixa", parent: MOVE_BOX, order: 1 }
+  - { uid: "Rmpj7u5anQzKOmHKAiDQiu6zYVlqTeMDovFHs4jptPa2Juo8zxlPnXnhAPENO8qH", id: SPARE_BOX, name: "Caixa sobrando", order: 2 }
+
+timeline:
+  - { date: 2026-11-02, text: "Começa o tour", kind: context }
+  - { date: "2026-11-20 09:00", end: "2026-11-20 18:00", text: "Escritório fechado para inventário", kind: event }
+  - { date: 2026-12-18, text: "Último dia para terminar a papelada", kind: deadline, step: PAPER_DONE }
+
+lines:
+  - uid: "mjHKKAZDs8hvNnhVCLDKw8Nb9TzTDmqMq3aMSboQzpaJkSpovyyCBKlfTuIeBlG5"
+    id: PAPER
+    name: "Papelada"
+    description: "Documentos, esperas por uma resposta, datas em dias úteis, dados pedidos e listas de verificação"
+    goal: PAPER_DONE
+    order: 1
+    color: "#e53935"
+    priority: very_high
+    tabs: [HOME]
+    steps:
+      - uid: "LH7l4fMzkraUixDtqNQog0HB9wZ0z08AOISkWACeHjGm1FQPF1py5lpBx6MNdZsv"
+        id: FORM
+        type: document
+        title: "Preencher o formulário de inscrição"
+        label: "Formulário de\ninscrição"
+        description: "Uma etapa de documento com lista de verificação, links, contatos e endereço. Feita em 2 de novembro."
+        tags: [papelada, escritório]
+        address: "Av. Libertador Bernardo O'Higgins 1449, Santiago"
+        links:
+          - { text: "Instruções", url: "https://example.org/form" }
+          - "mailto:office@example.org"
+        contacts: ["+56 2 2345 6789", "office@example.org"]
+        checklist:
+          - "Cópia do documento de identidade"
+          - { id: proof, text: "Comprovante de endereço", done: true, items: ["Conta de luz", { id: water, text: "Conta de água", done: true }] }
+        group: MOVE_BOX
+        state: { status: done, at: "2026-11-02 10:00" }
+      - uid: "lYMVDZLkwTv0IXJXrqWqX4ng3ULlUEMkjDvfw0QXfThFNO0S0vtvV3wIKnvx2ZyV"
+        id: SEND
+        title: "Entregar o formulário"
+        description: "Uma data relativa a outra etapa: dois dias úteis depois de terminar o formulário, com uma duração."
+        requires: FORM
+        date: FORM.done + 2 bd
+        duration: 90 min
+        priority: high
+        state: { status: done, at: "2026-11-04 11:30" }
+      - uid: "yV13ASRZ8yytRMCrsTUrOEywVVZj7uEOeKvDQPGGSahKcMsSx4yjHRMuFlEpuZ70"
+        id: ANSWER
+        type: wait
+        title: "Aguardar a resposta"
+        description: "Uma espera: a resposta chega entre 5 e 15 dias úteis depois de entregar o formulário."
+        requires: SEND
+        expected: { from: SEND.done + 5 bd, to: SEND.done + 15 bd }
+        auto_complete: SEND.done + 20 bd
+      - uid: "u0QEBM39plDBJSO2aEFeip3jS3kPAfousOKFiZ7cFis3zcXNeGAY00cNs8OvAWVC"
+        id: APPOINTMENT
+        title: "Agendar o atendimento"
+        description: "Pede uma data ao ser marcada (um dado) e a mantém válida por um ano."
+        requires: ANSWER
+        input: { type: date, label: "Data do atendimento", required: true, min: today, max: start + 3 mo, help: "O dia que o escritório informou" }
+        validity: 1 y
+        due: 2026-12-11
+        suggested: [BOOK_PLACE]
+      - uid: "hmJlCkt3yiwbM0x19GsYVFbzIpnwr7QqiU0w4PnnAJB9nhgKY9FEfYfHbTYWvLbQ"
+        id: VISIT
+        title: "Ir ao atendimento"
+        description: "Pode começar uma hora antes da data informada na etapa anterior."
+        requires: APPOINTMENT
+        not_before: APPOINTMENT.value - 1 h
+        deadline: 2026-12-18
+      - uid: "OH6T9bUeCtPrcHCMIkIIXCRADDzchFVsAQFthPyOsJou4LXDTltMEu32Q9QbfsWa"
+        id: PAPER_DONE
+        type: milestone
+        title: "Papelada pronta"
+        description: "A meta da linha: ela está completa quando este marco estiver."
+        requires: VISIT
+
+  - uid: "YQXC2mG6As2UeYml84uCa7EktgdLUaZYUzgmYL6HZU468ZbOfFFNZAnqEzOHRlJt"
+    id: MONEY
+    name: "Dinheiro e quantidades"
+    description: "Dinheiro que precisa estar disponível ou pago, moeda estrangeira e quantidades que se cumprem aos poucos"
+    goal: MONEY_DONE
+    order: 2
+    color: green
+    priority: high
+    tabs: [HOME, WORK]
+    steps:
+      - uid: "GDtZAcErTAEVeHkdyjJcYHqwdRzTCtrLh9iFGP7hGZHc67RvKwKkisoJPDuZCz2r"
+        id: SAVE
+        title: "Juntar a entrada"
+        description: "Modo fundos: cumpre-se quando o dinheiro livre cobre o valor. Um registro com cada tipo de lançamento, um deles em outra moeda."
+        money: { currency: CLP, amount: "600000", mode: funds }
+        state:
+          money:
+            - { id: account, kind: available, amount: "450000", at: 2026-11-02, note: "Conta poupança" }
+            - { id: rent, kind: reserved, amount: "50000", at: 2026-11-02, note: "Reservado para o aluguel" }
+            - { id: grant, kind: expected, amount: "200000", note: "Bolsa ainda não confirmada" }
+            - { id: usd, kind: available, amount: "100", currency: USD, rate: "950.25", rate_date: 2026-11-03, at: 2026-11-03, note: "Dólares em casa" }
+      - uid: "LOXCEPv8CXSElRQ7NlViKTPI7tuar3IJGFCMV62eguhqyM4B4r8EaJp20RyDI8eE"
+        id: BOOK_PLACE
+        title: "Reservar a vaga"
+        description: "Um requisito parcial: basta metade da entrada («SAVE>=50%»)."
+        requires: SAVE>=50%
+      - uid: "vAlcDG4dKOVuHTkV0tCl2ar4k6z9DMHOQLLXtm8Vv6QFBKxHTFczw0GDLziGUwiG"
+        id: PAY_FEE
+        title: "Pagar a matrícula"
+        description: "Modo pagamento: só conta com um pagamento confirmado. «SAVE.available» precisa do dinheiro livre de SAVE."
+        requires: BOOK_PLACE and SAVE.available
+        money: { currency: CLP, amount: "350000", mode: payment }
+      - uid: "mG0Dtukqch70lsAF9hM86nlazuamsT650vGBUxY8h8pqmG1TGL03mtRv8Fq4FbVC"
+        id: READ
+        title: "Ler os livros do curso"
+        description: "Uma quantidade com contribuições: 12 livros, 6 lidos até agora."
+        quantity: { unit: livros, required: 12 }
+        state:
+          contributions:
+            - { id: oct, amount: 4, at: 2026-10-31, note: "Outubro" }
+            - { id: nov, amount: 2, at: 2026-11-06 }
+      - uid: "5WN9mDDohyHR3YJOXIvCeAVhIX5DNYgBnNt2fPpoSzdfbJ0c8g6VQDCiDwg84Fle"
+        id: RUN
+        title: "Correr 40 km de treino"
+        description: "Uma quantidade com a forma curta «achieved»."
+        quantity: { unit: km, required: 40 }
+        state: { achieved: 15 }
+      - uid: "3KU6Yx1D4iaPgBrbOhwwGpqxCURxDyenhDJCzlUbNdZJ3wtQjYjFmypvnAYl9tae"
+        id: KEY_DEPOSIT
+        title: "Pagar o depósito das chaves"
+        description: "Modo pagamento, já pago: um pagamento confirmado completa a etapa."
+        money: { currency: CLP, amount: "20000", mode: payment }
+        state:
+          money:
+            - { id: transfer, kind: paid, amount: "20000", at: "2026-11-03 16:00", note: "Transferência bancária" }
+      - uid: "YYJYJRI6nnCuLAD1TJW38dYCRj6a9qqhwGEonYXtaLJQGri2oPRiWDeAWCmH7uX4"
+        id: CLUB
+        title: "Entrar no clube de leitura"
+        description: "Basta metade dos livros («READ>=6») e parte do treino («RUN>=30%»)."
+        requires: READ>=6 and RUN>=30%
+      - uid: "ruqyKFyu9CAKVGneYhXK5WBM7ayTdLddWanflsCL0cQqLd6BuisqYmQQlzuUSlKE"
+        id: MONEY_DONE
+        type: milestone
+        title: "Dinheiro resolvido"
+        requires: [PAY_FEE, CLUB]
+
+  - uid: "epV5F3XbP0PCnN1VFUVlHnsEaaOLvLrAnGoFVDXgEsqPfOKbaKoIlC74b92TekPa"
+    id: PICK
+    name: "Decisões"
+    description: "Decisões de uma ou várias rotas, opções que vencem, desvios, incertezas, notas e junções"
+    goal: PICK_DONE
+    order: 3
+    color: 30
+    tabs: [WORK]
+    steps:
+      - uid: "ceZFL2kMMmJE9W448iaz6EaIYLeC3RSFuMB8QzQqRsk1soGuBmwixvWPBhpqZvTm"
+        id: TRANSPORT
+        type: decision
+        title: "Como viajamos?"
+        description: "Várias rotas (selection: multiple): duas escolhidas, uma descartada e a seleção fechada."
+        selection: multiple
+        options:
+          Ônibus: { note: "A mais barata" }
+          Trem: { note: "A mais confortável" }
+          Avião: { note: "A mais rápida", expires: 2026-11-30 }
+        state: { chosen: [Ônibus, Trem], discarded: [Avião], closed: true, at: "2026-11-03 20:00" }
+      - uid: "MIS2xo6Kr9eNfXMqlH4i85IA3aeSrnf6E4FAySJFAspYJ8KneGcOrWwwkI3GNU6H"
+        id: BUS_TICKETS
+        title: "Comprar as passagens de ônibus"
+        requires: TRANSPORT="Ônibus"
+      - uid: "CLbSPXClZT76lS3AUvfPBWQgEa5TgyEgR1SEsMetwnobZW0xUaWj6edPKTn7gePe"
+        id: TRAIN_TICKETS
+        title: "Comprar as passagens de trem"
+        requires: TRANSPORT=«Trem»
+      - uid: "801Iw4JCGgEzbByHHfN0srtEnoxnSHfPB8RCToHEl6Hrrwe1gFOmgAguatKBcsBv"
+        id: VENUE
+        type: decision
+        title: "Onde é o jantar?"
+        description: "Uma só rota (selection: single). A opção «Perguntar antes» é um desvio: não descarta as outras."
+        selection: single
+        options:
+          - "Em casa"
+          - { name: "Restaurante", note: "Reservar mesa", expires: 2026-11-25 }
+          - { name: "Perguntar antes", detour: true }
+        state: { choice: "Restaurante", at: "2026-11-04 09:00" }
+      - uid: "louAVkba2zM6hAGiG435gyk3gwEan8yqc7cd9tEzY9JCftAtFumdFZBpHxqECjaM"
+        id: TABLE
+        title: "Reservar a mesa"
+        requires: { step: VENUE="Restaurante", label: "só para o restaurante", style: critical }
+      - uid: "eovYX4G9koYwQG5Evji2KbH06CzLr81JuNkyd8SBjm8LhxKUzAIBNx09unbxTuqR"
+        id: PLANE_TICKETS
+        title: "Comprar as passagens de avião"
+        description: "Depende de uma opção descartada: fica fora da rota e nunca precisa ser feita."
+        requires: TRANSPORT=«Avião»
+      - uid: "ewEHZAhC1oFc7ICqZezlmYq80xA5l3XPaw5bH6NfOKon34jACpEV1eXTkRHn5p8O"
+        id: ASK_GUESTS
+        title: "Perguntar aos convidados"
+        description: "Depende da opção de desvio «Perguntar antes»."
+        requires: VENUE="Perguntar antes"
+      - uid: "NQGTg142MrDvBGoL5NYRz33E7d0q7vjN52SUxUlf3xIxMLU4hXs58Xvms42rwELl"
+        id: WEATHER
+        type: uncertainty
+        title: "Vai chover na viagem?"
+        description: "Uma incerteza: algo que ninguém do plano decide."
+      - uid: "VzdPSt0GzeC6LYa4JJ0Ur8yGk10YLKl7t0U9yG5YzILQnr1r741k7rW5QkcdEsSe"
+        id: PACKING_NOTE
+        type: note
+        title: "Levar um guarda-chuva por precaução"
+        annotates: WEATHER
+      - uid: "03A10ezKahuFvGA6sQwpI3RDlJ6EzdPkZZJVFtQbcUkQkbcwfOBymyX4RGcyLi4Q"
+        id: TRAVEL_READY
+        type: junction
+        title: "Passagens prontas"
+        description: "Uma junção une rotas: basta qualquer uma das passagens («any») e cada item de «all» é necessário."
+        requires: { all: [{ any: [BUS_TICKETS, TRAIN_TICKETS] }, TABLE] }
+      - uid: "lbWNCZX3JUWBV71iGOGLAKMN1CVDgv3MhthFrxEOjkC78VkSoSgrCmjhDOPDG6id"
+        id: PICK_DONE
+        type: milestone
+        title: "Tudo decidido"
+        requires: TRAVEL_READY or VENUE="Em casa"
+
+  - uid: "agGZUBCZHP6vGPeNitt1mO85BEeViRo0IeMEwwzUVMFseY2UFhP2aoBUACACl7G4"
+    id: HABIT
+    name: "Hábitos"
+    description: "Eventos recorrentes com exceções, uma meta semanal e o resultado de cada ocorrência"
+    goal: HABIT_DONE
+    order: 4
+    color: "#00897b"
+    priority: normal
+    tabs: [HOME]
+    steps:
+      - uid: "CsnfGaDGXXDLRkttNmiLCzdJhbPu9EqJJXiPNoVLGnUZEUXhA2ddB7GrbG2GN6Co"
+        id: WALK
+        title: "Caminhar 30 minutos"
+        description: "Todos os dias às 7:00 até 27 de dezembro; bastam três dos sete dias de cada semana. Uma caminhada remarcada e uma cancelada."
+        recurrence:
+          every: 1 d
+          from: "2026-11-02 07:00"
+          until: 2026-12-27
+          duration: 30 min
+          zone: America/Santiago
+          exceptions:
+            - { original: "2026-11-05 07:00", moved_to: "2026-11-05 19:30" }
+            - { original: "2026-11-08 07:00", cancelled: true }
+          goal: { successes: 3, of: 7, period: 1 w }
+        state:
+          occurrences:
+            - { key: "2026-11-02 07:00", status: done, at: "2026-11-02 07:35" }
+            - { key: "2026-11-03 07:00", status: done, at: "2026-11-03 07:40" }
+            - { key: "2026-11-04 07:00", status: failed, at: "2026-11-04 08:00" }
+            - { key: "2026-11-05 07:00", status: done, at: "2026-11-05 20:00" }
+            - { key: "2026-11-06 07:00", status: cancelled, at: "2026-11-06 06:00" }
+            - { key: "2026-11-07 07:00", status: pending }
+            - { key: "2026-11-09 07:00", status: doing, at: "2026-11-09 07:05" }
+      - uid: "Q2gOpzDDHu5j8yTiLqD8UZ0BQxHDbY6m6BkvuKyrOszCAvH4m9Th5GvbMpUCcmLd"
+        id: GYM
+        title: "Aula de academia"
+        description: "Uma série semanal às terças e quintas, oito ocorrências ao todo."
+        recurrence: { every: 1 w, on: [tue, thu], from: "2026-11-10 19:00", count: 8, duration: 1 h }
+      - uid: "ECyX8cijBp7DRaoVSQwsVTX9tQCLzwKqGXJTIB5i39RWf4yxc3kbDQq0oWAz1Vji"
+        id: HABIT_DONE
+        type: milestone
+        title: "Hábitos em andamento"
+        requires: WALK and GYM
+
+  - uid: "NX9ZwJxccJk28UhzLKPeuYZDw40Su0gQRATfzhbYBDA2DCvoAzyOtIJVREnYq0OP"
+    id: TRY
+    name: "Novas tentativas e séries"
+    description: "Um exame repetido até ser aprovado, uma série de sessões repetidas e um ciclo de volta"
+    goal: TRY_DONE
+    order: 5
+    color: purple
+    priority: low
+    tabs: [WORK]
+    steps:
+      - uid: "poWhWOgYvoF7AzaVZl8mSfGaEbxuN9QMpxsEKoGRxCA1KCDKHmS5WB8BNJ9WgUrS"
+        id: LESSONS
+        title: "Aula de direção"
+        description: "Uma série: quatro instâncias (LESSONS_1 … LESSONS_4), com uma semana de intervalo, cada uma depois da anterior."
+        date: "2026-11-12 18:00"
+        repeat: { times: 4, every: 1 w, chained: true, title: "Aula de direção {n} de {total}" }
+      - uid: "KPsGEHjHYQAocEOJt9SghhSDMLuqMdyiUljAYQ94oxA2bMOdcOls0Tsbz3BCyto9"
+        id: EXAM
+        title: "Fazer o exame prático"
+        description: "Um ciclo de tentativas: no máximo três; ao ser aprovado segue para a carteira."
+        requires: LESSONS_4
+        retry: { exit: [LICENCE], max_attempts: 3 }
+      - uid: "t0MFNturR6GZm2cR6VophneX09XzASkPdzxDHeNaBqiYfh1iunj7D9WSzMO1gEOE"
+        id: LICENCE
+        title: "Retirar a carteira"
+        description: "Cinco dias úteis depois de passar no exame."
+        requires: EXAM
+        date: EXAM.done + 5 bd
+      - uid: "7af5eg69xyFzUEyOIOuLEJYUfDL3Ox8P3RA0fK5KCcLwjDmqWX0Gs7IjwwYk3Q1S"
+        id: QUIZ
+        title: "Passar na prova teórica"
+        description: "Um ciclo de tentativas com condição de saída: completa-se sozinho quando a teoria é aprovada."
+        retry: { until: THEORY_OK, max_attempts: 5 }
+        state:
+          attempts:
+            - { n: 1, outcome: cancelled, at: "2026-11-03 09:00" }
+            - { n: 2, outcome: failed, at: "2026-11-04 09:00" }
+      - uid: "d8urY1n3H7t9OkjHCkiFsqQhQQz4ot271PE3qpEv3YZchCC1envPHSmySoviNTlg"
+        id: PARKING_PERMIT
+        title: "Renovar a permissão de estacionamento"
+        description: "Um ciclo de tentativas já terminado: a primeira tentativa falhou e a segunda deu certo."
+        retry: { exit: [PARK_CAR], max_attempts: 2 }
+        state:
+          attempts:
+            - { n: 1, outcome: failed, at: "2026-11-04 12:00" }
+            - { n: 2, outcome: done, at: "2026-11-05 12:00" }
+      - uid: "G8DSBmUPWWy2R7QuGJMe6XtXGAIFrXVyOTC5ZEu3FFwvrfY0nbnfTWeLef6EtNKS"
+        id: PARK_CAR
+        title: "Estacionar na nova vaga"
+        requires: PARKING_PERMIT
+      - uid: "KveumP1fiF6Ath2fpotyvgoDfIpNqTb1YCLWFFpvbN2kTgVMrVEAFT0qICfDddhe"
+        id: THEORY_OK
+        title: "Teoria aprovada"
+      - uid: "ohuV50rNGokwYJmEEXBfs8Z8fxEHNM0hsAzJGuIkRMLqRnVfbAUChixiQFXHelX4"
+        id: REVIEW
+        title: "Revisar o progresso"
+        description: "Um ciclo: ao marcá-la, o plano volta para a prova."
+        requires: QUIZ
+        restarts: QUIZ
+      - uid: "xFIwKeWP7AssAiMbM0i0fFHwFRUY7wYFUMgfhX3h6GOQxpbi76skDLxM0QwitDZN"
+        id: TRY_DONE
+        type: milestone
+        title: "Carteira na mão"
+        requires: { all: [LICENCE, QUIZ, { step: PARK_CAR, label: "carro estacionado", style: normal }] }
+
+  - uid: "8jS4Tj6oyuZDC42WL2tU2FHGmLMkmMSuIlYrtyiMhmp2Rcj2YCIFf4UlRPQYkeaG"
+    id: HALL
+    name: "Sala compartilhada"
+    description: "Uma sala usada por dois grupos: uma manutenção bloqueia os dois e só um grupo pode usá-la por vez"
+    goal: HALL_DONE
+    order: 6
+    color: 200
+    tabs: [HOME, WORK]
+    steps:
+      - uid: "7SPNFGmBhMWtF9FZWdcgfmNtIUmTdWE7M6VH4OXaqkDjzk72TD97Adv3WDmLh9Co"
+        id: MAINTENANCE
+        title: "Manutenção elétrica da sala"
+        description: "Um evento de bloqueio ativo durante a sua janela: ninguém pode ensaiar na sala."
+        date: { from: "2026-11-09 09:00", to: "2026-11-09 18:00" }
+        blocks: { targets: [CHOIR_REHEARSAL, THEATRE_REHEARSAL], reason: "Manutenção da sala", when: window }
+      - uid: "ev7ZlZZ47c8brS31iIDKS6ckGKE5NERg1CKizyG23EZModczfFnLympKstXEHkc0"
+        id: CLEANING
+        title: "Limpeza pesada"
+        description: "Um evento de bloqueio ativo enquanto está sendo feito (when: doing)."
+        blocks: { targets: [HALL_DONE], reason: "Limpeza em andamento", when: doing }
+        state: { status: doing, started_at: "2026-11-09 08:00" }
+      - uid: "tdXpmql0f5bDKXvyGLYNPceiEzv3ElsAlEcoGtEsFDxX2xnSYuoBEf5FnKuUKOCA"
+        id: THEATRE_REHEARSAL
+        title: "Ensaio de teatro"
+        description: "Pertence a um grupo exclusivo (XOR): só um ensaio pode estar ativo por vez."
+        exclusive: ROOM
+        date: "2026-11-10 18:00"
+        duration: 2 h
+        group: KITCHEN_BOX
+      - uid: "P2obFN9xuODmEbed6DoCNxkeqZMSIPrpm55e0eB3EMKrGld3H7IDD7SxPxBw53tW"
+        id: CHOIR_REHEARSAL
+        title: "Ensaio do coral"
+        description: "O outro integrante do grupo exclusivo; prioridade baixa."
+        exclusive: ROOM
+        priority: low
+        date: "2026-11-11 18:00"
+        duration: 2 h
+        shared_with: [PICK]
+      - uid: "jfkpBGGnOOlqzMbgZYNPGavxQqRjPLPp7TV1YHrl7fdw97Og8Day9IYBCwNJxesJ"
+        id: KEYS
+        title: "Copiar as chaves"
+        description: "Bloqueada manualmente, com um motivo."
+        blocked: "O chaveiro está de férias"
+      - uid: "1AIORrb4yrbX1oOH0G4vXD6gtNvMwA7pxb8hlwWw42AO7vAbq1spATjajo4pQo0Z"
+        id: HEATING
+        title: "Ligar o aquecimento"
+        description: "Bloqueada enquanto uma condição vale: até copiar as chaves («not KEYS»)."
+        blocked_if: not KEYS
+      - uid: "hR1PGZqMT8yOd0X6Eh0ypMwakhqqV00a4xSIHeBmAQEasTpqsSf9JrEgjPu3tUeH"
+        id: POSTER
+        title: "Imprimir o cartaz"
+        state: cancelled
+      - uid: "nwghBHvCvFcJlgegZJcLKX7EYFM88eTBbN9vKVBb5I2Z00YufGqNpJdOwJR0bwlE"
+        id: HALL_DONE
+        type: milestone
+        title: "Temporada pronta"
+        requires: THEATRE_REHEARSAL and CHOIR_REHEARSAL and HEATING
+
+  - uid: "xxrutYeCkfROL0R5uUQNKCk6GRKrDU3LbsCoaACoKk2iHsTCZxG5nQbKeKXvZXAa"
+    id: OLD
+    name: "Ideias antigas"
+    description: "Uma linha arquivada: guardada, oculta do diagrama"
+    goal: OLD_DONE
+    order: 7
+    archived: true
+    steps:
+      - { uid: "o7kIxPaKjsAiGVTXpqAe0DR9RSGYqYxAhXKgT6hy33cy9sTnCUfnpnApUQiZbeM4", id: OLD_IDEA, title: "Pintar a cerca", state: { status: done, at: "2026-10-20 12:00" } }
+      - { uid: "jqp3RH2X4O3m4XsEZ2FvpzbkHzDZUAcE5YlUrNRDsfDUh4Fud2vdKDyVvFIGVAy7", id: OLD_DONE, type: milestone, title: "Ideias antigas prontas", requires: OLD_IDEA }
+
+  - uid: "K7efefwkwfmHYhA3mmjVzhcqHiL2gdnmwjaYHvCQLYMCkJxD8fC51SzBtBlbFGDs"
+    id: DROP
+    name: "Viagem cancelada"
+    description: "Uma linha cancelada: não será feita; o que depende dela sai da rota"
+    goal: DROP_DONE
+    order: 8
+    cancelled: true
+    steps:
+      - { uid: "NoHnaUG716wk0qJsfOz1ntHajpr4fR7wynr4F8uGi1HcaESbExL6NObTt4ytEfyp", id: DROP_HOTEL, title: "Reservar o hotel", state: { status: failed, at: "2026-11-01 12:00" } }
+      - { uid: "gIsVkbsLPJIZBYxuHsDBpaB5Q6GdPLT6bBsvoBhoCN12eqYC5Weuw7aKzLQm9Lty", id: DROP_DONE, type: milestone, title: "Viagem pronta", requires: DROP_HOTEL }
+
+  - uid: "Hu1EDgj1bTYOSq2NrtJ2ylkNSz6lpX7GEI4vH4tX8KE4KDZm4Nd9oCZ9PRIAYApf"
+    id: SPARE
+    name: "Linha sobrando"
+    description: "Uma linha que a atualização deste exemplo exclui (update.yaml)"
+    goal: SPARE_STEP
+    order: 9
+    tabs: [SPARE]
+    steps:
+      - { uid: "g2BdxTNC74BAaerle1lbsd6drJwnzT9mAERpXa9p5dkyGUHHh2CddWkeoGgp3rVn", id: SPARE_STEP, title: "Algo de que não precisamos mais", group: SPARE_BOX }
+
+  - uid: "7YC7uFE8Cv15CXNqdG8RburytkoZhoJM49Z3LFdYfBbclq8vhfFskROYHOb05Q0N"
+    id: END
+    name: "Fim do tour"
+    description: "A meta do plano: todas as linhas que importam estão completas"
+    goal: TOUR_DONE
+    order: 10
+    steps:
+      - uid: "M61ad1r1uhC00xMed36fzQ9zHRJEOJkLRcqNM7CExHAXgFo2BE5QYwDkrvuxkA7x"
+        id: TOUR_DONE
+        type: milestone
+        title: "Tour completo"
+        requires: PAPER_DONE and MONEY_DONE and PICK_DONE and HABIT_DONE and TRY_DONE and HALL_DONE
+
+private:
+  shares:
+    - { token: "tour1share2link3", label: "Para a minha irmã", tabs: [HOME], created_at: "2026-11-02T13:00:00Z", expires_at: "2026-12-31T23:59:00Z", revoked_at: null, last_seen_at: "2026-11-08T21:15:00Z" }
+    - { token: "tour4share5link6", label: null, tabs: all, created_at: "2026-11-03T13:00:00Z", expires_at: null, revoked_at: "2026-11-05T09:00:00Z", last_seen_at: null }
+  notes:
+    - { uid: "QNkqtpdlxvmNvZBhnR2NycOVOFoWblnd2qypyKevCxLGSpSi8piCfKzfTek1vDZ3", body: "Perguntar no escritório se uma fotocópia basta", created_at: "2026-11-02T14:00:00Z", updated_at: "2026-11-03T09:30:00Z", archived_at: null, position: 0 }
+    - { uid: "agkYE7SHhCEXLNsAmrHlDT6VOUWqrafhmMU6HPSDZVSGA9RZ4iBJ75IOPxi7cANz", body: "Lembrete antigo: comprar caixas", created_at: "2026-10-28T10:00:00Z", updated_at: "2026-10-30T10:00:00Z", archived_at: "2026-11-01T08:00:00Z", position: null }
+  objects:
+    - { uid: "WILlKafEBRwnat0s5GColICNQAiu7cuYiZ3byMfb9Bel30jo3jntBjQszHiX4zgg", owner: "LH7l4fMzkraUixDtqNQog0HB9wZ0z08AOISkWACeHjGm1FQPF1py5lpBx6MNdZsv", owner_kind: step, kind: document, name: "Formulário de inscrição.pdf", mime: application/pdf, size_bytes: 84213, sha256: "2f1e7c5d3b9a8f6e4d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6", key: "users/IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq/documents/2f1e7c5d3b9a8f6e4d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6-1762092000000.pdf", created_at: "2026-11-02T13:20:00Z" }
+    - { uid: "Py0gjkaxxyFxWn7BDBHy2DEQhkYL2lanBY1Xq6OBeBU8HQIlEJf8SzI4shGYBlJc", owner: "8jS4Tj6oyuZDC42WL2tU2FHGmLMkmMSuIlYrtyiMhmp2Rcj2YCIFf4UlRPQYkeaG", owner_kind: line, kind: image, name: "Sala.webp", mime: image/webp, size_bytes: 120450, sha256: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", key: "users/IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq/documents/a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90-1762178400000.webp", created_at: "2026-11-03T13:20:00Z" }
+    - { uid: "nBdu3uIUBZyi2Jzyc1LJleIodVOGTSAkdpjzw6MXdcUIIBNDz1me7nIMgcFLSRp9", owner: "8jS4Tj6oyuZDC42WL2tU2FHGmLMkmMSuIlYrtyiMhmp2Rcj2YCIFf4UlRPQYkeaG", owner_kind: line, kind: thumbnail, name: "Sala.webp", mime: image/webp, size_bytes: 6120, sha256: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0", key: "users/IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq/thumbnails/0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0-1762178400000.webp", created_at: "2026-11-03T13:20:01Z" }
+    - { uid: "E4t6N7M85Dt28mjrlt9yHIcyQQUCBttUvVqiEfFhUo05hbzOAc1bTcrcLCVf70Vd", owner: "PFdVJ4oHvdnDiiNP7Er1iTU66bngIIHwto4Cvsm6Dz78DXvwClYkg4lIUrM0dj5x", owner_kind: plan, kind: document, name: "Notas.md", mime: text/markdown, size_bytes: 512, sha256: "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807f6e5d4c3b2a1f0e9d8c7b6a5", key: "users/IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq/documents/9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807f6e5d4c3b2a1f0e9d8c7b6a5-1762264800000.md", created_at: null }
+    - { uid: "WIUCWACdLycikAMflyg1zwzmhWPOfsphNOH6QR4Dl5sBHmE2KKCjoiIXToHbyKhj", owner: "IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq", owner_kind: user, kind: avatar, name: "Avatar.webp", mime: image/webp, size_bytes: 20480, sha256: "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", key: "users/IF1KaJE6KcJZn0CfIU5wwYZeFCqIxN7FRRLNBMcIyGWkzN0DB2sgad0A6CFlSalq/avatars/1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef-1762005600000.webp", created_at: "2026-11-01T13:20:00Z" }

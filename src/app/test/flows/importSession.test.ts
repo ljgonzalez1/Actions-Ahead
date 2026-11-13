@@ -1,4 +1,4 @@
-import { REPLACE_CONFIRMATIONS } from '@plan/config';
+import { FORMAT_VERSION, REPLACE_CONFIRMATIONS } from '@plan/config';
 import type { Issue, PlanChangeResponse } from '@plan/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/app/http.ts';
@@ -6,20 +6,20 @@ import type { UploadApplyBody, UploadPreview, UploadPreviewInput } from '../../s
 import { applyBodyFor, createImportSession, sourceExcerpt, type ImportApi } from '../../src/app/importSession.ts';
 
 /**
- * AP2_YAML_ERROR_MODAL, AP2_IMPORTACION_QA, AP2_ACTUALIZAR_SIN_BORRAR (UI): one import keeps its files,
+ * REQ_YAML_ERROR_MODAL, REQ_IMPORT_QA, REQ_UPDATE_NO_DELETE (UI): one import keeps its files,
  * its text and its problems through a refused preview; «View» navigates inside; checking again uses
  * the same files; the confirmations of a replacement and of explicit deletions are required.
  */
 
 const part = (name: string, text: string) => new File([text], name);
-const P1 = 'format: 0.8.3\npart:\n  index: 1\nplan:\n  title: Mudanza\n';
-const P2 = 'format: 0.8.3\npart:\n  index: 2\nlines:\n  - id: CASA\n    steps:\n      - id: X\n        requires: NADA\nend: {}\n';
+const P1 = `format: ${FORMAT_VERSION}\npart:\n  index: 1\nplan:\n  title: Moving\n`;
+const P2 = `format: ${FORMAT_VERSION}\npart:\n  index: 2\nlines:\n  - id: HOUSE\n    steps:\n      - id: X\n        requires: NOTHING\nend: {}\n`;
 
 const preview = (patch: Partial<UploadPreview> = {}): UploadPreview => ({
   token: 'tok-1',
   mode: 'full',
   intent: 'modify',
-  files: ['viaje.part1.yaml', 'viaje.part2.yaml'],
+  files: ['trip.part1.yaml', 'trip.part2.yaml'],
   bytes: 120,
   issues: [],
   summary: { items: [], counts: { create: 0, delete: 0, change: 0, connect: 0, disconnect: 0, state: 0, info: 0 }, samePlan: true, lostProgress: 0 },
@@ -31,8 +31,8 @@ const preview = (patch: Partial<UploadPreview> = {}): UploadPreview => ({
 
 const deletion = (uid: string, kind: 'step' | 'line', name: string, steps = 0) => ({ uid, kind, id: uid.toUpperCase(), name, steps: Array.from({ length: steps }, (_, i) => `s${i}`), moved: [], detached: [] });
 
-const issueIn2: Issue = { severity: 'error', code: 'ref-unknown' as Issue['code'], params: { ref: 'NADA' }, file: 'viaje.part2.yaml', line: 8, col: 19 };
-const rejected = () => new ApiError(422, 'plan-invalid', 'The plan has problems', { issues: [{ severity: 'error', code: 'yaml-syntax', params: {}, file: 'viaje.part1.yaml', line: 2, col: 1 }, issueIn2] });
+const issueIn2: Issue = { severity: 'error', code: 'ref-unknown' as Issue['code'], params: { ref: 'NOTHING' }, file: 'trip.part2.yaml', line: 8, col: 19 };
+const rejected = () => new ApiError(422, 'plan-invalid', 'The plan has problems', { issues: [{ severity: 'error', code: 'yaml-syntax', params: {}, file: 'trip.part1.yaml', line: 2, col: 1 }, issueIn2] });
 
 function fakeApi(over: Partial<ImportApi> = {}) {
   const calls: { preview: UploadPreviewInput[]; apply: UploadApplyBody[] } = { preview: [], apply: [] };
@@ -54,10 +54,10 @@ describe('one import, from the files to the applied plan', () => {
   it('sends the parts in the order of their numbers with their exact bytes', async () => {
     const { api, calls } = fakeApi();
     const s = createImportSession({ route: 'modify', api, onApplied: vi.fn() });
-    const second = part('viaje.part2.yaml.txt', P2);
-    const first = part('viaje.part1.yaml', P1);
+    const second = part('trip.part2.yaml.txt', P2);
+    const first = part('trip.part1.yaml', P1);
     s.addFiles([second, first]);
-    expect(s.getState().files.map((f) => f.name)).toEqual(['viaje.part2.yaml', 'viaje.part1.yaml']);
+    expect(s.getState().files.map((f) => f.name)).toEqual(['trip.part2.yaml', 'trip.part1.yaml']);
     await s.check();
     expect(calls.preview[0]?.files).toEqual([first, second]);
     expect(s.getState().stage).toBe('preview');
@@ -66,7 +66,7 @@ describe('one import, from the files to the applied plan', () => {
   it('a refused preview keeps the files, the text and every problem, and «View» stays inside with file, line and column — also of the second part', async () => {
     const { api } = fakeApi({ preview: vi.fn(async () => Promise.reject(rejected())) });
     const s = createImportSession({ route: 'modify', api, onApplied: vi.fn() });
-    s.addFiles([part('viaje.part1.yaml', P1), part('viaje.part2.yaml', P2)]);
+    s.addFiles([part('trip.part1.yaml', P1), part('trip.part2.yaml', P2)]);
     await s.check();
     const st = s.getState();
     expect(st.stage).toBe('input');
@@ -74,8 +74,8 @@ describe('one import, from the files to the applied plan', () => {
     expect(st.error?.issues).toHaveLength(2);
     await s.focusIssue(1);
     const ex = s.getState().excerpt;
-    expect(ex).toMatchObject({ file: 'viaje.part2.yaml', line: 8, col: 19 });
-    expect(ex?.lines.find((l) => l.here)?.text).toContain('requires: NADA');
+    expect(ex).toMatchObject({ file: 'trip.part2.yaml', line: 8, col: 19 });
+    expect(ex?.lines.find((l) => l.here)?.text).toContain('requires: NOTHING');
     // Closing the detail keeps the list and the files
     s.closeIssue();
     expect(s.getState()).toMatchObject({ focused: null, excerpt: null, stage: 'input' });
@@ -104,7 +104,7 @@ describe('one import, from the files to the applied plan', () => {
     s.setText('  \n');
     await s.check();
     expect(calls.preview).toHaveLength(0);
-    s.setText('```yaml\nformat: 0.8.3\n```');
+    s.setText(`\`\`\`yaml\nformat: ${FORMAT_VERSION}\n\`\`\``);
     await s.check();
     expect(calls.preview[0]).toMatchObject({ route: 'replace', textName: 'tasks.yaml' });
     expect(calls.preview[0]?.text).not.toContain('```');
@@ -121,7 +121,7 @@ describe('one import, from the files to the applied plan', () => {
   });
 });
 
-describe('confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION, AP2_ACTUALIZAR_SIN_BORRAR)', () => {
+describe('confirmations (REQ_REPLACE_DOUBLE_CONFIRMATION, REQ_UPDATE_NO_DELETE)', () => {
   it('replacing a plan with content needs the box and the second screen; an empty plan needs neither', () => {
     const p = preview({ replace: { confirm: true, lines: 1, steps: 2, files: 0 } });
     expect(applyBodyFor({ route: 'replace', preview: p, understood: false, second: false, deletesConfirmed: false })).toBeNull();
@@ -131,14 +131,14 @@ describe('confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION, AP2_ACTUALIZAR_SIN_BO
   });
 
   it('an update that deletes needs its explicit confirmation, and then carries every deleted uid; the manifest shown is approved', () => {
-    const p = preview({ deletions: [deletion('u9', 'line', 'Trámites', 4), deletion('u7', 'step', 'Vender el sillón')], manifest: { digest: 'a'.repeat(64), total: 3, items: [], source: 'assistant' } });
+    const p = preview({ deletions: [deletion('u9', 'line', 'Paperwork', 4), deletion('u7', 'step', 'Sell the armchair')], manifest: { digest: 'a'.repeat(64), total: 3, items: [], source: 'assistant' } });
     expect(applyBodyFor({ route: 'modify', preview: p, understood: false, second: false, deletesConfirmed: false })).toBeNull();
     expect(applyBodyFor({ route: 'modify', preview: p, understood: false, second: false, deletesConfirmed: true })).toEqual({ confirmations: [], deletions: ['u9', 'u7'], approve: 'a'.repeat(64) });
   });
 
   it('apply sends the token and the confirmations, then the flow is done (it closes by itself)', async () => {
     const onApplied = vi.fn();
-    const { api, calls } = fakeApi({ preview: vi.fn(async () => preview({ replace: { confirm: true, lines: 1, steps: 1, files: 0 }, deletions: [deletion('u', 'step', 'Paso')] })) });
+    const { api, calls } = fakeApi({ preview: vi.fn(async () => preview({ replace: { confirm: true, lines: 1, steps: 1, files: 0 }, deletions: [deletion('u', 'step', 'Step')] })) });
     const s = createImportSession({ route: 'replace', api, onApplied });
     s.addFiles([part('a.yaml', P1)]);
     await s.check();

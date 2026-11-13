@@ -21,9 +21,9 @@ import {
 } from '../src/lib/servicesForms.ts';
 
 /**
- * The forms of the v0.8.3 services become the requests of the API, cleaned and checked like the server
- * does: AP2_CORREO_PANEL (mail settings, password kept/replaced/removed), AP2_CORREO_VERIFICAR
- * (test address, code), AP2_CORREO_MENSAJES, AP2_ADMIN_PERFIL and AP2_S3_RECORTAR (the preview).
+ * The forms of the services become the requests of the API, cleaned and checked like the server
+ * does: REQ_MAIL_PANEL (mail settings, password kept/replaced/removed), REQ_MAIL_VERIFY
+ * (test address, code), REQ_MAIL_MESSAGES, REQ_ADMIN_PROFILE and REQ_S3_TRIM (the preview).
  */
 
 const view = (over: Partial<MailSettingsView> = {}): MailSettingsView => ({
@@ -34,7 +34,7 @@ const view = (over: Partial<MailSettingsView> = {}): MailSettingsView => ({
   authUser: 'plan-app',
   passwordSet: true,
   fromAddress: 'no-reply@example.com',
-  fromName: 'Plan de acción',
+  fromName: 'Action plan',
   revision: 3,
   version: 7,
   updatedAt: null,
@@ -49,9 +49,9 @@ const view = (over: Partial<MailSettingsView> = {}): MailSettingsView => ({
 });
 const form = (over: Partial<MailForm> = {}): MailForm => ({ ...mailFormOf(view()), ...over });
 
-describe('mail settings form (AP2_CORREO_PANEL)', () => {
+describe('mail settings form (REQ_MAIL_PANEL)', () => {
   it('starts from what is saved, never with the password', () => {
-    expect(mailFormOf(view())).toEqual({ enabled: false, host: 'mail.smtp2go.com', port: '2525', security: 'starttls', authUser: 'plan-app', passwordMode: 'keep', password: '', fromAddress: 'no-reply@example.com', fromName: 'Plan de acción' });
+    expect(mailFormOf(view())).toEqual({ enabled: false, host: 'mail.smtp2go.com', port: '2525', security: 'starttls', authUser: 'plan-app', passwordMode: 'keep', password: '', fromAddress: 'no-reply@example.com', fromName: 'Action plan' });
     expect(mailFormDirty(form(), view())).toBe(false);
   });
 
@@ -105,8 +105,8 @@ describe('mail settings form (AP2_CORREO_PANEL)', () => {
   });
 
   it('cleans what is typed before sending (lowercase host, one-line sender name without quotes)', () => {
-    const req = mailRequestOf(form({ host: '  MAIL.Example.com ', port: '587', fromName: ' Plan "de" <acción>\n', authUser: ' plan\u0007app ', fromAddress: ' No-Reply@Example.com ' }), view());
-    expect(req).toEqual({ version: 7, enabled: false, host: 'mail.example.com', port: 587, security: 'starttls', authUser: 'plan app', fromAddress: 'No-Reply@Example.com', fromName: 'Plan de acción' });
+    const req = mailRequestOf(form({ host: '  MAIL.Example.com ', port: '587', fromName: ' "Action" <plan>\n', authUser: ' plan\u0007app ', fromAddress: ' No-Reply@Example.com ' }), view());
+    expect(req).toEqual({ version: 7, enabled: false, host: 'mail.example.com', port: 587, security: 'starttls', authUser: 'plan app', fromAddress: 'No-Reply@Example.com', fromName: 'Action plan' });
   });
 
   it('refuses a missing or wrong sender and a sender name that is too long', () => {
@@ -145,7 +145,7 @@ describe('mail settings form (AP2_CORREO_PANEL)', () => {
   });
 });
 
-describe('test and verification (AP2_CORREO_VERIFICAR)', () => {
+describe('test and verification (REQ_MAIL_VERIFY)', () => {
   it('accepts a real address only', () => {
     expect(testAddressOf(' jefa@example.com ')).toBe('jefa@example.com');
     expect(testAddressOf('jefa@')).toBeNull();
@@ -163,9 +163,9 @@ describe('test and verification (AP2_CORREO_VERIFICAR)', () => {
   });
 });
 
-describe('messages to a user (AP2_CORREO_MENSAJES)', () => {
+describe('messages to a user (REQ_MAIL_MESSAGES)', () => {
   it('needs a person, a subject and a text within their limits', () => {
-    expect(messageRequestOf({ userId: 4, subject: '  Hola  ', body: 'Línea 1\r\nLínea 2\u0007' })).toEqual({ userId: 4, subject: 'Hola', body: 'Línea 1\nLínea 2' });
+    expect(messageRequestOf({ userId: 4, subject: '  Hello  ', body: 'Line 1\r\nLine 2\u0007' })).toEqual({ userId: 4, subject: 'Hello', body: 'Line 1\nLine 2' });
     expect(messageRequestOf({ userId: null, subject: 'a', body: 'b' })).toBeNull();
     expect(messageRequestOf({ userId: 0, subject: 'a', body: 'b' })).toBeNull();
     expect(messageRequestOf({ userId: 4, subject: '   ', body: 'b' })).toBeNull();
@@ -185,7 +185,7 @@ describe('messages to a user (AP2_CORREO_MENSAJES)', () => {
   });
 });
 
-describe('the administrator profile (AP2_ADMIN_PERFIL)', () => {
+describe('the administrator profile (REQ_ADMIN_PROFILE)', () => {
   it('lets every field stay empty but checks what is written (no birth date)', () => {
     expect(adminProfileProblems({ firstNames: '', lastNames: '', phone: '', email: '' })).toEqual({});
     expect(adminProfileRequestOf({ firstNames: '', lastNames: '', phone: '', email: '' })).toEqual({ firstNames: '', lastNames: '', phone: '', email: '' });
@@ -195,7 +195,7 @@ describe('the administrator profile (AP2_ADMIN_PERFIL)', () => {
   });
 });
 
-describe('storage purge (AP2_S3_RECORTAR)', () => {
+describe('storage purge (REQ_S3_TRIM)', () => {
   const candidate = (reason: StoragePurgeCandidate['reason'], sizeBytes: number): StoragePurgeCandidate => ({
     ref: `o${sizeBytes}`,
     key: `users/u/documents/x-${sizeBytes}.zip`,

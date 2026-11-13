@@ -1,5 +1,5 @@
 /**
- * AP2_MENU_PULSACION: a still finger on the space of a line or on the background opens the same
+ * REQ_MENU_LONG_PRESS: a still finger on the space of a line or on the background opens the same
  * menu as a right click there, once. The press is cancelled when the finger lifts early, moves
  * beyond the tolerance (a pan), a second finger comes (a pinch), or the browser cancels the pointer.
  * The menu is tied to where the finger first touched. A press that opened the menu swallows what the

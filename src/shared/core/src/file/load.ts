@@ -31,16 +31,16 @@ import { mergeUpdate, type UpdateReport } from './update.ts';
  * `ok` is true when there are no errors: uploads and edits are rejected otherwise, with every
  * problem (and its line and column, for YAML text).
  *
- * v0.8.3 delivery pipeline (the same for one file and for a set of parts, browser and API):
- *   1. YAML bytes of the whole delivery ≤ FILE_LIMITS.yamlBytes (AP2_LIMITE_YAML), measured before
- *      anything is parsed (the API also measures the raw bytes before decoding them);
- *   2. every file read on its own (syntax, keys), names normalized (AP2_YAML_TXT);
- *   3. header and footer of every part (AP2_YAML_PARTES_FORMATO / _IMPORTAR), ordered by index;
- *   4. declared nodes per file ≤ FILE_LIMITS.nodesPerFile (AP2_LIMITE_NODOS);
- *   5. the parts joined by uid; «mode: update» merged into the current plan without deleting
- *      anything absent, with the explicit «delete» entries (AP2_ACTUALIZAR_SIN_BORRAR);
- *   6. the whole plan validated: effective nodes ≤ the plan limit, references, cycles, dates…;
- *   7. the optional private sections read apart from the plan data.
+ * Delivery pipeline (the same for one file and for a set of parts, browser and API):
+ * 1. YAML bytes of the whole delivery ≤ FILE_LIMITS.yamlBytes (REQ_LIMIT_YAML), measured before
+ * Anything is parsed (the API also measures the raw bytes before decoding them);
+ * 2. every file read on its own (syntax, keys), names normalized (REQ_YAML_TXT);
+ * 3. header and footer of every part (REQ_YAML_PARTS_FORMAT / _IMPORTAR), ordered by index;
+ * 4. declared nodes per file ≤ FILE_LIMITS.nodesPerFile (REQ_LIMIT_NODES);
+ * 5. the parts joined by uid; «mode: update» merged into the current plan without deleting
+ * Anything absent, with the explicit «delete» entries (REQ_UPDATE_NO_DELETE);
+ * 6. the whole plan validated: effective nodes ≤ the plan limit, references, cycles, dates…;
+ * 7. the optional private sections read apart from the plan data.
  */
 
 export interface LoadOptions {
@@ -75,7 +75,7 @@ export interface LoadResult {
   deletions: DeleteDoc[];
   /** Fixes applied to the document (to tell the user what changed) */
   fixes: DocFix[];
-  /** v0.8.3: the owner-only private sections of a full export (sanitized), null when the file has none */
+  /** The owner-only private sections of a full export (sanitized), null when the file has none */
   privateSections: PrivateSections | null;
 }
 
@@ -163,9 +163,10 @@ function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Ba
   }
   const document = finishDocument();
   applyFixes(document, fixes);
-  canonicalChecklists(document, definition);
+  // «lines:» or «steps:» left empty are empty lists (before anything walks them)
   if (!Array.isArray(document.lines)) document.lines = [];
   for (const l of document.lines) if (!Array.isArray(l.steps)) l.steps = [];
+  canonicalChecklists(document, definition);
   return { ok: false, document, definition, plan, mode, deletions, fixes, privateSections };
 }
 
@@ -217,7 +218,7 @@ const FAILED: Base = { ok: false, document: null, definition: null, plan: null, 
 export interface UploadResult extends LoadResult {
   /** With «mode: update»: what the file did to the current plan (by names of lines) */
   merge: { replaced: string[]; added: string[]; removed: string[] } | null;
-  /** v0.8.3: what an update creates, changes, moves and deletes (with the consequences of every deletion) */
+  /** What an update creates, changes, moves and deletes (with the consequences of every deletion) */
   update: UpdateReport | null;
   /** The mode the file declares (also when there is no plan to merge it into) */
   declaredMode: UploadMode;
@@ -235,7 +236,7 @@ export interface DeliveryResult extends UploadResult {
 const declared = (doc: Record<string, unknown> | null): UploadMode => (doc?.['mode'] === 'update' ? 'update' : 'full');
 
 /**
- * Upload of a plan in one file or in several (AP2_YAML_PARTES_IMPORTAR): the v0.8.3 pipeline described
+ * Upload of a plan in one file or in several (REQ_YAML_PARTS_IMPORT): the pipeline described
  * at the top. Every problem of a delivery in parts names its file, with the line and column inside
  * it; problems in the untouched part of the plan (an update) are marked `existing`. One file without
  * a part header works as one plan, its problems without a file name. The current plan is never
@@ -261,7 +262,7 @@ export function loadDelivery(parts: readonly PartFile[], current: PlanDocument |
   };
   const none = { merge: null, update: null, declaredMode: 'full' as UploadMode };
 
-  // 1. Bytes of the delivery, before parsing anything (AP2_LIMITE_YAML)
+  // 1. Bytes of the delivery, before parsing anything (REQ_LIMIT_YAML)
   const maxBytes = opts.maxBytes ?? FILE_LIMITS.yamlBytes;
   if (bytes > maxBytes) {
     const largest = parts.reduce((best, p, k) => (measureUtf8Bytes(p.text) > measureUtf8Bytes((parts[best] as PartFile).text) ? k : best), 0);
@@ -303,7 +304,7 @@ export function loadDelivery(parts: readonly PartFile[], current: PlanDocument |
   const orderedNames = env.order.map((k) => names[k] as string);
   files = orderedNames;
 
-  // 4. Declared nodes per file (AP2_LIMITE_NODOS)
+  // 4. Declared nodes per file (REQ_LIMIT_NODES)
   const maxPerFile = opts.maxNodesPerFile ?? FILE_LIMITS.nodesPerFile;
   const limFrom = ctx.issues.length;
   const limPartOf = new WeakMap<Issue, number>();

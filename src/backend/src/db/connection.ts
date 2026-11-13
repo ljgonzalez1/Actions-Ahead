@@ -6,14 +6,14 @@ import type { DbConfig } from '../config/env.ts';
 import type { Database } from './schema.ts';
 
 /**
- * Database connection with Kysely (typed query builder, no native dependencies). v0.8.3 only runs on
- * PostgreSQL (AP2_POSTGRES), local (the bundled container) or managed (AWS RDS / Aurora PostgreSQL).
+ * Database connection with Kysely (typed query builder, no native dependencies). only runs on
+ * PostgreSQL (REQ_POSTGRES), local (the bundled container) or managed (AWS RDS / Aurora PostgreSQL).
  *
  * SSL:
- *   DB_SSL=false     no encryption (Docker's internal network)
- *   DB_SSL=true      encrypted, certificate not verified
- *   DB_SSL=require   encrypted and verified (with DB_SSL_CA_FILE for a private authority)
- *   DB_SSL=aws-rds   encrypted and verified with the bundled Amazon RDS certificates
+ * DB_SSL=false no encryption (Docker's internal network)
+ * DB_SSL=true encrypted, certificate not verified
+ * DB_SSL=require encrypted and verified (with DB_SSL_CA_FILE for a private authority)
+ * DB_SSL=aws-rds encrypted and verified with the bundled Amazon RDS certificates
  */
 
 export type Dialect = 'postgres';

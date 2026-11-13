@@ -15,7 +15,7 @@ import { MemoryStore } from '../../src/services/storage/objectStore.ts';
 import { quiet } from '../helpers.ts';
 
 /**
- * Two PGlite databases play the main and the backup PostgreSQL (AP2_BACKUP_*): the main one is
+ * Two PGlite databases play the main and the backup PostgreSQL (REQ_BACKUP_*): the main one is
  * migrated with the real schema; the worker runs with a fake clock and is driven tick by tick; the
  * BackupService is the one the API routes use. The mail side is a fake AdminAlertSender.
  */
@@ -101,7 +101,7 @@ export async function createHarness(opts: HarnessOptions = {}): Promise<Harness>
   await main.kysely
     .insertInto('users')
     .values([
-      { uid: 'A'.repeat(64), username: 'boss', username_key: 'boss', password_hash: 'x', role: 'admin', status: 'active', locale: 'es_CL', api_access: false, created_at: now, updated_at: now },
+      { uid: 'A'.repeat(64), username: 'boss', username_key: 'boss', password_hash: 'x', role: 'admin', status: 'active', locale: 'en_US', api_access: false, created_at: now, updated_at: now },
       { uid: 'B'.repeat(64), username: 'ana', username_key: 'ana', password_hash: 'x', role: 'user', status: 'active', api_access: false, created_at: now, updated_at: now },
     ])
     .execute();

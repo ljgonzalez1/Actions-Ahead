@@ -11,7 +11,7 @@ import { AppError, conflict, notFound, unprocessable } from './errors.ts';
 import type { Plans } from './plans.ts';
 
 /**
- * Forced states and timer actions (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR, AP2_CANCELAR_NODO).
+ * Forced states and timer actions (REQ_FORCE_STATE, REQ_TIMERS_FORCE, REQ_CANCEL_NODE).
  *
  * Preview and commit are separate commands. The preview evaluates the plan at its current revision
  * and returns the rules the change breaks, which of them can be confirmed, the effects and a digest.

@@ -20,7 +20,7 @@ export function kindIcon(kind: AttachmentKind): IconName {
   return { image: 'image', pdf: 'pdf', markdown: 'article', text: 'description' }[kind] as IconName;
 }
 
-/** A file name cut in the middle so it fits («nombre….pdf»): the extension always shows */
+/** A file name cut in the middle so it fits («name….pdf»): the extension always shows */
 function FileName({ name }: { name: string }) {
   const short = shortName(name, ATTACHMENT_NAMES.listMax);
   const { base, ext } = splitName(short);

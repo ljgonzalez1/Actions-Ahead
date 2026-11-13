@@ -4,7 +4,7 @@ import { getState } from './store.ts';
 import { showSnack } from './ui.ts';
 
 /**
- * Exporting the diagram as a PNG (APP_EXPORTAR). The diagram on the screen registers how to get
+ * Exporting the diagram as a PNG (REQ_EXPORT). The diagram on the screen registers how to get
  * its whole drawing; the picture is offered to share (phones) or downloaded.
  */
 

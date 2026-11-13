@@ -26,12 +26,12 @@ import { ScrollRow } from '../ui/ScrollRow.tsx';
 const AgendaView = lazy(() => import('../agenda/AgendaView.tsx'));
 
 /**
- * What a shared link shows (APP_LECTURA): the real diagram and a simpler calendar of the tabs of
+ * What a shared link shows (REQ_READ): the real diagram and a simpler calendar of the tabs of
  * the link, read only — no editing, no checking, no files. It follows the owner's changes; when
  * the link is revoked or expires, the plan leaves the screen.
  */
 
-/** v0.8.3: the categories of core's classification hidden in the calendar of a shared link (this browser) */
+/** The categories of core's classification hidden in the calendar of a shared link (this browser) */
 const FILTERS_KEY = 'ap:share-calendar-hide';
 
 function loadHidden(): EventCategory[] {

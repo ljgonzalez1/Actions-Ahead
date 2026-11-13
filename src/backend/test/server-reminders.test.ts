@@ -2,10 +2,11 @@ import type { PlanResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reminderKeyOf } from '../src/services/reminders.ts';
 import { ANA, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * Server area · reminders of occurrences (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR) and push subscriptions
- * per device (AP2_PUSH_SUSCRIPCION): one durable job per occurrence + rule + channel, recomputed when the
+ * Server area · reminders of occurrences (REQ_RECURRENCE_NOTIFY, REQ_PUSH_SEND) and push subscriptions
+ * per device (REQ_PUSH_SUBSCRIPTION): one durable job per occurrence + rule + channel, recomputed when the
  * series or an occurrence moves, withdrawn when it is cancelled or done; claimed once by several
  * sweepers; 404/410 retire the subscription; transient failures retry with the same key.
  */
@@ -16,28 +17,28 @@ let clock = Date.now();
 const sent: Array<{ endpoint: string; body: string; topic: unknown }> = [];
 let failWith: number | null = null;
 
-const SERIES = uid('pasoseriecaminar');
-const PLAN = uid('planrecordatorios');
+const SERIES = uid('stepserieswalk');
+const PLAN = uid('planreminders');
 /** Local wall time «YYYY-MM-DD HH:MM» in UTC (the series' zone is UTC) */
 const local = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ');
 const keyOf = (d: Date) => d.toISOString().slice(0, 16);
 const hourStart = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 3_600_000);
 const occ = (days: number) => new Date(hourStart.getTime() + days * 86_400_000);
 
-const yaml = (exceptions = '') => `format: 0.8.3
+const yaml = (exceptions = '') => `format: ${FORMAT_VERSION}
 plan:
   uid: "${PLAN}"
   title: Recordatorios
   start: 2026-11-01
   zone: UTC
 lines:
-  - uid: "${uid('linearecordatorio')}"
+  - uid: "${uid('linereminder')}"
     id: SAL
-    name: Salud
+    name: Health
     steps:
       - uid: "${SERIES}"
         id: CAM
-        title: Caminar
+        title: Walk
         recurrence:
           every: 1 d
           from: "${local(occ(0))}"
@@ -67,7 +68,7 @@ beforeAll(async () => {
 });
 afterAll(async () => t.close());
 
-describe('AP2_PUSH_SUSCRIPCION · one subscription per account and device', () => {
+describe('REQ_PUSH_SUBSCRIPTION · one subscription per account and device', () => {
   it('is idempotent, a rotated endpoint replaces the old one of the device, two devices keep two', async () => {
     const d1 = { 'x-device-id': '0f8fad5b-d9cb-469f-a165-70867728950e' };
     const d2 = { 'x-device-id': '1e2d3c4b-5a69-4788-9a1b-2c3d4e5f6071' };
@@ -83,7 +84,7 @@ describe('AP2_PUSH_SUSCRIPCION · one subscription per account and device', () =
   });
 });
 
-describe('AP2_REC_NOTIFICAR · one job per occurrence, following the series', () => {
+describe('REQ_RECURRENCE_NOTIFY · one job per occurrence, following the series', () => {
   it('schedules the next occurrences with stable keys', async () => {
     const j = await jobs();
     expect(j.length).toBeGreaterThanOrEqual(10);
@@ -110,7 +111,7 @@ describe('AP2_REC_NOTIFICAR · one job per occurrence, following the series', ()
     const payload = JSON.parse(sent[0]?.body ?? '{}') as { title: string; url: string; tag: string };
     expect(payload.url).toBe(`/?step=${SERIES}&occurrence=${encodeURIComponent(keyOf(occ(0)))}`);
     expect(payload.tag).toBe(reminderKeyOf(SERIES, keyOf(occ(0))));
-    expect(payload.title).toContain('Caminar');
+    expect(payload.title).toContain('Walk');
     expect(sent[0]?.topic).toBe(sent[1]?.topic);
     expect((await jobs()).find((x) => x.occ_key === keyOf(occ(0)))?.status).toBe('sent');
     // Nothing more is due now
@@ -139,7 +140,7 @@ describe('AP2_REC_NOTIFICAR · one job per occurrence, following the series', ()
     expect(sent).toHaveLength(0);
     expect((await jobs()).find((x) => x.occ_key === keyOf(occ(4)))).toMatchObject({ status: 'cancelled', last_error: 'stale' });
   });
-  it('a cancelled series (AP2_CANCELAR_NODO) reminds of nothing; brought back, its reminders are scheduled again', async () => {
+  it('a cancelled series (REQ_CANCEL_NODE) reminds of nothing; brought back, its reminders are scheduled again', async () => {
     const future = (await jobs()).filter((x) => Date.parse(x.due_at) > clock);
     expect(future.some((x) => x.status === 'pending')).toBe(true);
     let p = await ana.ok<PlanResponse>(ana.get('/api/plan'));

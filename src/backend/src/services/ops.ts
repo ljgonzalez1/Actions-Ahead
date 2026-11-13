@@ -9,7 +9,7 @@ import { AppError } from './errors.ts';
 export { confirmOp, opAbandoned, opScope, type OpScope } from '../db/opScope.ts';
 
 /**
- * Changes that can be asked about (APP_TIMEOUT_BACKEND, APP_TIMEOUT_ROLLBACK).
+ * Changes that can be asked about (REQ_TIMEOUT_BACKEND, REQ_TIMEOUT_ROLLBACK).
  *
  * The app sends every change with an identifier of its own («X-Op-Id»). The API registers it
  * («running») before running it, and the transaction that writes the change marks it «applied»
@@ -29,7 +29,7 @@ export { confirmOp, opAbandoned, opScope, type OpScope } from '../db/opScope.ts'
 export const opUnknown = () => new AppError(404, 'op-unknown', 'There is no change with this identifier');
 
 const ROUTE_MAX = 120;
-/** Waiting for the commit of a change that is being given up (PostgreSQL lock_timeout; AP2_TIMEOUT_AUMENTAR: 6.5 s) */
+/** Waiting for the commit of a change that is being given up (PostgreSQL lock_timeout; REQ_TIMEOUT_INCREASE: 6.5 s) */
 const ABANDON_LOCK_MS = OPS.abandonLockMs;
 
 type Row = Pick<Database['operations'], 'op_id' | 'status' | 'http_status' | 'result' | 'route'>;
@@ -63,7 +63,7 @@ export class Ops {
     const row = await this.row(userId, opId);
     if (!row) return null;
     if (row.status !== 'abandoned' && row.route !== route.slice(0, ROUTE_MAX)) throw new AppError(409, 'invalid-body', 'This identifier belongs to another change', { params: { field: 'x-op-id' } });
-    // AP2_DB_ESCRITURAS: the same identifier with another request body is another change, never a retry
+    // REQ_DB_WRITES: the same identifier with another request body is another change, never a retry
     if (row.status !== 'abandoned' && fingerprint && row.fingerprint && row.fingerprint !== fingerprint) throw new AppError(409, 'op-mismatch', 'This identifier was used for a different request', { params: { field: 'x-op-id' } });
     return info(row);
   }

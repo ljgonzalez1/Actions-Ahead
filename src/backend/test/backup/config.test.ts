@@ -2,12 +2,12 @@ import { HOUR_MS } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { loadConfig, type ServerConfig } from '../../src/config/env.ts';
 
-/** AP2_BACKUP_SYNC · AP2_URL_SERVICIOS: the backup PostgreSQL is configured apart from the main one */
+/** REQ_BACKUP_SYNC · REQ_URL_SERVICES: the backup PostgreSQL is configured apart from the main one */
 
 const base = { NODE_ENV: 'test', ADMIN_USERNAME: 'boss', ADMIN_PASSWORD: 'Boss-pass-1234', IP_COUNTRY_FILE: '', DB_HOST: 'db', DB_NAME: 'plan' };
 const load = (env: Record<string, string>): ServerConfig['backup'] => loadConfig({ ...base, ...env } as NodeJS.ProcessEnv).backup;
 
-describe('AP2_BACKUP_SYNC · BACKUP_* settings', () => {
+describe('REQ_BACKUP_SYNC · BACKUP_* settings', () => {
   it('is unavailable when the connection is empty (and says what is missing when only some fields are set)', () => {
     expect(load({})).toBeNull();
     expect(load({ BACKUP_DB_SSL: 'false', BACKUP_DEBOUNCE_MS: '1000' })).toBeNull();

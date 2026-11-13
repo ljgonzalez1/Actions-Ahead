@@ -1,12 +1,12 @@
 import './offline/env.ts';
-import { AUTO_REPLAY_MAX_S, SECOND_MS } from '@plan/config';
+import { AUTO_REPLAY_MAX_S, FORMAT_VERSION, SECOND_MS } from '@plan/config';
 import type { Change } from '@plan/core';
 import type { EditOp } from '@plan/core/edit';
 import { offlineEditSupport, withinReplayWindow, type SyncHelloResponse } from '@plan/core/offline';
 import { describe, expect, it } from 'vitest';
 
 /**
- * AP2_OFFLINE_SINCRONIZAR · the pure decisions of the reconciliation: the six-hour rule at its
+ * REQ_OFFLINE_SYNC · the pure decisions of the reconciliation: the six-hour rule at its
  * edges, every compatibility check of the hello, and the base each command is sent on (its own
  * replayed changes never look like someone else's; another device's change of the same thing is
  * never skipped).
@@ -28,7 +28,7 @@ const hello = (over: Partial<SyncHelloResponse> = {}, anchor: Partial<SyncHelloR
   account: ACC,
   plan: { uid: PLAN, rev: 4, seq: 9, hash: 'h9' },
   device: { uuid: DEV },
-  compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: true },
+  compatible: { commandVersions: [1], formatVersion: FORMAT_VERSION, ready: true },
   anchor: { verdict: 'fresh', elapsedMs: 1000, confirmedAt: '2026-11-09T12:00:00.000Z', ...anchor },
   next: { token: 't', serverTime: '', rev: 4, epoch: EPOCH },
   ...over,
@@ -112,7 +112,7 @@ describe('decideReplay: every check of the hello', () => {
   });
 
   it('the deployment has not finished its migrations: wait (no write, no review)', () => {
-    expect(decideReplay(hello({ compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: false } }), [entry()], ctx)).toEqual({ ok: false, wait: true });
+    expect(decideReplay(hello({ compatible: { commandVersions: [1], formatVersion: FORMAT_VERSION, ready: false } }), [entry()], ctx)).toEqual({ ok: false, wait: true });
   });
 });
 
@@ -167,7 +167,7 @@ describe('what can be queued offline', () => {
   it('fields of a step: yes; moving, deleting, creating, renaming a key, tabs: no', () => {
     expect(offlineEditSupport(upd(U('a')))).toEqual({ ok: true });
     expect(offlineEditSupport([])).toEqual({ ok: false, reason: 'empty' });
-    expect(offlineEditSupport([{ op: 'step.update', uid: U('a'), set: { id: 'NUEVO' } } as EditOp])).toEqual({ ok: false, reason: 'key-rename' });
+    expect(offlineEditSupport([{ op: 'step.update', uid: U('a'), set: { id: 'NEW_ONE' } } as EditOp])).toEqual({ ok: false, reason: 'key-rename' });
     for (const op of [
       { op: 'step.delete', uid: U('a') },
       { op: 'step.move', uid: U('a'), line: U('l') },

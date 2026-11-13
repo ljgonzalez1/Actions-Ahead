@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * AP2_SUBIDA_SALIR for a dialog that creates or updates a plan: every way of closing it before
+ * REQ_UPLOAD_LEAVE for a dialog that creates or updates a plan: every way of closing it before
  * sending — the close button, «Cancel», Escape, a tap outside, «back» — asks the same question,
  * even when nothing was written or attached; one question per attempt; staying gives the focus back
  * to where it was and keeps everything; a completed import closes its own flow.

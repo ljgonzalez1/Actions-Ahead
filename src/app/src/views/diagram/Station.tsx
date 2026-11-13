@@ -32,15 +32,15 @@ interface Props {
   svgHalo: boolean;
   /** Registers the elements the transitions move */
   onRef: (id: string, g: SVGGElement | null, body: SVGPathElement | null) => void;
-  /** AP2_RENDER_FASES: what is drawn yet (the box, then the title, the texts, the thumbnail) */
+  /** REQ_RENDER_PHASES: what is drawn yet (the box, then the title, the texts, the thumbnail) */
   detail?: StationDetail;
-  /** One of the steps selected with Ctrl-click (v0.8.3) */
+  /** One of the steps selected with Ctrl-click */
   multi?: boolean;
   /** Its circle completes it (a step that can be checked, on a plan that can be changed) */
   canCheck?: boolean;
-  /** AP2_HERRAMIENTAS: the connections of a step are highlighted (it, its neighbours, the rest dimmed) */
+  /** REQ_TOOLS: the connections of a step are highlighted (it, its neighbours, the rest dimmed) */
   hl?: 'self' | 'near' | 'dim' | null;
-  /** v0.8.3 (views): core's category of the step, as the class «cat-<category>» shared with every view */
+  /** (views): core's category of the step, as the class «cat-<category>» shared with every view */
   category?: string | null;
 }
 
@@ -54,7 +54,7 @@ const FAR_LINE_H = 1.12;
 const FAR_CHAR_EM = 0.56;
 
 /**
- * AP2_TIPOGRAFIA_ZOOM: the title as big as the box allows (one line, or two at a smaller size when
+ * REQ_TYPOGRAPHY_ZOOM: the title as big as the box allows (one line, or two at a smaller size when
  * it does not fit), capped by LABEL_ZOOM.maxRem, for the zoomed-out view; null when the box is too
  * small for any text. Measured by an estimate (it only has to fit, and it is drawn centred).
  */
@@ -253,7 +253,7 @@ export const Station = memo(function Station({
   const clipId = `thumb-${node.uid}`;
   const thumbIcon = geo.thumb ? Math.min(geo.thumb.w, geo.thumb.h) * 0.4 : 0;
 
-  // AP2_TIPOGRAFIA_ZOOM: zoomed out, one big title fills the box instead of the content (CSS shows it below ZOOM.farLevel)
+  // REQ_TYPOGRAPHY_ZOOM: zoomed out, one big title fills the box instead of the content (CSS shows it below ZOOM.farLevel)
   const far = detail !== 'box' ? farTitle(node.title, w, h, padX, R) : null;
   const checkR = iconSize * CHECK_CIRCLE.hitScale;
   const checkX = w - padX - iconSize / 2;
@@ -288,7 +288,7 @@ export const Station = memo(function Station({
               </text>
               <SvgIcon className="status-icon" name={goal ? 'goal' : statusIcon(node.kind, ne)} x={w - padX - iconSize} y={padTop} size={iconSize} />
               {canCheck && detail !== 'title' && (
-                // v0.8.3: the circle completes the step (or unchecks it); the same rules as the sheet. Pointer only: Space does it with the keyboard
+                // The circle completes the step (or unchecks it); the same rules as the sheet. Pointer only: Space does it with the keyboard
                 <circle className="check-hit" data-check={node.id} cx={checkX} cy={checkY} r={checkR} aria-hidden="true">
                   <title>{ne.record.checked ? m.sheet.uncheck : m.areas.diagram.node.checkCircle}</title>
                 </circle>

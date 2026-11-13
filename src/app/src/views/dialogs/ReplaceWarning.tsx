@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n/index.ts';
 import { Icon } from '../ui/Icon.tsx';
 
-/** The warning of a replacement (APP_REEMPLAZO_ADVERTENCIA): what the current plan has and would probably lose */
+/** The warning of a replacement (REQ_REPLACE_WARNING): what the current plan has and would probably lose */
 export function ReplaceWarning({ lines, steps, files }: { lines: number; steps: number; files: number }) {
   const { m } = useI18n();
   return (

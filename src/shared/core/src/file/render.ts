@@ -7,7 +7,7 @@ import { renderPrivateSections, type PrivateSections } from './private.ts';
 import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
- * Canonical document (+ tabs and current progress) → YAML text (format 0.8.3), with the keys in a
+ * Canonical document (+ tabs and current progress) → YAML text (the plan format), with the keys in a
  * stable, readable order. Used for downloads, the per-user backups (tasks.<user>.yaml) and the
  * documents for assistants. Attached files are never part of it.
  */
@@ -24,7 +24,7 @@ export interface RenderOptions {
   /** Path of the JSON schema for editors (relative to the file) */
   schemaPath?: string;
   /**
-   * v0.8.3: owner-only private sections of a FULL private export (share history, notes, authorised S3
+   * Owner-only private sections of a FULL private export (share history, notes, authorised S3
    * references). Never given for assistants, shares or partial downloads.
    */
   privateSections?: PrivateSections | null;
@@ -63,7 +63,7 @@ function localStamp(iso: string): string {
 /**
  * «done», «pending», «doing», «cancelled», «failed» or the detailed state (when it was done or
  * started, the options chosen and discarded, the value entered, contributions, money, occurrences,
- * attempts): every progress of format 0.8.3 survives an export → import cycle.
+ * attempts): every progress of the plan format survives an export → import cycle.
  */
 function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   const auto = AUTOMATIC.has(step.type ?? 'task');
@@ -137,8 +137,9 @@ const STRINGIFY = { lineWidth: 0, indent: 2, minContentWidth: 0, flowCollectionP
 /**
  * The same text as renderYaml, as a sequence of chunks: the root keys before «lines», then every
  * line on its own, then the private sections. Only one line is rendered (and held as YAML) at a time,
- * so a plan of any admitted size can be streamed (the Word for an assistant, AP2 «un solo DOCX por
- * operación, escrito por flujo»). Joined, the chunks are exactly renderYaml(doc, opts).
+ * so a plan of any admitted size can be streamed (the Word for an assistant: «one single DOCX per
+ * operation, written as a stream», as the specification asks). Joined, the chunks are exactly
+ * renderYaml(doc, opts).
  */
 export function* renderYamlChunks(doc: PlanDocument, opts: RenderOptions = {}): Generator<string> {
   const head = [...(opts.schemaPath ? [`# yaml-language-server: $schema=${opts.schemaPath}`] : []), ...(opts.header ?? []).map((h) => `# ${h}`)];
@@ -199,7 +200,7 @@ export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string 
 }
 
 /**
- * A plan as a delivery in parts (AP2_YAML_PARTES_FORMATO): every part a complete YAML with its
+ * A plan as a delivery in parts (REQ_YAML_PARTS_FORMAT): every part a complete YAML with its
  * header («part») and its footer («end», the last key). `parts` comes from splitPlanIntoParts.
  */
 export function renderYamlPart(part: Record<string, unknown>, opts: Pick<RenderOptions, 'header' | 'schemaPath'> = {}): string {

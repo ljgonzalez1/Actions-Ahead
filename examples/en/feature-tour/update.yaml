@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# An update of the feature tour (mode: update): only what it names changes. It renames a step, adds a
+# step to an existing line, and deletes — each one explicitly, by uid — a tab, a group, a line and a
+# step. Leaving something out of an update never deletes it.
+format: 0.8.4
+mode: update
+
+plan:
+  uid: "PFdVJ4oHvdnDiiNP7Er1iTU66bngIIHwto4Cvsm6Dz78DXvwClYkg4lIUrM0dj5x"
+  title: "Feature tour"
+
+delete:
+  - { uid: "iRcdrLNVHHnv8VoP45bSYHU6PWE3I0LxsvkjWHxZ0p5WBhNj7Ne7tQuswagz9oPu", kind: tab, id: SPARE }
+  - { uid: "Rmpj7u5anQzKOmHKAiDQiu6zYVlqTeMDovFHs4jptPa2Juo8zxlPnXnhAPENO8qH", kind: group, id: SPARE_BOX }
+  - { uid: "Hu1EDgj1bTYOSq2NrtJ2ylkNSz6lpX7GEI4vH4tX8KE4KDZm4Nd9oCZ9PRIAYApf", kind: line, id: SPARE }
+  - { uid: "hR1PGZqMT8yOd0X6Eh0ypMwakhqqV00a4xSIHeBmAQEasTpqsSf9JrEgjPu3tUeH", kind: step, id: POSTER }
+
+lines:
+  - uid: "mjHKKAZDs8hvNnhVCLDKw8Nb9TzTDmqMq3aMSboQzpaJkSpovyyCBKlfTuIeBlG5"
+    id: PAPER
+    steps:
+      - uid: "lYMVDZLkwTv0IXJXrqWqX4ng3ULlUEMkjDvfw0QXfThFNO0S0vtvV3wIKnvx2ZyV"
+        id: SEND
+        title: "Hand in the form at the office"
+      - uid: "7P87Ef8zX9gqZnZS8m0e9LQHbFOVdrmL82HMGNPzeiCAdoMRdm2xGtYiPSkB9rvx"
+        id: KEEP_COPY
+        title: "Keep a copy of the receipt"
+        requires: SEND

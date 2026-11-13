@@ -6,12 +6,12 @@ import type { AppDeps } from '../context.ts';
 import { startSession } from '../session.ts';
 import { cleanLine, objectBody } from '../input.ts';
 
-/** Sign-in and sign-out, account requests, tokens for apps and the password recovery by e-mail (AP2_RECUPERAR_CONTRASENA) */
+/** Sign-in and sign-out, account requests, tokens for apps and the password recovery by e-mail (REQ_RECOVER_PASSWORD) */
 export function authRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/auth/login', { config: { public: true } }, async (req, reply) => {
     const b = objectBody(req.body);
     const u = await deps.accounts.login(cleanLine(b['username'], 200), b['password'], req.ip);
-    // The cookie, or the session in the answer for the app on another origin (AP2_API_CADENA)
+    // The cookie, or the session in the answer for the app on another origin (REQ_API_CHAIN)
     const session = await startSession(req, reply, deps, u);
     return { user: toSessionUser(u), ...(session ? { session } : {}) } satisfies SessionResponse;
   });

@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · views: Kanban, board by line, calendar, steps panel, search, tab chooser, boxes of the diagram.
+ * Messages · views: Kanban, board by line, calendar, steps panel, search, tab chooser, boxes of the diagram.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */

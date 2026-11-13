@@ -1,5 +1,5 @@
 /**
- * AP2_DOC_SUGERENCIAS (UI): one suggestion of the flow and the language, chosen at random each time
+ * REQ_DOC_SUGGESTIONS (UI): one suggestion of the flow and the language, chosen at random each time
  * the request box opens, shown only as the placeholder of the empty box. It is never written into
  * the draft, the request nor the Word: the box's value is only what the person types.
  */

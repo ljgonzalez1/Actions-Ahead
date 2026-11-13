@@ -5,7 +5,7 @@ import type { OfflineProblem } from '../types.ts';
 import type { LocalStart } from './snapshot.ts';
 
 /**
- * The start without trusting the network (AP2_OFFLINE_CONEXION, AP2_CARGA_RENDER): while the
+ * The start without trusting the network (REQ_OFFLINE_CONNECTION, REQ_LOAD_RENDER): while the
  * loading animation plays, the copy kept on the device is read and, in parallel, the server is
  * checked with bounded waits. `navigator.onLine`, a Wi-Fi change or the online/offline events are
  * only reasons to check; the API's own answers decide:
@@ -53,13 +53,14 @@ const GATEWAY = new Set([502, 503, 504]);
 
 /**
  * Checks the server: the light ping (GET /api/ping, 204 without a session) and the session
- * (GET /api/auth/me) in parallel, each with its own bound. The configuration comes after a valid
- * session (it never blocks the decision).
+ * (GET /api/auth/session: 200 with the account or { user: null }, so a visit before signing in
+ * leaves no failed request in the console) in parallel, each with its own bound. The configuration
+ * comes after a valid session (it never blocks the decision).
  */
 export async function checkServer(fetchFn: FetchLike = (u, i) => apiFetch(u, i), opts: { pingTimeoutMs?: number; sessionTimeoutMs?: number } = {}): Promise<ServerCheck> {
   const pingTimeout = opts.pingTimeoutMs ?? OFFLINE_SYNC.bootPingTimeoutMs;
   const sessionTimeout = opts.sessionTimeoutMs ?? OFFLINE_SYNC.bootSessionTimeoutMs;
-  const [ping, me] = await Promise.all([timed(fetchFn, '/api/ping', pingTimeout), timed(fetchFn, '/api/auth/me', sessionTimeout)]);
+  const [ping, me] = await Promise.all([timed(fetchFn, '/api/ping', pingTimeout), timed(fetchFn, '/api/auth/session', sessionTimeout)]);
   const pingOk = !!ping.res && (ping.res.status === 204 || ping.res.status === 200) && !ping.res.redirected;
   const meRes = me.res;
   if (meRes && !meRes.redirected) {
@@ -67,13 +68,15 @@ export async function checkServer(fetchFn: FetchLike = (u, i) => apiFetch(u, i),
     if (meRes.ok && body && typeof body === 'object' && 'user' in body) {
       const user = (body as SessionResponse).user;
       if (user && typeof user.uid === 'string' && typeof user.role === 'string') {
-        // The keys of a session kept for another origin are renewed (AP2_API_CADENA)
+        // The keys of a session kept for another origin are renewed (REQ_API_CHAIN)
         noteSessionGrant(body);
         const cfg = await timed(fetchFn, '/api/config', sessionTimeout);
         const config = cfg.res?.ok ? ((await jsonOf(cfg.res)) as PublicConfig | null) : null;
         return { kind: 'ok', user, config: config && typeof config === 'object' && 'version' in config ? config : null };
       }
     }
+    // No session: the API's own answer ({ user: null }), or the 401 of an API that only knows /api/auth/me
+    if (meRes.ok && body && typeof body === 'object' && 'user' in body && (body as { user: unknown }).user === null) return { kind: 'auth' };
     // Only the API's own error body is an answer about the session
     if (meRes.status === 401 && isErrorBody(body)) return { kind: 'auth' };
     if (meRes.status === 403 && isErrorBody(body)) return { kind: 'denied' };
@@ -150,7 +153,7 @@ export function problemOf(local: LocalStart, server: ServerCheck | null): Offlin
 export type StartOutcome = 'online' | 'local' | 'signed-out' | 'problem';
 
 /**
- * The start (AP2_CARGA_RENDER, AP2_OFFLINE_CONEXION): the local copy and the server in parallel.
+ * The start (REQ_LOAD_RENDER, REQ_OFFLINE_CONNECTION): the local copy and the server in parallel.
  *  · The copy goes on the screen as soon as it is read, unless a definitive answer of the API came
  *    first (sign in, denied) — a late or failed network answer never takes it away.
  *  · A valid session: the connected start (the server's plan replaces the copy; another account's

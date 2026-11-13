@@ -27,7 +27,7 @@ type Filter = StepsFilter;
 const matches = stepMatches;
 const actionFilters = ACTION_FILTERS;
 
-/** Text for searching: lower case, without accents («Mudanza» finds «mudánza») */
+/** Text for searching: lower case, without accents («Cafe» finds «café») */
 const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Results of a search shown at most */
@@ -42,7 +42,7 @@ let lastFilter: Filter = 'available';
 
 /**
  * «Next steps» section: what needs attention and the list by line — of the open tab only, the main
- * tab has every line (APP_FILTRAR). Each line of the list folds on its own (APP_COMPACTAR).
+ * tab has every line (REQ_FILTER). Each line of the list folds on its own (REQ_COMPACT).
  */
 export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
   const { m } = useI18n();
@@ -70,7 +70,7 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
     return {
       roots: ev.roadblocks.filter(shown).map((id) => plan.nodes[id]).filter((n): n is PlanNode => !!n),
       impossible: pick((id) => !!ev.nodes[id]?.impossible && !ev.nodes[id]?.done),
-      // AP2_PRIORIDAD_DESTACAR: the same highlight as every view (core); never what is blocked for days
+      // REQ_PRIORITY_HIGHLIGHT: the same highlight as every view (core); never what is blocked for days
       upcoming: pick((id) => {
         const ne = ev.nodes[id];
         return !!ne && !ne.done && isStepHighlighted(ne, ev.now) && (ne.status === 'available' || ne.status === 'locked') && !isBlockedBeyond(plan, ev, id);
@@ -137,7 +137,7 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
       if (!n || !ne || n.kind === 'note' || n.kind === 'start' || !shown.has(n.lane) || !matches(filter, plan, ev, id)) continue;
       if (actionFilters.has(filter) && isBlockedBeyond(plan, ev, id)) continue;
       const own = n.tags.map(fold);
-      // Every chosen tag (a step with «casa» and «papeles» matches both chips)
+      // Every chosen tag (a step with «home» and «papers» matches both chips)
       if (!want.every((t) => own.includes(t))) continue;
       if (q && !fold([n.title, n.description ?? '', n.address ?? '', shown.get(n.lane)?.name ?? '', n.id, ...n.tags].join('\n')).includes(q)) continue;
       out.push(n);

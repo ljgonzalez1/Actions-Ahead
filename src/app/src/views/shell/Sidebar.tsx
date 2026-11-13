@@ -60,7 +60,7 @@ export function SectionContent({ section, plan, ev }: { section: Section; plan: 
 
 /**
  * The scrolling body of a section: it opens where it was left (going back from the sheet of a step,
- * or after checking one, the list is where it was: APP_SCROLL)
+ * or after checking one, the list is where it was: REQ_SCROLL)
  */
 function PanelBody({ section, children }: { section: Section; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -96,7 +96,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
   const archived = plan.lanes.filter((l) => !l.synthetic && l.archived).length;
   // What the open tab has to do (every line in the main tab)
   const available = outside ? ev.available.filter((id) => inOpenTab(plan.nodes[id], outside)).length : ev.available.length;
-  // v0.8.3: the Kanban and the board by line are two views of their own (DEVICE_VIEWS keeps this order)
+  // The Kanban and the board by line are two views of their own (DEVICE_VIEWS keeps this order)
   const views: readonly View[] = DEVICE_VIEWS;
   const sections: Section[] = ['next', 'dates', 'legend', 'archive', 'files', 'notes'];
   const panel = !compact && sheetOpen ? 'sheet' : section;
@@ -133,7 +133,7 @@ export function Sidebar({ plan, ev, compact, onClose }: { plan: CompiledPlan; ev
           {sections.map((s) => railButton(s, SECTION_ICONS[s], sectionLabel(m, s), panel === s, () => toggleSection(s), s === 'archive' ? archived : s === 'next' ? available : undefined))}
         </ul>
         <ul className="rail-group rail-bottom">
-          {/* v0.8.3: the single AI flow (edit or replace the plan with an assistant) */}
+          {/* The single AI flow (edit or replace the plan with an assistant) */}
           <li>
             <button
               type="button"

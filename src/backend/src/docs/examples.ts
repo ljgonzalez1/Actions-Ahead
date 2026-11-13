@@ -2,13 +2,13 @@ import { FORMAT_VERSION, UID_LENGTH } from '@plan/config';
 import type { CatalogWords } from './text/types.ts';
 
 /**
- * B.23 of the document for assistants (AP2_DOC_EJEMPLOS): a catalog of annotated fixtures, one case per
- * feature of format 0.8.3, each with examples that are accepted (✓) and examples that are rejected or warned
+ * B.23 of the document for assistants (REQ_DOC_EXAMPLES): a catalog of annotated fixtures, one case per
+ * feature of the plan format, each with examples that are accepted (✓) and examples that are rejected or warned
  * about (✗) with the code the importer gives and how to fix it. Keys and fixed values are English; the
  * texts come from the words of the person's language. Every example is a COMPLETE delivery (one file, the
  * parts of a delivery, or an update over the base plan shown with it), so the block printed in the Word is
  * exactly what the tests load with the real importer (test/docs-examples.test.ts runs every block extracted
- * from the generated .docx: AP2_DOC_WORD_VALIDAR).
+ * from the generated.docx: REQ_DOC_WORD_VALIDATE).
  */
 
 export type Verdict = { kind: 'accepted' } | { kind: 'rejected'; code: string } | { kind: 'warned'; code: string } | { kind: 'names' };
@@ -271,7 +271,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
       s('VISA_OK', 'type: milestone', `title: ${q(w.visaOk)}`, 'requires: VISA_FORM and VISA_PHOTO'),
     ]);
 
-  // Identity (AP2_UID_OCUPADOS): a base plan and an update that renames, moves, adds and deletes
+  // Identity (REQ_UID_TAKEN): a base plan and an update that renames, moves, adds and deletes
   const U = {
     plan: sampleUid('Pl4nPapersExample'),
     pap: sampleUid('L1nePapersExample'),
@@ -359,7 +359,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
     plan(w.passportPlan, { id: 'PAS', name: w.passportLine, goal: 'PAS_RENEW' }, [s('PAS_RENEW', `title: ${q(w.renewPassport)}`)]),
   ];
 
-  // A delivery in two parts (AP2_YAML_PARTES_FORMATO): the line FAIR and the group STALLS continue in part 2
+  // A delivery in two parts (REQ_YAML_PARTS_FORMAT): the line FAIR and the group STALLS continue in part 2
   const P = { plan: sampleUid('Pl4nFairExample'), fair: sampleUid('L1neFairExample'), log: sampleUid('L1neLogisticsExample'), stalls: sampleUid('Gr0upStallsExample') };
   const D = 'fair2027example01';
   const part = (index: number, body: string[], footer: string, format: string | number = FORMAT_VERSION) =>
@@ -410,10 +410,10 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
     {
       key: 'minimal',
       title: 'A minimal plan (a new plan on an empty account)',
-      text: ['The smallest valid plan: «format: 0.8.3», a «plan» with its title and one line with its goal. Without uids, the app generates them when the file is uploaded (B.6.5).'],
+      text: [`The smallest valid plan: «format: ${FORMAT_VERSION}», a «plan» with its title and one line with its goal. Without uids, the app generates them when the file is uploaded (B.6.5).`],
       variants: [
         { id: 'a', verdict: { kind: 'accepted' }, files: one(minimal(FORMAT_VERSION)), note: 'Accepted as it is on an empty account.' },
-        { id: 'b', verdict: { kind: 'rejected', code: 'format-unsupported' }, files: one(minimal(1)), note: 'Fix: write «format: 0.8.3»; the app reads no other version.' },
+        { id: 'b', verdict: { kind: 'rejected', code: 'format-unsupported' }, files: one(minimal(1)), note: `Fix: write «format: ${FORMAT_VERSION}»; the app reads no other version.` },
       ],
     },
     {
@@ -571,7 +571,7 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
       variants: [
         { id: 'a', verdict: { kind: 'accepted' }, files: one(priorities('low')), note: 'Write «priority» on a step only when it differs from its line.' },
         { id: 'b', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('urgent')), note: 'Fix: the values are very_high, high, normal and low («urgent» → very_high or high).' },
-        { id: 'c', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('secondary')), note: 'Fix: «secondary» and «optional» do not exist in format 0.8.3: write «low».' },
+        { id: 'c', verdict: { kind: 'rejected', code: 'value-not-canonical' }, files: one(priorities('secondary')), note: `Fix: «secondary» and «optional» do not exist in format ${FORMAT_VERSION}: write «low».` },
       ],
     },
     {
@@ -634,14 +634,14 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
           with: ['plan.part1.yaml'],
           note: 'Fix: the footer counts the step entries written in its part (here 2): a wrong count means a cut file.',
         },
-        { id: 'c', verdict: { kind: 'rejected', code: 'part-version-mixed' }, files: [{ name: 'plan.part2.yaml', yaml: part2(2, 1) }], with: ['plan.part1.yaml'], note: 'Fix: every part is «format: 0.8.3».' },
+        { id: 'c', verdict: { kind: 'rejected', code: 'part-version-mixed' }, files: [{ name: 'plan.part2.yaml', yaml: part2(2, 1) }], with: ['plan.part1.yaml'], note: `Fix: every part is «format: ${FORMAT_VERSION}».` },
         { id: 'd', verdict: { kind: 'rejected', code: 'part-missing' }, files: [], with: ['plan.part1.yaml'], note: 'Fix: upload every part of the delivery together (here part 2 of 2 is missing).' },
       ],
     },
     {
       key: 'names',
       title: 'File names the app accepts',
-      text: ['How the answer may be saved: the app accepts .yaml and .yml in any capitals, and removes only a last «.txt» added by a text editor.'],
+      text: ['How the answer may be saved: any name that ends in .yaml or .yml (in any capitals) works, because what counts is the content; a last «.txt» added by a text editor is removed.'],
       variants: [
         {
           id: 'a',
@@ -655,8 +655,8 @@ export function exampleCases(w: CatalogWords): ExampleCase[] {
                 'tasks.yml                       ✓ accepted',
                 'tasks.yaml.txt                  ✓ accepted as tasks.yaml',
                 'plan.part1.YAML.TXT             ✓ accepted as plan.part1.YAML',
-                'tasks.txt                       ✗ refused (upload-extension)',
                 'tasks.docx                      ✗ refused (upload-extension)',
+                'tasks.json                      ✗ refused (upload-extension)',
                 'tasks.yaml + TASKS.yaml.txt     ✗ refused together (upload-name-collision)',
               ].join('\n'),
             },

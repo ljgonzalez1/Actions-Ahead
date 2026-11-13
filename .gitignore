@@ -1,4 +1,4 @@
-# Action Plan v0.8.3
+# Action Plan
 
 # The settings of an installation hold passwords and keys: never commit them.
 # example.env documents every setting (generic values, placeholders for the credentials) and is committed.
@@ -23,6 +23,7 @@ coverage-docker/
 test-results/
 playwright-report/
 src/app/e2e/out/
+src/qa/out/
 
 # Logs, editors and operating systems
 *.log

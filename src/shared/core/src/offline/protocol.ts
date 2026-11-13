@@ -2,11 +2,11 @@ import { AUTO_REPLAY_MAX_S, SECOND_MS } from '@plan/config';
 import type { DevicePrefs } from './devicePrefs.ts';
 
 /**
- * HTTP contract of the devices and of the reconciliation of offline changes (v0.8.3). Documented in
- * docs/v0.8.3/contracts/offline.md; the server side is backend/src/http/routes/{devices,sync}.ts.
+ * HTTP contract of the devices and of the reconciliation of offline changes. Documented in
+ * Docs//contracts/offline.md; the server side is backend/src/http/routes/{devices,sync}.ts.
  */
 
-/** A device (installation or browser profile) registered by an account (AP2_DISPOSITIVO_UUID) */
+/** A device (installation or browser profile) registered by an account (REQ_DEVICE_UUID) */
 export interface DeviceInfo {
   uuid: string;
   label: string | null;

@@ -7,7 +7,7 @@ import { SECTION_ICONS, VIEW_ICONS } from '../shell/Sidebar.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
 /**
- * What the previews of the sizes show (APP_PREVIAS_PANTALLA): the shell of the app — top bar with
+ * What the previews of the sizes show (REQ_PREVIEWS_SCREEN): the shell of the app — top bar with
  * tabs, the board, the bottom bar of phones or the side bar of computers — with an example plan.
  * It uses the same markup and classes as the real views, so the page's own CSS gives it exactly the
  * sizes chosen. Nothing in it is interactive (the preview is inert).

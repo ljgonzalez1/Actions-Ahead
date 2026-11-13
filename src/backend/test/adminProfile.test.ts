@@ -7,7 +7,7 @@ import { ConfigError, loadConfig } from '../src/config/env.ts';
 import { ensureSecretsKeyFile, readSecretsKey, SecretBox, SecretUnreadable } from '../src/services/mail/secrets.ts';
 import { ADMIN, ANA, codeOf, quiet, startApp, type Client, type TestApp } from './helpers.ts';
 
-/** AP2_ADMIN_PERFIL, AP2_ADMIN_SIN_TUTORIAL and the key of stored secrets (AP2_CORREO_PANEL) */
+/** REQ_ADMIN_PROFILE, REQ_ADMIN_NO_TUTORIAL and the key of stored secrets (REQ_MAIL_PANEL) */
 
 let t: TestApp;
 let admin: Client;
@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 afterAll(async () => t.close());
 
-describe('AP2_ADMIN_PERFIL · the administrator edits its own profile', () => {
+describe('REQ_ADMIN_PROFILE · the administrator edits its own profile', () => {
   it('saves names, phone and e-mail of the signed-in administrator, without changing its identity or role', async () => {
     const before = await admin.ok<SessionResponse>(admin.get('/api/auth/me'));
     const r = await admin.ok<SessionResponse>(admin.put('/api/admin/profile', { firstNames: 'Marta', lastNames: 'Rojas Díaz', phone: '+56 9 8765 4321', email: 'marta@example.com' }));
@@ -34,10 +34,10 @@ describe('AP2_ADMIN_PERFIL · the administrator edits its own profile', () => {
   });
 
   it('validates like the profile of a user and refuses changing the identity or another account', async () => {
-    const bad = await admin.put('/api/admin/profile', { email: 'no es un correo' });
+    const bad = await admin.put('/api/admin/profile', { email: 'is not an email' });
     expect(codeOf(bad)).toBe('profile-invalid');
     for (const field of ['username', 'role', 'id', 'userId']) {
-      const r = await admin.put('/api/admin/profile', { firstNames: 'Otra', [field]: field === 'role' ? 'user' : field === 'username' ? 'otro' : 2 });
+      const r = await admin.put('/api/admin/profile', { firstNames: 'Other', [field]: field === 'role' ? 'user' : field === 'username' ? 'other' : 2 });
       expect(r.statusCode).toBe(403);
       expect(codeOf(r)).toBe('profile-identity');
     }
@@ -49,7 +49,7 @@ describe('AP2_ADMIN_PERFIL · the administrator edits its own profile', () => {
   });
 });
 
-describe('AP2_ADMIN_SIN_TUTORIAL · the administrator never gets tutorials or welcome steps', () => {
+describe('REQ_ADMIN_NO_TUTORIAL · the administrator never gets tutorials or welcome steps', () => {
   it('first access, a chosen language and a reload: no first steps for the administrator; a user keeps its path', async () => {
     const first = await admin.ok<SessionResponse>(admin.get('/api/auth/me'));
     expect(first.user.prefs.setup).toBeUndefined();
@@ -61,10 +61,10 @@ describe('AP2_ADMIN_SIN_TUTORIAL · the administrator never gets tutorials or we
     const reload = await t.login(ADMIN);
     expect((await reload.ok<SessionResponse>(reload.get('/api/auth/me'))).user.prefs.setup).toBeUndefined();
     // A new user starts its first steps after choosing a language
-    await admin.ok(admin.post('/api/admin/users', { username: 'nueva', password: 'Nueva-p4ss-w0rd' }));
-    const nueva = await t.login({ username: 'nueva', password: 'Nueva-p4ss-w0rd' });
-    expect((await nueva.ok<SessionResponse>(nueva.get('/api/auth/me'))).user.prefs.setup).toBe('sizes');
-    expect((await nueva.ok<SessionResponse>(nueva.put('/api/me/locale', { locale: 'pt_BR' }))).user.prefs.setup).toBe('sizes');
+    await admin.ok(admin.post('/api/admin/users', { username: 'newbie', password: 'New-p4ss-w0rd' }));
+    const newbie = await t.login({ username: 'newbie', password: 'New-p4ss-w0rd' });
+    expect((await newbie.ok<SessionResponse>(newbie.get('/api/auth/me'))).user.prefs.setup).toBe('sizes');
+    expect((await newbie.ok<SessionResponse>(newbie.put('/api/me/locale', { locale: 'pt_BR' }))).user.prefs.setup).toBe('sizes');
   });
 });
 
@@ -76,7 +76,7 @@ describe('SECRETS_KEY · the key of the stored secrets lives outside the databas
     expect(loadConfig({ ...base, SECRETS_KEY: 'k'.repeat(32) } as NodeJS.ProcessEnv).secrets.key).toBe('k'.repeat(32));
     expect(() => loadConfig({ ...base, SECRETS_KEY: 'k'.repeat(31) } as NodeJS.ProcessEnv)).toThrow(ConfigError);
     expect(() => loadConfig({ ...base, SECRETS_KEY: `${'k'.repeat(20)} ${'k'.repeat(20)}` } as NodeJS.ProcessEnv)).toThrow(/spaces/);
-    // v0.8.3 has no mail settings in .env: SMTP_* and MAIL_FROM are ignored (the panel configures e-mail)
+    // Has no mail settings in .env: SMTP_* and MAIL_FROM are ignored (the panel configures e-mail)
     expect('mail' in loadConfig({ ...base, SMTP_USERNAME: 'x', SMTP_PASSWORD: 'y', MAIL_FROM: 'a@b.c' } as NodeJS.ProcessEnv)).toBe(false);
     const dir = mkdtempSync(join(tmpdir(), 'plan-secrets-'));
     try {
@@ -98,11 +98,11 @@ describe('SECRETS_KEY · the key of the stored secrets lives outside the databas
 
   it('AES-256-GCM: opens what it sealed, refuses another key and any tampering', () => {
     const box = new SecretBox('a'.repeat(40));
-    const sealed = box.seal('contraseña-smtp');
+    const sealed = box.seal('smtp-secret-pass');
     expect(sealed).toMatch(/^v1\.[A-Za-z0-9_-]{12}\./);
-    expect(sealed).not.toContain('contraseña');
-    expect(box.open(sealed)).toBe('contraseña-smtp');
-    expect(box.seal('contraseña-smtp')).not.toBe(sealed);
+    expect(sealed).not.toContain('secret-pass');
+    expect(box.open(sealed)).toBe('smtp-secret-pass');
+    expect(box.seal('smtp-secret-pass')).not.toBe(sealed);
     expect(() => new SecretBox('b'.repeat(40)).open(sealed)).toThrow(SecretUnreadable);
     expect(new SecretBox('b'.repeat(40)).canOpen(sealed)).toBe(false);
     const parts = sealed.split('.');

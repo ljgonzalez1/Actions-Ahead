@@ -5,7 +5,7 @@ import { readState, activeTask } from './state.ts';
 import { columnsIn, schemaExists, type Q } from './tables.ts';
 
 /**
- * Retention of S3 objects by the backup (AP2_S3_REFERENCIAS, AP2_S3_RECORTAR). The purge of
+ * Retention of S3 objects by the backup (REQ_S3_REFERENCES, REQ_S3_TRIM). The purge of
  * unreferenced objects (services area) must keep every object an enabled, restorable backup still
  * points to, and the ones of the return point of the last restore. It calls
  * `listObjectKeysNeededByBackup()` right before deleting and keeps every key it returns.
@@ -26,7 +26,7 @@ export interface S3KeyColumn {
 export const S3_KEY_COLUMNS: S3KeyColumn[] = [
   { table: 'attachments', column: 'object_key' },
   { table: 'attachments', column: 'thumb_key' },
-  // The active avatar of each account (services area, AP2_AVATAR_REEMPLAZAR). Not storage_objects.object_key:
+  // The active avatar of each account (services area, REQ_AVATAR_REPLACE). Not storage_objects.object_key:
   // the catalog also lists unreferenced, pending and deleting objects, and retaining them would stop every purge
   { table: 'user_avatars', column: 'object_key' },
 ];

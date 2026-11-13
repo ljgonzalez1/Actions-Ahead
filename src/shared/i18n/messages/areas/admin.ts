@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · admin: Administration panels: e-mail, backup, storage purge, profile.
+ * Messages · admin: Administration panels: e-mail, backup, storage purge, profile.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object. Dates and sizes arrive
  * already formatted (the panels format them with `fmt`).
@@ -71,6 +71,20 @@ const en_US = (f: Fmt) => ({
       attemptsLeft: (p: { n: number }) => f.plural(p.n, { one: '# try left', other: '# tries left' }),
       addressInvalid: 'Write a valid email address.',
     },
+    errorMails: {
+      title: 'Error emails',
+      hint: 'Every error is written to the log of the server. An important or critical one (a failure of the server, or one that stopped the whole site in a browser) is also emailed to the address of My profile, at most this many a day (UTC); the last one of the day says so. 0 sends none.',
+      dailyMax: 'Error emails per day',
+      fromEnv: (p: { n: number }) => `The value of the server (ERROR_MAIL_DAILY_MAX): ${f.number(p.n)}.`,
+      fromAdmin: (p: { n: number }) => `The value saved here; the one of the server is ${f.number(p.n)}.`,
+      sentToday: (p: { n: number; max: number }) => `${f.number(p.n)} of ${f.number(p.max)} sent today (UTC).`,
+      save: 'Save the limit',
+      restore: 'Use the value of the server',
+      saved: 'The limit of error emails was saved',
+      invalid: (p: { min: number; max: number }) => `A whole number from ${f.number(p.min)} to ${f.number(p.max)}.`,
+      noAddress: 'Write your email address in My profile to receive them.',
+      loadFailed: 'The limit of error emails could not be loaded.',
+    },
     outbox: {
       title: 'Recent emails',
       empty: 'No emails yet.',
@@ -79,7 +93,7 @@ const en_US = (f: Fmt) => ({
       retryAmbiguousTitle: 'Send it again?',
       retryAmbiguousHint: 'It is not known whether this email arrived. If it did, the person would get it twice.',
       status: { pending: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed', ambiguous: 'Unknown', blocked: 'Blocked', limited: 'Daily limit' },
-      kinds: { 'request-received': 'Request received', 'admin-request': 'New request (to you)', approved: 'Account approved', created: 'Account created', test: 'Test', 'password-reset': 'Password recovery', message: 'Message', alert: 'Alert' },
+      kinds: { 'request-received': 'Request received', 'admin-request': 'New request (to you)', approved: 'Account approved', created: 'Account created', test: 'Test', 'password-reset': 'Password recovery', message: 'Message', alert: 'Alert', error: 'Error report' },
       attempts: (p: { n: number }) => f.plural(p.n, { one: '# try', other: '# tries' }),
       sentAt: (p: { when: string }) => `Sent ${p.when}`,
       nextAt: (p: { when: string }) => `Next try ${p.when}`,
@@ -173,7 +187,7 @@ const en_US = (f: Fmt) => ({
     },
     loadFailed: 'The storage summary could not be loaded.',
   },
-  /** AP2_ADMIN_YAML: the administrator downloads the plan of any account */
+  /** REQ_ADMIN_YAML: the administrator downloads the plan of any account */
   planYaml: 'Download plan (YAML)',
   planYamlPrivate: 'Download plan with private sections',
   planYamlDone: (p: { name: string }) => `Plan of ${p.name} downloaded`,
@@ -299,6 +313,20 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
         attemptsLeft: (p) => f.plural(p.n, { one: 'queda # intento', other: 'quedan # intentos' }),
         addressInvalid: 'Escribe una dirección de correo válida.',
       },
+      errorMails: {
+        title: 'Correos de errores',
+        hint: 'Todo error queda en el registro del servidor. Los importantes o críticos (una falla del servidor, o una que detuvo todo el sitio en un navegador) también se envían al correo de Mi perfil, como máximo esta cantidad al día (UTC); el último del día lo indica. 0 no envía ninguno.',
+        dailyMax: 'Correos de errores por día',
+        fromEnv: (p) => `Valor del servidor (ERROR_MAIL_DAILY_MAX): ${f.number(p.n)}.`,
+        fromAdmin: (p) => `Valor guardado aquí; el del servidor es ${f.number(p.n)}.`,
+        sentToday: (p) => `${f.number(p.n)} de ${f.number(p.max)} enviados hoy (UTC).`,
+        save: 'Guardar el límite',
+        restore: 'Usar el valor del servidor',
+        saved: 'Se guardó el límite de correos de errores',
+        invalid: (p) => `Un número entero de ${f.number(p.min)} a ${f.number(p.max)}.`,
+        noAddress: 'Escribe tu correo en Mi perfil para recibirlos.',
+        loadFailed: 'No se pudo cargar el límite de correos de errores.',
+      },
       outbox: {
         title: 'Correos recientes',
         empty: 'Aún no hay correos.',
@@ -316,6 +344,7 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
           'password-reset': 'Recuperación de contraseña',
           message: 'Mensaje',
           alert: 'Alerta',
+          error: 'Informe de error',
         },
         attempts: (p) => f.plural(p.n, { one: '# intento', other: '# intentos' }),
         sentAt: (p) => `Enviado ${p.when}`,
@@ -509,6 +538,20 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
         attemptsLeft: (p) => f.plural(p.n, { one: '# essai restant', other: '# essais restants' }),
         addressInvalid: 'Entrez une adresse courriel valide.',
       },
+      errorMails: {
+        title: 'Courriels d’erreur',
+        hint: 'Chaque erreur est inscrite au journal du serveur. Une erreur importante ou critique (une panne du serveur, ou une erreur qui a arrêté tout le site dans un navigateur) est aussi envoyée à l’adresse de Mon profil, au plus ce nombre par jour (UTC); le dernier de la journée l’indique. 0 n’en envoie aucun.',
+        dailyMax: 'Courriels d’erreur par jour',
+        fromEnv: (p) => `Valeur du serveur (ERROR_MAIL_DAILY_MAX) : ${f.number(p.n)}.`,
+        fromAdmin: (p) => `Valeur enregistrée ici; celle du serveur est ${f.number(p.n)}.`,
+        sentToday: (p) => `${f.number(p.n)} sur ${f.number(p.max)} envoyés aujourd’hui (UTC).`,
+        save: 'Enregistrer la limite',
+        restore: 'Utiliser la valeur du serveur',
+        saved: 'La limite des courriels d’erreur a été enregistrée',
+        invalid: (p) => `Un nombre entier de ${f.number(p.min)} à ${f.number(p.max)}.`,
+        noAddress: 'Inscrivez votre adresse dans Mon profil pour les recevoir.',
+        loadFailed: 'La limite des courriels d’erreur n’a pas pu être chargée.',
+      },
       outbox: {
         title: 'Courriels récents',
         empty: 'Aucun courriel pour l’instant.',
@@ -526,6 +569,7 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
           'password-reset': 'Récupération du mot de passe',
           message: 'Message',
           alert: 'Alerte',
+          error: 'Rapport d’erreur',
         },
         attempts: (p) => f.plural(p.n, { one: '# essai', other: '# essais' }),
         sentAt: (p) => `Envoyé ${p.when}`,
@@ -719,6 +763,20 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
         attemptsLeft: (p) => f.plural(p.n, { one: 'resta # tentativa', other: 'restam # tentativas' }),
         addressInvalid: 'Digite um endereço de e-mail válido.',
       },
+      errorMails: {
+        title: 'E-mails de erro',
+        hint: 'Todo erro fica no registro do servidor. Os importantes ou críticos (uma falha do servidor, ou uma que parou o site inteiro em um navegador) também são enviados ao e-mail de Meu perfil, no máximo esta quantidade por dia (UTC); o último do dia avisa isso. 0 não envia nenhum.',
+        dailyMax: 'E-mails de erro por dia',
+        fromEnv: (p) => `Valor do servidor (ERROR_MAIL_DAILY_MAX): ${f.number(p.n)}.`,
+        fromAdmin: (p) => `Valor salvo aqui; o do servidor é ${f.number(p.n)}.`,
+        sentToday: (p) => `${f.number(p.n)} de ${f.number(p.max)} enviados hoje (UTC).`,
+        save: 'Salvar o limite',
+        restore: 'Usar o valor do servidor',
+        saved: 'O limite de e-mails de erro foi salvo',
+        invalid: (p) => `Um número inteiro de ${f.number(p.min)} a ${f.number(p.max)}.`,
+        noAddress: 'Escreva seu e-mail em Meu perfil para recebê-los.',
+        loadFailed: 'Não foi possível carregar o limite de e-mails de erro.',
+      },
       outbox: {
         title: 'E-mails recentes',
         empty: 'Ainda não há e-mails.',
@@ -736,6 +794,7 @@ export const admin: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = {
           'password-reset': 'Recuperação de senha',
           message: 'Mensagem',
           alert: 'Alerta',
+          error: 'Relatório de erro',
         },
         attempts: (p) => f.plural(p.n, { one: '# tentativa', other: '# tentativas' }),
         sentAt: (p) => `Enviado ${p.when}`,

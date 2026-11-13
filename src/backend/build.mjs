@@ -13,7 +13,8 @@ import { pipeline } from 'node:stream/promises';
 import { createGzip, constants as zlib } from 'node:zlib';
 import { build } from 'esbuild';
 
-const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+// The version of the application: src/package.json (the one place where it is written)
+const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/fonts', { recursive: true });
 
@@ -27,7 +28,6 @@ const common = {
   legalComments: 'none',
   // pg-native is optional and unused; the others have native binaries or data files
   external: ['pg-native', 'sharp', '@napi-rs/canvas', 'pdfjs-dist', 'pdfjs-dist/*'],
-  define: { __APP_VERSION__: JSON.stringify(version) },
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'info',
 };
@@ -59,7 +59,7 @@ console.log(`dist/fonts: ${fonts.length} files`);
 let csv = null;
 try {
   const dir = dirname(require.resolve('@ip-location-db/geo-whois-asn-country/package.json'));
-  const name = readdirSync(dir).find((f) => /ipv4-num\.csv$/.test(f));
+  const name = readdirSync(dir).find((f) => f.endsWith('ipv4-num.csv'));
   if (name) csv = join(dir, name);
 } catch {
   /* optional */

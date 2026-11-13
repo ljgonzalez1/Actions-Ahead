@@ -21,15 +21,15 @@ import { inverseIntent, listStepCommands, type StepCommand } from './stepCommand
 /**
  * Runs the state commands of a step (stepCommands.ts) from the menu, the sheet and the editor:
  *
- *  · a normal one at once, through `runIntent` (rules, offline queue, «Volver a intentar»), with undo;
- *  · «Cancel» and «Mark as failed» after the dialog that shows their effects (AP2_CANCELAR_NODO);
+ *  · a normal one at once, through `runIntent` (rules, offline queue, «Try again»), with undo;
+ *  · «Cancel» and «Mark as failed» after the dialog that shows their effects (REQ_CANCEL_NODE);
  *  · a forced one after the dialog that shows the broken rules and asks an explicit confirmation
- *    (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR). It is sent as a transition commit with the digest of
+ *    (REQ_FORCE_STATE, REQ_TIMERS_FORCE). It is sent as a transition commit with the digest of
  *    the preview the person saw; when the server answers «needs-reconfirm» (the situation changed
  *    meanwhile) the dialog shows the new preview and asks again. Cancelling sends nothing.
  *
  * The result of the last command of each step is kept (rejected by the server, saved only on this
- * device) so the sheet can say it next to the controls (AP2_HACIENDO_UI).
+ * device) so the sheet can say it next to the controls (REQ_DOING_UI).
  */
 
 /** The dialog of a command waiting for the person */
@@ -56,7 +56,7 @@ export type StepCommandNote = { kind: 'rejected'; text: string } | { kind: 'queu
 
 /** A forced transition as the server receives it (integration point with the server area) */
 /**
- * The server's routes of a forced transition (server area, `docs/v0.8.3/contracts/server-api.md`):
+ * The server's routes of a forced transition (server area, `docs//contracts/server-api.md`):
  * `POST /api/state/transition/preview` and `POST /api/state/transition` (an op route). The types
  * are the server's `TransitionPreviewInfo` / `TransitionCommitRequest` / `TransitionCommitResponse` of
  * `shared/core/src/api.ts`.
@@ -326,7 +326,7 @@ async function commitForced(d: StepCommandDialog, reason: string | null): Promis
   }
 }
 
-/** The commands as items of the step's context menu (diagram: AP2_MENU_NODO) */
+/** The commands as items of the step's context menu (diagram: REQ_MENU_NODE) */
 export function commandsAsActions(id: string, list: readonly StepCommand[]): NodeAction[] {
   return list.map((c, i) => ({ id: `state-${c.id}`, icon: c.icon, label: c.label, disabled: c.disabled, hint: c.hint, danger: c.danger, divider: i === 0, run: () => requestStepCommand(id, c) }));
 }

@@ -10,14 +10,14 @@ import { createHarness, noteUid, type Harness } from './harness.ts';
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_SYNC: committed changes, in commit order, applied after the idle interval, resumable */
+/** REQ_BACKUP_SYNC: committed changes, in commit order, applied after the idle interval, resumable */
 
 let h: Harness;
 afterEach(async () => {
   await h?.close();
 });
 
-describe('AP2_BACKUP_SYNC · capture of committed changes', () => {
+describe('REQ_BACKUP_SYNC · capture of committed changes', () => {
   it('installs the capture idempotently on every replicated table and removes it', async () => {
     h = await createHarness();
     expect(await captureInstalled(h.main.kysely)).toBe(false);
@@ -140,7 +140,7 @@ describe('AP2_BACKUP_SYNC · capture of committed changes', () => {
   });
 });
 
-describe('AP2_BACKUP_SYNC · idle interval of 5 s (fake clock)', () => {
+describe('REQ_BACKUP_SYNC · idle interval of 5 s (fake clock)', () => {
   it('waits until 5 s pass without a new commit; every commit restarts the interval', async () => {
     h = await createHarness();
     await h.enable();
@@ -201,7 +201,7 @@ describe('AP2_BACKUP_SYNC · idle interval of 5 s (fake clock)', () => {
   });
 });
 
-describe('AP2_BACKUP_SYNC · checkpoint, lost answer, crash and restart', () => {
+describe('REQ_BACKUP_SYNC · checkpoint, lost answer, crash and restart', () => {
   it('a lost answer after the batch committed is not applied again (the checkpoint moved with it)', async () => {
     let lose = true;
     let statements = 0;

@@ -38,8 +38,8 @@ const invalid = (field: ListName, value: string, reason: string) =>
   new AppError(400, 'network-invalid', `The list «${field}» is not valid: ${reason}`, { params: { field, value: value.slice(0, 300), reason: reason.slice(0, 300) } });
 
 /**
- * AP2_RED_PANEL: the network settings the administration can change without editing .env: the
- * allowed hosts (ALLOWED_HOSTS), the addresses of the API (PUBLIC_API_URL, AP2_API_CADENA) and the
+ * REQ_NETWORK_PANEL: the network settings the administration can change without editing .env: the
+ * allowed hosts (ALLOWED_HOSTS), the addresses of the API (PUBLIC_API_URL, REQ_API_CHAIN) and the
  * CORS origins (CORS_ORIGINS). A list saved in the panel replaces the one of .env until it is
  * restored. API_BASE_PATH (the API belongs to its database), the trusted proxies of the gateway
  * and the cookie stay in .env only. Every replica reads the lists again every

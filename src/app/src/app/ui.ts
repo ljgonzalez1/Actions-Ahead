@@ -67,7 +67,7 @@ export function confirmAction(opts: Omit<Extract<Dialog, { kind: 'confirm' }>, '
   openDialog({ kind: 'confirm', ...opts });
 }
 
-/** The main view: a preference of this device for this plan (AP2_VISTA_DISPOSITIVO) */
+/** The main view: a preference of this device for this plan (REQ_VIEW_DEVICE) */
 export function setView(view: View): void {
   if (!setDevicePref('view', view)) {
     const device = { ...getState().device, view };
@@ -101,7 +101,7 @@ export let sheetOpenedAt = 0;
 
 /**
  * Selects a step (and opens its sheet). `from`: the list it was chosen in; the sheet then offers
- * to go back there, where the list is as it was (APP_VOLVER, APP_SCROLL).
+ * to go back there, where the list is as it was (REQ_BACK, REQ_SCROLL).
  */
 export function openNode(id: string, opts: { sheet?: boolean; zoom?: boolean; from?: Section } = {}): void {
   const sheet = opts.sheet ?? true;

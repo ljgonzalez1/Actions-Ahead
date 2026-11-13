@@ -1,8 +1,9 @@
 import { localeSync } from '@plan/i18n/all';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_NAVEGAR_AL_CREAR (and AP2_GRAFO_VECINOS, AP2_CALENDARIO_NODO): the navigation controller by
+ * REQ_NAVIGATE_ON_CREATE (and REQ_GRAPH_NEIGHBORS, REQ_CALENDAR_NODE): the navigation controller by
  * uid opens the tab that shows the step's line, expands its collapsed line and its groups, shows the
  * diagram, opens the step (centred, focused) and keeps a way back; a missing, archived or not shared
  * step is explained instead of a blank screen.
@@ -14,24 +15,24 @@ let nav: typeof import('../src/app/navigate.ts');
 let store: typeof import('../src/app/store.ts');
 let planMod: typeof import('../src/app/plan.ts');
 
-const TEXT = `format: 0.8.3
+const TEXT = `format: ${FORMAT_VERSION}
 plan:
-  title: Prueba
+  title: Test
   start: "2026-11-04"
 lines:
-  - id: CASA
-    name: Casa
+  - id: HOUSE
+    name: House
     steps:
-      - { id: PINTAR, title: Pintar }
-  - id: BANCO
-    name: Banco
+      - { id: PAINT, title: Paint }
+  - id: BANK
+    name: Bank
     steps:
-      - { id: CREDITO, title: Pedir crédito }
-  - id: VIEJA
-    name: Vieja
+      - { id: LOAN, title: Ask for a loan }
+  - id: OLD
+    name: Old
     archived: true
     steps:
-      - { id: OLVIDO, title: Olvidado }
+      - { id: FORGOTTEN, title: Forgotten }
 `;
 
 const TAB = 't'.repeat(64);
@@ -61,8 +62,8 @@ beforeEach(() => {
   nav.clearNavigationHistory();
   store.update({
     prefs: { ...store.getState().prefs, tab: TAB },
-    tabs: [{ uid: TAB, name: 'Hogar' } as never],
-    lineTabs: { [laneUid('CASA')]: [TAB] },
+    tabs: [{ uid: TAB, name: 'Home' } as never],
+    lineTabs: { [laneUid('HOUSE')]: [TAB] },
     lines: {},
     device: { sidebarOpen: true, view: 'calendar' },
     selected: null,
@@ -75,7 +76,7 @@ beforeEach(() => {
       calls.push(`tab:${tab ?? 'main'}`);
       store.update((s) => ({ prefs: { ...s.prefs, tab } }));
     },
-    expandLine: (uid) => void calls.push(`expand:${uid === laneUid('BANCO') ? 'BANCO' : uid}`),
+    expandLine: (uid) => void calls.push(`expand:${uid === laneUid('BANK') ? 'BANK' : uid}`),
     setView: (v) => {
       calls.push(`view:${v}`);
       store.update((s) => ({ device: { ...s.device, view: v } }));
@@ -90,42 +91,42 @@ beforeEach(() => {
   });
 });
 
-describe('AP2_NAVEGAR_AL_CREAR · navigation by uid', () => {
+describe('REQ_NAVIGATE_ON_CREATE · navigation by uid', () => {
   it('a step of the open tab: shows the diagram, then opens it (after the view mounts)', () => {
-    const r = nav.navigateToUid(uidOf('PINTAR'));
-    expect(r).toMatchObject({ ok: true, id: 'PINTAR', tab: TAB });
+    const r = nav.navigateToUid(uidOf('PAINT'));
+    expect(r).toMatchObject({ ok: true, id: 'PAINT', tab: TAB });
     expect(calls).toEqual(['view:diagram']);
     later.forEach((f) => f());
-    expect(calls).toEqual(['view:diagram', 'open:PINTAR:true:true']);
-    expect(nav.takeFocusRequest('PINTAR')).toBe(true);
-    expect(nav.takeFocusRequest('PINTAR')).toBe(false);
+    expect(calls).toEqual(['view:diagram', 'open:PAINT:true:true']);
+    expect(nav.takeFocusRequest('PAINT')).toBe(true);
+    expect(nav.takeFocusRequest('PAINT')).toBe(false);
   });
 
   it('a step of another tab with its line collapsed: opens the tab that shows it, expands the line', () => {
-    store.update({ lines: { [laneUid('BANCO')]: { collapsed: true, updatedAt: null, version: 1 } }, device: { sidebarOpen: true, view: 'diagram' } });
-    const r = nav.navigateToUid(uidOf('CREDITO'), { sheet: false });
-    // BANCO is in no tab: the main one shows it
-    expect(r).toMatchObject({ ok: true, tab: null, expanded: [laneUid('BANCO')] });
-    expect(calls).toEqual(['tab:main', 'expand:BANCO']);
+    store.update({ lines: { [laneUid('BANK')]: { collapsed: true, updatedAt: null, version: 1 } }, device: { sidebarOpen: true, view: 'diagram' } });
+    const r = nav.navigateToUid(uidOf('LOAN'), { sheet: false });
+    // BANK is in no tab: the main one shows it
+    expect(r).toMatchObject({ ok: true, tab: null, expanded: [laneUid('BANK')] });
+    expect(calls).toEqual(['tab:main', 'expand:BANK']);
     later.forEach((f) => f());
-    expect(calls.at(-1)).toBe('open:CREDITO:false:true');
+    expect(calls.at(-1)).toBe('open:LOAN:false:true');
   });
 
   it('groups (sub-boxes) are opened by the registered expanders', () => {
-    const off = nav.registerAncestorExpander((uid) => (uid === uidOf('PINTAR') ? ['group-1'] : []));
+    const off = nav.registerAncestorExpander((uid) => (uid === uidOf('PAINT') ? ['group-1'] : []));
     store.update({ device: { sidebarOpen: true, view: 'diagram' } });
-    const r = nav.navigateToUid(uidOf('PINTAR'));
+    const r = nav.navigateToUid(uidOf('PAINT'));
     expect(r).toMatchObject({ ok: true, expanded: ['group-1'] });
     off();
   });
 
   it('keeps a way back: tab, view, selection and section as they were', () => {
-    store.update({ selected: 'PINTAR', sheetOpen: true, section: 'next', device: { sidebarOpen: true, view: 'calendar' } });
-    nav.navigateToUid(uidOf('CREDITO'));
+    store.update({ selected: 'PAINT', sheetOpen: true, section: 'next', device: { sidebarOpen: true, view: 'calendar' } });
+    nav.navigateToUid(uidOf('LOAN'));
     later.forEach((f) => f());
     expect(store.getState().prefs.tab).toBeNull();
     expect(nav.navigateBack()).toBe(true);
-    expect(store.getState()).toMatchObject({ selected: 'PINTAR', sheetOpen: true, section: 'next', device: { view: 'calendar' }, prefs: { tab: TAB } });
+    expect(store.getState()).toMatchObject({ selected: 'PAINT', sheetOpen: true, section: 'next', device: { view: 'calendar' }, prefs: { tab: TAB } });
     expect(nav.navigateBack()).toBe(false);
   });
 
@@ -133,18 +134,18 @@ describe('AP2_NAVEGAR_AL_CREAR · navigation by uid', () => {
     expect(nav.navigateToUid('z'.repeat(64))).toEqual({ ok: false, reason: 'missing' });
     expect(calls).toEqual([`notify:${localeSync('en_US').m.areas.diagram.navigate.missing}`]);
     calls.length = 0;
-    expect(nav.navigateToUid(uidOf('OLVIDO'))).toEqual({ ok: false, reason: 'archived' });
+    expect(nav.navigateToUid(uidOf('FORGOTTEN'))).toEqual({ ok: false, reason: 'archived' });
     expect(calls[0]).toBe('archive');
-    store.update({ share: { hiddenLine: 'BANCO' } as never });
-    expect(nav.navigateToUid(uidOf('CREDITO'))).toEqual({ ok: false, reason: 'not-shared' });
+    store.update({ share: { hiddenLine: 'BANK' } as never });
+    expect(nav.navigateToUid(uidOf('LOAN'))).toEqual({ ok: false, reason: 'not-shared' });
     expect(nav.navigateToKey('NOPE')).toEqual({ ok: false, reason: 'missing' });
     expect(nav.useNavigationBack).toBeTypeOf('function');
   });
 
   it('locates without changing anything', () => {
     const before = JSON.stringify(store.getState().prefs);
-    expect(nav.locateStep(store.getState(), uidOf('CREDITO'))).toMatchObject({ ok: true, tab: null });
+    expect(nav.locateStep(store.getState(), uidOf('LOAN'))).toMatchObject({ ok: true, tab: null });
     expect(JSON.stringify(store.getState().prefs)).toBe(before);
-    expect(nav.tabShowingLine(laneUid('CASA'), [{ uid: TAB } as never], { [laneUid('CASA')]: [TAB] })).toBe(TAB);
+    expect(nav.tabShowingLine(laneUid('HOUSE'), [{ uid: TAB } as never], { [laneUid('HOUSE')]: [TAB] })).toBe(TAB);
   });
 });

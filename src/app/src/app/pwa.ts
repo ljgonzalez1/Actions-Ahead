@@ -11,17 +11,17 @@ import { openDialog, showSnack } from './ui.ts';
 
 /**
  * Installable app (PWA), site updates and the «reload everything» button.
- *  · Android / Chrome / Edge: the browser offers to install → «Install the app» button.
- *  · iPhone / iPad: only Safari can install (Share → Add to Home Screen). The icon is chosen
- *    automatically for the device (adaptive icon on Android, light or dark icon by the theme of
- *    the device on iOS); nothing is asked.
- *  · Update: when the published site is another version, the new one is installed and the page
- *    reloads.
- *  · v0.8.3 · the update cycle of the site is apart from the changes of the plan: a new version never
- *    reloads the page while a change, the offline queue or an editor is in progress, nor while the
- *    server cannot be reached (the installed version keeps working offline with its own files, and
- *    the service worker keeps the files of the previous version, so a page of the old version can
- *    still load what it needs).
+ * Android / Chrome / Edge: the browser offers to install → «Install the app» button.
+ * IPhone / iPad: only Safari can install (Share → Add to Home Screen). The icon is chosen
+ * Automatically for the device (adaptive icon on Android, light or dark icon by the theme of
+ * The device on iOS); nothing is asked.
+ * Update: when the published site is another version, the new one is installed and the page
+ * Reloads.
+ * The update cycle of the site is apart from the changes of the plan: a new version never
+ * Reloads the page while a change, the offline queue or an editor is in progress, nor while the
+ * Server cannot be reached (the installed version keeps working offline with its own files, and
+ * The service worker keeps the files of the previous version, so a page of the old version can
+ * Still load what it needs).
  */
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -38,7 +38,7 @@ export type InstallState = 'unavailable' | 'ready' | 'prompting' | 'accepted' | 
 export type InstallOutcome = 'accepted' | 'dismissed' | 'error';
 
 /**
- * AP2_PWA_PROMPT: the install controller. `capture` keeps the browser's `beforeinstallprompt` from
+ * REQ_PWA_PROMPT: the install controller. `capture` keeps the browser's `beforeinstallprompt` from
  * the start (preventDefault: the app offers it with its own button); `install` must be called
  * synchronously inside the tap or click that asks for it: it calls `prompt()` at once, before any
  * wait that could lose the user activation; each event is used once (a new one is kept for the next
@@ -118,13 +118,13 @@ export function runsStandalone(): boolean {
 
 export const installer: InstallController = createInstallController({ standalone: runsStandalone, onChange: (s) => update({ installPrompt: s === 'ready' }) });
 
-/** AP2_TIMEOUT_AUMENTAR: 10 s × 1.3 = 13 s */
+/** REQ_TIMEOUT_INCREASE: 10 s × 1.3 = 13 s */
 const WAITING_TIMEOUT_MS = UI_TIMING.serviceWorkerInstallTimeoutMs;
 
 let registration: ServiceWorkerRegistration | null = null;
 
 export function initPwa(): void {
-  // AP2_UI_PANTALLAS: the visible space (keyboard, orientation, installed) as CSS variables
+  // REQ_UI_SCREENS: the visible space (keyboard, orientation, installed) as CSS variables
   installViewportVars();
   window.addEventListener('beforeinstallprompt', (e) => installer.capture(e));
   window.addEventListener('appinstalled', () => {
@@ -191,7 +191,7 @@ export function installMode(): InstallMode {
 /**
  * «Install the app»: call it directly from the click or tap (never after an await). With an install
  * event the browser's own window opens in that same gesture; otherwise the illustrated guide of
- * this browser opens (AP2_PWA_GUIA_NAVEGADORES, AP2_PWA_GUIA_APPLE).
+ * this browser opens (REQ_PWA_GUIDE_BROWSERS, REQ_PWA_GUIDE_APPLE).
  */
 export function install(): void {
   const r = installer.install();
@@ -315,7 +315,7 @@ export async function hardReload(): Promise<void> {
   } catch {
     /* no service worker */
   }
-  // v0.8.3: the offline database keeps the changes not sent yet and the identity of this device; only
+  // The offline database keeps the changes not sent yet and the identity of this device; only
   // its copies of the plan are erased (they download again). Every other database goes.
   try {
     await (await vault()).deleteSnapshots(null);

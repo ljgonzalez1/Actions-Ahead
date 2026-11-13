@@ -4,7 +4,7 @@ import { Icon } from '../ui/Icon.tsx';
 import '../../styles/services.css';
 
 /**
- * A stored file that could not be shown (AP2_S3_RECUPERAR): why (missing, denied, temporary) and,
+ * A stored file that could not be shown (REQ_S3_RECOVER): why (missing, denied, temporary) and,
  * when trying again can help, «Try again». Only this file is affected: the rest of the view works.
  */
 export function FileProblem({ failure, onRetry }: { failure: StorageFailure; onRetry?: () => void }) {

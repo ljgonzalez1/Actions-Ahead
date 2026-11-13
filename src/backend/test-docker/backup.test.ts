@@ -18,7 +18,7 @@ import { FakeSender, ManualClock } from '../test/backup/harness.ts';
 import { quiet } from '../test/helpers.ts';
 
 /**
- * AP2_BACKUP_* against a real PostgreSQL (the parts an embedded single-session PostgreSQL cannot
+ * REQ_BACKUP_* against a real PostgreSQL (the parts an embedded single-session PostgreSQL cannot
  * show): commits in an order different from their start, from several sessions; the write barrier
  * seen by another session; a clone with writes committed during its snapshot; a restore while
  * another session tries to write.
@@ -47,7 +47,7 @@ function dbOf(p: pg.Pool): Db {
   return { kysely, dialect: 'postgres', engine: 'postgres', describe: 'test', close: () => kysely.destroy() };
 }
 
-describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
+describe.skipIf(!enabled)('REQ_BACKUP_* on a real PostgreSQL', () => {
   let mainPool: pg.Pool;
   let backupPool: pg.Pool;
   let main: Db;
@@ -112,7 +112,9 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     const cfg = loadConfig({ NODE_ENV: 'test', ADMIN_USERNAME: 'boss', ADMIN_PASSWORD: 'Boss-pass-1234', IP_COUNTRY_FILE: '', DB_HOST: 'db', BACKUP_DB_HOST: 'backup', BACKUP_DB_NAME: 'plan_backup' } as NodeJS.ProcessEnv);
     service = new BackupService(cfg, main, quiet, new Audit(main), { backupDb: backup, clock: clock.now });
     await service.enable(admin, { confirmTarget: 'plan_backup' }, null);
-    expect(await tick()).toMatchObject({ action: 'task', status: 'done' });
+    // The first full copy must have finished before every test (a hook: no expect here)
+    const first = await tick();
+    if (first?.action !== 'task' || first.status !== 'done') throw new Error(`the first copy did not finish: ${JSON.stringify(first)}`);
   });
 
   afterEach(() => {
@@ -136,7 +138,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     await bcleanup.end();
   });
 
-  it('AP2_BACKUP_SYNC: a transaction that started first but committed last is applied last (commit order, not start order)', async () => {
+  it('REQ_BACKUP_SYNC: a transaction that started first but committed last is applied last (commit order, not start order)', async () => {
     await insertNote(mainPool, 1, 'start');
     await flush();
     const a = await session();
@@ -165,7 +167,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(await sameData()).toEqual([]);
   });
 
-  it('AP2_BACKUP_SYNC: an open transaction is never skipped: it is copied after it commits, rolled back ones never', async () => {
+  it('REQ_BACKUP_SYNC: an open transaction is never skipped: it is copied after it commits, rolled back ones never', async () => {
     const open = await session();
     const doomed = await session();
     try {
@@ -188,7 +190,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(uids.rows.map((r) => r.uid)).not.toContain(note(11));
   });
 
-  it('AP2_BACKUP_SYNC: many sessions updating the same row concurrently end equal in the backup (commit order under contention)', async () => {
+  it('REQ_BACKUP_SYNC: many sessions updating the same row concurrently end equal in the backup (commit order under contention)', async () => {
     await mainPool.query(`insert into app_settings (key, value, updated_at) values ('counter', '0', 'x') on conflict (key) do update set value = '0'`);
     const sessions = await Promise.all(Array.from({ length: 6 }, () => session()));
     try {
@@ -211,7 +213,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(await sameData()).toEqual([]);
   });
 
-  it('AP2_BACKUP_RESTAURAR: while the barrier lock is held, a write of another session fails at commit with PM503; reads work', async () => {
+  it('REQ_BACKUP_RESTORE: while the barrier lock is held, a write of another session fails at commit with PM503; reads work', async () => {
     const holder = await session();
     const writer = await session();
     try {
@@ -231,7 +233,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(n.rows.map((r) => r.uid)).toEqual([note(22)]);
   });
 
-  it('AP2_BACKUP_TOGGLE: turned off and on again, writes committed during the snapshot of the clone are copied right after it', async () => {
+  it('REQ_BACKUP_TOGGLE: turned off and on again, writes committed during the snapshot of the clone are copied right after it', async () => {
     let written = false;
     hooks.clone = {
       afterChunk: async (table) => {
@@ -252,7 +254,7 @@ describe.skipIf(!enabled)('AP2_BACKUP_* on a real PostgreSQL', () => {
     expect(await sameData()).toEqual([]);
   });
 
-  it('AP2_BACKUP_RESTAURAR: restores while another session tries to write (refused, not lost silently), rotates the epoch', async () => {
+  it('REQ_BACKUP_RESTORE: restores while another session tries to write (refused, not lost silently), rotates the epoch', async () => {
     await flush();
     await insertNote(mainPool, 40, 'after the point: lost by the restore');
     const epoch = await readSyncEpoch(main.kysely);

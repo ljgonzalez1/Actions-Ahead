@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  * (/api/admin/mail under «location ^~ /api/admin/mail/»): a 301 to the address with it. Behind a proxy
  * that redirect pointed at the gateway's own scheme and port (http://<host>:8080/api/admin/mail/),
  * which a page on https cannot follow, and the API has no route there anyway: the mail settings of
- * the administration could neither be read nor saved (v0.8.3).
+ * the administration could neither be read nor saved.
  */
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url));

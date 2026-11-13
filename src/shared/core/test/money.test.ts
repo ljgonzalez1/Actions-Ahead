@@ -2,12 +2,12 @@ import { MONEY_LIMITS } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { convertMoney, evaluateMoney, formatMoney, getCurrencyMinorDigits, parseMoneyAmount, readMoneyEntries, readMoneySpec, releaseReservation, reserveFunds, type MoneyEntry, type MoneySpec } from '../src/quantity/index.ts';
 
-/** AP2_DINERO_MODELO: money required, available, reserved and paid */
+/** REQ_MONEY_MODEL: money required, available, reserved and paid */
 
-const ARRIENDO: MoneySpec = { currency: 'CLP', requiredMinor: 150_000, mode: 'payment' };
+const RENT: MoneySpec = { currency: 'CLP', requiredMinor: 150_000, mode: 'payment' };
 const entry = (id: string, kind: MoneyEntry['kind'], amountMinor: number): MoneyEntry => ({ id, kind, amountMinor, currency: 'CLP', original: null, at: null, note: null });
 
-describe('AP2_DINERO_MODELO · amounts', () => {
+describe('REQ_MONEY_MODEL · amounts', () => {
   it('exact minor units per currency', () => {
     expect(getCurrencyMinorDigits('CLP')).toBe(0);
     expect(getCurrencyMinorDigits('USD')).toBe(2);
@@ -37,32 +37,32 @@ describe('AP2_DINERO_MODELO · amounts', () => {
   });
 
   it('reads the spec of a step (payment by default)', () => {
-    expect(readMoneySpec({ currency: 'CLP', amount: '150000' })).toEqual({ spec: ARRIENDO, problems: [] });
+    expect(readMoneySpec({ currency: 'CLP', amount: '150000' })).toEqual({ spec: RENT, problems: [] });
     expect(readMoneySpec({ currency: 'USD', amount: '99.90', mode: 'funds' }).spec).toEqual({ currency: 'USD', requiredMinor: 9990, mode: 'funds' });
     expect(readMoneySpec({ currency: 'pesos', amount: '1', mode: 'gratis' }).problems.map((p) => p.code)).toEqual(['money-currency-invalid', 'money-mode-invalid']);
     expect(readMoneySpec(null).problems.map((p) => p.code)).toEqual(['money-invalid']);
   });
 });
 
-describe('AP2_DINERO_MODELO · ledger and evaluation', () => {
+describe('REQ_MONEY_MODEL · ledger and evaluation', () => {
   it('payment mode needs a CONFIRMED payment: having the money is not paying it', () => {
-    const has = evaluateMoney(ARRIENDO, [entry('m1', 'available', 200_000)]);
+    const has = evaluateMoney(RENT, [entry('m1', 'available', 200_000)]);
     expect(has).toMatchObject({ fundsReady: true, paidInFull: false, satisfied: false, missingToPayMinor: 150_000 });
-    const partly = evaluateMoney(ARRIENDO, [entry('m1', 'available', 200_000), entry('p1', 'paid', 100_000)]);
+    const partly = evaluateMoney(RENT, [entry('m1', 'available', 200_000), entry('p1', 'paid', 100_000)]);
     expect(partly).toMatchObject({ satisfied: false, missingToPayMinor: 50_000, percentPaid: 66.67 });
-    const paid = evaluateMoney(ARRIENDO, [entry('p1', 'paid', 100_000), entry('p2', 'paid', 50_000)]);
+    const paid = evaluateMoney(RENT, [entry('p1', 'paid', 100_000), entry('p2', 'paid', 50_000)]);
     expect(paid).toMatchObject({ satisfied: true, paidInFull: true, missingToPayMinor: 0, percentPaid: 100 });
   });
 
   it('funds mode needs free money (available − reserved)', () => {
-    const spec: MoneySpec = { ...ARRIENDO, mode: 'funds' };
+    const spec: MoneySpec = { ...RENT, mode: 'funds' };
     expect(evaluateMoney(spec, [entry('a', 'available', 150_000)])).toMatchObject({ satisfied: true, freeMinor: 150_000 });
     expect(evaluateMoney(spec, [entry('a', 'available', 150_000), entry('r', 'reserved', 1)])).toMatchObject({ satisfied: false, freeMinor: 149_999, missingFundsMinor: 1 });
     expect(evaluateMoney(spec, [entry('a', 'available', 100), entry('r', 'reserved', 300)])).toMatchObject({ freeMinor: 0, overReserved: true, overReservedMinor: 200 });
   });
 
   it('expected money (a loan or scholarship asked for) is never counted as available', () => {
-    const spec: MoneySpec = { ...ARRIENDO, mode: 'funds' };
+    const spec: MoneySpec = { ...RENT, mode: 'funds' };
     const ev = evaluateMoney(spec, [entry('beca', 'expected', 500_000), entry('a', 'available', 10_000)]);
     expect(ev).toMatchObject({ expectedMinor: 500_000, availableMinor: 10_000, freeMinor: 10_000, satisfied: false });
   });
@@ -88,13 +88,13 @@ describe('AP2_DINERO_MODELO · ledger and evaluation', () => {
   });
 
   it('an entry in another currency is refused by the evaluation too (never mixed)', () => {
-    const ev = evaluateMoney(ARRIENDO, [{ ...entry('u', 'paid', 150_000), currency: 'USD' }]);
+    const ev = evaluateMoney(RENT, [{ ...entry('u', 'paid', 150_000), currency: 'USD' }]);
     expect(ev.satisfied).toBe(false);
     expect(ev.problems.map((p) => p.code)).toEqual(['money-currency-mismatch']);
   });
 });
 
-describe('AP2_DINERO_MODELO · conversion (half to even, dated rate)', () => {
+describe('REQ_MONEY_MODEL · conversion (half to even, dated rate)', () => {
   it('converts with an explicit rate and date', () => {
     expect(convertMoney(10_000, 'USD', 'CLP', '950.25', '2026-11-01')).toEqual({ ok: true, amountMinor: 95_025, from: 'USD', to: 'CLP', rate: '950.25', rateDate: '2026-11-01', rounding: 'half-even' });
     expect(convertMoney(100_000, 'CLP', 'USD', '0.00105', '2026-11-01')).toMatchObject({ ok: true, amountMinor: 10_500 });
@@ -119,7 +119,7 @@ describe('AP2_DINERO_MODELO · conversion (half to even, dated rate)', () => {
   });
 });
 
-describe('AP2_DINERO_MODELO · reservations of a shared balance', () => {
+describe('REQ_MONEY_MODEL · reservations of a shared balance', () => {
   it('reserves, is idempotent for the same request, corrects and releases', () => {
     const pool = { availableMinor: 200_000 };
     const r1 = reserveFunds(pool, [], { id: 'arriendo', amountMinor: 150_000 });

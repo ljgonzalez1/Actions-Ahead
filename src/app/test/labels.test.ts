@@ -12,7 +12,8 @@ describe('activity log labels', () => {
 
   it('names known actions in the language of the interface', () => {
     expect(activityLabel(en, 'login')).toBe('Signed in');
-    expect(activityLabel(es, 'admin-approve')).toBe('Aprobó una solicitud');
+    expect(activityLabel(es, 'admin-approve')).toBe(es.activity.actions['admin-approve']);
+    expect(activityLabel(es, 'admin-approve')).not.toBe(activityLabel(en, 'admin-approve'));
   });
 
   it('groups the progress of steps under one name', () => {

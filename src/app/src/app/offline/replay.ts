@@ -17,8 +17,8 @@ import { readReceipt, requestJson, sendCommand } from './transport.ts';
 import { scopeKey, vault, type ConflictInfo, type QueueEntry, type ReviewReason } from './vault.ts';
 
 /**
- * Sending the changes saved offline (AP2_OFFLINE_SINCRONIZAR, AP2_OFFLINE_CONFLICTO), following
- * section 3 «Prioridad conectada y protocolo de reconciliación»:
+ * Sending the changes saved offline (REQ_OFFLINE_SYNC, REQ_OFFLINE_CONFLICT), following
+ * section 3 «Connected priority and reconciliation protocol»:
  *
  *  1. Connected changes first: the queue waits while any change of the app is in flight, and reads
  *     the plan again after one settled, before sending its next command.

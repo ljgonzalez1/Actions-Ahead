@@ -4,12 +4,12 @@ import type { CreateNodeRequest } from '../../app/types.ts';
 import { openEditor } from '../../app/ui.ts';
 
 export type { CreateNodeRequest } from '../../app/types.ts';
-/** The name the other areas use (views: the calendar's «Crear evento») */
+/** The name the other areas use (views: the calendar's «Create event») */
 export type CreateNodeOptions = CreateNodeRequest;
 
 /**
- * The one way to create a step from any context (AP2_NAVEGAR_AL_CREAR, section 4 «Crear un evento
- * desde la fecha u hora seleccionada»): it opens the common node editor (simple or advanced, per the
+ * The one way to create a step from any context (REQ_NAVIGATE_ON_CREATE, section 4 «Create an event
+ * from the selected date or time»): it opens the common node editor (simple or advanced, per the
  * device preference) with the date, time, line, tab and box of that context, saved with the same
  * validation and command as everywhere. After saving it takes the person to the new step by uid
  * (staying in the calendar or the board when `returnTo.view` says so) and calls `onCreated`; a

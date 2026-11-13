@@ -8,7 +8,7 @@ import { invalidBody } from './errors.ts';
 import type { PlanWriteContext, Plans } from './plans.ts';
 
 /**
- * Search (AP2_BUSCADOR_INDICE): one document per step in `search_docs`, with its fields normalized in
+ * Search (REQ_SEARCH_INDEX): one document per step in `search_docs`, with its fields normalized in
  * code (no accents, lower case: PGlite has no `unaccent`), rewritten inside the transaction of every
  * confirmed change of the document or of the tabs (only the documents whose fields changed). The names of
  * the attachments are matched at query time against the `attachments` rows of the same account, so a

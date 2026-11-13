@@ -1,13 +1,13 @@
 {
   "name": "@plan/backend",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "node build.mjs",
-    "test": "vitest run",
-    "test:docker": "sh test-docker/run.sh",
+    "test": "vitest run --maxWorkers=2",
+    "test:docker": "sh test-docker/run.sh --maxWorkers=1",
     "start": "node dist/server.mjs",
     "docs": "tsx src/index.ts docs",
     "bench:docx": "node --import tsx scripts/docx-memory.ts",
@@ -16,15 +16,15 @@
     "db:rollback": "tsx src/index.ts db:rollback",
     "db:export": "tsx src/index.ts db:export",
     "db:import": "tsx src/index.ts db:import",
-    "coverage": "vitest run --coverage",
-    "coverage:docker": "sh test-docker/run.sh --coverage"
+    "coverage": "vitest run --coverage --maxWorkers=2",
+    "coverage:docker": "sh test-docker/run.sh --coverage --maxWorkers=1"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@napi-rs/canvas": "^1.1.0",
-    "@plan/config": "0.8.3",
-    "@plan/core": "0.8.3",
-    "@plan/i18n": "0.8.3",
+    "@plan/config": "*",
+    "@plan/core": "*",
+    "@plan/i18n": "*",
     "aws-ssl-profiles": "^1.1.2",
     "bcryptjs": "^3.0.3",
     "fastify": "^5.12.8",

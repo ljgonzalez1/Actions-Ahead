@@ -493,7 +493,7 @@ let current: Promise<OfflineVault> | null = null;
 
 /**
  * The vault of this page: IndexedDB when it opens, otherwise memory (nothing survives a reload; the
- * interface says so). Opened once; tests replace it with `useVault`.
+ * interface says so). Opened once; tests replace it with `installVault`.
  */
 export function vault(): Promise<OfflineVault> {
   current ??= (async (): Promise<OfflineVault> => {
@@ -510,6 +510,6 @@ export function vault(): Promise<OfflineVault> {
 }
 
 /** Tests (and «Reload everything»): another vault for this page */
-export function useVault(v: OfflineVault | null): void {
+export function installVault(v: OfflineVault | null): void {
   current = v ? Promise.resolve(v) : null;
 }

@@ -6,7 +6,7 @@ import { reducedMotion } from '../../lib/platform.ts';
 import { Icon } from './Icon.tsx';
 
 /**
- * An icon that moves (APP_LOTTIES): a small Lottie (scripts/lotties.mjs) drawn in the worker of the
+ * An icon that moves (REQ_LOTTIES): a small Lottie (scripts/lotties.mjs) drawn in the worker of the
  * interface, in the colour of the text around it (its «ink» slot), turned by `rotate` (one chevron
  * serves the four sides). The still icon `icon` is shown until the animation is ready, and stays
  * when it cannot be (reduced motion; no WebAssembly, worker or OffscreenCanvas here).
