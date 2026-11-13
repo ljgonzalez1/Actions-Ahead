@@ -115,7 +115,7 @@ self.addEventListener('fetch', (event) => {
   // Each worker serves the shell that matches its precached application modules.
   if (req.mode === 'navigate') {
     if (/\\.[a-z0-9]+$/i.test(path)) return;
-    event.respondWith(caches.open(APP).then(async (cache) => (await cache.match('/index.html')) || fetch(req)));
+    event.respondWith(caches.open(APP).then(async (cache) => (await cache.match('/index.html')) || fetch(req)).catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' })));
     return;
   }
   // Code and pictures: kept versions first; what loads on demand is kept for next time
@@ -126,7 +126,7 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(caches.open(RUNTIME).then((c) => c.put(req, copy)).then(() => trim(RUNTIME, RUNTIME_MAX, 0)));
       }
       return res;
-    })),
+    })).catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' })),
   );
 });
 

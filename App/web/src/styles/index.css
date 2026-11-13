@@ -7584,11 +7584,11 @@ html:not([data-motion]) #splash * {
 .group-preview { white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 650px) { .group-tree-row .icon-btn { min-width: 2rem; padding: .2rem; } .group-create { grid-template-columns: 1fr; } }
 
-/* Subobjective outlines share the diagram's pan and zoom; captions stay accessible on touch. */
+/* Subobjective outlines share the diagram's pan and zoom; captions use defined theme roles. */
 .diagram-group-frame { fill: var(--md-primary-container, currentColor); fill-opacity: .065; stroke: var(--md-outline, currentColor); stroke-opacity: .6; stroke-width: 1.8; stroke-dasharray: 7 4; pointer-events: none; }
 .diagram-group-frame.is-closed { fill-opacity: .18; stroke-dasharray: none; }
-.diagram-group-pill { fill: var(--md-surface-container-high, #e0e0e0); stroke: var(--md-outline, #666); stroke-width: 1; }
-.diagram-group-caption { fill: var(--md-on-surface, #222); font-weight: 650; font-size: 13px; pointer-events: none; }
+.diagram-group-pill { fill: var(--md-surface-high); stroke: var(--md-outline-variant); stroke-width: 1; }
+.diagram-group-caption { fill: var(--md-on-surface); font-weight: 650; pointer-events: none; }
 .diagram-group-button { cursor: pointer; }
 .diagram-group-button:focus-visible { outline: 3px solid var(--md-primary, #455bbc); outline-offset: 4px; }
 

@@ -1042,7 +1042,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
               <Stubs layout={layout} plan={plan} outside={outside} tabs={tabs} lineTabs={lineTabs} hiddenLine={hiddenLine} />
               <EdgeLabels layout={layout} statuses={ev.edges} visible={visible} />
               <LaneHeads layout={layout} plan={plan} ev={ev} reg={reg} busy={busy} readOnly={readOnly} />
-              <GroupControls frames={frames} planUid={plan.uid} closed={closedGroups} aggregates={aggregates} />
+              <GroupControls frames={frames} planUid={plan.uid} closed={closedGroups} aggregates={aggregates} rem={layout.rem} />
               <g>
                 {plan.topo.map((id) => {
                   const geo = layout.nodes[id];

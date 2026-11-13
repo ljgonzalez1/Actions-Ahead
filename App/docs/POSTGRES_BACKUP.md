@@ -76,3 +76,5 @@ Do not use `docker compose down -v`. Keep `.env` mode 0600 and preserve separate
 - Required before production: two simultaneous writers, a source transaction that aborts, fail after commit before acknowledgement, worker restart, prolonged active writes, WAL backlog, missing subscriber and rejoin, incompatible DDL, reclone interruption, restoration rollback, S3 inventory check, and six-hour notifications with a verified SMTP test server.
 
 No real PostgreSQL, S3, SMTP or Docker integration was executed in the artifact construction environment. Passing static tests does **not** certify recovery safety. Do not enable production restore until the integration matrix and a complete restore drill have passed.
+
+The worker reports initialisation only when a subscription must be created. Repeated messages during monitoring do not imply reinitialisation. Reclone operations invoke `reclone.sh` through `/bin/sh` because Compose mounts the backup scripts read-only and executable file mode is not required. Inspect both `backup` and `backup-db` logs and the dashboard `available` state before considering a backup healthy.

@@ -22,7 +22,7 @@ function emittedAssets() {
 }
 
 /** Run the actual generated script with controlled worker events and Cache Storage. */
-function worker() {
+function worker({ networkDown = false } = {}) {
   const listeners = new Map();
   const cached = new Map([[oldAppCache, []], ['other-app', []]]);
   const messages = [];
@@ -35,14 +35,18 @@ function worker() {
   const caches = {
     keys: async () => [...cached.keys()],
     delete: async (name) => cached.delete(name),
+    match: async () => undefined,
     open: async (name) => ({
       addAll: async (urls) => cached.set(name, [...urls]),
       match: async (url) => cached.get(name)?.includes(url) ? { url, cache: name } : undefined,
     }),
   };
-  const fetch = async (request) => ({ url: request.url, network: true });
+  const fetch = async (request) => {
+    if (networkDown) throw new TypeError('Failed to fetch');
+    return { url: request.url, network: true };
+  };
   const assets = emittedAssets();
-  runInNewContext(assets.get('sw.js'), { self, caches, fetch, URL });
+  runInNewContext(assets.get('sw.js'), { self, caches, fetch, URL, Response });
   const event = (name, props = {}) => {
     let result;
     const hold = (promise) => { result = promise; };
@@ -83,4 +87,18 @@ test('offline navigation uses the shell and the worker leaves API, versions and 
   for (const path of ['/api/plan', '/version.json', '/sw.js']) assert.equal(navigate(origin + path), undefined);
   assert.equal(navigate(origin + '/', 'POST'), undefined);
   assert.equal(navigate('https://foreign.example.invalid/'), undefined);
+});
+
+
+test('offline non-cached GET requests settle without uncaught worker promise rejections', async () => {
+  const w = worker({ networkDown: true });
+  await w.event('install');
+  const unavailable = await w.event('fetch', { request: { url: origin + '/login/not-cached.png', method: 'GET', mode: 'no-cors' } });
+  assert.equal(unavailable.status, 503);
+  const shell = await w.event('fetch', { request: { url: origin + '/unknown-route', method: 'GET', mode: 'navigate' } });
+  assert.equal(shell.url, '/index.html');
+  const withoutCache = worker({ networkDown: true });
+  const response = await withoutCache.event('fetch', { request: { url: origin + '/unknown-route', method: 'GET', mode: 'navigate' } });
+  assert.equal(response.status, 503);
+  assert.equal(withoutCache.event('fetch', { request: { url: origin + '/api/plan', method: 'GET', mode: 'no-cors' } }), undefined);
 });

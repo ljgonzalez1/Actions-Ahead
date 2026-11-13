@@ -67,15 +67,39 @@ esac`);
 test('a failing clean baseline prevents Docker gate mutation from claiming success', () => {
   const { result, commands } = fakeDocker('prove-build-gates.mjs', [], `
 case "$1" in
-  build) echo 'UNRELATED_BASELINE_FAILURE' >&2; exit 24;;
+  build) echo 'VISIBLE_BUILD_STAGE' ; echo 'UNRELATED_BASELINE_FAILURE' >&2; exit 24;;
 esac
 exit 66`);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /clean baseline failed/);
+  assert.match(result.stdout, /VISIBLE_BUILD_STAGE/, 'Docker build output must stream rather than disappear into a buffer');
+  assert.match(result.stdout, /\[qa-build\] START api\/baseline/);
+  assert.match(result.stdout, /\[qa-build\] FAIL web\/baseline/);
   assert.match(result.stdout, /"scenario": "baseline"/);
   assert.equal(commands.length, 2, 'Exactly two unmodified baselines must run, not four injected failures');
   for (const command of commands) {
     assert.match(command, /--no-cache/);
     assert.match(command, /--target test/);
   }
+});
+
+
+test('Docker debug is opt-in and uses the global CLI log-level before build', () => {
+  const { result, commands } = fakeDocker('prove-build-gates.mjs', ['--debug'], "echo 'TEST_DEBUG_EXECUTED' >&2; exit 24");
+  assert.notEqual(result.status, 0);
+  assert.equal(commands.length, 2);
+  for (const command of commands) assert.match(command, /^--log-level debug build --progress=plain --no-cache /);
+  assert.match(result.stdout, /Docker debug/);
+});
+
+
+test('build proof streams progress and reports a heartbeat instead of buffering entire builds', () => {
+  const source = readFileSync(join(appRoot, 'qa/prove-build-gates.mjs'), 'utf8');
+  assert.match(source, /import \{ spawn \} from 'node:child_process'/);
+  assert.doesNotMatch(source, /spawnSync/);
+  assert.match(source, /child\.stdout\.on\('data'/);
+  assert.match(source, /child\.stderr\.on\('data'/);
+  assert.match(source, /HEARTBEAT_MS = 5 \* 1000/);
+  assert.match(source, /--progress=plain/);
+  assert.match(source, /\[qa-build\] START/);
 });

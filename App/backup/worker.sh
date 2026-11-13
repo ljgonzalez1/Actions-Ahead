@@ -64,10 +64,11 @@ setup_source() {
 }
 
 initialize_subscription() {
+  # A previously created subscription retains its slot/checkpoint across polls and restarts.
+  # Do not log 'initialising' or reset the status every time we monitor an existing slot.
+  if [ "$(target_sql "SELECT count(*) FROM pg_subscription WHERE subname='action_plan_backup_subscription'")" = 1 ]; then return 0; fi
   log 'Initialising logical replication with transactional table synchronisation'
   set_state initializing
-  # A previously created subscription retains its slot/checkpoint on a normal worker restart.
-  if [ "$(target_sql "SELECT count(*) FROM pg_subscription WHERE subname='action_plan_backup_subscription'")" = 1 ]; then return 0; fi
   # Schema definitions must exist before CREATE SUBSCRIPTION; data is copied
   # using the subscriber's initial-sync snapshot, not pg_dump's moving clock.
   work=$(mktemp)
@@ -110,7 +111,7 @@ while :; do
     fi
     if [ "$last_enabled" = f ]; then
       set_state initializing
-      if ! /backup/reclone.sh; then
+      if ! /bin/sh /backup/reclone.sh; then
         set_state error
         log 'Reclone failed; the previous backup remains readable'
         sleep 5
@@ -130,13 +131,13 @@ while :; do
       desired_state=$(source_sql 'SELECT state FROM public.backup_control WHERE singleton')
       if [ "$generation" -gt 1 ] && [ "$desired_state" = initializing ] &&
          [ "$(target_sql "SELECT count(*) FROM pg_subscription WHERE subname='action_plan_backup_subscription'" 2>/dev/null || echo 0)" = 1 ]; then
-        if ! /backup/reclone.sh; then set_state error; log 'Reclone required for changed generation'; sleep 5; continue; fi
+        if ! /bin/sh /backup/reclone.sh; then set_state error; log 'Reclone required for changed generation'; sleep 5; continue; fi
       fi
     fi
     if [ "$(target_sql "SELECT count(*) FROM pg_subscription WHERE subname='action_plan_backup_subscription'" 2>/dev/null || echo 0)" = 0 ] &&
        [ "$(target_sql "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='users'" 2>/dev/null || echo 0)" != 0 ]; then
       # Existing backup without a slot cannot safely resume from an old position.
-      if ! /backup/reclone.sh; then set_state error; log 'Reclone required after previous disable'; sleep 5; continue; fi
+      if ! /bin/sh /backup/reclone.sh; then set_state error; log 'Reclone required after previous disable'; sleep 5; continue; fi
     fi
     if ! initialize_subscription; then set_state error; log 'Subscriber bootstrap failed'; sleep 5; continue; fi
     last_enabled=t

@@ -113,3 +113,13 @@ test('native TypeScript transpiler executes class parameter properties with Type
   const { Probe } = await import(url);
   assert.equal(new Probe('preserved').value, 'preserved');
 });
+
+
+test('QA image installs node_modules and sources as node without expensive recursive chown', () => {
+  const dockerfile = read('qa/Dockerfile');
+  assert.match(dockerfile, /^RUN chown node:node \/qa$/m);
+  assert.match(dockerfile, /^USER node$/m);
+  assert.match(dockerfile, /^COPY --chown=node:node shared shared$/m);
+  assert.match(dockerfile, /^RUN --mount=type=cache,target=\/home\/node\/.npm,uid=1000,gid=1000 npm ci/m);
+  assert.doesNotMatch(dockerfile, /^RUN chown -R /m);
+});

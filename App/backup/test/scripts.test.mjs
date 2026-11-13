@@ -109,3 +109,18 @@ test('API Docker test stage includes the Compose file required by backup tests',
   assert.match(pkg.scripts.test, /\bnpm run test:backup\b/);
   assert.match(parts[1], /^RUN\s+npm run typecheck && npm test && npm run coverage/m);
 });
+
+
+test('read-only mounted reclone is invoked with POSIX sh in every recovery path', () => {
+  const worker = file('worker.sh');
+  assert.equal((worker.match(/if ! \/bin\/sh \/backup\/reclone\.sh; then/g) ?? []).length, 3);
+  assert.doesNotMatch(worker, /if ! \/backup\/reclone\.sh; then/);
+});
+
+test('existing subscription is checked before announcing initialisation or changing backup state', () => {
+  const worker = file('worker.sh');
+  const setup = worker.slice(worker.indexOf('initialize_subscription() {'), worker.indexOf('stop_subscription() {'));
+  assert.ok(setup.indexOf('SELECT count(*) FROM pg_subscription') >= 0);
+  assert.ok(setup.indexOf('SELECT count(*) FROM pg_subscription') < setup.indexOf("log 'Initialising logical replication"));
+  assert.ok(setup.indexOf('SELECT count(*) FROM pg_subscription') < setup.indexOf('set_state initializing'));
+});

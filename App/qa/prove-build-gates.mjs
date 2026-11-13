@@ -6,7 +6,7 @@
  * Runs in disposable build contexts; never edits the caller's checkout.
  */
 import { cpSync, mkdtempSync, mkdirSync, rmSync, appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,22 +45,63 @@ const scenarios = [
   },
 ];
 
-function dockerBuild(service, folder, target) {
-  const result = spawnSync('docker', [
-    'build', '--progress=plain', '--no-cache', '--build-arg', `AP_TEST_MAX_WORKERS=${Number(process.env.AP_TEST_MAX_WORKERS ?? 8)}`, 
+// Keep Docker output live, including the progress of slow BuildKit COPY/RUN layers.
+// A bounded tail is retained only to verify that injected failures were reached.
+const debugDocker = process.argv.includes('--debug') || process.env.QA_DOCKER_DEBUG === '1';
+const MAX_TAIL = 48 * 1024;
+const BUILD_TIMEOUT_MS = 30 * 60 * 1000;
+const HEARTBEAT_MS = 5 * 1000;
+
+async function dockerBuild(service, folder, target, scenario) {
+  const name = `${service}/${scenario}`;
+  const started = Date.now();
+  const args = [
+    ...(debugDocker ? ['--log-level', 'debug'] : []),
+    'build', '--progress=plain', '--no-cache',
+    '--build-arg', `AP_TEST_MAX_WORKERS=${Number(process.env.AP_TEST_MAX_WORKERS ?? 8)}`,
     '--file', `${service}/Dockerfile`, '--target', target, folder,
-  ], {
-    encoding: 'utf8', maxBuffer: 30 * 1024 * 1024, timeout: 1_800_000,
+  ];
+  console.log(`\n[qa-build] START ${name} (target=${target}, no-cache, plain progress, ${debugDocker ? 'Docker debug' : 'normal logs'})`);
+  return await new Promise((resolve) => {
+    let output = '';
+    let childError;
+    let timedOut = false;
+    let finished = false;
+    const tail = (chunk) => { output = (output + chunk.toString()).slice(-MAX_TAIL); };
+    const child = spawn('docker', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (chunk) => { process.stdout.write(chunk); tail(chunk); });
+    child.stderr.on('data', (chunk) => { process.stderr.write(chunk); tail(chunk); });
+    const progress = setInterval(() => {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      console.log(`[qa-build] ${name}: ${seconds}s elapsed; Docker build still running`);
+    }, HEARTBEAT_MS);
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      console.error(`[qa-build] TIMEOUT ${name} after ${BUILD_TIMEOUT_MS / 60000} min`);
+      child.kill('SIGTERM');
+    }, BUILD_TIMEOUT_MS);
+    const finish = (status) => {
+      if (finished) return;
+      finished = true;
+      clearInterval(progress);
+      clearTimeout(deadline);
+      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      const failed = timedOut || status !== 0 || childError;
+      console.log(`[qa-build] ${failed ? 'FAIL' : 'PASS'} ${name} after ${seconds}s (exit=${status ?? 'none'}${timedOut ? ', timeout' : ''})`);
+      resolve({ status: timedOut ? null : status, error: childError ?? (timedOut ? Error('Build timeout') : undefined), log: output });
+    };
+    child.on('error', (err) => { childError = err; finish(null); });
+    child.on('close', finish);
   });
-  return { status: result.status, error: result.error, log: `${result.stdout ?? ''}\n${result.stderr ?? ''}` };
 }
 
 const results = [];
 for (const service of ['api', 'web']) {
   const folder = mkdtempSync(join(tmpdir(), `ap-gate-${service}-`));
   try {
+    console.log(`[qa-build] Preparing isolated build context for ${service}`);
     copy(folder);
-    const baseline = dockerBuild(service, folder, 'test');
+    const baseline = await dockerBuild(service, folder, 'test', 'baseline');
     if (baseline.status !== 0) {
       console.error(`${service}: clean baseline failed (exit=${baseline.status}, error=${baseline.error?.message ?? 'none'}). Cannot prove an injected failure while the original tests fail.`);
       console.error(baseline.log.slice(-5_000));
@@ -78,7 +119,7 @@ for (const service of ['api', 'web']) {
       let result;
       try {
         appendFileSync(path, scenario.inject);
-        result = dockerBuild(service, folder, 'app');
+        result = await dockerBuild(service, folder, 'app', scenario.name);
       } finally { writeFileSync(path, original); }
       const correctFailure = result.status !== 0 && scenario.marker.test(result.log);
       results.push({ service, scenario: scenario.name, passed: correctFailure });
