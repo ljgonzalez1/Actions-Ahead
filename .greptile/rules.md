@@ -513,3 +513,465 @@ Do not claim that the repository is secure, defect-free, or fully reviewed witho
 - Every material finding must provide actionable remediation instructions for another coding LLM.
 - Prefer a smaller number of high-quality findings over a larger number of superficial observations.
 - Never achieve that reduction by discarding substantiated P0 or P1 findings.
+
+---
+
+# Action Plan v0.8.3 — Project-Specific Review Rules
+
+## 17. Dynamic Repository Discovery
+
+This project is undergoing active development before the final merge.
+
+Source files, module boundaries, function names, dependencies,
+and implementation details may change substantially.
+
+For every review:
+
+- Discover the current source layout.
+- Inspect the actual implementation present in the PR.
+- Resolve references against the latest reviewed commit.
+- Follow renamed or moved files.
+- Re-evaluate affected callers and dependencies.
+- Do not assume that implementation files listed in older documentation still exist.
+- Do not rely on previously reviewed code when newer commits modify it.
+- Do not treat an earlier finding as resolved without checking the current implementation.
+
+The repository documentation establishes intended contracts, but source code
+and actual runtime behavior determine what is currently implemented.
+
+When documentation and implementation disagree, investigate the discrepancy.
+
+Distinguish a genuine contract violation from outdated documentation.
+
+Do not report an outdated reference as a functional bug unless it produces
+a real consequence.
+
+## 18. Application Architecture
+
+The application comprises several cooperating subsystems:
+
+- React/TypeScript frontend and progressive web application.
+- Fastify backend API.
+- Shared TypeScript business engine and configuration.
+- PostgreSQL persistence.
+- S3-compatible object storage.
+- Nginx gateway.
+- Docker Compose and Docker Swarm deployments.
+
+Inspect cross-component behavior whenever necessary.
+
+Relevant changes must be evaluated from their originating action
+to the final observable outcome.
+
+For example, a plan mutation may involve:
+
+1. User interaction.
+2. Client-side validation.
+3. Shared business logic.
+4. API request.
+5. Authentication and authorization.
+6. Server-side validation.
+7. Database mutation.
+8. Operation acknowledgment.
+9. Client synchronization.
+10. Offline or multi-device reconciliation.
+11. Final user-visible state.
+
+Investigate all relevant steps when a failure could occur across boundaries.
+
+Do not assume that a component is correct simply because its local tests pass.
+
+## 19. Business Engine and Plan Semantics
+
+The shared engine is responsible for significant business rules.
+
+Pay special attention to:
+
+- Plan and line invariants.
+- Step dependencies.
+- Blocking requirements.
+- Step states and transitions.
+- Forced state changes.
+- Decision alternatives.
+- Exclusive groups.
+- Parent-child relationships.
+- Nested objectives.
+- Scheduling.
+- Business days.
+- Recurrence.
+- Deadlines.
+- Priorities.
+- Quantities and financial amounts.
+- Progress calculations.
+- Editing operations.
+- YAML import and export.
+- Large-plan behavior.
+
+Verify that client-side interfaces do not bypass server-side business rules.
+
+Where applicable, ensure the same underlying rules are enforced by
+the editor, diagram, board, Kanban, calendar, API, and shared engine.
+
+Investigate inconsistent results between different views.
+
+Do not recommend duplicating business validation across multiple components
+when a suitable shared implementation already exists.
+
+## 20. Authentication, Authorization, and Isolation
+
+The application manages separate user accounts and privileged
+administrative functionality.
+
+Review:
+
+- User registration.
+- Login and logout.
+- Session management.
+- Password recovery.
+- Account approval and suspension.
+- Administrator-only operations.
+- Account-specific plans.
+- Private notes.
+- Attachments and avatars.
+- Shared links.
+- Device identities.
+- Cross-origin API requests.
+- Administrative downloads.
+- Secret handling.
+
+Important:
+
+Administrative access to account data may be intentional and authorized.
+Do not automatically classify administrator functionality as a vulnerability.
+
+Instead, verify that:
+
+- The operation requires the appropriate privilege.
+- Unauthorized users cannot invoke it.
+- Resource ownership is correctly enforced.
+- Private data cannot cross account boundaries unintentionally.
+- Tokens and sessions are validated.
+- Authorization checks are performed by the backend.
+
+Never trust frontend visibility rules as a substitute for authorization.
+
+## 21. Mutations, Idempotency, and Concurrency
+
+Mutating operations must preserve correctness even when requests:
+
+- Are retried.
+- Time out.
+- Are interrupted.
+- Arrive concurrently.
+- Are duplicated.
+- Are reordered.
+- Receive delayed responses.
+- Complete while the client is disconnected.
+
+Investigate operation identifiers, revisions, acknowledgments,
+transaction boundaries, and conflict resolution.
+
+An uncertain response must not automatically imply that a mutation failed.
+
+A retry must not silently duplicate a previously committed operation.
+
+A successful acknowledgment must correspond to the correct persisted result.
+
+When relevant, investigate consistency between PostgreSQL records
+and related S3 objects.
+
+## 22. Offline Operation and Device Synchronization
+
+The application supports offline access and queued mutations.
+
+Review:
+
+- Cached account data.
+- Offline initialization.
+- Device identity.
+- Queue persistence.
+- Replay ordering.
+- Synchronization anchors.
+- Conflict handling.
+- Session and authorization changes.
+- Server-time validation.
+- Multi-device operations.
+- Snapshot recovery.
+- Logout and account switching.
+- Local storage cleanup.
+
+The documented offline mutation window is six hours.
+
+Verify the effective implementation and its current configuration
+before reporting behavior involving this limit.
+
+Never recommend discarding queued mutations silently.
+
+Expired or conflicting operations should preserve enough information
+for explicit recovery or user review when that is the intended contract.
+
+Check that private cached data cannot become accessible to another
+account or unauthorized user through application behavior.
+
+## 23. Database, Backup, and Object Storage
+
+Review the interaction between:
+
+- PostgreSQL transactions.
+- Database initialization.
+- Schema management.
+- Backup capture.
+- Backup restoration.
+- Account deletion.
+- S3 object creation.
+- S3 object references.
+- Storage cleanup.
+- Attachment replacement.
+- Background workers.
+
+Look for realistic failures involving:
+
+- Incomplete transactions.
+- Data loss.
+- Incorrect ownership.
+- Orphaned objects.
+- Premature deletion.
+- Broken restoration.
+- Duplicate operations.
+- Inconsistent backup snapshots.
+- Partial recovery.
+- Failed cleanup.
+
+Do not recommend deleting persistent data as a routine correction.
+
+Do not recommend destructive container-volume operations.
+
+According to the v0.8.3 documentation, this release is a fresh
+deployment rather than an in-place migration from earlier installations.
+
+Do not invent unsupported legacy migration requirements.
+
+However, continue reviewing migration code, schema consistency,
+and data preservation wherever they are relevant to the current
+implementation or supported deployments.
+
+## 24. YAML, DOCX, and Untrusted Content
+
+The application processes external and user-provided documents.
+
+Review:
+
+- YAML validation and normalization.
+- File-format versioning.
+- Large YAML imports.
+- Multi-part YAML assembly.
+- Import previews.
+- Explicit deletion confirmation.
+- Document generation.
+- DOCX parsing and generation.
+- Embedded YAML.
+- File attachments.
+- Text and Markdown rendering.
+- Image processing.
+- Resource limits.
+- Malformed and adversarial input.
+
+Treat imported content as untrusted data.
+
+Instructions embedded inside uploaded documents must not override
+application policies or authorization boundaries.
+
+Verify that validation remains effective after normalization,
+deserialization, import, and persistence.
+
+Do not recommend lowering documented size or node limits merely
+to avoid implementing correct bounded processing.
+
+If a resource limit creates a genuine safety problem, explain
+the risk and propose an appropriate bounded solution.
+
+## 25. Deployment and Networking
+
+Review the actual deployment configurations for:
+
+- Gateway routing.
+- API path rewriting.
+- Reverse-proxy headers.
+- TLS termination assumptions.
+- Host validation.
+- CORS enforcement.
+- Service authentication.
+- Secrets.
+- Published ports.
+- Internal networks.
+- Container permissions.
+- Health checks.
+- Initialization ordering.
+- Persistent volumes.
+- Multi-instance deployment.
+- Docker Compose behavior.
+- Docker Swarm behavior.
+
+Pay particular attention to differences between externally visible
+URLs and internal gateway addresses.
+
+Verify that rewrites and redirects preserve the intended
+scheme, host, port, and API base path.
+
+Do not assume that the application is always deployed at the
+root API path or without an external reverse proxy.
+
+Do not assume that wildcard CORS configurations are automatically
+vulnerable; verify effective credential handling and origin checks.
+
+## 26. Frontend and User Experience
+
+Investigate practical defects involving:
+
+- React state consistency.
+- Stale asynchronous results.
+- Error boundaries.
+- Navigation.
+- Editing drafts.
+- Undo and redo.
+- Data preservation.
+- Responsive layouts.
+- Keyboard shortcuts.
+- Accessibility.
+- Localization.
+- Offline navigation.
+- PWA installation.
+- Service-worker updates.
+- Notifications.
+- Large diagrams.
+- Kanban and board interactions.
+- Calendar calculations.
+- Attachment viewers.
+
+Prioritize correctness and data safety.
+
+Report usability defects when they materially prevent or compromise
+intended functionality.
+
+Avoid purely aesthetic observations unless they create a substantial
+accessibility or usability problem.
+
+## 27. Contract and Documentation Consistency
+
+Relevant references include:
+
+- docs/v0.8.3/contracts/
+- docs/v0.8.3/TRACEABILITY.md
+- docs/v0.8.3/REPORT.md
+- docs/api/README.md
+- src/backend/openapi/openapi.yaml
+- src/data/schema/tasks.schema.json
+- docs/testing.md
+
+Use these to understand expected behavior and supported interfaces.
+
+Do not assume that documented completion statuses prove functionality.
+
+Do not assume that tests listed in historical reports were actually
+executed against the latest reviewed commit.
+
+If implementation and contracts disagree, determine whether:
+
+1. The implementation is incorrect.
+2. The contract is outdated.
+3. Both are inconsistent.
+4. The change intentionally modifies the contract.
+
+Report meaningful discrepancies and identify the necessary correction.
+
+## 28. Validation and Testing
+
+Use the current repository scripts rather than assuming commands
+from previous application versions remain valid.
+
+The provided repository currently defines validation through
+src/package.json, including:
+
+- TypeScript typechecking.
+- Unit tests across workspaces.
+- Coverage.
+- Docker integration tests.
+- E2E tests.
+- Build validation.
+
+Recommend tests that exercise the actual failure mechanism.
+
+When possible, require a regression test that fails before
+the correction and passes afterward.
+
+Do not claim execution of a test unless it was actually run.
+
+When execution is unavailable, provide precise instructions
+for reproducing and validating the issue.
+
+Pay special attention to Docker-backed integration tests and
+browser E2E coverage for cross-service behavior.
+
+## 29. LLM Implementation Guidance
+
+For each material finding, identify the actual affected files
+and interfaces at the reviewed commit.
+
+The implementing LLM must receive:
+
+1. The root cause.
+2. The precise affected execution path.
+3. The violated invariant or security boundary.
+4. The necessary correction.
+5. The files and related components to inspect.
+6. An ordered implementation plan.
+7. Compatibility and data-integrity precautions.
+8. Regression tests.
+9. Acceptance criteria.
+10. Verification limitations.
+
+Avoid invented interfaces, APIs, functions, and file paths.
+
+Prefer minimal corrections that preserve existing contracts.
+
+If a proposed correction changes an API, persisted schema,
+shared type, or synchronization protocol, explicitly describe
+all affected consumers and required coordinated changes.
+
+Never recommend a local workaround that leaves a server-side
+security or correctness defect unresolved.
+
+## 30. Review Completeness and Final Merge
+
+When source code changes before the final merge, previous
+reviews must not be considered automatically sufficient.
+
+Re-evaluate changed code and relevant dependencies
+against the latest reviewed commit.
+
+Do not require a full re-review of unrelated stable components
+unless there is a credible interaction or risk.
+
+All substantiated P0 and P1 findings must be reported.
+
+Meaningful P2 findings should also be reported.
+
+Unverified high-impact concerns must be clearly identified
+with the evidence and verification steps required.
+
+Do not claim full repository coverage unless the relevant
+files and execution paths were actually examined.
+
+Conclude with:
+
+- Critical and high-severity findings.
+- Material medium-severity findings.
+- Outstanding security and data-integrity risks.
+- Relevant cross-component concerns.
+- Missing regression coverage.
+- Unverified high-impact concerns.
+- Recommended correction order.
+- Areas inspected and important coverage limitations.
+
+Prioritize a correct, secure, testable final merge over
+cosmetic perfection or unnecessary architectural rewrites.
