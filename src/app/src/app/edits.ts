@@ -1,4 +1,5 @@
 import type { LinePriority } from '@plan/config';
+import type { LinePriority } from '@plan/config';
 import type { EditResponse, TabsResponse } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { t } from '../i18n/index.ts';

@@ -22,7 +22,6 @@ const FUTURE_MARGIN_MS = 12 * 60 * 60 * 1000;
 
 const EMPTY: NodeRecord = { checked: false, choice: null, value: null, iteration: 0, doneAt: null, failedAck: null, updatedAt: null };
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** The instant of a completion date: an ISO instant (as stored) or a plan date (YYYY-MM-DD[ HH:MM], local) */
 function instant(iso: string | null | undefined): number | null {
@@ -47,8 +46,9 @@ function planText(iso: string | null | undefined): string {
   const t = instant(iso);
   if (t === null) return iso ?? '';
   const d = new Date(t);
-  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return isNoon(t) ? day : `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (!isNoon(t)) return d.toISOString();
+  const part = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${part(d.getMonth() + 1)}-${part(d.getDate())}`;
 }
 
 /** The steps an expression requires directly (every item of «and», the atoms themselves) */
@@ -67,7 +67,7 @@ function optionAtoms(e: ReqExpr | null): Array<{ id: string; option: string }> {
   return e.items.flatMap(optionAtoms);
 }
 
-const isDone = (d: DeclaredState, kind: string): boolean => d.checked === true || (kind === 'decision' && !!d.choice);
+const isDone = (d: DeclaredState, kind: string): boolean => d.checked === true || (kind === 'decision' && (!!d.choice || !!d.choices?.length));
 
 export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<string, NodeRecord>> = {}, now: Date = new Date()): Issue[] {
   const issues: Issue[] = [];
@@ -86,9 +86,13 @@ export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<
       continue;
     }
     const checked = d.checked ?? prev.checked;
-    const choice = d.choice !== undefined ? d.choice : prev.choice;
-    const done = checked || (n.kind === 'decision' && !!choice);
-    state[id] = { ...prev, checked, choice, value: d.value !== undefined ? d.value : prev.value, doneAt: done ? (d.doneAt ?? prev.doneAt) : null };
+    const options = plan.decisions[id] ?? [];
+    const uids = (labels: readonly string[]): string[] => labels.map((label) => options.find((o) => o.label === label)?.uid).filter((uid): uid is string => !!uid);
+    const choices = d.choices !== undefined ? uids(d.choices) : d.choice !== undefined ? uids(d.choice === null ? [] : [d.choice]) : prev.choices;
+    const choice = choices === undefined ? (d.choice !== undefined ? d.choice : prev.choice) : (options.find((o) => o.uid === choices[0])?.label ?? null);
+    const discarded = d.discarded !== undefined ? uids(d.discarded) : prev.discarded;
+    const done = checked || (n.kind === 'decision' && (!!choice || !!choices?.length));
+    state[id] = { ...prev, checked, choice, ...(choices !== undefined ? { choices } : {}), ...(discarded !== undefined ? { discarded } : {}), phase: done ? null : d.phase !== undefined ? d.phase : prev.phase, value: d.value !== undefined ? d.value : prev.value, doneAt: done ? (d.doneAt ?? prev.doneAt) : null };
   }
   const ev = evaluatePlan(plan, state as StateMap, now);
   const push = (code: IssueCode, params: IssueParams, id: string, path: SourcePath | null) =>
@@ -102,13 +106,13 @@ export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<
     const at = instant(d.doneAt);
 
     // «at» also dates a cancellation or a failure (the renderer writes it for them): only a plain pending step with «at» is suspicious
-    if (d.doneAt && d.checked === false && d.phase !== 'cancelled' && d.phase !== 'failed' && !(n.kind === 'decision' && d.choice)) push('progress-at-pending', { step: id, date: planText(d.doneAt) }, id, n.src);
+    if (d.doneAt && d.checked === false && d.phase !== 'cancelled' && d.phase !== 'failed' && !(n.kind === 'decision' && (d.choice || d.choices?.length))) push('progress-at-pending', { step: id, date: planText(d.doneAt) }, id, n.src);
     if (at !== null && at > now.getTime() + FUTURE_MARGIN_MS) push('progress-future', { step: id, date: planText(d.doneAt) }, id, n.src);
     if (!isDone(d, n.kind)) continue;
 
     if (ne.status === 'excluded' && ne.excludedBy === 'route') {
       // The option it needs is not the one chosen
-      const wrong = optionAtoms(n.req).find((a) => ev.nodes[a.id]?.choice !== a.option);
+      const wrong = optionAtoms(n.req).find((a) => !ev.nodes[a.id]?.choices.includes(a.option ?? ''));
       if (wrong) {
         push('progress-branch', { step: id, decision: wrong.id, option: wrong.option, chosen: ev.nodes[wrong.id]?.choice ?? '' }, id, n.src);
         continue;
@@ -129,7 +133,8 @@ export function checkDeclaredProgress(plan: CompiledPlan, base: Readonly<Record<
         const refAt = instant(ref?.doneAt);
         if (refAt === null) continue;
         // A later day; on the same day only when both have a time
-        const later = dayOf(refAt) > dayOf(at) || (dayOf(refAt) === dayOf(at) && !isNoon(at) && !isNoon(refAt) && refAt > at);
+        const exact = /T\d{2}:\d{2}:\d{2}/.test(d.doneAt ?? '') && /T\d{2}:\d{2}:\d{2}/.test(ref?.doneAt ?? '');
+        const later = exact ? refAt > at : dayOf(refAt) > dayOf(at) || (dayOf(refAt) === dayOf(at) && !isNoon(at) && !isNoon(refAt) && refAt > at);
         if (later) {
           push('progress-order', { step: id, date: planText(d.doneAt), ref: a.id, refDate: planText(ref?.doneAt) }, id, n.src);
           break;

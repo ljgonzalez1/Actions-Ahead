@@ -84,14 +84,14 @@ describe('changes that can be asked about', () => {
     expect(await writes('slow')).toBe(1);
   });
 
-  it('keeps a failure as failed (nothing applied), and a retry gets the same error', async () => {
+  it('keeps a failed operation and refuses another body under the same ID', async () => {
     const id = 'op-fail-0001';
     const r = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
     expect(r.statusCode).toBe(500);
     expect((await opOf(id)).op).toMatchObject({ status: 'failed', httpStatus: 500 });
     // (REQ_DB_WRITES): a retry is the same request (the same body); another body is refused
     const again = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
-    expect(again.statusCode).toBe(500);
+    expect(again.statusCode).toBe(409);
     expect(await writes('fail')).toBe(0);
     const other = await ana.post('/api/test/write', { key: 'fail' }, op(id));
     expect(other.statusCode).toBe(409);
@@ -142,8 +142,14 @@ describe('changes that can be asked about', () => {
     expect(r.statusCode).toBe(500);
     // Not «failed»: it was applied (its answer is unknown)
     expect((await opOf(id)).op).toMatchObject({ status: 'applied', result: null });
+    // A retry with a different body must be rejected: one ID belongs to one request.
+    const different = await ana.post('/api/test/write', { key: 'after' }, op(id));
+    expect(different.statusCode).toBe(409);
+    expect(codeOf(different)).toBe('invalid-body');
+    // An identical retry only reports the committed operation, without executing it again.
     const again = await ana.post('/api/test/write', { key: 'after', failAfter: true }, op(id));
     expect(again.statusCode).toBe(202);
+    expect((again.json() as OpResponse).op).toMatchObject({ status: 'applied', result: null });
     expect(await writes('after')).toBe(1);
   });
 

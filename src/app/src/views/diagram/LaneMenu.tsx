@@ -1,3 +1,4 @@
+import { priorityLabel } from '../../i18n/v8.ts';
 import { LINE_PRIORITIES } from '@plan/config';
 import { setArchived, setCancelled, setPriority, toggleCollapse } from '../../app/edits.ts';
 import { useEvaluation, usePlan } from '../../app/plan.ts';
@@ -19,7 +20,7 @@ export interface LaneMoves {
  * extend, archive, cancel or delete
  */
 export function LaneMenu({ uid, x, y, onClose, onCreate, moves, returnFocus }: { uid: string; x: number; y: number; onClose: () => void; onCreate?: () => void; moves?: LaneMoves; returnFocus?: HTMLElement | null }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const plan = usePlan();
   const ev = useEvaluation();
   const collapsed = useStore((s) => s.lines[uid]?.collapsed ?? false);
@@ -42,7 +43,7 @@ export function LaneMenu({ uid, x, y, onClose, onCreate, moves, returnFocus }: {
         ] satisfies MenuItem[]
       : []),
     ...LINE_PRIORITIES.map(
-      (p, i): MenuItem => ({ icon: 'flag', label: m.priority.names[p], checked: priority === p, divider: i === 0, onSelect: () => void setPriority(uid, p) }),
+      (p, i): MenuItem => ({ icon: 'flag', label: priorityLabel(m, locale, p), checked: priority === p, divider: i === 0, onSelect: () => void setPriority(uid, p) }),
     ),
     lane.archived
       ? { icon: 'unarchive', label: m.diagram.unarchive, onSelect: () => void setArchived(uid, false), divider: true }

@@ -67,7 +67,7 @@ export async function initLocale(): Promise<LoadedLocale> {
   const signals = browserSignals();
   let picked = detectLocale({ saved, ...signals });
   if (picked.source !== 'saved') {
-    // The country helps to choose the variant (es-419 → es_MX / es_AR…) or decides when the device language is not ours
+    // Region and country signals select among all supported regional locales.
     const h = await hint();
     if (h) picked = detectLocale({ saved, ...signals, country: h.country });
   }

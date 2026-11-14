@@ -49,6 +49,30 @@ export function checkEditOps(input: unknown): EditCheck {
       case 'line.reorder':
         if (!Array.isArray(raw['order']) || raw['order'].length > PLAN_LIMITS.lines || !raw['order'].every(isUid)) return bad('order');
         break;
+      case 'group.create':
+        if (!optionalUid(raw['uid'])) return bad('uid');
+        if (!isUid(raw['line'])) return bad('line');
+        if (!isObject(raw['group']) || typeof (raw['group'] as Record<string, unknown>)['name'] !== 'string') return bad('group');
+        if ((raw['group'] as Record<string, unknown>)['parent'] !== undefined && (raw['group'] as Record<string, unknown>)['parent'] !== null && !isUid((raw['group'] as Record<string, unknown>)['parent'])) return bad('parent');
+        break;
+      case 'group.update':
+        if (!isUid(raw['uid'])) return bad('uid');
+        if (!isObject(raw['set'])) return bad('set');
+        break;
+      case 'group.move':
+        if (!isUid(raw['uid'])) return bad('uid');
+        if (!isUid(raw['line'])) return bad('line');
+        if (raw['parent'] !== undefined && raw['parent'] !== null && !isUid(raw['parent'])) return bad('parent');
+        if (!optionalInt(raw['order'])) return bad('order');
+        break;
+      case 'group.delete':
+        if (!isUid(raw['uid'])) return bad('uid');
+        break;
+      case 'group.reorder':
+        if (!isUid(raw['line'])) return bad('line');
+        if (raw['parent'] !== undefined && raw['parent'] !== null && !isUid(raw['parent'])) return bad('parent');
+        if (!Array.isArray(raw['order']) || raw['order'].length > PLAN_LIMITS.steps || !raw['order'].every(isUid)) return bad('order');
+        break;
       case 'step.create':
         if (!optionalUid(raw['uid'])) return bad('uid');
         if (!isUid(raw['line'])) return bad('line');
@@ -61,6 +85,8 @@ export function checkEditOps(input: unknown): EditCheck {
       case 'step.move':
         if (!isUid(raw['uid'])) return bad('uid');
         if (!isUid(raw['line'])) return bad('line');
+        if (raw['group'] !== undefined && raw['group'] !== null && !isUid(raw['group'])) return bad('group');
+        if (!optionalInt(raw['order'])) return bad('order');
         break;
       case 'step.delete':
         if (!isUid(raw['uid'])) return bad('uid');

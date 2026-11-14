@@ -16,7 +16,7 @@ import { AppError, badRequest, conflict, notFound } from './errors.ts';
 
 type Row = Selectable<Database['notes']>;
 
-const info = (r: Row): NoteInfo => ({ uid: r.uid, body: r.body, position: Number(r.position), createdAt: r.created_at, updatedAt: r.updated_at, archivedAt: r.archived_at ?? null });
+const info = (r: Row): NoteInfo => ({ uid: r.uid, body: r.body, archivedAt: r.archived_at, position: Number(r.position), createdAt: r.created_at, updatedAt: r.updated_at, archivedAt: r.archived_at ?? null });
 const missing = () => notFound('note-not-found', 'There is no such note');
 
 /** The text received: cleaned, and refused when it is too long (never cut in silence) */
@@ -94,6 +94,18 @@ export class Notes {
       const updated = now > row.updated_at ? now : new Date(Date.parse(row.updated_at) + 1).toISOString();
       await trx.updateTable('notes').set({ body, updated_at: updated }).where('uid', '=', uid).execute();
       return info({ ...row, body, updated_at: updated });
+    });
+  }
+
+  async setArchived(userId: number, uid: string, archived: boolean): Promise<NoteInfo> {
+    return withAccount(this.db, userId, null, async (trx) => {
+      const row = await trx.selectFrom('notes').selectAll().where('user_id', '=', userId).where('uid', '=', uid).executeTakeFirst();
+      if (!row) throw missing();
+      if (!!row.archived_at === archived) return info(row);
+      const time = new Date(Math.max(Date.now(), Date.parse(row.updated_at) + 1)).toISOString();
+      const patch = { archived_at: archived ? time : null, updated_at: time };
+      await trx.updateTable('notes').set(patch).where('user_id', '=', userId).where('uid', '=', uid).execute();
+      return info({ ...row, ...patch });
     });
   }
 
