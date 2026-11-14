@@ -1,0 +1,366 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Action Plan v0.8.3 · Docker Swarm stack (AP2_REPLICAS, AP2_ENTRADA_REDUNDANTE): independent
+#  replicas of the site and of the API that can be spread over several hosts. On one host,
+#  compose.yml is simpler. docs/swarm.md explains every step; nothing here was verified on a
+#  multi-host cluster (see docs/swarm.md, «What was verified»).
+#
+#  Before deploying:
+#   1. Build the images with compose.yml (the tests run while they build) and push them to a
+#      registry every node can reach:   REGISTRY=registry.example.com/ in .env, then
+#        docker compose build && for s in gateway app backend s3; do
+#          docker tag action-plan-$s:0.8.3 registry.example.com/action-plan-$s:0.8.3
+#          docker push registry.example.com/action-plan-$s:0.8.3; done
+#   2. Create the secrets (once; never in a file of the repository):
+#        printf '%s' 'the password' | docker secret create action_plan_db_password -
+#      action_plan_admin_password, action_plan_db_password, action_plan_s3_access_key,
+#      action_plan_s3_secret_key, action_plan_gateway_key (32+ letters, digits, - or _),
+#      action_plan_jwt_secret (32+ characters) and action_plan_backup_db_password. In .env leave
+#      ADMIN_PASSWORD, DB_PASSWORD, S3_ACCESS_KEY, S3_SECRET_KEY, GATEWAY_SECRET, JWT_SECRET and
+#      BACKUP_DB_PASSWORD EMPTY: the services read the secrets as *_FILE (setting both stops the
+#      start with a message).
+#   3. Label the node that keeps the bundled database and file storage (single node each):
+#        docker node update --label-add action-plan.data=true <node>
+#      For real redundancy use a managed PostgreSQL and an external S3 instead (docs/swarm.md).
+#   4. Deploy with the values of .env (docker stack does not read .env by itself; each line is
+#      exported whole, so values with spaces keep them):
+#        sh -c 'while IFS= read -r l; do case "$l" in ""|"#"*) continue;; esac; export "$l"; done < .env
+#               docker stack deploy -c stack.yml action-plan'
+#      («docker stack config -c stack.yml» in the same way shows the result without deploying)
+#  NEVER remove the volumes (pgdata) of the data node. Keep your own copy of .env.
+#
+#  Readiness and liveness: a task enters the routing mesh and the gateway's upstreams only when
+#  its health check passes (the API listens only after the database is reachable and migrated);
+#  a task that fails its health check 5 times in a row is replaced. Rolling updates start the new
+#  task first (order: start-first) and roll back when it does not become healthy.
+#  Ordered shutdown: the API finishes the requests in flight for 13 s (SERVER.shutdownGraceMs)
+#  within its stop_grace_period of 20 s; the gateway stops taking connections first.
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-update: &update
+  update_config:
+    parallelism: 1
+    delay: 5s
+    order: start-first
+    failure_action: rollback
+    monitor: 30s
+  rollback_config:
+    parallelism: 1
+    order: start-first
+  restart_policy:
+    condition: any
+    delay: 5s
+    window: 60s
+
+x-backend-env: &backend-env
+  GATEWAY_REQUIRED: "true"
+  GATEWAY_KEY_FILE: /run/secrets/action_plan_gateway_key
+  ADMIN_PASSWORD_FILE: /run/secrets/action_plan_admin_password
+  DB_PASSWORD_FILE: /run/secrets/action_plan_db_password
+  S3_ACCESS_KEY_FILE: /run/secrets/action_plan_s3_access_key
+  S3_SECRET_KEY_FILE: /run/secrets/action_plan_s3_secret_key
+  JWT_SECRET_FILE: /run/secrets/action_plan_jwt_secret
+  BACKUP_DB_PASSWORD_FILE: /run/secrets/action_plan_backup_db_password
+  # The key of stored secrets (the SMTP password of the mail panel): a Docker secret, shared by every
+  # node (a volume of one host would not be). «migrate» never overwrites an existing key
+  SECRETS_KEY_FILE: /run/secrets/action_plan_secrets_key
+
+x-backend-secrets: &backend-secrets
+  - action_plan_gateway_key
+  - action_plan_admin_password
+  - action_plan_db_password
+  - action_plan_s3_access_key
+  - action_plan_s3_secret_key
+  - action_plan_jwt_secret
+  - action_plan_backup_db_password
+  - action_plan_secrets_key
+
+services:
+  gateway:
+    image: ${REGISTRY:-}action-plan-gateway:${IMAGE_TAG:-0.8.3}
+    ports:
+      # Published on every node by the routing mesh (ingress): the external load balancer (or the
+      # virtual IP of keepalived) sends traffic to two or more nodes, and any node reaches a gateway
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      # Swarm's DNS: every task of the service (nginx balances them and notices a missing one)
+      BACKEND_UPSTREAM: tasks.backend:3001
+      APP_UPSTREAM: tasks.app:3000
+      GATEWAY_KEY_FILE: /run/secrets/action_plan_gateway_key
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # AP2_API_RUTA: the public path of the API (only in .env)
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-67s}
+      GATEWAY_MAIL_TIMEOUT: ${GATEWAY_MAIL_TIMEOUT:-27s}
+      GATEWAY_CONNECT_TIMEOUT: ${GATEWAY_CONNECT_TIMEOUT:-6500ms}
+      GATEWAY_CLIENT_BODY_TIMEOUT: ${GATEWAY_CLIENT_BODY_TIMEOUT:-39s}
+      GATEWAY_CLIENT_HEADER_TIMEOUT: ${GATEWAY_CLIENT_HEADER_TIMEOUT:-19500ms}
+      GATEWAY_SEND_TIMEOUT: ${GATEWAY_SEND_TIMEOUT:-78s}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
+      TZ: ${TZ:-UTC}
+    secrets:
+      - action_plan_gateway_key
+    networks: [edge, app]
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/gateway-health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 6.5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      # AP2_ENTRADA_REDUNDANTE: two gateways, on different nodes when there are several
+      replicas: ${GATEWAY_REPLICAS:-2}
+      placement:
+        preferences:
+          - spread: node.id
+      <<: *update
+
+  app:
+    image: ${REGISTRY:-}action-plan-app:${IMAGE_TAG:-0.8.3}
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      # AP2_API_CADENA, AP2_RED_PANEL: the site asks the API (through the gateway) for its identity,
+      # its addresses in force and the hosts the administration allows
+      API_INTERNAL_URL: http://gateway:8080
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      # AP2_PORTADA_IDIOMA: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
+      SITE_NAME_ES: ${SITE_NAME_ES:-}
+      SITE_NAME_EN: ${SITE_NAME_EN:-}
+      SITE_NAME_PT: ${SITE_NAME_PT:-}
+      SITE_NAME_FR: ${SITE_NAME_FR:-}
+      SITE_DESCRIPTION_ES: ${SITE_DESCRIPTION_ES:-}
+      SITE_DESCRIPTION_EN: ${SITE_DESCRIPTION_EN:-}
+      SITE_DESCRIPTION_PT: ${SITE_DESCRIPTION_PT:-}
+      SITE_DESCRIPTION_FR: ${SITE_DESCRIPTION_FR:-}
+      ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
+      TZ: ${TZ:-UTC}
+    networks: [app]
+    read_only: true
+    tmpfs:
+      - /tmp
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 6.5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      replicas: ${APP_REPLICAS:-2}
+      placement:
+        preferences:
+          - spread: node.id
+      <<: *update
+
+  # One-shot job before the API (schema, administrator, first user, bucket). The API instances
+  # wait until the migrations are applied (up to 3 minutes) before they listen.
+  migrate:
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.3}
+    command: ["node", "server.mjs", "migrate"]
+    env_file:
+      - .env
+    environment:
+      <<: *backend-env
+    secrets: *backend-secrets
+    networks: [data, storage, egress]
+    deploy:
+      mode: replicated-job
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 10
+
+  backend:
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.3}
+    env_file:
+      - .env
+    environment:
+      <<: *backend-env
+    secrets: *backend-secrets
+    networks: [app, data, storage, egress]
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Requests in flight get SERVER.shutdownGraceMs (13 s) to finish
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 6.5s
+      retries: 5
+      start_period: 40s
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-2}
+      placement:
+        preferences:
+          - spread: node.id
+      <<: *update
+
+  # AP2_BACKUP_*: the separate backup process. One replica (a second one would wait as a standby
+  # behind a lease in the database). No HTTP port: its health is the age of /tmp/plan-backup.alive.
+  backup:
+    image: ${REGISTRY:-}action-plan-backend:${IMAGE_TAG:-0.8.3}
+    command: ["node", "server.mjs", "backup"]
+    env_file:
+      - .env
+    environment:
+      <<: *backend-env
+    secrets: *backend-secrets
+    networks: [data, storage, egress]
+    read_only: true
+    tmpfs:
+      - /tmp
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/plan-backup.alive && [ $$(( $$(date +%s) - $$(stat -c %Y /tmp/plan-backup.alive) )) -lt 60 ]"]
+      interval: 15s
+      timeout: 6.5s
+      retries: 5
+      start_period: 40s
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+
+  # The bundled file storage keeps its files in a folder of ONE node (S3_DATA_DIR). For several
+  # hosts use an external S3 (AWS S3, R2, a MinIO or Garage cluster) and remove this service.
+  s3:
+    image: ${REGISTRY:-}action-plan-s3:${IMAGE_TAG:-0.8.3}
+    environment:
+      ROOT_ACCESS_KEY_FILE: /run/secrets/action_plan_s3_access_key
+      ROOT_SECRET_KEY_FILE: /run/secrets/action_plan_s3_secret_key
+      VGW_REGION: ${S3_REGION:-us-east-1}
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
+      TZ: ${TZ:-UTC}
+    secrets:
+      - action_plan_s3_access_key
+      - action_plan_s3_secret_key
+    volumes:
+      - type: bind
+        source: ${S3_DATA_DIR:-/srv/action-plan/s3}
+        target: /data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7070/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 6.5s
+      retries: 6
+      start_period: 10s
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.action-plan.data == true
+      restart_policy:
+        condition: any
+
+  # The bundled main PostgreSQL: one primary on the data node. For several hosts use a managed
+  # PostgreSQL (with its own failover) and point DB_HOST or DATABASE_URL to it.
+  db:
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_DB: ${DB_NAME:-plan}
+      POSTGRES_USER: ${DB_USER:-plan}
+      POSTGRES_PASSWORD_FILE: /run/secrets/action_plan_db_password
+      TZ: ${TZ:-UTC}
+    secrets:
+      - action_plan_db_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 6.5s
+      retries: 30
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.action-plan.data == true
+      restart_policy:
+        condition: any
+
+  # The bundled backup PostgreSQL, on the data node too. For real redundancy, a managed server
+  # in another zone (BACKUP_DB_HOST) and remove this service.
+  db-backup:
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
+      POSTGRES_USER: ${BACKUP_DB_USER:-plan}
+      POSTGRES_PASSWORD_FILE: /run/secrets/action_plan_backup_db_password
+      TZ: ${TZ:-UTC}
+    secrets:
+      - action_plan_backup_db_password
+    volumes:
+      - pgbackup:/var/lib/postgresql
+    networks: [data]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 6.5s
+      retries: 30
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.action-plan.data == true
+      restart_policy:
+        condition: any
+
+networks:
+  edge:
+    driver: overlay
+  app:
+    driver: overlay
+    internal: true
+  data:
+    driver: overlay
+    internal: true
+  storage:
+    driver: overlay
+    internal: true
+  egress:
+    driver: overlay
+
+volumes:
+  pgdata:
+  pgbackup:
+
+secrets:
+  action_plan_gateway_key:
+    external: true
+  action_plan_admin_password:
+    external: true
+  action_plan_db_password:
+    external: true
+  action_plan_s3_access_key:
+    external: true
+  action_plan_s3_secret_key:
+    external: true
+  action_plan_jwt_secret:
+    external: true
+  # The backup database's password (create it even with the backup disabled, or remove its lines)
+  action_plan_backup_db_password:
+    external: true
+  # 32 or more random characters: printf '%s' "$(openssl rand -base64 48 | tr -d '\n')" | docker secret create action_plan_secrets_key -
+  action_plan_secrets_key:
+    external: true

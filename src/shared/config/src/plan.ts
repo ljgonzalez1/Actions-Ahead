@@ -1,0 +1,254 @@
+/**
+ * Plan format, engine rules and limits.
+ */
+import { ASSISTANT_NODES_PER_FILE, DEFAULT_PRIORITY, FILE_LIMITS, PRIORITY_LEVELS, type Priority } from './format.ts';
+
+/**
+ * Version written in every tasks.yaml («format: 0.8.3», AP2_SCHEMA_VERSION): the one contract of the
+ * parser, the exporter, the JSON Schema, the examples, the document for assistants and the parts.
+ * It is the version of the application, written as text (YAML reads «0.8.3» as a string). Other
+ * formats are not read (v0.8.3 is a new instance: no conversion of earlier formats).
+ */
+export const FORMAT_VERSION = '0.8.3';
+
+/** Reserved key and line of the implicit start node the compiler adds to every plan */
+export const START_KEY = 'START';
+export const START_LANE = '__start';
+
+/* ───────────── Engine rules ───────────── */
+
+/** A dated step that nobody marks becomes «failed» this many hours after its date (or its end) */
+export const FAIL_GRACE_HOURS = 48;
+/** Steps that happen or expire within this many hours pulse in the diagram */
+export const UPCOMING_HOURS = 48;
+/** Reminders are sent this many hours before every relevant date (push and in-app) */
+export const NOTIFY_OFFSETS_HOURS = [48, 24, 12, 6, 3] as const;
+/** Reference hour for all-day dates (so nobody is notified at 3 a.m.) */
+export const ALL_DAY_NOTIFY_HOUR = 9;
+/** ISO weekdays counted as business days unless the plan says otherwise (1 = Monday … 7 = Sunday) */
+export const DEFAULT_WORKDAYS = [1, 2, 3, 4, 5] as const;
+/** Upper bound of date constraints followed when looking for impossible dates (keeps analysis fast) */
+export const ANALYSIS_MAX_CONSTRAINTS = 24;
+/** Upper bound of the business-day loop when adding business days (avoids infinite loops with odd holiday lists) */
+export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
+
+/* ───────────── Plans delivered in several files ───────────── */
+
+/**
+ * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v0.8.3: the assistant splits above
+ * ASSISTANT_NODES_PER_FILE (10 000 nodes per file, format.ts); `splitAt`
+ * is kept as its alias for the Word generator. An upload takes at most `max` files (FILE_LIMITS.partsMax);
+ * their total bytes count against FILE_LIMITS.yamlBytes, every file against FILE_LIMITS.nodesPerFile,
+ * and the combined plan against FILE_LIMITS.planNodes.
+ */
+export const YAML_PARTS = { splitAt: ASSISTANT_NODES_PER_FILE, max: FILE_LIMITS.partsMax } as const;
+
+/**
+ * Replacing a plan that has content needs both confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION):
+ * the person confirms that the whole plan is replaced, and then that its content and its
+ * attachments will probably be lost. An empty plan (or a new account) needs none.
+ */
+export const REPLACE_CONFIRMATIONS = ['replace-plan', 'lose-content'] as const;
+
+/* ───────────── Lines ───────────── */
+
+/**
+ * Priority of a line (v0.8.3, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
+ * PRIORITY_LEVELS: very_high, high, normal, low). A step without its own priority inherits its line's.
+ */
+export const LINE_PRIORITIES = PRIORITY_LEVELS;
+export type LinePriority = Priority;
+export const DEFAULT_LINE_PRIORITY: LinePriority = DEFAULT_PRIORITY;
+
+/* ───────────── Tabs ───────────── */
+
+/**
+ * Tabs group lines by topic («Health», «Work»…). The main tab is implicit and always shows every
+ * line; the others show their lines and mark the dependencies that jump to another tab.
+ * A line may belong to any number of tabs.
+ */
+export const TAB_LIMITS = {
+  tabs: 100,
+  name: 60,
+  /** Key used in tasks.yaml to refer to a tab (same rules as a line key, a bit longer) */
+  keyPattern: /^[A-Z][A-Z0-9_]*$/,
+  keyMax: 32,
+} as const;
+
+/** Icons offered for tabs (Font Awesome names, solid style) */
+export const TAB_ICONS = [
+  'house', 'heart-pulse', 'briefcase', 'graduation-cap', 'plane', 'sack-dollar', 'people-group', 'dumbbell',
+  'book', 'car', 'paw', 'seedling', 'palette', 'music', 'utensils', 'screwdriver-wrench', 'baby', 'scale-balanced',
+  'file-contract', 'star',
+] as const;
+
+/* ───────────── Size limits (per plan) ───────────── */
+
+/**
+ * Default number of steps of a plan, counting the instances created by «repeat». The API reads its
+ * own value from PLAN_STEPS_MAX (.env) and gives it to the browser in /api/config: this is only the
+ * default (and the value of tools without a server). Independent of the size of the YAML file.
+ */
+export const PLAN_STEPS_DEFAULT = 1_048_576;
+
+/**
+ * Limits of the content of a plan (see the README, «Limits»): every value keeps its
+ * format, and the counts are per plan unless they say otherwise.
+ */
+export const PLAN_LIMITS = {
+  lines: 1000,
+  /** Including the instances created by «repeat»  */
+  steps: PLAN_STEPS_DEFAULT,
+  /** Instances of one series  */
+  repeatTimes: 1000,
+  title: 300,
+  label: 400,
+  /** Descriptions are Markdown  */
+  description: 100_000,
+  /** Per step  */
+  tags: 50,
+  tag: 60,
+  /** Per step  */
+  links: 50,
+  /** Per step  */
+  contacts: 50,
+  /** An e-mail address can have 254 characters, plus a name  */
+  contact: 320,
+  /** Signed links of storage services are often longer than 2000  */
+  url: 8192,
+  /** Per decision  */
+  options: 100,
+  option: 200,
+  address: 1000,
+  timeline: 2000,
+  timelineText: 1000,
+  /** Some ten years of holidays of several regions  */
+  holidays: 4000,
+  /** Requirement expressions longer than this are rejected  */
+  expression: 65_536,
+  /** Edit operations accepted in a single request  */
+  opsPerRequest: 2000,
+  /** Items of a checklist of a step, every level counted */
+  checklistItems: 500,
+  /** Text of an item of a checklist */
+  checklistText: 500,
+  /** Levels of a checklist (an item, its sub-items, theirs…) */
+  checklistDepth: 4,
+} as const;
+
+/** Progress (checking steps, choosing options) received from the network */
+export const PROGRESS_LIMITS = {
+  /** Longest value of a step: a date such as «2026-11-04 10:30». Kept: its format has 16 characters */
+  value: 25,
+} as const;
+
+/** Items listed per kind in a change summary */
+export const SUMMARY_MAX_PER_KIND = 12;
+/** Suggestions for unknown keys: edit distance allowed according to the key length */
+export const TYPO_DISTANCE = [
+  { minLength: 12, distance: 2 },
+  { minLength: 6, distance: 1 },
+] as const;
+
+/** «Did you mean…?» suggestions allow one edit per this many characters of the unknown word */
+export const SUGGEST_DISTANCE_RATIO = 3;
+
+/* ───────────── Line colors (OKLCH) ───────────── */
+
+/** Default chroma of a line color (the lightness depends on the theme, see the client CSS) */
+export const LINE_CHROMA = 0.15;
+/** Chroma of «neutral» colors (gray, brown) */
+export const LINE_CHROMA_MUTED = 0.08;
+export const LINE_CHROMA_GRAY = 0.02;
+/** Hue used by the synthetic start line */
+export const START_LINE_HUE = 250;
+
+/**
+ * The colour of goals (APP_COLOR_OBJETIVO): a vivid green (#0fa968, OKLCH hue 157; #2fe394 in the
+ * dark theme) that belongs to goals only. No line may use a hue closer than `band` degrees to it
+ * (gray lines excepted): automatic hues skip it, and a colour chosen in it is moved just outside
+ * (with a warning) so a goal is never mistaken for a line.
+ */
+export const GOAL_COLOR = { hex: '#0fa968', hue: 157, band: 15 } as const;
+
+/** The hue falls in the colour of goals (and is not gray) */
+export function isGoalHue(hue: number, chroma: number = LINE_CHROMA): boolean {
+  if (chroma <= LINE_CHROMA_GRAY) return false;
+  const d = Math.abs((((hue - GOAL_COLOR.hue) % 360) + 540) % 360 - 180);
+  return d < GOAL_COLOR.band;
+}
+
+/** A hue moved out of the colour of goals (to the nearest side), or the same hue */
+export function outsideGoalHue(hue: number, chroma: number = LINE_CHROMA): number {
+  if (!isGoalHue(hue, chroma)) return hue;
+  const delta = ((hue - GOAL_COLOR.hue + 540) % 360) - 180;
+  return (GOAL_COLOR.hue + (delta < 0 ? -GOAL_COLOR.band : GOAL_COLOR.band) + 360) % 360;
+}
+
+/**
+ * Named colors accepted in «color:» (English names; a few other languages are accepted as aliases)
+ * and offered in the line editor. hue in degrees (0–360).
+ */
+export const NAMED_COLORS = {
+  red: { hue: 25 },
+  orange: { hue: 55 },
+  amber: { hue: 75 },
+  yellow: { hue: 95 },
+  lime: { hue: 125 },
+  // green 135 and emerald 140: 157 ± 15 is the colour of goals
+  green: { hue: 135 },
+  emerald: { hue: 140 },
+  teal: { hue: 185 },
+  cyan: { hue: 205 },
+  sky: { hue: 225 },
+  blue: { hue: 255 },
+  indigo: { hue: 275 },
+  violet: { hue: 295 },
+  purple: { hue: 310 },
+  magenta: { hue: 330 },
+  pink: { hue: 350 },
+  brown: { hue: 50, chroma: LINE_CHROMA_MUTED },
+  gray: { hue: 260, chroma: LINE_CHROMA_GRAY },
+} as const satisfies Record<string, { hue: number; chroma?: number }>;
+
+export type ColorName = keyof typeof NAMED_COLORS;
+
+/** Aliases of color names in other languages (keys without accents) */
+export const COLOR_ALIASES: Readonly<Record<string, ColorName>> = {
+  grey: 'gray', silver: 'gray', black: 'gray', white: 'gray', gold: 'amber', aqua: 'teal', turquoise: 'teal', lilac: 'violet', fuchsia: 'magenta', rose: 'pink', maroon: 'brown',
+  rojo: 'red', naranjo: 'orange', naranja: 'orange', ambar: 'amber', amarillo: 'yellow', lima: 'lime', verde: 'green', esmeralda: 'emerald', turquesa: 'teal', cian: 'cyan',
+  celeste: 'sky', azul: 'blue', indigo: 'indigo', violeta: 'violet', morado: 'purple', purpura: 'purple', magenta: 'magenta', rosado: 'pink', rosa: 'pink', cafe: 'brown',
+  marron: 'brown', gris: 'gray', dorado: 'amber', lila: 'violet', fucsia: 'magenta',
+  rouge: 'red', jaune: 'yellow', vert: 'green', bleu: 'blue',
+  vermelho: 'red', laranja: 'orange', amarelo: 'yellow', roxo: 'purple', cinza: 'gray',
+  rosso: 'red', arancione: 'orange', giallo: 'yellow', blu: 'blue', viola: 'violet', grigio: 'gray',
+};
+
+/** Hues offered by the color picker of the line editor and Settings */
+export const HUE_CHOICES: ReadonlyArray<{ color: ColorName; hue: number }> = [
+  { color: 'red', hue: 25 },
+  { color: 'orange', hue: 50 },
+  { color: 'amber', hue: 75 },
+  { color: 'lime', hue: 125 },
+  { color: 'green', hue: 135 },
+  { color: 'teal', hue: 185 },
+  { color: 'sky', hue: 225 },
+  { color: 'blue', hue: 260 },
+  { color: 'indigo', hue: 280 },
+  { color: 'violet', hue: 305 },
+  { color: 'magenta', hue: 335 },
+  { color: 'brown', hue: 60 },
+];
+
+/* ───────────── Notes of a person (APP_NOTAS) ───────────── */
+
+/**
+ * Plain-text notes of an account, apart from the plan: no plan, tab, line, step or date owns
+ * them, so replacing or changing the plan never touches them.
+ */
+export const NOTES = {
+  /** Notes an account keeps */
+  maxPerUser: 200,
+  /** Characters of one note (after cleaning) */
+  bodyMax: 20_000,
+} as const;

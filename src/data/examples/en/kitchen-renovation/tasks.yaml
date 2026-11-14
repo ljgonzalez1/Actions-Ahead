@@ -1,0 +1,193 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+format: 0.8.3
+
+plan:
+  uid: "helh6iihobst3bmycsd433tt5nuztrfkone5crfcoot19ala0mxdjyo1ikbjtz2y"
+  title: "Kitchen renovation"
+  subtitle: "Open-plan kitchen with made-to-measure units · ready before May"
+  start: 2027-02-01
+  goal: OBR_FIN
+
+tabs:
+  - uid: "hUJaLiRlNdVrNlit0jVrgecKLQ09E3RAnNjqQSuDokLfmeWv4P9KVmQ3XEsI1OLU"
+    id: OBRA
+    name: "Works"
+    icon: screwdriver-wrench
+    color: orange
+  - uid: "4CMIUf812aIanWsllw2wMXxlbCMit4KF84UDUKpH7RR01GAiikkWDnpg1Ls1hIGF"
+    id: COMPRAS
+    name: "Purchases"
+    icon: sack-dollar
+    color: green
+  - uid: "hAAXgeqRBQo2HyokGcStWIKW1jyHlf1CHG1P29SVVkWYkmTr47UnE4sTGpiMDduY"
+    id: HOGAR
+    name: "Life at home"
+    icon: house
+    color: amber
+
+timeline:
+  - date: 2027-05-01
+    text: "The family arrives for a visit"
+    kind: event
+    step: CASA_CENA
+
+lines:
+  - uid: "yklfechllth3hejlmbpp6zwbhqiz22sezsamk6tkcp651feza56t2ablrjxfemwe"
+    id: DIS
+    name: "Design"
+    goal: DIS_APROBAR
+    order: 1
+    priority: normal
+    tabs: [OBRA]
+    steps:
+      - uid: "2rjbs06foxevis95daktqqi7rghbedhg8g7f6634v2hisgn0f1nx2u4arq67bji4"
+        id: DIS_MEDIDAS
+        title: "Take measurements and photos of the kitchen"
+      - uid: "27bko7q6yzkyncy3trv9mkddmfmjfbfmmehavcgv465dxj15cwgwpcsww1fwn4uz"
+        id: DIS_PLANO
+        title: "Commission the plan from the architect"
+        requires: DIS_MEDIDAS
+        contacts: ["arquitecta@estudio.ejemplo"]
+      - uid: "ieqwk7nkt8121urgo1xqar05mdskst0k0002j5pcpl2323zcwy9a2odw32pwk110"
+        id: DIS_PROPUESTA
+        type: wait
+        title: "Architect's proposal"
+        requires: DIS_PLANO
+        expected:
+          from: DIS_PLANO.done + 1 w
+          to: DIS_PLANO.done + 3 w
+      - uid: "qy72ng290f4cqli5g7dn9pwbdi2l0amstgm2nt415tw1qomxyohighletq5eua6h"
+        id: DIS_FORMA
+        type: decision
+        title: "Island or peninsula?"
+        requires: DIS_PROPUESTA
+        options:
+          - name: "Island"
+            note: "The drain has to be moved"
+          - name: "Peninsula"
+      - uid: "t4wqdaz1ep3olggjahu64lcd0zfruqib4jvmmqn7e6g3opvlmf646l34a9utylpd"
+        id: DIS_DESAGUE
+        title: "Get a quote to move the drain"
+        requires: DIS_FORMA=«Island»
+      - uid: "6scjs6tn16o83ezv2cgy98jz75zmi1rj6docq7dcnbh02vudiifqlmqoqfyrikt1"
+        id: DIS_APROBAR
+        title: "Approve the final design"
+        requires: DIS_FORMA=«Peninsula» or DIS_DESAGUE
+
+  - uid: "pvcviikik4l11aklrkonciagiq9ixfzyad5roxooivwkqb8metq8idbg8918ogvy"
+    id: PER
+    name: "Building permission"
+    goal: PER_PERMISO
+    order: 2
+    priority: high
+    tabs: [OBRA]
+    steps:
+      - uid: "xpb10wsao2dyetm9rd9khsyyern37d8a9so55i5w847yqrduhsxe7g1zb9fnrg3m"
+        id: PER_SOLICITAR
+        title: "Ask the building management for permission"
+        requires: DIS_APROBAR
+        contacts: ["administracion@edificio.ejemplo"]
+      # If the building management does not answer within 10 business days, it counts as approved
+      - uid: "qsazr9fmyxyvkodknby8zo2tk2lm4bpfn1a2llyrrjkppgukr1vb3e1boqoanuv2"
+        id: PER_PERMISO
+        type: wait
+        title: "Building management's permission"
+        requires: PER_SOLICITAR
+        auto_complete: PER_SOLICITAR.done + 10 bd
+
+  - uid: "suaj2103b6pm06r858eojol17ufmzj46vkwx0ft41ckelskekwittb733alxptib"
+    id: COM
+    name: "Purchases"
+    goal: COM_LISTO
+    order: 3
+    priority: normal
+    tabs: [COMPRAS]
+    steps:
+      - uid: "xv9kitboyzzq7aypid2rfbw7ox2ehq07z7b8ehj2k6kkgcljintr1pdxdda3gdm4"
+        id: COM_MUEBLES
+        title: "Order the made-to-measure units"
+        requires: DIS_APROBAR
+      - uid: "6d73cbkxyjz01kog4rmgstzyiw2g3i3u92ov9ncuqtb70hvhohjrr7kmqima38rc"
+        id: COM_MUEBLES_LLEGAN
+        type: wait
+        title: "Making the units"
+        requires: COM_MUEBLES
+        auto_complete: COM_MUEBLES.done + 6 w
+      - uid: "xson6j7xevggx0p7mag52cwe88qjmbnt2rcpsszr2ovqx6h4r9o89w7gfdd0yv1t"
+        id: COM_CERAMICA
+        title: "Choose and buy the floor tiles"
+        requires: DIS_APROBAR
+        due: OBR_INICIO.value
+        address: "Av. de las Industrias 1234, Santiago"
+      - uid: "unhmt75c2i2s0li2t3yzvg463znc6v4b6m3oeuk7pck6zssoe9fa1z28gqrfnzrg"
+        id: COM_ELECTRO
+        title: "Buy the oven and the hob"
+        description: "They have to be done before fitting the units."
+        requires: DIS_APROBAR
+        due: 2027-03-31
+      - uid: "gkpc5mw4fui1v7qpyzrjotp56d18i6ip6n50pi0p6ygcf1zcpon7wwdg5tndi9js"
+        id: COM_LISTO
+        type: milestone
+        title: "Everything bought"
+        requires: COM_MUEBLES_LLEGAN and COM_CERAMICA and COM_ELECTRO
+
+  - uid: "rwu7z2d2fn5oymrr7h23xidd34o43m3pvybysww8nqd1r7u5z2893960lvjvxnij"
+    id: OBR
+    name: "Works"
+    goal: OBR_FIN
+    order: 4
+    priority: high
+    tabs: [OBRA]
+    steps:
+      - uid: "s14j97y5f93ysxy59xnad9rowef1cwgiaw7euzgjtbvj7xw3sb4dmqixjvzs3v66"
+        id: OBR_INICIO
+        title: "Knocking down the wall (start of the works)"
+        requires: PER_PERMISO
+        input:
+          label: "Start date agreed with the builder"
+          required: true
+      - uid: "rkq18epwjwbpd8cba6y2x9ykujiz6xf14d0y40coyrybgwl2eivplncosyoqzx5z"
+        id: OBR_MURO
+        type: uncertainty
+        title: "Were there pipes or cables in the wall?"
+        description: "It is found out when demolishing. If they turn up, the electrician checks before going on."
+        requires: OBR_INICIO
+      - uid: "7uva8g4bvcla5uzpeu4727u9rsx5cx2cmnd7eh2eq0x6ly081op17heq5s1jma7w"
+        id: OBR_INSTALACIONES
+        title: "Plumbing and wiring"
+        requires: OBR_MURO
+        date:
+          from: OBR_INICIO.value + 2 d
+          to: OBR_INICIO.value + 6 d
+      - uid: "6nke7yjipnm4hkwaq6x1uldv5buq44slfnufsfr9e0nlzeknrd4i35vc4bj575mp"
+        id: OBR_PISO
+        title: "Lay the floor tiles"
+        requires: OBR_INSTALACIONES and COM_CERAMICA
+      - uid: "cq6v31bxfh6y8gkp1dznm56lv9bp5g536tpnzp49cxxe8thu8tyd1aavuqlb7jz5"
+        id: OBR_MUEBLES
+        title: "Fit the units and the worktop"
+        requires: OBR_PISO and COM_LISTO
+        due: 2027-04-30
+      - uid: "jjaeppizl6oz7kzec4676sq5d5466te05u5ggevg4u7rgy1shj0sii5d7o0jrscx"
+        id: OBR_FIN
+        type: milestone
+        title: "Kitchen finished"
+        requires: OBR_MUEBLES
+
+  - uid: "zm20uhix5wsw1zklm2n1o6zv8v72dku27tcajsn5ni4q3t54j3je4vagdtwvqbgo"
+    id: CASA
+    name: "Life during the works"
+    goal: CASA_CENA
+    order: 5
+    priority: low
+    tabs: [HOGAR]
+    steps:
+      - uid: "phboa3bk041g34lt4rbnuizuwchdtmsl25hqo6e3pyoajzl2jfwriqho3hab4imc"
+        id: CASA_PROVISORIA
+        title: "Set up a temporary kitchen in the living room"
+        due: OBR_INICIO.value
+      - uid: "bzuqkdi8aku3wa8y6kj2i2si10lo3aey7vjq7asxoinfxmng3ku8gaqlg6ufe052"
+        id: CASA_CENA
+        title: "Welcome dinner for the family"
+        date: 2027-05-01 20:00
+        blocked_if: OBR_INICIO and not OBR_FIN

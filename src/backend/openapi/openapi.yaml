@@ -1,0 +1,969 @@
+openapi: 3.1.0
+info:
+  title: Action Plan API
+  version: 0.8.3
+  description: >-
+    HTTP API of Action Plan v0.8.3, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
+    with the protocol (sessions, revisions, idempotency, conflicts, limits, retries, maintenance) is
+    docs/api/README.md. Every identifier of a plan element is a uid of 64 characters [A-Za-z0-9]. Every
+    error answers the same shape (Error). This file is checked by backend/test/openapi.test.ts against
+    the real API (every documented route exists; answers are validated against these schemas). The
+    paths are shown with the default API_BASE_PATH «/api/»; an installation with another one (for
+    example API_BASE_PATH=/api/beta/v1/, set only in .env) serves every path below it instead
+    («/api/beta/v1/plan»), and «/api/» alone then answers 404. The API may be reachable at several
+    addresses (PUBLIC_API_URL, tried in order by the app, AP2_API_CADENA): GET /api/instance tells
+    them apart.
+servers:
+  - url: https://plan.example.com
+    description: Site and API on the same origin (the API lives under /api/)
+  - url: https://api.example.com
+    description: API on its own origin (an address of PUBLIC_API_URL; the app then uses a Bearer session)
+security:
+  - session: []
+  - bearer: []
+tags:
+  - { name: session }
+  - { name: plan }
+  - { name: progress }
+  - { name: sync }
+  - { name: yaml }
+  - { name: shares }
+  - { name: notes }
+  - { name: search }
+  - { name: drafts }
+  - { name: files }
+  - { name: admin }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: ap_session
+      description: Set by POST /api/auth/login (HttpOnly; SameSite from SESSION_COOKIE_SAMESITE). Lasts SESSION_DAYS; sign in again after a 401.
+    bearer:
+      type: http
+      scheme: bearer
+      description: An access token from POST /api/auth/token (native apps; needs API access granted by the administrator).
+
+  parameters:
+    OpId:
+      name: X-Op-Id
+      in: header
+      required: false
+      description: Identifier of the change (8–64 of [A-Za-z0-9-]). The same id with the same body is a retry (never applied twice, the kept answer comes back with X-Op-Replay 1); with another body it is refused (409 op-mismatch).
+      schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' }
+    AckTimeout:
+      name: X-Ack-Timeout
+      in: header
+      required: false
+      description: Milliseconds the client waits; the API never commits after it (504 ack-timeout).
+      schema: { type: integer, minimum: 1 }
+    DeviceId:
+      name: X-Device-Id
+      in: header
+      required: false
+      description: The device UUID registered with POST /api/devices (403 device-forbidden, 409 device-unknown).
+      schema: { type: string, format: uuid }
+    SyncEpoch:
+      name: X-Sync-Epoch
+      in: header
+      required: false
+      description: The data generation a queued change was prepared on (another one → 409 epoch-mismatch, nothing applied).
+      schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: The ETag of GET /api/plan; another revision → 412 precondition-failed.
+      schema: { type: string }
+    Uid:
+      name: uid
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uid' }
+
+  responses:
+    Error:
+      description: An error (code, English message, params; issues for rejected plans)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoContent:
+      description: Done, nothing to return
+
+  schemas:
+    Uid: { type: string, pattern: '^[A-Za-z0-9]{64}$' }
+    Instant: { type: string, description: ISO 8601 instant in UTC }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, description: 'Stable code (API_ERROR_CODES of shared/core/src/api.ts): show m.errors[code] with params' }
+            message: { type: string, description: English text for tools and logs }
+            params: { type: object, additionalProperties: true }
+            detail: { type: string }
+            llm: { type: string }
+            issues: { type: array, items: { type: object } }
+    Head:
+      type: object
+      required: [seq, hash]
+      properties:
+        seq: { type: integer, minimum: 0 }
+        hash: { type: string }
+    Health:
+      type: object
+      required: [ok, version, db, storage]
+      properties:
+        ok: { type: boolean }
+        version: { type: string }
+        db: { type: string, enum: [up, down] }
+        storage: { type: string, enum: [up, down, memory] }
+    PublicConfig:
+      type: object
+      required: [version, ackMinorMs, ackMajorMs, yamlMaxBytes, stepsMax]
+      properties:
+        version: { type: string }
+        ackMinorMs: { type: integer }
+        ackMajorMs: { type: integer }
+        yamlMaxBytes: { type: integer }
+        stepsMax: { type: integer }
+    SessionResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          type: object
+          required: [id, uid, username, role]
+          properties:
+            id: { type: integer }
+            uid: { type: string }
+            username: { type: string }
+            role: { type: string, enum: [user, admin] }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    Device:
+      type: object
+      required: [device]
+      properties:
+        device: { type: object, required: [uuid], properties: { uuid: { type: string } } }
+        created: { type: boolean }
+        epoch: { type: string }
+    VersionedRecord:
+      type: object
+      required: [checked, version]
+      properties:
+        checked: { type: boolean }
+        choice: { type: [string, 'null'] }
+        doneAt: { type: [string, 'null'] }
+        version: { type: integer }
+        phase: { type: [string, 'null'], enum: [doing, cancelled, failed, null] }
+        startedAt: { type: [string, 'null'] }
+        chosen: { type: array, items: { type: string } }
+        discarded: { type: array, items: { type: string } }
+        contributions: { type: array, items: { type: object } }
+        money: { type: array, items: { type: object } }
+        occurrences: { type: object, additionalProperties: { type: object, required: [status], properties: { status: { type: string }, at: { type: [string, 'null'] } } } }
+        exception: { type: [object, 'null'] }
+    PlanResponse:
+      type: object
+      required: [document, rev, hash, updatedAt, nodes, lines, tabs, lineTabs, attachments, storage, issues, seq, seqHash]
+      properties:
+        document:
+          type: object
+          required: [format, plan, lines]
+          properties:
+            format: { type: string, const: '0.8.3' }
+            plan: { type: object, required: [uid, title], properties: { uid: { $ref: '#/components/schemas/Uid' }, title: { type: string } } }
+            lines: { type: array, items: { type: object, required: [uid, id, name, steps] } }
+        rev: { type: integer }
+        hash: { type: string }
+        updatedAt: { type: string }
+        nodes: { type: object, additionalProperties: { $ref: '#/components/schemas/VersionedRecord' } }
+        lines: { type: object }
+        tabs: { type: array, items: { type: object, required: [uid, key, name] } }
+        lineTabs: { type: object }
+        attachments: { type: array, items: { type: object } }
+        storage: { type: object, required: [used, quota] }
+        issues: { type: array }
+        seq: { type: integer }
+        seqHash: { type: string }
+    EditRequest:
+      type: object
+      required: [rev, ops]
+      properties:
+        rev: { type: integer, minimum: 0 }
+        ops: { type: array, items: { type: object, required: [op] } }
+        lineTabs: { type: object }
+    EditResponse:
+      allOf:
+        - { $ref: '#/components/schemas/Head' }
+        - type: object
+          required: [rev, uidMap, issues, merged]
+          properties:
+            rev: { type: integer }
+            uidMap: { type: object, additionalProperties: { type: string } }
+            issues: { type: array }
+            merged: { type: boolean }
+    IntentRequest:
+      type: object
+      required: [intent, version]
+      properties:
+        intent: { type: object, required: [type, nodeId], properties: { type: { type: string }, nodeId: { $ref: '#/components/schemas/Uid' } } }
+        version: { type: integer, minimum: 0 }
+    IntentResponse:
+      allOf:
+        - { $ref: '#/components/schemas/Head' }
+        - type: object
+          required: [records, msg]
+          properties:
+            records: { type: object, additionalProperties: { $ref: '#/components/schemas/VersionedRecord' } }
+            msg: { type: object, required: [code], properties: { code: { type: string } } }
+    TransitionRequest:
+      type: object
+      required: [nodeId]
+      properties:
+        nodeId: { $ref: '#/components/schemas/Uid' }
+        to: { type: string, enum: [pending, doing, done, cancelled, failed] }
+        timer: { type: string, enum: [complete-early, cancel, undo] }
+        at: { type: string }
+        reason: { type: [string, 'null'] }
+        confirmed: { type: array, items: { type: string } }
+        digest: { type: string }
+        version: { type: integer }
+    TransitionPreview:
+      type: object
+      required: [nodeId, from, to, allowed, normal, brokenRules, exceptionsNeeded, forbidden, effects, digest]
+      properties:
+        nodeId: { type: string }
+        from: { type: string }
+        to: { type: string }
+        allowed: { type: boolean }
+        normal: { type: boolean }
+        brokenRules: { type: array, items: { type: string } }
+        exceptionsNeeded: { type: array, items: { type: string } }
+        forbidden: { type: array, items: { type: string } }
+        effects:
+          type: object
+          required: [nowAvailable, nowWaiting, nowExcluded, nowFailed, stillOpen, datesChanged]
+          properties:
+            nowAvailable: { type: array, items: { type: string } }
+            nowWaiting: { type: array, items: { type: string } }
+            nowExcluded: { type: array, items: { type: string } }
+            nowFailed: { type: array, items: { type: string } }
+            stillOpen: { type: array, items: { type: string } }
+            datesChanged: { type: array, items: { type: string } }
+        explanation: {}
+        digest: { type: string }
+    TransitionPreviewResponse:
+      type: object
+      required: [preview, rev, version]
+      properties:
+        preview: { $ref: '#/components/schemas/TransitionPreview' }
+        rev: { type: integer }
+        version: { type: integer }
+    AuditEntry:
+      type: object
+      required: [id, nodeId, actor, from, to, rules, reason, effectiveAt, createdAt, kind]
+      properties:
+        id: { type: integer }
+        nodeId: { type: string }
+        actor: { type: string }
+        from: { type: string }
+        to: { type: string }
+        rules: { type: array, items: { type: string } }
+        reason: { type: [string, 'null'] }
+        effectiveAt: { type: string }
+        createdAt: { type: string }
+        kind: { type: string, enum: [transition, timer, timer-action] }
+    TransitionCommitResponse:
+      allOf:
+        - { $ref: '#/components/schemas/Head' }
+        - type: object
+          required: [records, preview, audit]
+          properties:
+            records: { type: object, additionalProperties: { $ref: '#/components/schemas/VersionedRecord' } }
+            preview: { $ref: '#/components/schemas/TransitionPreview' }
+            audit: { $ref: '#/components/schemas/AuditEntry' }
+    AuditResponse:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+    OpResponse:
+      type: object
+      required: [op]
+      properties:
+        op:
+          type: object
+          required: [id, status, httpStatus, result]
+          properties:
+            id: { type: string }
+            status: { type: string, enum: [running, applied, done, failed, abandoned] }
+            httpStatus: { type: [integer, 'null'] }
+            result: {}
+    SyncResponse:
+      type: object
+      required: [seq, hash, reset]
+      properties:
+        seq: { type: integer }
+        hash: { type: string }
+        reset: { type: boolean }
+        rev: { type: integer }
+        changes: { type: array, items: { type: object, required: [seq, kind] } }
+    ManifestItem:
+      type: object
+      required: [uid, kind, id, title, op, fields]
+      properties:
+        uid: { type: string }
+        kind: { type: string, enum: [plan, tab, group, line, step] }
+        id: { type: string }
+        title: { type: string }
+        op: { type: string, enum: [create, update, move, delete] }
+        fields: { type: array, items: { type: string } }
+    UploadPreviewResponse:
+      type: object
+      required: [token, mode, intent, files, bytes, issues, summary, stats, filesLost, replace, deletions, manifest, rev, expiresAt]
+      properties:
+        token: { type: string }
+        mode: { type: string, enum: [full, update] }
+        intent: { type: string, enum: [replace, modify] }
+        files: { type: array, items: { type: string } }
+        bytes: { type: integer }
+        issues: { type: array }
+        summary: { type: object, required: [items, counts] }
+        stats: { type: object, required: [lines, steps, tabs] }
+        filesLost: { type: integer }
+        replace: { type: [object, 'null'] }
+        deletions:
+          type: array
+          items: { type: object, required: [kind, uid, id, name, steps, moved, detached] }
+        manifest:
+          type: object
+          required: [digest, total, items, source]
+          properties:
+            digest: { type: string, pattern: '^[0-9a-f]{64}$' }
+            total: { type: integer }
+            items: { type: array, items: { $ref: '#/components/schemas/ManifestItem' } }
+            source: { type: string, enum: [upload, assistant] }
+        private: { type: [object, 'null'] }
+        rev: { type: integer }
+        expiresAt: { type: string }
+    UploadJson:
+      type: object
+      properties:
+        files: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, text: { type: string }, base64: { type: string } } } }
+        text: { type: string }
+        fileName: { type: string }
+        route: { type: string, enum: [replace, modify] }
+        intent: { type: string, enum: [replace, modify] }
+        source: { type: string, enum: [upload, assistant] }
+    UploadMultipart:
+      type: object
+      properties:
+        file: { type: array, items: { type: string, format: binary } }
+        text: { type: string }
+        route: { type: string, enum: [replace, modify] }
+        source: { type: string, enum: [upload, assistant] }
+    UploadApplyRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+        confirmations: { type: array, items: { type: string, enum: [replace-plan, lose-content] } }
+        deletions: { type: array, items: { $ref: '#/components/schemas/Uid' } }
+        approve: { type: string, pattern: '^[0-9a-f]{64}$' }
+    PlanChangeResponse:
+      allOf:
+        - { $ref: '#/components/schemas/Head' }
+        - type: object
+          required: [rev]
+          properties:
+            rev: { type: integer }
+            private: { type: object }
+    UploadChangesResponse:
+      type: object
+      required: [total, offset, items]
+      properties:
+        total: { type: integer }
+        offset: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/ManifestItem' } }
+    Share:
+      type: object
+      required: [id, token, label, tabs, createdAt, expiresAt, revokedAt, lastSeenAt, status]
+      properties:
+        id: { type: integer }
+        token: { type: string, pattern: '^[a-z0-9]{16}$' }
+        label: { type: [string, 'null'] }
+        tabs: { type: array, items: { type: string } }
+        createdAt: { type: string }
+        expiresAt: { type: [string, 'null'] }
+        revokedAt: { type: [string, 'null'] }
+        lastSeenAt: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
+        status: { type: string, enum: [active, expired, revoked] }
+    ShareResponse:
+      type: object
+      required: [share]
+      properties:
+        share: { $ref: '#/components/schemas/Share' }
+    SharesResponse:
+      type: object
+      required: [shares]
+      properties:
+        shares: { type: array, items: { $ref: '#/components/schemas/Share' } }
+    Note:
+      type: object
+      required: [uid, body, position, createdAt, updatedAt, archivedAt]
+      properties:
+        uid: { $ref: '#/components/schemas/Uid' }
+        body: { type: string }
+        position: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+        archivedAt: { type: [string, 'null'] }
+    NoteResponse:
+      type: object
+      required: [note]
+      properties:
+        note: { $ref: '#/components/schemas/Note' }
+    NotesResponse:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: array, items: { $ref: '#/components/schemas/Note' } }
+    SearchResponse:
+      type: object
+      required: [results, next]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [uid, title, lineUid, lineName, tabUids, matched]
+            properties:
+              uid: { $ref: '#/components/schemas/Uid' }
+              title: { type: string }
+              lineUid: { type: string }
+              lineName: { type: string }
+              tabUids: { type: array, items: { type: string } }
+              matched:
+                type: object
+                required: [field, text]
+                properties:
+                  field: { type: string, enum: [title, description, tags, line, tab, attachment, type] }
+                  text: { type: string }
+                  attachmentName: { type: string }
+        next: { type: [string, 'null'] }
+    DraftResponse:
+      type: object
+      required: [draft]
+      properties:
+        draft:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [flow, planUid, text, revision, updatedAt]
+              properties:
+                flow: { type: string, enum: [create, update] }
+                planUid: { type: [string, 'null'] }
+                text: { type: string }
+                revision: { type: integer, minimum: 1 }
+                updatedAt: { type: string }
+    DraftSaveRequest:
+      type: object
+      required: [text, baseRevision]
+      properties:
+        text: { type: string, maxLength: 1000000 }
+        baseRevision: { type: [integer, 'null'] }
+        planUid: { type: [string, 'null'], description: 'update drafts: the plan the text was written for (another plan now → 409 draft-plan-changed)' }
+
+    ApiInstance:
+      type: object
+      required: [instance, version, path, addresses]
+      properties:
+        instance: { type: string, description: 'Identifier of this installation (session secret + database), the same on every replica' }
+        version: { type: string }
+        path: { type: string, description: 'API_BASE_PATH: the public path of the API on every address' }
+        addresses: { type: array, items: { type: string }, description: 'The addresses in force, in order («self»: the address of the site)' }
+        proof: { type: string, description: 'Only with nonce and user: HMAC of «proof:» + nonce with the key the app of that account received with its session' }
+    ActivityEntry:
+      type: object
+      required: [id, at, username, action, detail, ip]
+      properties:
+        id: { type: integer }
+        at: { $ref: '#/components/schemas/Instant' }
+        username: { type: [string, 'null'] }
+        action: { type: string }
+        detail: { type: string }
+        ip: { type: [string, 'null'] }
+    ActivityResponse:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
+    AdminActivityResponse:
+      type: object
+      required: [entries, keep]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
+        keep:
+          type: object
+          required: [userKeep, adminKeep, adminPerUser]
+          properties:
+            userKeep: { type: integer, description: ACTIVITY_LOG_USER_MAX }
+            adminKeep: { type: integer, description: ACTIVITY_LOG_ADMIN_MAX }
+            adminPerUser: { type: integer, description: ACTIVITY_LOG_ADMIN_PER_USER }
+    NetworkList:
+      type: object
+      required: [env, custom, effective]
+      properties:
+        env: { type: array, items: { type: string }, description: As .env has it }
+        custom: { type: [array, 'null'], items: { type: string }, description: 'As the administration saved it (null: the one of .env is in force)' }
+        effective: { type: array, items: { type: string }, description: In force }
+    NetworkSettings:
+      type: object
+      required: [allowedHosts, apiAddresses, corsOrigins, apiBasePath, publicUrl, currentHost, updatedAt, updatedBy]
+      properties:
+        allowedHosts: { $ref: '#/components/schemas/NetworkList' }
+        apiAddresses: { $ref: '#/components/schemas/NetworkList' }
+        corsOrigins: { $ref: '#/components/schemas/NetworkList' }
+        apiBasePath: { type: string, description: 'API_BASE_PATH (only in .env)' }
+        publicUrl: { type: [string, 'null'], description: 'PUBLIC_APP_URL (only in .env)' }
+        currentHost: { type: string, description: 'The host of the request: the allowed hosts must keep it' }
+        updatedAt: { type: [string, 'null'] }
+        updatedBy: { type: [string, 'null'] }
+    NetworkSettingsSave:
+      type: object
+      description: A list left out keeps its value; null restores the one of .env
+      properties:
+        allowedHosts: { type: [array, 'null'], items: { type: string } }
+        apiAddresses: { type: [array, 'null'], items: { type: string } }
+        corsOrigins: { type: [array, 'null'], items: { type: string } }
+
+paths:
+  /api/health:
+    get:
+      tags: [session]
+      security: []
+      summary: Liveness and readiness (the database answers)
+      responses:
+        '200': { description: 'Healthy', content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        '503': { description: 'Not ready', content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /api/config:
+    get:
+      tags: [session]
+      security: []
+      summary: What a client needs before signing in (limits, timeouts, features)
+      responses:
+        '200': { description: 'The public configuration', content: { application/json: { schema: { $ref: '#/components/schemas/PublicConfig' } } } }
+  /api/ping:
+    get:
+      tags: [session]
+      security: []
+      summary: Light connection check
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /api/instance:
+    get:
+      tags: [session]
+      security: []
+      summary: Who this API is (AP2_API_CADENA) — identity, version, path and addresses in force; with nonce and user, a proof only this installation can make
+      parameters:
+        - { name: nonce, in: query, schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' } }
+        - { name: user, in: query, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
+      responses:
+        '200': { description: 'The identity (Cache-Control no-store)', content: { application/json: { schema: { $ref: '#/components/schemas/ApiInstance' } } } }
+  /api/auth/login:
+    post:
+      tags: [session]
+      security: []
+      summary: Sign in (sets the session cookie)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses:
+        '200': { description: 'Signed in', content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      tags: [session]
+      summary: Sign out (clears the cookie)
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /api/auth/token:
+    post:
+      tags: [session]
+      security: []
+      summary: An access token for a native app (Authorization Bearer)
+      responses:
+        '200': { description: 'The token (shown once) and its information' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/auth/me:
+    get:
+      tags: [session]
+      summary: The signed-in account (re-read from the database)
+      responses:
+        '200': { description: 'The account', content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/me/activity:
+    get:
+      tags: [session]
+      summary: The latest actions of the account, newest first (AP2_LOG_RODANTE; up to ACTIVITY_LOG_USER_MAX)
+      responses:
+        '200': { description: 'The history', content: { application/json: { schema: { $ref: '#/components/schemas/ActivityResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/devices:
+    post:
+      tags: [sync]
+      summary: Register this installation's device UUID (idempotent)
+      responses:
+        '200': { description: 'The device', content: { application/json: { schema: { $ref: '#/components/schemas/Device' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [sync]
+      summary: The devices of the account
+      responses:
+        '200': { description: 'The devices' }
+  /api/sync/hello:
+    post:
+      tags: [sync]
+      summary: Reconciliation hello of a device (six-hour rule, server time, epoch)
+      responses:
+        '200': { description: 'SyncHelloResponse (docs/v0.8.3/contracts/offline.md)' }
+  /api/plan:
+    get:
+      tags: [plan]
+      summary: The whole plan of the account (document, progress, tabs, files as metadata)
+      parameters:
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The plan; header ETag «"<rev>-<hash>"»
+          headers: { ETag: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlanResponse' } } }
+        '304': { description: 'Not modified (If-None-Match matched)' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/sync:
+    get:
+      tags: [sync]
+      summary: What changed after the head the client knows (reset → read GET /api/plan again)
+      parameters:
+        - { name: seq, in: query, schema: { type: integer } }
+        - { name: hash, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'The changes', content: { application/json: { schema: { $ref: '#/components/schemas/SyncResponse' } } } }
+  /api/plan/edit:
+    post:
+      tags: [plan]
+      summary: Edit operations on a revision (409 plan-conflict when another device touched the same elements)
+      parameters:
+        - { $ref: '#/components/parameters/OpId' }
+        - { $ref: '#/components/parameters/AckTimeout' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/DeviceId' }
+        - { $ref: '#/components/parameters/SyncEpoch' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EditRequest' } } } }
+      responses:
+        '200': { description: 'Applied', content: { application/json: { schema: { $ref: '#/components/schemas/EditResponse' } } } }
+        '202': { description: 'Still running (ask GET /api/ops/{id})', content: { application/json: { schema: { $ref: '#/components/schemas/OpResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '504': { $ref: '#/components/responses/Error' }
+  /api/state/intent:
+    post:
+      tags: [progress]
+      summary: A progress intent of a step (check, start, choose, contribute, occurrence…)
+      parameters:
+        - { $ref: '#/components/parameters/OpId' }
+        - { $ref: '#/components/parameters/AckTimeout' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IntentRequest' } } } }
+      responses:
+        '200': { description: 'Applied (or refused by the rules, with msg)', content: { application/json: { schema: { $ref: '#/components/schemas/IntentResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/state/transition/preview:
+    post:
+      tags: [progress]
+      summary: Preview of a forced state or a timer action (rules, exceptions, effects, digest)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } } }
+      responses:
+        '200': { description: 'The preview', content: { application/json: { schema: { $ref: '#/components/schemas/TransitionPreviewResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/state/transition:
+    post:
+      tags: [progress]
+      summary: Commit of a forced state, re-validated on the current revision, audited
+      parameters:
+        - { $ref: '#/components/parameters/OpId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } } }
+      responses:
+        '200': { description: 'Applied', content: { application/json: { schema: { $ref: '#/components/schemas/TransitionCommitResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/state/{uid}/audit:
+    get:
+      tags: [progress]
+      summary: The audit of a step (forced states, timer actions, automatic completions)
+      parameters: [{ $ref: '#/components/parameters/Uid' }]
+      responses:
+        '200': { description: 'Newest first', content: { application/json: { schema: { $ref: '#/components/schemas/AuditResponse' } } } }
+  /api/ops/{id}:
+    get:
+      tags: [sync]
+      summary: What is known of a change sent with X-Op-Id (its kept answer)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'The operation', content: { application/json: { schema: { $ref: '#/components/schemas/OpResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/ops/{id}/abandon:
+    post:
+      tags: [sync]
+      summary: Give a change up (never applied after this, unless it already was)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'The operation', content: { application/json: { schema: { $ref: '#/components/schemas/OpResponse' } } } }
+  /api/plan/yaml:
+    get:
+      tags: [yaml]
+      summary: The whole plan as one format 0.8.3 file (streamed); private=1 adds the owner's private sections
+      parameters:
+        - { name: private, in: query, schema: { type: string, enum: ['1'] } }
+        - { name: stamp, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}$' } }
+        - { name: tz, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: plan.YYYY-MM-DD_HH.MM.yaml
+          content: { application/yaml: { schema: { type: string } } }
+  /api/plan/upload/preview:
+    post:
+      tags: [yaml]
+      summary: Validate a delivery (one file, parts or pasted text) and stage it; nothing is written to the plan
+      parameters: [{ $ref: '#/components/parameters/OpId' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data: { schema: { $ref: '#/components/schemas/UploadMultipart' } }
+          application/json: { schema: { $ref: '#/components/schemas/UploadJson' } }
+      responses:
+        '200': { description: 'The preview and its token', content: { application/json: { schema: { $ref: '#/components/schemas/UploadPreviewResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/plan/upload/changes:
+    get:
+      tags: [yaml]
+      summary: Every change of a staged preview, paged
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000 } }
+      responses:
+        '200': { description: 'A page', content: { application/json: { schema: { $ref: '#/components/schemas/UploadChangesResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/plan/upload/apply:
+    post:
+      tags: [yaml]
+      summary: Apply a staged preview (same revision, deletions confirmed by uid, approval for assistant proposals)
+      parameters:
+        - { $ref: '#/components/parameters/OpId' }
+        - { $ref: '#/components/parameters/AckTimeout' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UploadApplyRequest' } } } }
+      responses:
+        '200': { description: 'Applied', content: { application/json: { schema: { $ref: '#/components/schemas/PlanChangeResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/shares:
+    get:
+      tags: [shares]
+      summary: Every link of the account (active, expired, revoked), newest first
+      responses:
+        '200': { description: 'The history', content: { application/json: { schema: { $ref: '#/components/schemas/SharesResponse' } } } }
+    post:
+      tags: [shares]
+      summary: Create a read-only link to some tabs
+      parameters: [{ $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The link', content: { application/json: { schema: { $ref: '#/components/schemas/ShareResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/shares/{id}/revoke:
+    post:
+      tags: [shares]
+      summary: Revoke a link (it stays in the history; viewers get 410 at once)
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The revoked link', content: { application/json: { schema: { $ref: '#/components/schemas/ShareResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/share/{token}:
+    get:
+      tags: [shares]
+      security: []
+      summary: What a link shows (public, read only)
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'The plan reduced to the tabs of the link' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /api/notes:
+    get:
+      tags: [notes]
+      summary: Active notes; archived=1 lists the archived ones
+      parameters: [{ name: archived, in: query, schema: { type: string, enum: ['1'] } }]
+      responses:
+        '200': { description: 'The notes', content: { application/json: { schema: { $ref: '#/components/schemas/NotesResponse' } } } }
+    post:
+      tags: [notes]
+      summary: A new note
+      parameters: [{ $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The note', content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/notes/{uid}:
+    post:
+      tags: [notes]
+      summary: Save the text of a note (body, base = the updatedAt it was read with)
+      parameters: [{ $ref: '#/components/parameters/Uid' }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The note', content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [notes]
+      summary: Delete a note
+      parameters: [{ $ref: '#/components/parameters/Uid' }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/notes/{uid}/archive:
+    post:
+      tags: [notes]
+      summary: Archive a note (same uid and text)
+      parameters: [{ $ref: '#/components/parameters/Uid' }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The note', content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/notes/{uid}/restore:
+    post:
+      tags: [notes]
+      summary: Bring an archived note back
+      parameters: [{ $ref: '#/components/parameters/Uid' }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The note', content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/search:
+    get:
+      tags: [search]
+      summary: Search the steps (accent- and case-insensitive, filters, paged)
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: line, in: query, schema: { $ref: '#/components/schemas/Uid' } }
+        - { name: tab, in: query, schema: { $ref: '#/components/schemas/Uid' } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'A page of results', content: { application/json: { schema: { $ref: '#/components/schemas/SearchResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/drafts/{flow}:
+    get:
+      tags: [drafts]
+      summary: The draft of the request for the assistant document (update = of the current plan)
+      parameters: [{ name: flow, in: path, required: true, schema: { type: string, enum: [create, update] } }]
+      responses:
+        '200': { description: 'The draft or null', content: { application/json: { schema: { $ref: '#/components/schemas/DraftResponse' } } } }
+    put:
+      tags: [drafts]
+      summary: Save the draft on a base revision (an older base → 409 draft-conflict; an update draft of a replaced plan → 409 draft-plan-changed)
+      parameters: [{ name: flow, in: path, required: true, schema: { type: string, enum: [create, update] } }, { $ref: '#/components/parameters/OpId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftSaveRequest' } } } }
+      responses:
+        '200': { description: 'Saved', content: { application/json: { schema: { $ref: '#/components/schemas/DraftResponse' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+  /api/steps/{owner}/attachments:
+    post:
+      tags: [files]
+      summary: Attach a file to a step (raw body; name in X-File-Name, URI-encoded; type in Content-Type)
+      parameters: [{ name: owner, in: path, required: true, schema: { $ref: '#/components/schemas/Uid' } }, { $ref: '#/components/parameters/OpId' }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        '200': { description: 'The attachment and the storage of the account' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+  /api/attachments/{uid}:
+    get:
+      tags: [files]
+      summary: Download a file of the account
+      parameters: [{ $ref: '#/components/parameters/Uid' }]
+      responses:
+        '200': { description: 'The bytes' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [files]
+      summary: Remove a file
+      parameters: [{ $ref: '#/components/parameters/Uid' }, { $ref: '#/components/parameters/OpId' }]
+      responses:
+        '200': { description: 'The new head and storage' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/docs/assistant:
+    post:
+      tags: [yaml]
+      summary: One .docx for an assistant (create or update), streamed
+      responses:
+        '200': { description: 'The document', content: { application/vnd.openxmlformats-officedocument.wordprocessingml.document: { schema: { type: string, format: binary } } } }
+  /api/admin/audit:
+    get:
+      tags: [admin]
+      summary: The administration's actions and the latest of every account, together, newest first (AP2_LOG_RODANTE)
+      responses:
+        '200': { description: 'The activity log', content: { application/json: { schema: { $ref: '#/components/schemas/AdminActivityResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/admin/network:
+    get:
+      tags: [admin]
+      summary: The allowed hosts, the addresses of the API and the CORS origins (.env, saved, in force) (AP2_RED_PANEL)
+      responses:
+        '200': { description: 'The network settings', content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettings' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [admin]
+      summary: Replace lists of the network settings (null restores the one of .env); API_BASE_PATH is not here (only in .env)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettingsSave' } } } }
+      responses:
+        '200': { description: 'The network settings now in force', content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettings' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/admin/users/{id}/plan/yaml:
+    get:
+      tags: [admin, yaml]
+      summary: The plan of any account as one format 0.8.3 file, without asking the account (AP2_ADMIN_YAML); written in the activity log
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
+        - { name: private, in: query, schema: { type: string, enum: ['1', 'true'] } }
+      responses:
+        '200':
+          description: plan.<username>.YYYY-MM-DD_HH.MM.yaml
+          content: { application/yaml: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 0.8.3: el mismo plan que plan.part1.yaml + plan.part2.yaml, en un solo archivo.
+format: 0.8.3
+
+plan:
+  uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"
+  title: "Preparar la feria del barrio"
+  start: 2026-11-02
+  goal: FER_INICIO
+
+lines:
+  - uid: "lyB0eDKAya383ynoiM3YCidLlGoKxQwzJdUJ9txJbI1X97qVuZVRiqo3Ibs54dtU"
+    id: FER
+    name: "Feria"
+    goal: FER_AVISO
+    steps:
+      - uid: "czT2AOIl95FHvJth3eqEkuDWTLWYsWiqq0BJVCmG7adWVFp3rNfKBWQinSlbC0d5"
+        id: FER_PERMISO
+        title: "Pedir el permiso municipal"
+      - uid: "u4pStD8G7gQZ7xnhDINUAQC84ry0vbnibwEFzYA5wXF8RP09B6WjzOWbOdLjdLZu"
+        id: FER_PUESTOS
+        title: "Asignar los puestos"
+        requires: FER_PERMISO
+      - uid: "CzlQzqyhiwAE2FUhzbLkR19hOwUAU1r1YtkVON0JhJndDLjcUHuDarqGbcbu4X0k"
+        id: FER_AVISO
+        title: "Avisar a los vecinos"
+        requires: FER_PUESTOS
+  - uid: "1CMQSBaSQqeJv2l7fIDTx59dvQzYdHxCSouTXNUYKrWwa1aKC2igpVnY6zUtfX6m"
+    id: LOG
+    name: "Logística"
+    goal: LOG_TOLDOS
+    steps:
+      - uid: "CJPcpEPtNNk4KMOO4SgpHCGkUTFz9jqJmCXtDSVRCGxaCn9kanVdvGqUK2OtpwHg"
+        id: LOG_TOLDOS
+        title: "Conseguir los toldos"
+        requires: FER_PERMISO
+      - uid: "HAPNUm4jP3XYpR0nJwbI6Weyd773VDdPeLTlycXvWYjVkotbOQGSbB64YnkOLwrP"
+        id: FER_INICIO
+        type: milestone
+        title: "Inicio de la feria"
+        requires: FER_AVISO and LOG_TOLDOS

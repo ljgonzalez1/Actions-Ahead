@@ -1,50 +1,34 @@
-!/.gitignore
+# Action Plan v0.8.3
 
+# The settings of an installation hold passwords and keys: never commit them.
+# example.env documents every setting (generic values, placeholders for the credentials) and is committed.
+.env
+.env.*
+!example.env
 
-/.idea/*
-!/.idea/.gitignore
+# The files of the bundled S3 storage (photos and documents of the accounts):
+# keep the folder and its README, never its contents.
+/s3/*
+!/s3/README.md
 
-.DS_Store
-
-
-
+# Dependencies, builds, coverage and test outputs
 node_modules/
-
 dist/
 coverage/
-
+coverage-docker/
+.vitest/
 .vite/
 .cache/
 *.tsbuildinfo
+test-results/
+playwright-report/
+src/app/e2e/out/
 
+# Logs, editors and operating systems
 *.log
-
-*.env
-*.env.*
-!example.env
-!template.env
-!.example.env
-!.template.env
-
-*.key
-*.pem
-*.p12
-*.pfx
-
-# Machine-specific Docker Compose overrides.
-/compose.override.yaml
-/compose.override.yml
-
-# Database exports
-/backup.json
-/backup-*.json
-*.sql
-*.dump
-
-/data/*
-!/data/README.md
-!/data/schema/
-!/data/examples/
-
-/s3/*
-!/s3/README.md
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

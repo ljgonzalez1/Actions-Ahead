@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Format 0.8.3: the starting plan. update.yaml changes it without deleting what it does not mention.
+format: 0.8.3
+
+plan:
+  uid: "qGGO5pSDMWMvs2krzxZZivY6sYfnm3isqayFQ8h6yJNAL35kwtycCDyujMU8oV1s"
+  title: "Sort out the household papers"
+  start: 2026-11-02
+  goal: PAP_LISTO
+
+lines:
+  - uid: "875jADMIOmlIBYLPykQapsUpZEvNdGB3tNLh9gizvARIEDeq4PdEgoJ8UaiofDpn"
+    id: PAP
+    name: "Papers"
+    goal: PAP_LISTO
+    steps:
+      - uid: "eIlkXREsnSNJTx2D7fwTspg8P7441mMbZ2E2cjKBHpi90WaetrHifKvYdjZcO4zH"
+        id: PAP_JUNTAR
+        title: "Gather the receipts"
+      - uid: "7yMxrftAvx1Dnfn37gvueypSf954CUzkn4Y4AyOMpJWIVwejkX4liT5FetFiHy59"
+        id: PAP_ARCHIVAR
+        title: "File the receipts"
+        requires: PAP_JUNTAR
+      - uid: "uCbCpgptGPFAWfcuu7HvRDUIey9FPGbQYIHnV087zAaekYhmE3GDKusmVOggn17p"
+        id: PAP_VIEJOS
+        title: "Go through the old papers"
+      - uid: "Y1uDc07DlgYdUdFMtiqPo8lgRuDhFxNG0jFAV8DvXKRQbUVlhCZVRjJXkeYi4lbL"
+        id: PAP_LISTO
+        type: milestone
+        title: "Papers sorted"
+        requires: PAP_ARCHIVAR

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Format 0.8.3: the same plan as plan.part1.yaml + plan.part2.yaml, in a single file.
+format: 0.8.3
+
+plan:
+  uid: "s0fA8CTDB6WwNryLnhBku9Cvmdok9tATlYIIT1e916cPJAxWk8vtLHbf7Ekcny5J"
+  title: "Prepare the neighbourhood fair"
+  start: 2026-11-02
+  goal: FER_INICIO
+
+lines:
+  - uid: "lyB0eDKAya383ynoiM3YCidLlGoKxQwzJdUJ9txJbI1X97qVuZVRiqo3Ibs54dtU"
+    id: FER
+    name: "Fair"
+    goal: FER_AVISO
+    steps:
+      - uid: "czT2AOIl95FHvJth3eqEkuDWTLWYsWiqq0BJVCmG7adWVFp3rNfKBWQinSlbC0d5"
+        id: FER_PERMISO
+        title: "Apply for the council permit"
+      - uid: "u4pStD8G7gQZ7xnhDINUAQC84ry0vbnibwEFzYA5wXF8RP09B6WjzOWbOdLjdLZu"
+        id: FER_PUESTOS
+        title: "Allocate the stalls"
+        requires: FER_PERMISO
+      - uid: "CzlQzqyhiwAE2FUhzbLkR19hOwUAU1r1YtkVON0JhJndDLjcUHuDarqGbcbu4X0k"
+        id: FER_AVISO
+        title: "Let the neighbours know"
+        requires: FER_PUESTOS
+  - uid: "1CMQSBaSQqeJv2l7fIDTx59dvQzYdHxCSouTXNUYKrWwa1aKC2igpVnY6zUtfX6m"
+    id: LOG
+    name: "Logistics"
+    goal: LOG_TOLDOS
+    steps:
+      - uid: "CJPcpEPtNNk4KMOO4SgpHCGkUTFz9jqJmCXtDSVRCGxaCn9kanVdvGqUK2OtpwHg"
+        id: LOG_TOLDOS
+        title: "Get the awnings"
+        requires: FER_PERMISO
+      - uid: "HAPNUm4jP3XYpR0nJwbI6Weyd773VDdPeLTlycXvWYjVkotbOQGSbB64YnkOLwrP"
+        id: FER_INICIO
+        type: milestone
+        title: "Start of the fair"
+        requires: FER_AVISO and LOG_TOLDOS

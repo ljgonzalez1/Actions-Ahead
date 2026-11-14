@@ -1,0 +1,295 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Action Plan v0.8.3 · Docker Compose (one host). For several hosts use stack.yml (Docker Swarm).
+#
+#  Services (one folder of src/ per image, each with its own Dockerfile):
+#    gateway  → src/gateway, nginx: the only published port (HOST_PORT). Balances the
+#               instances of app and backend, adds the key the API expects, serves
+#               /shr/{token} (shared views) from the site and /api/ from the API
+#    app      → src/app, the site (PWA) (APP_REPLICAS instances, 1 or more)
+#    backend  → src/backend, the API (BACKEND_REPLICAS instances, 1 or more). Keeps
+#               nothing on its own disk: sessions, revisions and operations live in
+#               PostgreSQL and the files in S3, so any instance answers any request
+#    migrate  → the same image as backend, runs once before the API: database schema,
+#               secrets, administrator and first user, the key of the gateway, the bucket
+#    s3       → src/s3, the file storage, S3-compatible (profile «s3»): photos and
+#               documents as plain files of the folder ./s3 next to this file
+#    db       → PostgreSQL 18, the main database (profile «postgres»)
+#    backup   → the same image as backend: copies every committed change to the backup
+#               PostgreSQL (profile «backup»; on/off and restore in the administration)
+#    db-backup→ PostgreSQL 18, the bundled backup database (profile «backup-db»)
+#  With an external database (AWS RDS…) remove «postgres» from COMPOSE_PROFILES and fill the
+#  DB_* settings (or DATABASE_URL) in .env. With an external S3 (AWS S3, Cloudflare R2…) remove
+#  «s3» and fill the S3_* settings. PostgreSQL is the only database engine of v0.8.3 (AP2_POSTGRES).
+#
+#  Networks: only the gateway faces outside. app and backend live in «app» (internal); the
+#  database lives in «data» and the file storage in «storage» (both internal: only backend and
+#  migrate); the API also has «egress» to send push notifications and e-mails, and to reach an
+#  external database or S3.
+#
+#  Folders of this computer (bind mounts, never deleted by Docker): ./s3 → the files.
+#  Docker volumes: pgdata (the database), pgbackup (the backup database), gateway-key (the key
+#  of the gateway).
+#
+#  Use:     docker compose up -d --build      (the images run the tests while they build)
+#  Update:  docker compose build && docker compose up -d
+#  NEVER run «docker compose down -v»: it deletes the volumes (the database). Keep your own copy
+#  of .env (chmod 600): it holds the passwords. example.env documents every setting.
+# ─────────────────────────────────────────────────────────────────────────────
+name: action-plan
+
+x-backend: &backend
+  build:
+    context: ./src
+    dockerfile: backend/Dockerfile
+  image: action-plan-backend:${IMAGE_TAG:-0.8.3}
+  env_file:
+    - .env
+  environment:
+    GATEWAY_KEY_FILE: /run/gateway/key
+    # Without the key of the gateway the API does not start (nothing reaches it any other way)
+    GATEWAY_REQUIRED: "true"
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false
+    s3:
+      condition: service_healthy
+      required: false
+
+services:
+  gateway:
+    build:
+      context: ./src
+      dockerfile: gateway/Dockerfile
+    image: action-plan-gateway:${IMAGE_TAG:-0.8.3}
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    # Only what the gateway needs (none of the passwords of .env). Defaults: docs/timeouts.md
+    environment:
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # AP2_API_RUTA: the public path of the API (only in .env)
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      GATEWAY_BODY_MAX: ${GATEWAY_BODY_MAX:-134217728}
+      GATEWAY_PROXY_TIMEOUT: ${GATEWAY_PROXY_TIMEOUT:-13s}
+      GATEWAY_DOCX_TIMEOUT: ${GATEWAY_DOCX_TIMEOUT:-67s}
+      GATEWAY_MAIL_TIMEOUT: ${GATEWAY_MAIL_TIMEOUT:-27s}
+      GATEWAY_CONNECT_TIMEOUT: ${GATEWAY_CONNECT_TIMEOUT:-6500ms}
+      GATEWAY_CLIENT_BODY_TIMEOUT: ${GATEWAY_CLIENT_BODY_TIMEOUT:-39s}
+      GATEWAY_CLIENT_HEADER_TIMEOUT: ${GATEWAY_CLIENT_HEADER_TIMEOUT:-19500ms}
+      GATEWAY_SEND_TIMEOUT: ${GATEWAY_SEND_TIMEOUT:-78s}
+      GATEWAY_API_RATE: ${GATEWAY_API_RATE:-30r/s}
+      GATEWAY_API_BURST: ${GATEWAY_API_BURST:-120}
+      GATEWAY_LOGIN_RATE: ${GATEWAY_LOGIN_RATE:-20r/m}
+      GATEWAY_LOGIN_BURST: ${GATEWAY_LOGIN_BURST:-10}
+      GATEWAY_SITE_RATE: ${GATEWAY_SITE_RATE:-60r/s}
+      GATEWAY_SITE_BURST: ${GATEWAY_SITE_BURST:-300}
+      GATEWAY_CONN_PER_IP: ${GATEWAY_CONN_PER_IP:-80}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - gateway-key:/run/gateway:ro
+    networks: [edge, app]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+
+  app:
+    build:
+      context: ./src
+      dockerfile: app/Dockerfile
+      args:
+        BUILD_ID: ${BUILD_ID:-}
+    image: action-plan-app:${IMAGE_TAG:-0.8.3}
+    restart: unless-stopped
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+    # Only what the site needs: the passwords of .env never reach these containers
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+      API_BASE_PATH: ${API_BASE_PATH:-/api/}
+      # AP2_API_CADENA, AP2_RED_PANEL: the site asks the API (through the gateway) for its identity,
+      # its addresses in force and the hosts the administration allows
+      API_INTERNAL_URL: http://gateway:8080
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+      # AP2_PORTADA_IDIOMA: the name and the description in each language (empty: SITE_NAME / SITE_DESCRIPTION)
+      SITE_NAME_ES: ${SITE_NAME_ES:-}
+      SITE_NAME_EN: ${SITE_NAME_EN:-}
+      SITE_NAME_PT: ${SITE_NAME_PT:-}
+      SITE_NAME_FR: ${SITE_NAME_FR:-}
+      SITE_DESCRIPTION_ES: ${SITE_DESCRIPTION_ES:-}
+      SITE_DESCRIPTION_EN: ${SITE_DESCRIPTION_EN:-}
+      SITE_DESCRIPTION_PT: ${SITE_DESCRIPTION_PT:-}
+      SITE_DESCRIPTION_FR: ${SITE_DESCRIPTION_FR:-}
+      ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-true}
+      TZ: ${TZ:-UTC}
+    networks: [app]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    <<: *backend
+    command: ["node", "server.mjs", "migrate"]
+    restart: "no"
+    volumes:
+      - gateway-key:/run/gateway
+      # «migrate» writes the key of stored secrets here once when SECRETS_KEY is empty
+      - plan-secrets:/run/plan-secrets
+    # «egress» only matters with an external database or S3 (AWS RDS, AWS S3…)
+    networks: [data, storage, egress]
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-1}
+    # Requests in flight get SERVER.shutdownGraceMs (13 s) to finish: Docker waits a little more
+    stop_grace_period: 20s
+    volumes:
+      - gateway-key:/run/gateway:ro
+      - plan-secrets:/run/plan-secrets:ro
+    networks: [app, data, storage, egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # AP2_BACKUP_*: the separate backup process (same image as the API), profile «backup». It copies
+  # every committed change to the backup PostgreSQL; on/off and restore are in the administration.
+  # Without BACKUP_DB_HOST or BACKUP_DATABASE_URL it says so and stops (exit 0, not restarted).
+  backup:
+    <<: *backend
+    command: ["node", "server.mjs", "backup"]
+    profiles: [backup]
+    restart: on-failure
+    deploy:
+      replicas: 1
+    stop_grace_period: 20s
+    # No HTTP port: it touches /tmp/plan-backup.alive every 5 s (also as a standby without the lease)
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/plan-backup.alive && [ $$(( $$(date +%s) - $$(stat -c %Y /tmp/plan-backup.alive) )) -lt 60 ]"]
+      interval: 15s
+      timeout: 6.5s
+      retries: 5
+      start_period: 40s
+    # It reads the mail settings of the panel to send its alerts: the key of stored secrets
+    volumes:
+      - plan-secrets:/run/plan-secrets:ro
+    # The main and the backup databases (data), the files (a restore checks them) and egress (alert e-mails)
+    networks: [data, storage, egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+        required: false
+      db-backup:
+        condition: service_healthy
+        required: false
+
+  s3:
+    build:
+      context: ./src
+      dockerfile: s3/Dockerfile
+    image: action-plan-s3:${IMAGE_TAG:-0.8.3}
+    profiles: [s3]
+    restart: unless-stopped
+    # Only the keys of the storage (none of the other passwords of .env)
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:-}
+      VGW_REGION: ${S3_REGION:-us-east-1}
+      PUID: ${PUID:-}
+      PGID: ${PGID:-}
+      TZ: ${TZ:-UTC}
+    # A folder of this computer, not a Docker volume (it is not src/s3, which holds the image)
+    volumes:
+      - ./s3:/data
+    networks: [storage]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    image: postgres:18.6-trixie
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-plan}
+      POSTGRES_USER: ${DB_USER:-plan}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 6.5s
+      retries: 30
+
+  # The bundled backup PostgreSQL (profile «backup-db»): a second server with its own volume. The
+  # API instances reach it too (the clean-up of files reads what the backup still needs).
+  db-backup:
+    image: postgres:18.6-trixie
+    profiles: [backup-db]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
+      POSTGRES_USER: ${BACKUP_DB_USER:-plan}
+      POSTGRES_PASSWORD: ${BACKUP_DB_PASSWORD:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pgbackup:/var/lib/postgresql
+    networks: [data]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 6.5s
+      retries: 30
+
+networks:
+  # The published port of the gateway
+  edge: {}
+  # Gateway, site and API (no way out to the internet)
+  app:
+    internal: true
+  # API, migrate and the databases (no way out to the internet)
+  data:
+    internal: true
+  # API, migrate and the file storage (no way out to the internet)
+  storage:
+    internal: true
+  # The API sends push notifications and e-mails, and reaches an external database or S3, through this one
+  egress: {}
+
+volumes:
+  # The main database (PostgreSQL)
+  pgdata:
+  # The backup database (PostgreSQL, profile «backup-db»)
+  pgbackup:
+  # The key the gateway sends to the API (written by «migrate»)
+  gateway-key:
+  # The key that encrypts stored secrets (the SMTP password), written by «migrate» when SECRETS_KEY
+  # is empty. Mounted only by the backend services. Never delete it: the SMTP password would have
+  # to be saved again in the panel
+  plan-secrets:

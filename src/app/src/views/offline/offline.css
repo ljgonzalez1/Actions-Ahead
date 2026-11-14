@@ -1,0 +1,199 @@
+/* v0.8.3 · working without a connection: the notice, the list of pending changes and the local mark */
+
+/* Under the floating top bar (the snackbar and the bottom navigation stay free below) */
+.offline-notice-slot {
+  position: fixed;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 3.9rem);
+  z-index: 94;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+.offline-notice {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  max-width: calc(100vw - 2rem);
+  min-height: 2rem;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+  font-size: calc(0.76rem * var(--tx, 1));
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--md-scrim) 14%, transparent);
+  cursor: pointer;
+  animation: offline-notice-in 0.22s ease-out;
+}
+.offline-notice:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+.offline-notice-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.offline-notice-off {
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+}
+.offline-notice-pending {
+  background: var(--st-wait-container);
+  color: var(--st-on-wait-container);
+}
+.offline-notice-attention {
+  background: var(--st-warn-container);
+  color: var(--st-on-warn-container);
+}
+.offline-notice-warn {
+  pointer-events: auto;
+  max-width: min(28rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  font-size: calc(0.72rem * var(--tx, 1));
+  text-align: center;
+}
+@keyframes offline-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offline-notice {
+    animation: none;
+  }
+}
+
+.offline-panel-intro,
+.offline-panel-empty {
+  margin: 0 0 0.75rem;
+  color: var(--md-on-surface-variant);
+}
+.offline-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.offline-entry {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 0.75rem;
+  background: var(--md-surface-low);
+}
+.offline-entry-conflict,
+.offline-entry-review {
+  border-color: var(--st-warn);
+  background: color-mix(in oklab, var(--st-warn-container) 40%, var(--md-surface-low));
+}
+.offline-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.offline-entry-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.offline-entry-meta,
+.offline-entry-reason {
+  margin: 0.2rem 0 0;
+  font-size: 0.85em;
+  color: var(--md-on-surface-variant);
+}
+.offline-entry-reason {
+  color: var(--md-on-surface);
+}
+.offline-status {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75em;
+  font-weight: 700;
+  background: var(--st-wait-container);
+  color: var(--st-on-wait-container);
+}
+.offline-status-conflict,
+.offline-status-review {
+  background: var(--st-warn-container);
+  color: var(--st-on-warn-container);
+}
+.offline-entry-actions,
+.offline-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+.offline-panel-actions {
+  margin-top: 0.9rem;
+}
+.offline-diff {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.85em;
+  table-layout: fixed;
+}
+.offline-diff th,
+.offline-diff td {
+  padding: 0.2rem 0.35rem;
+  border-top: 1px solid var(--md-outline-variant);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.offline-diff thead th {
+  border-top: 0;
+  color: var(--md-on-surface-variant);
+  font-weight: 600;
+}
+.offline-supported {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--md-outline-variant);
+  font-size: 0.9em;
+}
+.offline-supported h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1em;
+}
+.offline-supported p {
+  margin: 0.25rem 0;
+  color: var(--md-on-surface-variant);
+}
+
+.local-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  margin-top: 0.2rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--st-wait-container);
+  color: var(--st-on-wait-container);
+  font-size: calc(0.72rem * var(--tx, 1));
+  font-weight: 600;
+}
+
+.file-availability {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.78em;
+  color: var(--md-on-surface-variant);
+}
+.file-availability.is-missing {
+  color: var(--st-on-warn-container);
+}

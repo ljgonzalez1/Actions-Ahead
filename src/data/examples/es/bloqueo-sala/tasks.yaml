@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Formato 0.8.3: un evento bloqueante (la mantención bloquea la sala durante su ventana [desde, hasta))
+# y un grupo exclusivo (XOR): los dos ensayos usan la misma sala, nunca a la vez.
+format: 0.8.3
+
+plan:
+  uid: "2bhZphHhZczFebBEdX91E8bcWfd2HPquYoVQOOhBaHdLS7sHf9u36cI2AzCmfRRE"
+  title: "Temporada de ensayos en la sala comunal"
+  subtitle: "Una mantención bloquea la sala y dos grupos se turnan su uso"
+  start: 2026-11-02
+  zone: America/Santiago
+  goal: ESTRENO
+
+lines:
+  - uid: "Kz6Wh6jCdANpULhEeaxk8DqF0tEVBtJQWFiYHNnTg2C1Cq3oxTvUj4vL4v7KCDXP"
+    id: SALA
+    name: "Sala comunal"
+    goal: SALA_MANT
+    priority: high
+    steps:
+      - uid: "8D8qVKmICtau6frVYioPuJuoRFR4UjsGZxLFsOBtCV21elIbf3tvIrPTkNLaRZhs"
+        id: SALA_MANT
+        title: "Mantención eléctrica de la sala"
+        description: "Mientras dure la mantención nadie puede ensayar: los pasos de teatro y coro quedan bloqueados y se liberan solos al terminar."
+        date: { from: "2026-11-09 09:00", to: "2026-11-09 18:00" }
+        blocks:
+          targets: [TEATRO, CORO]
+          reason: "La sala está en mantención"
+          when: window
+
+  - uid: "Onk4UxO6DFVst4mo6pqCN78mNuEiB3k3WnACH82cvtwTAdhplTeHXVqi0gtP2m3d"
+    id: TEATRO
+    name: "Grupo de teatro"
+    goal: TEA_ENSAYO
+    steps:
+      - uid: "d7SUgnWAzyCDuUySVmnkKnm8CcHeh6ykEDFJO0GiEJADKhKIJnyR9mCScl9HYQGl"
+        id: TEA_LIBRETO
+        title: "Repartir el libreto"
+      - uid: "31Xd2sU6ph1FjD6QT6s6qzALb4UhgJSHzfPwlSfUF0Q3zpW8anq5TV0WMzte6wQl"
+        id: TEA_ENSAYO
+        title: "Ensayo general de teatro en la sala"
+        description: "Usa la sala: mientras está en curso, el coro espera."
+        requires: TEA_LIBRETO
+        exclusive: SALA_TURNO
+
+  - uid: "c0E4D0yhvi0jciAdnhuJCO63OSoo0EBs6fPl1vinBAAxvCeChKdCM0iD9WlRFF5P"
+    id: CORO
+    name: "Coro"
+    goal: CORO_ENSAYO
+    steps:
+      - uid: "qbMFyapBD2eZx1hhVQEhA8yuKnBkqIpyNJnDkp3eiHtHeSIuj4SBubcQS3JSbTik"
+        id: CORO_ENSAYO
+        title: "Ensayo del coro en la sala"
+        exclusive: SALA_TURNO
+        priority: low
+
+  - uid: "upt9NH2bly64SAQo6kCE2YVA6oKRVVMr0vR5QxnVuSnez3P206F6G9FTsIaoHLpn"
+    id: ESTR
+    name: "Estreno"
+    goal: ESTRENO
+    steps:
+      - uid: "5a0X9pG4Z8Y3a22QPIVuY4sySvkwRuDuLIkb1IUlYnxc4XP5Vr9ze2alx17B8IwP"
+        id: ESTRENO
+        type: milestone
+        title: "Estreno de la temporada"
+        requires: TEA_ENSAYO and CORO_ENSAYO

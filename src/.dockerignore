@@ -1,0 +1,29 @@
+# Only the source code enters the build context (never secrets, data or builds)
+**/node_modules
+**/dist
+**/coverage
+**/coverage-docker
+**/test-results
+**/playwright-report
+**/*.log
+**/.DS_Store
+**/.vite
+**/.cache
+.git
+.github
+.env
+.env.*
+**/*.env
+example.env
+*.pem
+*.key
+*.crt
+*.zip
+# data/: only the examples, the schema and the format manual are needed (tests); never anything else kept there
+data/*
+!data/examples
+!data/schema
+!data/README.md
+docs
+SOURCE.md*
+**/e2e/out
