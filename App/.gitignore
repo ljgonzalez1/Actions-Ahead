@@ -39,6 +39,8 @@ coverage/
 /backup.json
 /backup-*.json
 *.sql
+# Backup bootstrap is application source, not a database export.
+!/backup/source.sql
 *.dump
 
 /data/*

@@ -70,6 +70,11 @@ test('backup bootstrap SQL is shipped, mounted and reachable by the worker and A
   const compose = readFileSync(new URL('../../compose.yml', import.meta.url), 'utf8');
   const apiDockerfile = readFileSync(new URL('../../api/Dockerfile', import.meta.url), 'utf8');
   const dockerignore = readFileSync(new URL('../../.dockerignore', import.meta.url), 'utf8');
+  const gitignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
+  const ignoreRules = gitignore.split(/\r?\n/).map(line => line.trim());
+  const generalSqlIgnore = ignoreRules.lastIndexOf('*.sql');
+  const bootstrapException = ignoreRules.lastIndexOf('!/backup/source.sql');
+  assert.ok(bootstrapException > generalSqlIgnore, 'backup/source.sql must be tracked even though SQL exports are ignored');
 
   assert.match(worker, /psql\s+-X\s+-q\s+-v\s+ON_ERROR_STOP=1\s+-f\s+\/backup\/source\.sql/);
   assert.match(compose, /entrypoint:\s*\["\/bin\/sh",\s*"\/backup\/worker\.sh"\]/);
