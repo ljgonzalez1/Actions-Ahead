@@ -87,7 +87,6 @@ export function TextField({ label, hint, error, className = '', required, value,
 }
 
 interface AreaProps extends Base {
-  disabled?: boolean;
   value: string;
   onChange: (v: string) => void;
   rows?: number;

@@ -29,12 +29,6 @@ export function noteRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   app.post<{ Params: { uid: string } }>('/api/notes/:uid', OP, async (req) => ({ note: await deps.notes.save(userOf(req).id, uidOf(req.params.uid), objectBody(req.body)) }) satisfies NoteResponse);
 
-  app.put<{ Params: { uid: string } }>('/api/notes/:uid/archive', OP, async (req) => {
-    const archived = objectBody(req.body)['archived'];
-    if (typeof archived !== 'boolean') throw invalidBody('archived');
-    return { note: await deps.notes.setArchived(userOf(req).id, uidOf(req.params.uid), archived) } satisfies NoteResponse;
-  });
-
   app.delete<{ Params: { uid: string } }>('/api/notes/:uid', OP, async (req, reply) => {
     await deps.notes.remove(userOf(req).id, uidOf(req.params.uid));
     return reply.code(204).send();

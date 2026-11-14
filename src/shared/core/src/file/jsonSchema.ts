@@ -13,8 +13,6 @@ const REQ_OBJECT: Json = {
     step: { type: 'string', description: 'Step (or DECISION=«Option»)' },
     label: { type: 'string', description: 'Text drawn on the edge' },
     style: { type: 'string', enum: ['normal', 'critical'] },
-    at_least: { type: 'string', description: 'Partial amount required, without completing the entire step' },
-    paid_at_least: { type: 'string', description: 'Confirmed amount paid, not merely reserved' },
     all: { $ref: '#/definitions/req' },
     any: { type: 'array', items: { $ref: '#/definitions/req' } },
   },

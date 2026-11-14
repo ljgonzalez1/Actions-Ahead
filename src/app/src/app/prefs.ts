@@ -100,17 +100,15 @@ export function mergePrefs(base: Prefs, raw: Partial<Prefs> | UserPrefs | null |
 export const loadPrefs = (): Prefs => mergePrefs(DEFAULT_PREFS, read<Prefs>(OFFLINE.settingsKey));
 export const savePrefsLocally = (p: Prefs): void => write(OFFLINE.settingsKey, p);
 
-export function loadDevice(account?: string): DeviceState {
-  const raw = read<DeviceState>(account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY);
+export function loadDevice(): DeviceState {
+  const raw = read<DeviceState>(DEVICE_KEY);
   return {
-    tab: typeof raw.tab === 'string' ? raw.tab : null,
-    kanban: raw.kanban === true,
     sidebarOpen: typeof raw.sidebarOpen === 'boolean' ? raw.sidebarOpen : true,
     view: raw.view && VIEWS.includes(raw.view) ? raw.view : 'diagram',
   };
 }
 
-export const saveDevice = (d: DeviceState, account?: string): void => write(account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY, d);
+export const saveDevice = (d: DeviceState): void => write(DEVICE_KEY, d);
 
 /* ───────────── Text size and interface size ───────────── */
 

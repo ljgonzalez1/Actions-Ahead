@@ -4,7 +4,6 @@ import {
   createDateResolver,
   ExprError,
   formatReq,
-  liftNegations,
   makeCalendar,
   parseDateString,
   parseDuration,
@@ -38,15 +37,6 @@ describe('requirements', () => {
     expect(parseReqString('N3="U. Chile"')).toEqual({ op: 'atom', atom: { id: 'N3', option: 'U. Chile', label: null, strong: false } });
     expect(fmt(parseReqString('S10 or S9="No"'))).toBe('S10 or S9=«No»');
     expect(parseReqString('S11=«Yes or no» and X')?.op).toBe('all');
-  });
-  it('preserves nested conjunctions, alternatives and negations through parsing and rendering', () => {
-    const original = parseReqString('(A or B) and C and not (D or E)');
-    expect(parseReqString(fmt(original))).toEqual(original);
-    const lifted = liftNegations(original);
-    expect(fmt(lifted.req)).toBe('(A or B) and C');
-    expect(fmt(lifted.block)).toBe('D or E');
-    expect(lifted.dropped).toBe(0);
-    expect(liftNegations(parseReqString('C and (A or not B)')).dropped).toBe(1);
   });
   it('none', () => {
     expect(parseReqString('none')).toBeNull();

@@ -1,14 +1,13 @@
-import { priorityLabel } from '../../i18n/v8.ts';
 import { DEFAULT_LINE_PRIORITY, HUE_CHOICES, LINE_KEY_MAX, LINE_PRIORITIES, PLAN_LIMITS, type LinePriority } from '@plan/config';
-import { suggestLineKey, type EditOp, type LinePatch } from '@plan/core/edit';
+import type { EditOp, LinePatch } from '@plan/core/edit';
 import type { LineFields } from '@plan/core/file';
 import { useMemo, useState } from 'react';
 import { AttachmentList } from '../attachments/AttachmentList.tsx';
 import { applyEdit } from '../../app/editing.ts';
-import { moveLine, setLineTabs } from '../../app/edits.ts';
+import { moveLine } from '../../app/edits.ts';
 import { usePlan } from '../../app/plan.ts';
 import { none, useStore } from '../../app/store.ts';
-import { closeDialog, closeEditor, openDialog } from '../../app/ui.ts';
+import { closeEditor, openDialog } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { swatch } from '../../lib/colors.ts';
 import { isIconName } from '../../lib/icons.ts';
@@ -21,8 +20,6 @@ import { same } from './model.ts';
 import { EditorShell } from './Shell.tsx';
 import { issueField, useEditCheck } from './useEditCheck.ts';
 import { MarkdownField } from './inputs.tsx';
-import { GroupManager } from './GroupManager.tsx';
-import { groupLabels } from '../../lib/groupLabels.ts';
 
 interface Form {
   name: string;
@@ -33,7 +30,6 @@ interface Form {
   priority: LinePriority;
   archived: boolean;
   cancelled: boolean;
-  tabs: string[];
 }
 
 type Fields = Partial<LineFields>;
@@ -51,19 +47,17 @@ function toFields(f: Form): Fields {
   };
 }
 
-type Tab = 'basics' | 'groups' | 'files';
+type Tab = 'basics' | 'files';
 
 /** Name, key, description, goal, colour, priority, tabs, place and state of a line, and its files */
-export function LineEditor({ uid, initialTab, create = false }: { uid: string; initialTab?: Tab; create?: boolean }) {
-  const { m, locale } = useI18n();
+export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab }) {
+  const { m } = useI18n();
   const e = m.editor;
   const plan = usePlan();
-  const doc = useStore((s) => s.data?.document);
-  const line = doc?.lines.find((l) => l.uid === uid);
+  const line = useStore((s) => s.data?.document.lines.find((l) => l.uid === uid));
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs[uid] ?? none<string>());
   const fileCount = useStore((s) => s.attachments.filter((a) => a.owner === uid).length);
-  const openTab = useStore((s) => s.prefs.tab);
   const [tab, setTab] = useState<Tab>(initialTab ?? 'basics');
   const lane = plan?.lanes.find((l) => l.uid === uid);
   const [initial] = useState<Form>(() => ({
@@ -75,7 +69,6 @@ export function LineEditor({ uid, initialTab, create = false }: { uid: string; i
     priority: line?.priority ?? DEFAULT_LINE_PRIORITY,
     archived: !!line?.archived,
     cancelled: !!line?.cancelled,
-    tabs: create ? (openTab ? [openTab] : []) : [...lineTabs],
   }));
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -85,68 +78,49 @@ export function LineEditor({ uid, initialTab, create = false }: { uid: string; i
 
   const ops = useMemo((): EditOp[] | null => {
     if (!after.name) return null;
-    if (create) return doc ? [{ op: 'line.create', uid, line: { ...after, id: after.id || suggestLineKey(doc, after.name), name: after.name } }] : null;
     const patch: Record<string, unknown> = {};
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Fields>) if (!same(before[k], after[k])) patch[k] = after[k] ?? null;
     return Object.keys(patch).length ? [{ op: 'line.update', uid, set: patch as LinePatch }] : null;
-  }, [after, before, uid, create, doc]);
+  }, [after, before, uid]);
   const { issues, blocking, checking } = useEditCheck(ops);
   const errorOf = (...fields: string[]): string | null => {
     const hit = blocking.find((i) => fields.includes(issueField(i) ?? ''));
     return hit ? issueText(hit) : null;
   };
 
-  if (!plan || (!create && (!line || !lane))) return null;
-  const steps = plan.topo.filter((k) => plan.nodes[k]?.lane === lane?.id && plan.nodes[k]?.kind !== 'note');
+  if (!plan || !line || !lane) return null;
+  const steps = plan.topo.filter((k) => plan.nodes[k]?.lane === lane.id && plan.nodes[k]?.kind !== 'note');
   const visible = plan.lanes.filter((l) => !l.synthetic && !l.archived);
   const pos = visible.findIndex((l) => l.uid === uid);
-  const inTabs = tabs.filter((t) => form.tabs.includes(t.uid));
-  const tabsChanged = !same(form.tabs, initial.tabs);
-  const draftErrors = !form.name.trim() ? 1 : 0;
+  const inTabs = tabs.filter((t) => lineTabs.includes(t.uid));
 
   const save = async () => {
-    if ((!ops && !tabsChanged) || draftErrors || blocking.length || checking) return;
+    if (!ops) return;
     setBusy(true);
-    // New line and its initial tab memberships are one server transaction.
-    // A failed second request would otherwise leave a created line behind.
-    const r = ops ? await applyEdit(ops, e.saved, create && form.tabs.length ? { lineTabs: { [uid]: form.tabs } } : {}) : { ok: true as const, uidMap: {} };
-    if (r.ok && !create && tabsChanged) {
-      const saved = await setLineTabs(r.uidMap[uid] ?? uid, form.tabs);
-      if (!saved) { setBusy(false); return; }
-    }
+    const r = await applyEdit(ops, e.saved);
     setBusy(false);
-    if (r.ok) { if (create) closeDialog(); else closeEditor(); }
+    if (r.ok) closeEditor();
   };
 
   return (
     <EditorShell
-      title={create ? m.wizard.newLine : e.editLine}
+      title={e.editLine}
       icon="edit"
       tabs={[
-        { id: 'basics', label: e.sections.basics, icon: 'editNote', errors: blocking.length + draftErrors },
-        { id: 'groups', label: groupLabels(locale).title, icon: 'folder', count: line?.groups?.length ?? 0 },
+        { id: 'basics', label: e.sections.basics, icon: 'editNote', errors: blocking.length },
         { id: 'files', label: e.sections.files, icon: 'attachFile', count: fileCount },
       ]}
       tab={tab}
-      onTab={(id) => setTab(id === 'files' ? 'files' : id === 'groups' ? 'groups' : 'basics')}
-      dirty={!!ops || tabsChanged || !same(form, initial)}
-      draftErrors={draftErrors}
-      onClose={create ? closeDialog : closeEditor}
+      onTab={(id) => setTab(id === 'files' ? 'files' : 'basics')}
+      dirty={!!ops}
       busy={busy}
       checking={checking}
       issues={issues}
       blocking={blocking.length}
       onSave={() => void save()}
-      extraActions={!create && <IconButton icon="del" label={m.common.delete} onClick={() => openDialog({ kind: 'deleteLine', uid })} className="text-error" />}
-      summary={<div className="stack-sm">
-        <p><strong>{e.lineName}:</strong> {form.name}</p>
-        <p><strong>{e.lineDescription}:</strong> {form.description || '—'}</p>
-        <p><strong>{m.priority.label}:</strong> {priorityLabel(m, locale, form.priority)}</p>
-        <p><strong>{m.tabs.title}:</strong> {inTabs.map((t) => t.name).join(', ') || '—'}</p>
-      </div>}
+      extraActions={<IconButton icon="del" label={m.common.delete} onClick={() => openDialog({ kind: 'deleteLine', uid })} className="text-error" />}
     >
-      {tab === 'groups' && (create ? <p className="field-hint">{locale.startsWith('es') ? 'Guarda la línea antes de administrar grupos. Puedes crear subgrupos junto con la primera tarea.' : 'Save the line before managing groups. You can create a nested group together with its first step.'}</p> : <GroupManager lineUid={uid} />)}
-      {tab === 'files' && (create ? <p className="field-hint">{locale.startsWith('es') ? 'Guarda la línea antes de adjuntar archivos.' : 'Save the line before attaching files.'}</p> : <AttachmentList owner={uid} ownerKind="line" title={form.name || line?.name || ''} />)}
+      {tab === 'files' && <AttachmentList owner={uid} ownerKind="line" title={form.name || line.name} />}
       <div className="form-grid" hidden={tab !== 'basics'}>
         <TextField label={e.lineName} value={form.name} onChange={(v) => set({ name: v })} required autoFocus maxLength={PLAN_LIMITS.title} error={errorOf('name')} />
         <TextField
@@ -166,7 +140,7 @@ export function LineEditor({ uid, initialTab, create = false }: { uid: string; i
           options={[{ value: '', label: e.lineGoalAuto }, ...steps.map((k) => ({ value: k, label: plan.nodes[k]?.title ?? k }))]}
           error={errorOf('goal')}
         />
-        <SelectField label={m.priority.label} hint={m.priority.hint} value={form.priority} onChange={(v) => set({ priority: v })} options={LINE_PRIORITIES.map((p) => ({ value: p, label: priorityLabel(m, locale, p) }))} />
+        <SelectField label={m.priority.label} hint={m.priority.hint} value={form.priority} onChange={(v) => set({ priority: v })} options={LINE_PRIORITIES.map((p) => ({ value: p, label: m.priority.names[p] }))} />
         <fieldset className="span-2 field">
           <legend className="field-label">{e.lineColor}</legend>
           <div className="swatches" role="radiogroup" aria-label={e.lineColor}>
@@ -195,13 +169,13 @@ export function LineEditor({ uid, initialTab, create = false }: { uid: string; i
               </span>
             ))}
             {!inTabs.length && <span className="muted small">{m.tabs.onlyMain}</span>}
-            {tabs.map((item) => <label key={item.uid} className="check-row">
-              <input type="checkbox" checked={form.tabs.includes(item.uid)} onChange={(event) => set({ tabs: event.target.checked ? [...form.tabs, item.uid] : form.tabs.filter((x) => x !== item.uid) })} />
-              {item.name}
-            </label>)}
+            <button type="button" className="btn btn-tonal btn-sm" onClick={() => openDialog({ kind: 'lineTabs', lineUid: uid })}>
+              <Icon name="folder" />
+              {m.tabs.choose}
+            </button>
           </div>
         </div>
-        {!create && <div className="span-2 field">
+        <div className="span-2 field">
           <span className="field-label">{e.lineOrder}</span>
           <div className="chip-row">
             <button type="button" className="btn btn-tonal btn-sm" disabled={pos <= 0} onClick={() => void moveLine(uid, -1)}>
@@ -213,7 +187,7 @@ export function LineEditor({ uid, initialTab, create = false }: { uid: string; i
               <Icon name="chevronRight" />
             </button>
           </div>
-        </div>}
+        </div>
         <Switch label={e.archived} hint={e.archivedHint} checked={form.archived} onChange={(v) => set({ archived: v })} />
         <Switch label={e.cancelled} hint={e.cancelledHint} checked={form.cancelled} onChange={(v) => set({ cancelled: v })} />
       </div>

@@ -41,7 +41,7 @@ function splitTag(tag: string): { lang: string; region: string | null } {
 function byTimeZone(tz: string | null | undefined): LocaleCode | null {
   if (!tz) return null;
   const exact = TIMEZONE_LOCALE[tz];
-  if (isLocale(exact)) return exact;
+  if (exact) return exact;
   return TIMEZONE_PREFIX_LOCALE.find(([prefix]) => tz.startsWith(prefix))?.[1] ?? null;
 }
 

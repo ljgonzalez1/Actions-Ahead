@@ -176,16 +176,3 @@ export function profileProblems(f: ProfileFields, now: Date = new Date()): Profi
   else if (!PROFILE_POLICY.emailPattern.test(f.email)) out.email = 'format';
   return out;
 }
-
-/** Sanitize an assistant request without changing meaningful spaces, line breaks or wording. */
-export function cleanAssistantRequest(value: string): string {
-  return value.normalize('NFC')
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
-    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '');
-}
-
-/** Check the cleaned text in code points, including characters represented by surrogate pairs. */
-export function assistantTextFits(cleaned: string, limit: number): boolean {
-  return cleaned.length <= limit || [...cleaned].length <= limit;
-}
