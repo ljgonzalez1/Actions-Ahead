@@ -23,6 +23,10 @@ target_pg() { PGCONNECT_TIMEOUT=5 PGHOST="$BACKUP_HOST" PGPORT="$BACKUP_PORT" PG
 source_sql() { source_pg psql -X -q -v ON_ERROR_STOP=1 -At -c "$1"; }
 target_sql() { target_pg psql -X -q -v ON_ERROR_STOP=1 -At -c "$1"; }
 log() { printf '[backup] %s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >&2; }
+# PID 1 receives SIGTERM from Compose; an orderly stop is successful.
+# The EXIT trap used for a temporary SQL dump remains independent.
+gracious_stop() { log 'Shutdown requested, exiting normally'; exit 0; }
+trap 'gracious_stop' TERM INT
 # Never send free-form error messages or connection strings to admin dashboards.
 set_state() {
   code=$1
@@ -72,11 +76,11 @@ initialize_subscription() {
   # Schema definitions must exist before CREATE SUBSCRIPTION; data is copied
   # using the subscriber's initial-sync snapshot, not pg_dump's moving clock.
   work=$(mktemp)
-  trap 'rm -f "$work"' EXIT INT TERM
+  trap 'rm -f "$work"' EXIT
   source_pg pg_dump -w --schema-only --no-owner --no-privileges > "$work"
   target_pg psql -X -q -v ON_ERROR_STOP=1 -f "$work" >/dev/null
   rm -f "$work"
-  trap - EXIT INT TERM
+  trap - EXIT
   target_sql "CREATE SUBSCRIPTION action_plan_backup_subscription CONNECTION '$source_url' PUBLICATION action_plan_backup_publication WITH (copy_data=true, enabled=true, create_slot=true)" >/dev/null
   set_state syncing
 }

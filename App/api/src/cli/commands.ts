@@ -43,17 +43,31 @@ async function serve(): Promise<void> {
   const stop = async (signal: string) => {
     if (closing) return;
     closing = true;
-    log.info(`${signal}: finishing the requests in flight`);
-    const force = setTimeout(() => process.exit(0), SERVER.shutdownGraceMs);
-    force.unref();
-    stopMaintenance();
-    deps.push.stop();
-    await app.close().catch(() => undefined);
-    await deps.ipStats.stop();
-    await deps.backups.flushAll();
-    await deps.worker.stop();
-    await db.close();
-    process.exit(0);
+    log.info(`${signal}: stopping HTTP requests and draining background work`);
+    // Compose waits longer than this budget. If teardown exceeds it, surface a
+    // failure instead of returning 0 while pending work is being discarded.
+    const deadline = setTimeout(() => {
+      log.error('Graceful API shutdown timed out');
+      process.exit(1);
+    }, SERVER.shutdownGraceMs);
+    const errors: unknown[] = [];
+    const close = async (name: string, action: () => Promise<unknown> | unknown): Promise<void> => {
+      try { await action(); }
+      catch (error) {
+        errors.push(error);
+        log.error(`API shutdown ${name} failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+    await close('maintenance', () => stopMaintenance());
+    await close('push', () => deps.push.stop());
+    await close('HTTP', () => app.close());
+    await close('IP statistics', () => deps.ipStats.stop());
+    await close('backup flush', () => deps.backups.flushAll());
+    await close('background worker', () => deps.worker.stop());
+    await close('database', () => db.close());
+    clearTimeout(deadline);
+    if (!errors.length) log.info('API shutdown complete');
+    process.exit(errors.length ? 1 : 0);
   };
   process.on('SIGTERM', () => void stop('SIGTERM'));
   process.on('SIGINT', () => void stop('SIGINT'));

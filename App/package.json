@@ -62,7 +62,7 @@
     "qa:prod:docker:prove-build-gates": "node qa/prove-build-gates.mjs",
     "qa:dev:docker:full": "npm run qa:dev:docker:coverage && npm run qa:prod:docker:build && npm run qa:prod:docker:smoke:final -- --use-existing && npm run qa:prod:docker:prove-build-gates",
     "qa:dev:docker:full:low-ram": "AP_TEST_MAX_WORKERS=2 npm run qa:dev:docker:full",
-    "test:dev:acceptance": "node scripts/native-test-runner.mjs scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-pwa-assets-native.mjs scripts/test-group-badge-native.mjs",
+    "test:dev:acceptance": "node scripts/native-test-runner.mjs scripts/test-import-boundaries-native.mjs scripts/test-replay-lease-native.mjs scripts/test-pwa-assets-native.mjs scripts/test-group-badge-native.mjs scripts/test-shutdown-native.mjs scripts/test-web-coverage-target-native.mjs",
     "test:dev:docker:contracts": "node scripts/native-test-runner.mjs scripts/test-connection-native.mjs scripts/test-quality-gate-native.mjs scripts/test-qa-infrastructure-native.mjs scripts/test-qa-runner-native.mjs scripts/test-final-image-gates-native.mjs scripts/test-worker-profiles-native.mjs scripts/test-multistage-native.mjs scripts/test-runtime-lock-native.mjs scripts/test-dev-qa-observability-native.mjs",
     "test:dev:smtp": "node scripts/native-test-runner.mjs scripts/test-smtp-native.mjs",
     "test:dev:avatar": "node scripts/native-test-runner.mjs scripts/test-avatar-native.mjs",
@@ -76,7 +76,8 @@
     "test:dev:i18n": "npm test -w shared/i18n",
     "test:dev:api": "npm test -w api",
     "test:dev:web": "npm test -w web",
-    "qa:dev:docker:real": "node qa/require-isolated-infra.mjs && npm exec -w api -- vitest run test/real-infrastructure.test.ts --maxWorkers=1"
+    "qa:dev:docker:real": "node qa/require-isolated-infra.mjs && npm exec -w api -- vitest run test/real-infrastructure.test.ts --maxWorkers=1",
+    "coverage:dev:web:target": "npm run coverage -w web && node qa/web-coverage-target.mjs"
   },
   "engines": {
     "node": ">=22"

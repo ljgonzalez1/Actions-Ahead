@@ -429,4 +429,33 @@ const server = createServer((req, res) => {
 });
 
 server.keepAliveTimeout = 84_500;
+// A Docker stop sends SIGTERM to PID 1. Stop accepting new requests, allow active
+// transfers to finish, and close keep-alive sockets. Without a handler Node does
+// not drain them, so Compose's default ten seconds can end in SIGKILL (137).
+const requestedGrace = Number(process.env.WEB_SHUTDOWN_GRACE_MS ?? 45_000);
+const shutdownGraceMs = Number.isSafeInteger(requestedGrace) && requestedGrace >= 1000 && requestedGrace <= 60_000
+  ? requestedGrace : 45_000;
+let stopping = false;
+function gracefulShutdown(signal) {
+  if (stopping) return; // SIGTERM and SIGINT can arrive together
+  stopping = true;
+  console.log(`[web] ${signal}: draining HTTP requests`);
+  const deadline = setTimeout(() => {
+    console.error(`[web] ${signal}: requests did not drain in ${shutdownGraceMs}ms; forcing close`);
+    server.closeAllConnections();
+    // Report an abnormal termination rather than disguising a timeout as exit 0.
+    process.exit(1);
+  }, shutdownGraceMs);
+  server.close((error) => {
+    clearTimeout(deadline);
+    if (error) console.error('[web] HTTP server close failed:', error);
+    else console.log('[web] HTTP server closed cleanly');
+    process.exit(error ? 1 : 0);
+  });
+  // Explicitly release idle keep-alive connections instead of waiting for 84.5s.
+  server.closeIdleConnections();
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
 server.listen(PORT, () => console.log(`Site on :${PORT} · hosts: ${HOSTS.any ? 'any' : [...HOSTS.exact, ...HOSTS.suffixes.map((s) => `*${s}`)].join(', ')}`));

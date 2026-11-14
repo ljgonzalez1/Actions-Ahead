@@ -30,7 +30,7 @@ export const SERVER = {
   /** Random bytes of a generated gateway key */
   gatewayKeyBytes: 32,
   /** Graceful stop: requests in flight get this long to finish */
-  shutdownGraceMs: 13 * SECOND_MS,
+  shutdownGraceMs: 40 * SECOND_MS,
   /** Activity entries returned per request */
   activityPageMax: 200,
   activityPageDefault: 50,
