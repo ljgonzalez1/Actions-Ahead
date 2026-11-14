@@ -101,6 +101,11 @@ test('production Compose gives web and API enough graceful shutdown time', () =>
   assert.match(compose, /\n  web:.*?stop_grace_period: 70s/s);
   assert.match(compose, /\n  backup:.*?stop_grace_period: 60s/s);
   assert.match(compose, /WEB_SHUTDOWN_GRACE_MS/);
+  for (const sample of ['example.env', 'template.env']) {
+    const envText = readFileSync(join(app, sample), 'utf8');
+    assert.match(envText, /^WEB_SHUTDOWN_GRACE_MS=45000$/m,
+      `${sample} must document the actual web shutdown default`);
+  }
   const api = readFileSync(join(app, 'api/src/cli/commands.ts'), 'utf8');
   assert.match(api, /process\.on\('SIGTERM'/);
   assert.match(api, /app\.close\(\)/);
