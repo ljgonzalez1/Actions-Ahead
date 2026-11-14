@@ -28,6 +28,12 @@ docker compose up -d
 docker compose ps
 ```
 
+To force a clean build and retain every BuildKit log line, use `npm run docker:build:clean`
+(or `docker compose --progress=plain build --no-cache`) from `App/`. The `--progress`
+option belongs to `docker compose`, before `build`; `--no-cache` belongs to `build`.
+This builds images only: it does not restart or stop running containers. The
+command uses the current Compose configuration and private `.env` if present.
+
 Use `docker compose down` to stop the stack. Preserve its volumes. Never run `docker compose down -v` on an instance with data.
 
 ### Services and network settings

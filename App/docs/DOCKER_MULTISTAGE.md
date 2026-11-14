@@ -42,8 +42,14 @@ test markers. Do not confuse these build-time tests with the runtime QA suite.
 | `npm run qa:dev:coverage:evidence`, `npm run qa:prod:coverage:evidence` | Verify source coverage against the same measured baseline; the selected profile is explicit |
 | `npm run qa:prod:build` | Required build-time test gate; does not run Docker itself |
 | `npm run qa:prod:docker:build` | Build all four independent production targets, with their gates |
+| `npm run docker:build:clean` | Rebuild all services selected by the current Compose configuration without build cache, with full plain progress logs; does not start or stop containers |
 | `npm run qa:prod:docker:smoke:final -- --use-existing` | Execute final images using only loopback and fake credentials |
 | `npm run qa:prod:docker:prove-build-gates` | Negative mutation tests of fresh production Docker builds |
+
+The equivalent direct command is `docker compose --progress=plain build --no-cache`.
+`--progress` is a global Compose option (before `build`) and `--no-cache` is
+a build option. This command uses the current Compose deployment environment;
+it is separate from the isolated QA suite and from its negative build-gate tests.
 
 Add `:low-ram` to dev Docker coverage/full or production Docker build for two workers.
 The old `npm test`, `npm run coverage`, `qa:docker` and `qa:smoke:final` remain aliases.

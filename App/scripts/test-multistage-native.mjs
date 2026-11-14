@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 const read = name => readFileSync(new URL(`../${name}`,import.meta.url),'utf8');
 test('four production targets are independent fresh bases',()=>{
   for(const name of ['api','web','gateway','storage']){
@@ -60,4 +64,37 @@ test('Docker context and QA image exclude production secrets and generated brows
   const ignore=read('.dockerignore');
   for(const name of ['.env','s3','reports','**/node_modules','**/coverage'])assert.ok(ignore.split('\n').includes(name),name);
   assert.doesNotMatch(read('qa/Dockerfile'), /^COPY .*\s\.env(?:\s|$)/m);
+});
+
+test('clean Compose build uses supported flags with plain logs and never starts or stops services', () => {
+  const command = JSON.parse(read('package.json')).scripts['docker:build:clean'];
+  assert.equal(command, 'docker compose --progress=plain build --no-cache');
+  assert.doesNotMatch(command, /no-cahce/);
+  assert.match(read('README.md'), /npm run docker:build:clean/);
+  assert.match(read('docs/DOCKER_MULTISTAGE.md'), /npm run docker:build:clean/);
+
+  // Mock only the Docker executable, never contact a real daemon or deployment.
+  const workdir = mkdtempSync(join(tmpdir(), 'ap-compose-clean-build-'));
+  try {
+    const binDir = join(workdir, 'bin');
+    mkdirSync(binDir);
+    const docker = join(binDir, 'docker');
+    const argsFile = join(workdir, 'arguments.txt');
+    writeFileSync(docker, '#!/bin/sh\nprintf "%s\\n" "$@" > "$AP_TEST_DOCKER_ARGS"\nexit "${AP_TEST_DOCKER_EXIT:-0}"\n');
+    chmodSync(docker, 0o755);
+    const cwd = fileURLToPath(new URL('..', import.meta.url));
+    const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, AP_TEST_DOCKER_ARGS: argsFile };
+    const ok = spawnSync('npm', ['run', 'docker:build:clean'], { cwd, env, encoding: 'utf8', timeout: 15000 });
+    assert.ifError(ok.error);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.deepEqual(readFileSync(argsFile, 'utf8').trimEnd().split('\n'),
+      ['compose', '--progress=plain', 'build', '--no-cache']);
+
+    const failed = spawnSync('npm', ['run', 'docker:build:clean'],
+      { cwd, env: { ...env, AP_TEST_DOCKER_EXIT: '37' }, encoding: 'utf8', timeout: 15000 });
+    assert.ifError(failed.error);
+    assert.notEqual(failed.status, 0, 'a Docker build failure must propagate to npm');
+  } finally {
+    rmSync(workdir, { recursive: true, force: true });
+  }
 });
