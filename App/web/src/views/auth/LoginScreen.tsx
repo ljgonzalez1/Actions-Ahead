@@ -14,7 +14,6 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { LanguageButton } from '../ui/LanguageButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { RegisterForm } from './RegisterForm.tsx';
-import { LandingTour } from './LandingTour.tsx';
 
 /**
  * Sign-in screen: a carousel of photos with slow zoom and cross-fades, the caption of each
@@ -81,11 +80,7 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
-  const pageRef = useRef<HTMLElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
   const signInRef = useRef<HTMLButtonElement>(null);
-  const quickSignIn = useRef<HTMLButtonElement>(null);
-  const [pastHero, setPastHero] = useState(false);
   const touch = useRef<number | null>(null);
   const formId = useId();
 
@@ -108,17 +103,6 @@ export function LoginScreen() {
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
-  const reveal = (mode: 'sign-in' | 'register') => {
-    pageRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-    if (mode === 'sign-in') setOpen(true);
-    else setRegistering(true);
-  };
-
-  const restoreSignInFocus = () => requestAnimationFrame(() => {
-    const button = signInRef.current?.getClientRects().length ? signInRef.current : quickSignIn.current;
-    button?.focus();
-  });
-
   // The next photo is fetched ahead of time
   useEffect(() => {
     const next = LOGIN_CAROUSEL.photos[(index + 1) % total];
@@ -129,7 +113,6 @@ export function LoginScreen() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || signingOut) return;
     const u = cleanLine(username, LOGIN_USERNAME_MAX);
     const p = cleanPassword(password, LOGIN_PASSWORD_MAX);
     if (!u || !p) {
@@ -149,21 +132,13 @@ export function LoginScreen() {
   const close = () => {
     setOpen(false);
     setError(null);
-    restoreSignInFocus();
+    requestAnimationFrame(() => signInRef.current?.focus());
   };
 
   const slide = slides[index];
 
   return (
-    <main className="login-page" ref={pageRef} onScroll={(event) => {
-      setPastHero(event.currentTarget.scrollTop > (heroRef.current?.offsetHeight ?? 0) * 0.75);
-    }}>
-    {!open && !registering && <div className={`login-quick-actions ${pastHero ? 'is-pinned' : ''}`}>
-      <button ref={quickSignIn} type="button" className="btn btn-filled login-quick-signin" disabled={signingOut} aria-controls={formId}
-        onClick={() => reveal('sign-in')}>{m.login.signIn}</button>
-      {registration && <button type="button" className="btn btn-tonal" onClick={() => reveal('register')}>{m.register.button}</button>}
-    </div>}
-    <section ref={heroRef}
+    <main
       className="login"
       onTouchStart={(e) => (touch.current = e.touches[0]?.clientX ?? null)}
       onTouchEnd={(e) => {
@@ -207,7 +182,6 @@ export function LoginScreen() {
             ))}
           </div>
         </div>
-        <a className="login-tour-link" href="#login-tour">{landingMessages(locale).tour} <Icon name="arrowDown" /></a>
       </section>
 
       <section className={`login-card ${open || registering ? 'is-open' : ''} ${registering ? 'is-register' : ''}`} aria-labelledby={`${formId}-title`}>
@@ -219,12 +193,12 @@ export function LoginScreen() {
           <RegisterForm
             onDone={() => {
               setRegistering(false);
-              restoreSignInFocus();
+              requestAnimationFrame(() => signInRef.current?.focus());
             }}
           />
         ) : !open ? (
           <div className="login-choices">
-            <button ref={signInRef} type="button" className="btn btn-filled login-reveal" aria-expanded={false} aria-controls={formId} disabled={signingOut} onClick={() => setOpen(true)}>
+            <button ref={signInRef} type="button" className="btn btn-filled login-reveal" aria-expanded={false} aria-controls={formId} onClick={() => setOpen(true)}>
               <Icon name="login" />
               {m.login.signIn}
             </button>
@@ -292,7 +266,7 @@ export function LoginScreen() {
               <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
                 {m.common.back}
               </button>
-              <button type="submit" className="btn btn-filled" disabled={busy || signingOut}>
+              <button type="submit" className="btn btn-filled" disabled={busy}>
                 {busy ? <Busy /> : <Icon name="arrowForward" />}
                 {busy ? m.login.signingIn : m.login.submit}
               </button>
@@ -301,8 +275,6 @@ export function LoginScreen() {
           </form>
         )}
       </section>
-    </section>
-    <LandingTour />
     </main>
   );
 }

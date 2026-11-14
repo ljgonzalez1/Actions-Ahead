@@ -2,7 +2,7 @@
 
 `tasks.yaml` describes a plan: its **tabs**, its **lines**, its **steps**, what depends on what, dates, deadlines, decisions and priorities. The **progress** (what is done, which option was chosen, which dates were entered) lives in the database, linked to every element by its `uid`; a downloaded file includes it as `state`, and a file you upload can declare it.
 
-Write keys such as `title` and `requires` and fixed values such as `task`, `high`, `done`, `bd` and `and` exactly as shown in this guide. Titles, descriptions, option names and notes can use your language. For a business-day offset write `FORM + 8 bd`. The [complete examples](#complete-examples) use Spanish for the plan content.
+Format 5 is **strict**: every key (`title`, `requires`, `date`…) and every fixed value (`task`, `high`, `done`, `bd`, `and`…) is written **in English, in lowercase, exactly as in this manual**. Only the texts written for people (titles, names, descriptions, options, notes, comments) are in your language. A file with keys or fixed values in another language, with synonyms or with other capital letters is rejected, and the app tells you the exact text it expects (`«FORM + 8 días hábiles» → write «FORM + 8 bd»`). The six complete examples in [`examples/`](#complete-examples) are in Spanish, with English keys.
 
 **Contents**
 [Three ways to change a plan](#three-ways-to-change-a-plan) ·
@@ -15,7 +15,6 @@ Write keys such as `title` and `requires` and fixed values such as `task`, `high
 [Kinds of step](#kinds-of-step) ·
 [Requirements](#requirements) ·
 [Dates](#dates-deadlines-and-waits) ·
-[Groups, amounts and gates](#groups-quantitative-requirements-and-event-blocks) ·
 [Decisions](#decisions) ·
 [Series and loops](#series-and-loops) ·
 [Inputs, notes and progress](#inputs-notes-and-progress) ·
@@ -31,9 +30,9 @@ Write keys such as `title` and `requires` and fixed values such as `task`, `high
 
 1. **In the app.** *Add* opens a short wizard to create lines and steps; a step's sheet lets you edit, move, share, connect or delete it, and a line's menu lets you change its priority and tabs, archive, cancel or delete it. Nothing needs to be uploaded.
 2. **Upload a file.** *Add* (or Settings → Plan) → *Upload a plan (YAML)*. The app cleans and checks the file, shows what will change (lines, steps, tabs, progress and files that would be lost), and applies it only when you confirm. The plan it replaces is kept as a backup and can be restored from the same place.
-3. **Ask an AI assistant.** *Add* (or Settings → Plan) → *Document for an assistant* builds a Word document with the instructions in English and your request and plan in your language; give the whole document to an assistant (ChatGPT, Claude, Gemini, Copilot…). It answers with a `tasks.yaml` to upload. The API generates the Word file for the selected flow and plan.
+3. **Ask an AI assistant.** *Add* (or Settings → Plan) → *Document for an assistant* builds a Word document with the instructions in English and your request and plan in your language; give the whole document to an assistant (ChatGPT, Claude, Gemini, Copilot…). It answers with a `tasks.yaml` to upload. Each example folder has the `prompt.docx` that produces a plan like that example.
 
-Both the file and the assistant can **modify** the current plan (it is kept, and the file or the assistant brings the changes) or **replace** it. Replacing a plan that has content asks twice and warns that its content and its files will be lost; a new account or an empty plan is replaced without asking. A plan can have up to 1,048,576 steps (counting every step created by `repeat`) and its YAML up to 64 MiB (67,108,864 bytes).
+Both the file and the assistant can **modify** the current plan (it is kept, and the file or the assistant brings the changes) or **replace** it. Replacing a plan that has content asks twice and warns that its content and its files will be lost; a new account or an empty plan is replaced without asking. A plan can have up to 1,048,576 steps (counting every step created by `repeat`) and its YAML up to 64 MB.
 
 *Download the plan (YAML)* in Settings always gives you the current plan as a file, with its tabs, priorities and progress. The server also keeps `data/tasks.<username>.yaml`, rewritten after every change, as a readable backup.
 
@@ -83,7 +82,6 @@ plan:
   title: "Conference abroad"
   subtitle: "Passport, registration and trip"
   start: 2027-01-11            # base of relative dates («start + 2 w»)
-  timezone: America/Santiago # optional IANA zone for the plan
   goal: TRP_TRIP               # step meaning «plan accomplished» (optional)
   workdays: [mon, tue, wed, thu, fri]   # days counted as business days (default)
   holidays: [2027-04-02]       # dates that are not business days
@@ -118,7 +116,7 @@ lines:
     name: "Documents"
     description: "Passport and visa"
     goal: DOC_READY            # step of THIS line that completes it
-    priority: high             # very_high, high, normal, low, secondary or optional
+    priority: high             # high, normal (default), secondary or optional
     tabs: [TRAVEL, PAPERS]     # tabs of the line (it is always in the main tab too)
     order: 1                   # column (1 = leftmost)
     color: blue                # optional: hue 0–360, "#rrggbb" or a name
@@ -142,19 +140,16 @@ lines:
 | `suggested` | Recommended order (dotted track); it does not block |
 | `shared_with` | Other lines where the step also counts: `[HOME, WORK]` |
 | `date`, `duration`, `not_before`, `due`, `deadline`, `auto_complete`, `expected`, `validity` | Dates (below) |
-| `options`, `decision_mode` | Decisions only |
+| `options` | Decisions only |
 | `repeat`, `restarts` | Series and loops |
 | `input` | Asks for a date when the step is checked |
 | `annotates` | Notes only: the step the note accompanies |
-| `blocked`, `blocked_if`, `gate` | Manual, conditional and event blocks |
-| `group` | Group container or membership by UID |
-| `priority` | Overrides the line priority |
-| `quantity`, `funds`, `amounts` | Exact quantity, money and amount conditions |
+| `blocked`, `blocked_if` | Manual and conditional blocks |
 | `address`, `links`, `contacts` | Practical details (an address opens in maps; links are `https://…` or `{text, url}`) |
 | `checklist` | Items to tick before the step can be completed (optional; up to 500 items and 4 levels): `["Passport", {text: "Photos", items: ["Two", "In colour"]}]`. An item with sub-items is done when they all are; `done: true` on an item declares it done, like `state` |
 | `state` | Progress (below) |
 
-Attach photos and documents in the app. A signed private export may carry owned references. The bytes remain in S3.
+Photos and documents are attached in the app, never in the file.
 
 ## Kinds of step
 
@@ -191,7 +186,7 @@ requires: { step: DOC_VISA, label: "visa approved", style: critical }   # labell
 
 ## Dates, deadlines and waits
 
-**Formats:** `2027-03-10` (whole day) or `2027-03-10 15:30` (24-hour time). Set `plan.timezone` to resolve civil dates consistently in an IANA zone. A series can set `repeat.timezone`. Without a configured zone, dates use the local zone of the evaluator. In a repeated clock hour the earlier instant is used. A spring gap advances by the size of the gap.
+**Formats:** `2027-03-10` (whole day) or `2027-03-10 15:30` (24-hour time). Dates are read in the local time of each device; there are no time zones.
 
 **Relative dates:** a base plus offsets with `+` or `-`, in whole numbers:
 
@@ -216,23 +211,13 @@ Several dates joined with `|` mean **the first of them that exists**: `VISA_WAIT
 | `not_before` | It cannot be done before this date |
 | `due` | Soft deadline: once passed the step is *late* but still available |
 | `deadline` | Hard deadline: once passed without completion, the step **fails**, and so does everything that depends on it |
-| `auto_complete` | A checkable step completes by itself when its requirements and this time allow it |
+| `auto_complete` | Waits only: completes by itself on this date |
 | `expected` | Waits only: window when the answer usually arrives: `{from: SEND.done + 5 bd, to: SEND.done + 10 bd}`. The app warns when a late answer would put later steps at risk |
 | `validity` | How long what was obtained lasts after completion (`3 mo`, `1 y`); the app warns when it expires |
 
 Every step with dates shows a countdown (days, hours and minutes) to its start and its end.
 
 **Important:** when 48 hours pass after a step's `date` (or the end of its range or duration) without checking it, the app marks it as **failed**, together with what depends on it. Use `date` only for things that happen at a fixed time; for “during March” use `not_before` and `due`. A failed step can still be checked: the app asks for a confirmation and reopens the line.
-
-## Groups, quantitative requirements and event blocks
-
-Use `group: {container: true}` on a milestone to make a container. A member can set `group: {parent: UID, order: 1}`. The parent belongs to the same line. Containment and dependency cycles are validated separately. A group completes when all active members complete and the group’s requirements hold.
-
-An example quantity is `quantity: {unit: kg, target: "12.5", collected: "8.25"}`. A funding source can use `funds: {currency: CLP, total: "50000", reserved: "10000", paid: "20000"}`. The free balance in this example is 20,000 CLP. A requirement in `amounts.items` names the source UID, a metric from `collected`, `free`, `reserved` or `paid`, the matching unit and a positive decimal minimum. Use `mode: all` or `mode: any` to combine conditions. Money and quantity values are decimal strings with up to six fractional digits.
-
-Use `gate: {mode: scheduled, targets: [UID], exclusive: resource, reason: "Reserved room"}` with a scheduled range. The start is included and the end is excluded. Set `mode: doing` to activate with a progress transition. Give competing events the same `exclusive` key. A blocker’s owner can end or cancel it. Completed or cancelled events release the resources.
-
-The effective priority inherits the line unless the step declares its own. The highlight begins 168 hours before a very-high event, 48 hours for high, 24 for normal and 6 for low. The legacy ordering values `secondary` and `optional` use the low window.
 
 ## Decisions
 
@@ -252,7 +237,7 @@ The effective priority inherits the line unless the step declares its own. The h
   requires: TRP_MODE="Plane"
 ```
 
-With `decision_mode: one` a decision confirms one option. Use `many` to confirm several. `state.decision` can carry `confirmed` and `discarded` arrays. A discarded option stays separate from confirmation and can be restored before confirming. Pending options remain open until the decision is confirmed. A decision can be reopened from its sheet.
+The steps of the branches that were not chosen are discarded. A decision can be reopened from its sheet.
 
 ## Series and loops
 
@@ -267,7 +252,7 @@ With `decision_mode: one` a decision confirms one option. Use `many` to confirm 
     chained: true          # each session requires the previous one (default)
 ```
 
-The series creates `HEA_THERAPY_1` … `HEA_THERAPY_8`. By default the original step becomes a milestone that needs them all. Set `successes: 5`, `times: 7`, `chained: false` and `closes` for five successes among seven independent opportunities. Use `occurrences: [{n: 3, date: 2027-02-17 18:00}]` to move the third occurrence without changing its UID. An occurrence can declare a cancelled phase.
+The series creates `HEA_THERAPY_1` … `HEA_THERAPY_8`; the original step becomes a milestone that needs them all.
 
 ```yaml
 - id: EXAM_RESULT
@@ -280,8 +265,6 @@ The series creates `HEA_THERAPY_1` … `HEA_THERAPY_8`. By default the original 
   requires: EXAM_RESULT="No"
   restarts: EXAM_STUDY     # when done, the plan goes back to EXAM_STUDY and restarts what lies between
 ```
-
-On a manually checked step, set `restarts` to that step’s own key to offer an explicit retry. The same UID and its references stay in place. The app records each completed attempt in PostgreSQL. Marking the step done exits the retry sequence and satisfies its dependents.
 
 ## Inputs, notes and progress
 
@@ -339,25 +322,11 @@ lines:
     …
 ```
 
-The upload route chooses modification or replacement. In a modification, `mode: lines` preserves omitted content. `remove_lines` names whole lines by key or UID and requires confirmation. Rename or move items with their existing UIDs. A replacement requires approval of the exact preview.
+With `mode: full` (the default) the file replaces the whole plan. Elements that keep their `uid` keep their progress and files; the preview lists the files that an upload would delete.
 
 ## A plan in several files
 
-The assistant target is 10,000 declarations per file. The import limit is 16,384 declarations per YAML file or part, including group containers and their members. The combined plan has a separate limit of 1,048,576 effective steps after expansion. Its YAML can contain at most 64 MiB of real file bytes. The gateway accepts an HTTP body up to 128 MiB. Small deliveries can also be split.
-
-Number the parts `<base>.part1.yaml`, `<base>.part2.yaml` and so on. Upload all of them together. The importer accepts `.yaml` and `.yml` and removes one final `.txt` suffix. It checks name collisions without regard to case. Each part is a valid `format: 8` YAML document with `part` near the beginning and `end_part` as the final mapping. Both contain the same fields.
-
-| Field | Required value |
-| --- | --- |
-| `format` | `8` |
-| `plan_uid` | The plan’s existing or newly generated 64-character UID. It also appears as `plan.uid`. |
-| `delivery` | One fresh ASCII delivery identifier of 16–64 characters. |
-| `base` | The base name before `.partN`, shared by all parts. |
-| `index` | The part number beginning at 1. |
-| `total` | The number of supplied parts, up to 256. |
-| `declarations` | The count of `lines[].steps` in this part. |
-
-Continue a line using its same UID. A step can depend on another part and a group member can name a parent in another part of the same line. The importer checks the envelopes and declaration counts, joins in index order and validates the complete graph before staging a preview. The preview uses SHA-256 of each original byte stream to bind the actual input. The envelope itself uses matching fields and counts. A single file uses neither envelope nor part suffix.
+A very large plan (6,144 steps or more, every entry under `steps` counted) is written as several files, `<name>.part1.yaml`, `<name>.part2.yaml`…, each one a complete YAML with `format` and `plan` (the same in every part). They are chosen together in the upload (up to 256 files; `.yaml` and `.yml` can be mixed, names are compared without regard to capitals, and parts are ordered by their number, not alphabetically) and joined into one plan: a line can continue in another part, and a step can require steps of any part. The upload explains every problem of the parts: a part missing or repeated, a part of another plan or another format, keys or uids repeated across parts, other extensions. The size limit (64 MB) counts all the parts together. A plan in a single file needs no `.partN`.
 
 ## What the app checks
 
@@ -371,7 +340,7 @@ The same checks run when a plan is edited in the app, so a change that would bre
 
 ## Complete examples
 
-The example plan content is in Spanish, with English keys and fixed values. To generate Word examples with the project dependencies installed, run `npm run docs`.
+All of them are in Spanish (texts, options and comments), with English keys, tabs and priorities. Each folder has the `tasks.yaml` and the `prompt.docx` (in Spanish) that asks an assistant for a plan like it.
 
 | Folder | Plan | Shows |
 |---|---|---|

@@ -20,7 +20,6 @@ import {
   type UiSize,
 } from '@plan/config';
 import type { UserPrefs } from '@plan/core';
-import { readDiagramPreferences } from './diagramPreferences.ts';
 import type { DeviceState, Prefs, Theme, View } from './types.ts';
 
 /**

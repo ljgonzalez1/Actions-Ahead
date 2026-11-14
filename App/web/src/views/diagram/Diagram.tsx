@@ -2,11 +2,8 @@ import { priorityLabel } from '../../i18n/v8.ts';
 import { Menu } from '../ui/Menu.tsx';
 import { advanceHead } from '../../app/sync.ts';
 import { ATTACHMENT_KIND_ORDER, DIAGRAM_KEYS, DIAGRAM_PERF, DIAGRAM_TEXT as TX, DIAGRAM_UI, HOVER_TIP, LANE_BOX, LANE_HEAD as LH, MARKS, STEP_RULER, THUMBNAIL, UI_TIMING, ZOOM } from '@plan/config';
-import { navigationMessages, v8Messages } from '@plan/i18n';
-import { editableConnection } from '@plan/core/edit';
 import { groupFrames, hiddenContainerUids, groupAggregates, doneUidsFromEvaluation, layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_DIAGRAM_PREFERENCES, DIAGRAM_ORDERS, foldedDescendants, sortDiagramColumns } from '../../app/diagramPreferences.ts';
 import { openTab } from '../../app/account.ts';
 import { api } from '../../app/api.ts';
 import { toggleCollapse } from '../../app/edits.ts';
@@ -23,7 +20,7 @@ import { ariaFor } from '../../lib/describe.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { createMeasurer, fitText, measureUi } from '../../lib/measure.ts';
 import { reducedMotion } from '../../lib/platform.ts';
-import { Icon, SvgIcon } from '../ui/Icon.tsx';
+import { SvgIcon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { animateLayout, newRegistry, type Registry, type Viewport } from './animate.ts';
 import { cullRect, visibleIn, type Visible } from './cull.ts';
@@ -52,7 +49,6 @@ let savedView: { plan: string; view: View } | null = null;
 /** Drawing order of the tracks: the most important ones on top */
 const STATUS_ORDER: Record<EdgeStatus, number> = { link: 0, excluded: 1, pending: 2, suspended: 2, failed: 3, taken: 4, active: 5 };
 const EDGE_LABEL_H = 1.3;
-const NO_VISIBLE_NODES = new Set<string>();
 
 /* ───────────── The user's text size and the fonts ───────────── */
 
@@ -127,15 +123,15 @@ const Tracks = memo(function Tracks({ layout, ev, visible, reg }: { layout: Diag
   const sorted = useMemo(
     () =>
       layout.edges
-        .filter((edge) => !visible || visible.has(`e${edge.index}`))
         .map((e, i) => ({ e, i }))
         .sort((a, b) => STATUS_ORDER[statuses[a.e.index] ?? 'pending'] - STATUS_ORDER[statuses[b.e.index] ?? 'pending'] || a.i - b.i)
         .map((x) => x.e),
-    [layout, statuses, visible],
+    [layout, statuses],
   );
   return (
     <g aria-hidden="true">
       {sorted.map((e) => {
+        if (visible && !visible.has(`e${e.index}`)) return null;
         const s = statuses[e.index] ?? 'pending';
         const mark = ev.edgeMarks[e.index];
         return (
@@ -547,17 +543,13 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     return { thumbs: t, thumbUrls: urls, fileCount: count };
   }, [attachments, plan]);
 
-  const preferences = useStore((state) => state.device.diagram ?? DEFAULT_DIAGRAM_PREFERENCES);
-  const foldedNodes = useMemo(() => foldedDescendants(plan, preferences.foldedGroups), [plan, preferences.foldedGroups]);
-  const columns = useMemo(() => sortDiagramColumns(plan, preferences, fmt.tag), [plan, preferences, fmt.tag]);
-  const diagramPlan = useMemo(() => columns === plan.columns ? plan : { ...plan, columns }, [plan, columns]);
   const factors = useMemo(() => factorsOf(plan, lines), [plan, lines]);
   const hiddenRaw = useMemo(() => hiddenOf(plan, outside), [plan, outside]);
   const hiddenRef = useRef(hiddenRaw);
   const hidden = sameSet(hiddenRef.current, hiddenRaw) ? hiddenRef.current : (hiddenRef.current = hiddenRaw);
   const build = useCallback(
-    (h: ReadonlySet<string>, extra: Record<string, LaneFactor> = {}) => layoutDiagram(diagramPlan, { rem, measure, hiddenNodes: foldedNodes, lanes: { ...factors, ...extra }, hidden: h, thumbs, thumbMax: NODE_THUMB, startLabel: m.diagram.start }),
-    [diagramPlan, foldedNodes, rem, measure, factors, thumbs, m],
+    (h: ReadonlySet<string>, extra: Record<string, LaneFactor> = {}) => layoutDiagram(plan, { rem, measure, lanes: { ...factors, ...extra }, hidden: h, thumbs, thumbMax: NODE_THUMB, startLabel: m.diagram.start }),
+    [plan, rem, measure, factors, thumbs, m],
   );
   const target = useMemo(() => build(hidden), [build, hidden]);
   const [shown, setShown] = useState<DiagramLayout>(target);
@@ -641,23 +633,27 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
    * rendered only when what is drawn changes (a view that holds the whole plan draws it all: null).
    */
   const big = Object.keys(layout.nodes).length >= DIAGRAM_PERF.cullMinNodes;
-  const [culled, setCulled] = useState<{ layout: DiagramLayout; visible: Visible }>();
-  const culledRef = useRef(culled);
+  const [culled, setCulled] = useState<Visible>(null);
+  const culledRef = useRef<Visible>(null);
   useEffect(() => {
-    if (!big) return;
+    const show = (next: Visible) => {
+      const prevSet = culledRef.current;
+      if (prevSet === next || (prevSet && next && sameSet(prevSet, next))) return;
+      culledRef.current = next;
+      setCulled(next);
+    };
+    if (!big) {
+      show(null);
+      return;
+    }
     const compute = (v: View) => {
       const r = rootRef.current?.getBoundingClientRect();
-      if (!r?.width || !r.height) return;
-      const visible = visibleIn(layout, cullRect(v, r.width, r.height));
-      const previous = culledRef.current;
-      if (previous?.layout === layout && (previous.visible === visible || (previous.visible && visible && sameSet(previous.visible, visible)))) return;
-      culledRef.current = { layout, visible };
-      setCulled(culledRef.current);
+      if (!r || !r.width) return;
+      show(visibleIn(layout, cullRect(v, r.width, r.height)));
     };
     compute(api2.committed());
     return api2.subscribeCommit(compute);
   }, [big, api2, layout]);
-  const staged = useDiagramStage(`${plan.uid}|${tab ?? ''}|${hiddenLine ?? ''}`, big);
 
   // Exporting the picture (APP_EXPORTAR): everything is drawn for a moment, not only what is on screen
   const [exporting, setExporting] = useState<((layers: SVGSVGElement[], lay: DiagramLayout) => void) | null>(null);
@@ -680,12 +676,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const scene = useMemo(() => (fxMode === 'canvas' ? buildScene(layout, plan, ev, false) : EMPTY_SCENE), [fxMode, layout, plan, ev]);
   useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas' && closedGroups.size === 0, onFxUnavailable);
 
-  const stage = exporting ? DIAGRAM_STAGES.length - 1 : staged;
   const visible: Visible = useMemo(() => {
-    if (!groupHiddenSteps.size) return exporting || !big ? null : culled?.layout === layout ? culled.visible : NO_VISIBLE_NODES;
-  const renderedIds = useMemo(() => visible
-    ? [...visible].filter((id) => layout.nodes[id]).sort((a, b) => (plan.nodes[a]?.topo ?? 0) - (plan.nodes[b]?.topo ?? 0))
-    : plan.topo, [layout, visible, plan]);
+    if (!groupHiddenSteps.size) return exporting ? null : culled;
     const keep = new Set(culled ?? [...Object.keys(layout.nodes), ...layout.edges.map((edge) => `e${edge.index}`)]);
     for (const id of groupHiddenSteps) keep.delete(id);
     for (const edge of plan.edges) if (groupHiddenSteps.has(edge.from) || groupHiddenSteps.has(edge.to)) keep.delete(`e${edge.index}`);
@@ -855,16 +847,15 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
     api2.set({ k: v.k, x: cx - (cx - v.x) * ratio, y: cy - (cy - v.y) * ratio });
   }, [rem, api2]);
 
-  const appliedFocus = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!focus?.id || layout !== target || appliedFocus.current === focus.seq) return;
+    if (!focus?.id) return;
     const n = layout.nodes[focus.id];
     if (!n) return;
-    appliedFocus.current = focus.seq;
     const k = Math.max(api2.get().k, focus.zoom ? ZOOM.focusClose : ZOOM.focus);
     api2.centerOn(n.x, n.y, k, true);
     setFocusedId(focus.id);
-  }, [focus, layout, target, api2]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq]);
 
   /* Hover: the whole title (and description) of a line or a step, once the mouse rests on it */
   const tipWait = useRef<{ key: string; x: number; y: number; timer: number } | null>(null);
@@ -998,22 +989,6 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
 
   const ins = insets();
   const now = ev.now;
-  const hold = useRef<{ pointer: number; x: number; y: number; timer: number } | null>(null);
-  const held = useRef(false);
-  const cancelHold = () => {
-    if (hold.current) window.clearTimeout(hold.current.timer);
-    hold.current = null;
-  };
-  useEffect(() => cancelHold, []);
-  const openContext = (target: Element, x: number, y: number) => {
-    if (readOnly) return;
-    const id = target.closest('[data-node]')?.getAttribute('data-node') ?? null;
-    const edge = target.closest('[data-edge-menu]')?.getAttribute('data-edge-menu');
-    const lane = target.closest<HTMLElement>('[data-lane-menu],[data-lane-toggle],[data-lane-space]')?.dataset;
-    const uid = lane?.laneMenu ?? lane?.laneToggle ?? lane?.laneSpace;
-    if (!id && edge === undefined && uid) setMenu({ uid, x, y });
-    else setContext({ x, y, id, ...(edge != null && !id ? { edge: Number(edge) } : {}) });
-  };
 
   return (
     <div className="diagram-wrap">
@@ -1022,7 +997,6 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         className={`diagram ${tab ? 'in-tab' : ''} fx-${fxMode}`}
         role="group"
         aria-roledescription={m.diagram.label}
-        data-diagram-stage={DIAGRAM_STAGES[stage]}
         aria-label={`${m.diagram.label}. ${m.diagram.keysHelp}`}
         onKeyDown={onKeyDown}
         onContextMenu={(event) => {
@@ -1052,8 +1026,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
             </defs>
             <g ref={underCam} className="diagram-content">
               <Lanes layout={layout} lanes={ev.lanes} reg={reg} />
-              {stage >= 1 && <GroupOutlines frames={frames} closed={closedGroups} />
-              <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />}
+              <GroupOutlines frames={frames} closed={closedGroups} />
+              <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />
             </g>
           </svg>
         </div>
@@ -1065,20 +1039,12 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         <div ref={overStage} className="diagram-stage diagram-stage-over">
           <svg ref={overSvg} className="diagram-layer">
             <g ref={overCam} className="diagram-content">
-              {!readOnly && <g aria-hidden="true">
-                {layout.lanes.map((lane) => {
-                  const uid = plan.lanes.find((line) => line.id === lane.id && !line.synthetic)?.uid;
-                  return uid ? <rect key={uid} data-lane-space={uid} x={lane.x} y={lane.y} width={lane.w} height={lane.h} fill="transparent" /> : null;
-                })}
-                {stage >= 1 && layout.edges.map((edge) => (!visible || visible.has(`e${edge.index}`)) && editableConnection(plan, plan.edges[edge.index]) ?
-                  <path key={edge.index} data-edge-menu={edge.index} className="track-hit" d={edge.d} /> : null)}
-              </g>}
-              {stage >= 1 && <Stubs layout={layout} plan={plan} outside={outside} tabs={tabs} lineTabs={lineTabs} hiddenLine={hiddenLine} />}
-              {stage >= 2 && <EdgeLabels layout={layout} statuses={ev.edges} visible={visible} />}
+              <Stubs layout={layout} plan={plan} outside={outside} tabs={tabs} lineTabs={lineTabs} hiddenLine={hiddenLine} />
+              <EdgeLabels layout={layout} statuses={ev.edges} visible={visible} />
               <LaneHeads layout={layout} plan={plan} ev={ev} reg={reg} busy={busy} readOnly={readOnly} />
               <GroupControls frames={frames} planUid={plan.uid} closed={closedGroups} aggregates={aggregates} rem={layout.rem} />
               <g>
-                {renderedIds.map((id) => {
+                {plan.topo.map((id) => {
                   const geo = layout.nodes[id];
                   const node = plan.nodes[id];
                   const ne = ev.nodes[id];
@@ -1091,7 +1057,6 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
                       node={node}
                       ne={ne}
                       layout={layout}
-                      stage={stage}
                       focused={focusedId === id}
                       selected={selected === id || multiSelection.includes(id)}
                       directCheck={!hiddenLine && !getState().share && node.checkable && ne.status === 'available' && !busy[node.uid]}
@@ -1102,7 +1067,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
                       laneCode={laneCode.get(node.lane) ?? ''}
                       now={now}
                       files={fileCount[id] ?? 0}
-                      thumbUrl={stage >= 4 ? thumbUrls[id] ?? null : null}
+                      thumbUrl={thumbUrls[id] ?? null}
                       svgHalo={svgFx}
                       onRef={onRef}
                     />
@@ -1155,10 +1120,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   );
 }
 
-function MapControls({ api, onSuggested, compact, bottom, order }: { api: PanZoomApi; onSuggested: () => void; compact: boolean; bottom: number; order: (typeof DIAGRAM_ORDERS)[number] }) {
-  const { m, locale } = useI18n();
-  const navigation = navigationMessages(locale);
-  const [orderMenu, setOrderMenu] = useState<{ x: number; y: number } | null>(null);
+function MapControls({ api, onSuggested, compact, bottom }: { api: PanZoomApi; onSuggested: () => void; compact: boolean; bottom: number }) {
+  const { m } = useI18n();
   const [saving, setSaving] = useState(false);
   const exportPng = async () => {
     if (saving) return;
@@ -1175,13 +1138,6 @@ function MapControls({ api, onSuggested, compact, bottom, order }: { api: PanZoo
       {!compact && <IconButton icon="zoomIn" label={`${m.topbar.zoomIn} (+)`} onClick={() => api.zoomBy(ZOOM.stepIn)} />}
       {!compact && <IconButton icon="zoomOut" label={`${m.topbar.zoomOut} (−)`} onClick={() => api.zoomBy(ZOOM.stepOut)} />}
       <IconButton icon="fitScreen" label={`${m.topbar.fit} (0)`} onClick={() => api.fit()} />
-      <button type="button" className="icon-btn" aria-label={navigation.order} aria-expanded={!!orderMenu} title={navigation.order} onClick={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        setOrderMenu({ x: box.left, y: box.top });
-      }}><Icon name="tune" /></button>
-      {orderMenu && <Menu anchor={orderMenu} label={navigation.order} items={DIAGRAM_ORDERS.map((option) => ({
-        label: navigation[option], checked: option === order, onSelect: () => changeDiagramPreferences((current) => ({ ...current, order: option })),
-      }))} onClose={() => setOrderMenu(null)} />}
       <IconButton icon={saving ? 'hourglass' : 'image'} label={m.exportPng.button} onClick={() => void exportPng()} disabled={saving} />
     </div>
   );

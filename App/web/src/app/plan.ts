@@ -22,8 +22,6 @@ export function applySnapshot(r: PlanResponse): boolean {
   const data = compile(r.document, r.issues);
   if (!data) return false;
   update({
-    device: { ...device, tab },
-    prefs: { ...state.prefs, tab },
     meta: { rev: r.rev, hash: r.hash, updatedAt: r.updatedAt, planUid: r.document.plan.uid, backup: r.backup },
     data,
     nodes: r.nodes,

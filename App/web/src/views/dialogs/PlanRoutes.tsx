@@ -8,7 +8,6 @@ import type { Dialog, ErrorInfo, PlanRoute } from '../../app/types.ts';
 import { closeDialog, errorInfo, openDialog } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import type { IconName } from '../../lib/icons.ts';
-import { issueWhere } from '../../lib/issues.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
@@ -55,7 +54,7 @@ export function ReplaceWarning({ lines, steps, files }: { lines: number; steps: 
  * or YAML» and «Modify the current plan via AI or YAML», each with both ways.
  */
 export function RoutesDialog({ via }: { via: 'ai' | 'yaml' }) {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const content = useContent();
   const [paste, setPaste] = useState('');
   const [problem, setProblem] = useState<ErrorInfo>();
@@ -172,73 +171,16 @@ const CHANGE_ICON: Record<ChangeKind, { icon: IconName; tone: string }> = {
   info: { icon: 'info', tone: 'text-muted' },
 };
 
-function DetailedChanges({ token, count, onExpired }: { token: string; count: number; onExpired: () => void }) {
-  const { m, locale, fmt } = useI18n();
-  const copy = importMessages(locale);
-  const [visible, setVisible] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<UploadChangePage>();
-  const [problem, setProblem] = useState<ErrorInfo>();
-  const list = useRef<HTMLDivElement>(null);
-  const readPage = async (offset: number) => {
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      setPage(await api.uploadDetails(token, offset));
-      list.current?.scrollTo(0, 0);
-    } catch (error) {
-      setProblem(errorInfo(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const renderValue = (value: unknown) => value === undefined ? '—' : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-  return <>
-    <div className="chip-row">
-      <button type="button" className="btn btn-tonal" aria-expanded={visible} disabled={busy} onClick={() => {
-        setVisible(!visible);
-        if (!visible && !page) void readPage(0);
-      }}>{visible ? m.common.less : copy.viewAll} ({fmt.number(count)})</button>
-    </div>
-    {visible && <div className="stack" aria-busy={busy}>
-      <ImportProblem problem={problem} />
-      {problem?.code === 'upload-token' && <button type="button" className="btn btn-text" onClick={onExpired}>{m.yamlFiles.check}</button>}
-      {busy && <p role="status">{m.common.loading}</p>}
-      {page && <>
-        <div className="upload-diff-panel scroll-area" ref={list} tabIndex={0} aria-label={m.upload.preview}>
-          {page.items.map((item, index) => <details className="details" key={`${page.offset}:${index}`}>
-            <summary>{m.upload.kinds[item.kind]} · {copy.targets[item.target]} · {item.label}</summary>
-            <dl className="upload-diff-values">
-              {item.fields.map(({ name, before, after }) => <div key={name}>
-                <dt>{name}</dt>
-                <dd><span>{copy.before}</span><pre>{renderValue(before)}</pre></dd>
-                <dd><span>{copy.after}</span><pre>{renderValue(after)}</pre></dd>
-              </div>)}
-            </dl>
-          </details>)}
-        </div>
-        <div className="chip-row">
-          <button type="button" className="btn btn-text" disabled={busy || page.previous === null} onClick={() => void readPage(page.previous ?? 0)}>{m.common.previous}</button>
-          <span role="status">{fmt.number(page.offset + 1)}–{fmt.number(page.offset + page.items.length)} / {fmt.number(count)}</span>
-          <button type="button" className="btn btn-text" disabled={busy || page.next === null} onClick={() => void readPage(page.next ?? 0)}>{m.common.next}</button>
-        </div>
-      </>}
-    </div>}
-  </>;
-}
-
 /**
  * Preview of an upload: what changes, and its confirmation (a major change: up to 30 s). Replacing
  * a plan with content takes two distinct confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION): a box to
  * tick here, then a second screen; the API refuses the replacement without both.
  */
 export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) {
-  const { m, locale } = useI18n();
-  const copy = importMessages(locale);
+  const { m } = useI18n();
   const busy = useStore((s) => !!s.working);
   const title = useStore((s) => s.data?.definition.title ?? '');
   const [understood, setUnderstood] = useState(false);
-  const [removeConfirmed, setRemoveConfirmed] = useState(false);
   const [second, setSecond] = useState(false);
   const [failed, setFailed] = useState(false);
   const opId = useRef<string | null>(null);
@@ -301,7 +243,7 @@ export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) 
               {m.upload.replaceApply}
             </button>
           ) : (
-            <button type="button" className="btn btn-filled" data-autofocus disabled={busy || (p.removedLines > 0 && !removeConfirmed)} onClick={() => apply(removeConfirmed ? [REMOVE_LINES_CONFIRMATION] : [])}>
+            <button type="button" className="btn btn-filled" data-autofocus disabled={busy} onClick={() => apply([])}>
               {busy ? <Busy /> : <Icon name="check" />}
               {failed ? m.common.retry : m.upload.apply}
             </button>
@@ -321,7 +263,7 @@ export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) 
           ))}
         </ul>
         <p className="text-strong">{m.upload.stats(p.stats)}</p>
-        <p>{replacing ? m.upload.modeReplace : p.mode === 'lines' ? copy.partial : m.upload.modeModify}</p>
+        <p>{replacing ? m.upload.modeReplace : p.mode === 'lines' ? m.upload.modeLines : m.upload.modeModify}</p>
         {confirmBoth && p.replace && (
           <>
             <ReplaceWarning lines={p.replace.lines} steps={p.replace.steps} files={p.replace.files} />
@@ -350,11 +292,6 @@ export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) 
             </li>
           ))}
         </ul>
-        {p.detailCount > 0 && <DetailedChanges token={p.token} count={p.detailCount} onExpired={previewAgain} />}
-        {p.removedLines > 0 && <label className="check-row confirm-row">
-          <input type="checkbox" checked={removeConfirmed} disabled={busy} onChange={(event) => setRemoveConfirmed(event.target.checked)} />
-          <span>{copy.removeLines}</span>
-        </label>}
         {p.filesLost > 0 && (
           <p className="callout callout-error">
             <Icon name="attachFile" />

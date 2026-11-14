@@ -11,7 +11,7 @@ import { openDialog } from './ui.ts';
 /** Opens the next first step, if one is left and nothing else is on the screen */
 export function continueSetup(): void {
   const s = getState();
-  if (s.session?.role !== 'user' || s.choosingTab || s.dialog) return;
+  if (!s.session || s.dialog) return;
   if (s.prefs.setup === 'sizes') openDialog({ kind: 'sizes', first: true });
   // The tutorial shows the app of a plan: it waits until the plan is on the screen
   else if (s.prefs.setup === 'tutorial' && s.session.role === 'user' && s.data) openDialog({ kind: 'tutorial', first: true });

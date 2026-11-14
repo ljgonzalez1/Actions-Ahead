@@ -61,7 +61,7 @@ async function ping(): Promise<void> {
   const ctrl = new AbortController();
   const stop = window.setTimeout(() => ctrl.abort(), CONNECTION.pingTimeoutMs);
   try {
-    const r = await fetch(apiUrl('/api/ping'), { cache: 'no-store', credentials: 'omit', headers: { 'X-Requested-With': 'plan' }, signal: ctrl.signal });
+    const r = await fetch('/api/ping', { cache: 'no-store', credentials: 'omit', headers: { 'X-Requested-With': 'plan' }, signal: ctrl.signal });
     if (r.status === 204) {
       contact();
       onReachable?.();

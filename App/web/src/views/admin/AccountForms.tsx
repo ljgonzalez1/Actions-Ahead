@@ -7,7 +7,6 @@ import { useI18n } from '../../i18n/index.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { cleanLine, cleanPassword } from '../../lib/sanitize.ts';
 import { cleanProfile, ProfileFieldsForm, useProfileErrors } from '../dialogs/ProfileDialog.tsx';
-import { AvatarPhoto } from '../ui/Avatar.tsx';
 import { Switch, TextArea, TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -222,7 +221,6 @@ export function AccountForm({ user, onClose }: { user: AdminUser | null; onClose
       {!user && <PasswordInput value={password} onChange={setPassword} />}
       <fieldset className="fieldset">
         <legend className="fieldset-legend">{m.profile.title}</legend>
-        {user?.profile.avatarVersion && <AvatarPhoto version={user.profile.avatarVersion} userId={user.id} />}
         <p className="field-hint">{m.accounts.profileHint}</p>
         <ProfileFieldsForm value={profile} onChange={setProfile} errors={errors} idPrefix="admin-profile" optional />
       </fieldset>

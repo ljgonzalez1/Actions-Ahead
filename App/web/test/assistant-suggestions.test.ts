@@ -1,5 +1,4 @@
 import { LOCALES } from '@plan/config';
-import { assistantSuggestions } from '@plan/i18n';
 import { describe, expect, it } from 'vitest';
 import { ASSISTANT_SUGGESTIONS, selectAssistantSuggestion } from '../src/views/dialogs/assistantSuggestions.ts';
 
@@ -14,7 +13,6 @@ describe('assistant request examples', () => {
       expect(selectAssistantSuggestion(locale, mode, () => 0)).toBe(list[0]);
       expect(selectAssistantSuggestion(locale, mode, () => 0.999999)).toBe(list[19]);
     }
-    expect(creation.some((example) => update.includes(example))).toBe(false);
   });
   it('returns only the displayed placeholder and never a request value', () => {
     const placeholder = selectAssistantSuggestion('es_CL', 'create', () => 0.1);

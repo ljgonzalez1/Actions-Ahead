@@ -1,13 +1,13 @@
 import { Menu } from '../ui/Menu.tsx';
 import { eventLabels } from '../../i18n/v8.ts';
 import { CALENDAR_UI, DAY_MS, type CalendarGroup } from '@plan/config';
-import { addDays, agendaDays, agendaEvents, agendaMonth, agendaWeek, buildTimeline, classifyEvent, startOfDay, startOfWeek, summarizeAgenda, toISODate, wallAt, type AgendaEvent, type AgendaWeek, type CompiledPlan, type EventFilter, type Evaluation } from '@plan/core';
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { addDays, agendaDays, agendaEvents, agendaMonth, agendaWeek, buildTimeline, classifyEvent, startOfDay, startOfWeek, toISODate, type AgendaEvent, type AgendaWeek, type CompiledPlan, type EventFilter, type Evaluation } from '@plan/core';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { setPrefs } from '../../app/account.ts';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
 import { getState, useStore } from '../../app/store.ts';
 import type { CalendarMode } from '../../app/types.ts';
-import { openDialog, openNode, rememberScroll, scrollOf } from '../../app/ui.ts';
+import { openDialog, openNode } from '../../app/ui.ts';
 import { localeInfo, useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { cap, monthName } from '../../lib/format.ts';
@@ -218,7 +218,7 @@ type Entries = ReturnType<typeof buildTimeline>;
 /* ───────────── Large screens ───────────── */
 
 function DesktopAgenda({ plan, ev, entries, weekStart, mode, simple }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number; mode: CalendarMode; simple: boolean }) {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   const { keep, filters } = useShown();
   const [cursor, setCursor] = useCalendarCursor(plan, ev.now, 'desktop');
   const [picked, setPicked] = useState(() => toISODate(cursor));
@@ -382,7 +382,7 @@ function MonthGrid({ plan, ev, entries, weekStart, cursor, picked, onPick }: { p
 }
 
 function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number; cursor: Date }) {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   const readOnly = useStore((s) => !!s.share);
   const { keep } = useShown();
   const week = useMemo(() => agendaWeek(cursor, entries, plan, ev, weekStart, keep), [cursor, entries, plan, ev, weekStart, keep]);
@@ -391,30 +391,10 @@ function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledP
       {week.days.map((d) => (
         <section key={d.iso} data-agenda-date={d.iso} tabIndex={0} className={`week-col ${d.today ? 'calendar' : ''}`} aria-label={cap(fmt.day(d.date))}>
           <h3>
-            <span>{fmt.weekdays(day.date.getDay(), 'short')[0]}</span>
-            <span className={`day-number ${day.today ? 'calendar' : ''}`}>{day.date.getDate()}</span>
+            <span>{fmt.weekdays(d.date.getDay(), 'short')[0]}</span>
+            <span className={`day-number ${d.today ? 'calendar' : ''}`}>{d.date.getDate()}</span>
           </h3>
-          <div className="calendar-all-day">
-            <span className="small muted">{m.calendar.allDay}</span>
-            <EventList events={events.filter((event) => event.allDay)} compact />
-          </div>
-          {!readOnly && <form className="row-wrap calendar-slot-create" onSubmit={(event) => {
-            event.preventDefault();
-            const time = new FormData(event.currentTarget).get('time');
-            if (typeof time === 'string' && time) createEvent(day.iso, time);
-          }}>
-            <input aria-label={m.wizard.time} type="time" name="time" required defaultValue="09:00" />
-            <IconButton icon="add" type="submit" label={v8Messages(locale).schedule.newEvent} />
-          </form>}
-          {hourly.map((atHour, hour) => {
-            const at = new Date(day.date);
-            at.setHours(hour, 0, 0, 0);
-            const time = at.getHours() === hour ? `${String(hour).padStart(2, '0')}:00` : undefined;
-            return <div className="calendar-hour" key={hour} data-agenda-time={time}>
-              <span className="calendar-hour-label small muted">{time ? fmt.time(at) : '–'}</span>
-              {atHour.length > 0 && <EventList events={atHour} compact />}
-            </div>;
-          })}
+          <EventList events={eventsOfDay(week, d.iso)} compact />
           {!readOnly && <div className="week-time-slots" aria-label={m.calendar.title}>
             {CALENDAR_HOURS.map((time) => {
               return <button key={time} type="button" className="week-time-slot" data-agenda-time={time}
@@ -423,8 +403,8 @@ function WeekColumns({ plan, ev, entries, weekStart, cursor }: { plan: CompiledP
               </button>;
             })}
           </div>}
-        </section>;
-      })}
+        </section>
+      ))}
     </div>
   );
 }
@@ -435,13 +415,13 @@ function EventGroupPath({ nodeId }: { nodeId: string }) {
 }
 
 function EventList({ events, compact }: { events: AgendaEvent[]; compact?: boolean }) {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   if (!events.length) return <p className="agenda-none">{m.calendar.noEvents}</p>;
   return (
     <ul className="event-list">
       {events.map((e) => (
         <li key={e.key} style={laneColor(e)}>
-          <button type="button" className={`event-row ${evClass(e)}`} data-agenda-node={e.node ?? undefined} disabled={!e.node} onClick={() => e.node && openNode(e.node, { sheet: true })}>
+          <button type="button" className={`event-row ${evClass(e)}`} disabled={!e.node} onClick={() => e.node && openNode(e.node, { sheet: true })}>
             <span className="event-dot" aria-hidden="true" />
             <span className="event-main">
               <span className="event-title">{e.label}</span>
@@ -482,7 +462,7 @@ function DayList({ days }: { days: ReturnType<typeof agendaDays> }) {
 /* ───────────── Phones ───────────── */
 
 function PhoneAgenda({ plan, ev, entries, weekStart }: { plan: CompiledPlan; ev: Evaluation; entries: Entries; weekStart: number }) {
-  const { m, fmt, locale } = useI18n();
+  const { m, fmt } = useI18n();
   const { keep, filters } = useShown();
   const [day, setDay] = useCalendarCursor(plan, ev.now, 'phone');
   const readOnly = useStore((s) => !!s.share);
@@ -520,7 +500,6 @@ function PhoneAgenda({ plan, ev, entries, weekStart }: { plan: CompiledPlan; ev:
                 key={d.iso}
                 type="button"
                 role="option"
-                data-agenda-date={d.iso}
                 aria-selected={d.iso === iso}
                 aria-label={m.calendar.dayLabel({ date: d.iso, n: n.length })}
                 className={`week-day ${d.iso === iso ? 'picked' : ''} ${d.today ? 'calendar' : ''}`}

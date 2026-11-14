@@ -38,6 +38,12 @@ const FACTORIES: Readonly<Record<LocaleCode, MessagesFactory>> = {
 
 const cache = new Map<string, LoadedLocale>();
 
+function build(locale: LocaleCode, opts: FmtOptions): LoadedLocale {
+  const fmt = makeFmt(locale, opts);
+  return { locale, fmt, m: buildMessages(FACTORIES[locale], fmt), rebuild: (next) => build(locale, next) };
+}
+
+/** A locale, with the 12 or 24 hours of the person when they chose one (absent: the language's own) */
 export function localeSync(locale: LocaleCode, hourCycle: HourCycle | null = null): LoadedLocale {
   const code = isLocale(locale) ? locale : FALLBACK_LOCALE;
   const key = `${code}|${hourCycle ?? ''}`;

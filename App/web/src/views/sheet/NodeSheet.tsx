@@ -16,9 +16,6 @@ import type { IconName } from '../../lib/icons.ts';
 import { detectPlatform } from '../../lib/platform.ts';
 import { AttachmentList } from '../attachments/AttachmentList.tsx';
 import { StepTimers } from '../ui/Countdown.tsx';
-import { Connections } from './Connections.tsx';
-import { GroupNavigation } from './GroupNavigation.tsx';
-import { BlockerDetails } from './BlockerList.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Markdown } from '../ui/Markdown.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -198,24 +195,14 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
   } else if (node.checkable) {
     // A checklist with items left keeps the step from being completed (APP_CHECKLIST)
     const listLeft = ne.checklist ? ne.checklist.total - ne.checklist.done : 0;
-    const done = ne.done || ne.record.checked;
-    const can = (ne.status === 'available' || done || lateOk) && (done || listLeft === 0);
+    const can = (ne.status === 'available' || ne.done || lateOk) && (ne.record.checked || listLeft === 0);
     if (node.checklist?.length) out.push(<Checklist key="list" node={node} ne={ne} busy={busy} />);
     if (!node.quota && !node.partial && !node.money) out.push(
-      <button key="check" type="button" className={`btn ${done ? 'btn-tonal' : 'btn-filled'} w-full`} disabled={!can || busy} aria-busy={busy || undefined} aria-describedby={listLeft && !done ? `left-${node.uid}` : undefined} onClick={() => void toggle(node.id)}>
-        {busy ? <Busy /> : <Icon name={done ? 'undo' : 'check'} />}
-        {busy ? m.topbar.saving : done ? m.sheet.uncheck : lateOk ? m.sheet.checkLate : m.sheet.check}
+      <button key="check" type="button" className={`btn ${ne.record.checked ? 'btn-tonal' : 'btn-filled'} w-full`} disabled={!can || busy} aria-busy={busy || undefined} aria-describedby={listLeft && !ne.record.checked ? `left-${node.uid}` : undefined} onClick={() => void toggle(node.id)}>
+        {busy ? <Busy /> : <Icon name={ne.record.checked ? 'undo' : 'check'} />}
+        {busy ? m.topbar.saving : ne.record.checked ? m.sheet.uncheck : lateOk ? m.sheet.checkLate : m.sheet.check}
       </button>,
     );
-    if (!can && connected && (ne.timing.notYet || ne.blockReason?.kind === 'manual' || ne.blockReason?.kind === 'condition'))
-      out.push(<button key="correct" type="button" className="btn btn-tonal" disabled={busy}
-        onClick={() => openDialog({ kind: 'correction', uid: node.uid, target: 'done' })}>{correctionMessages(locale).title}</button>);
-    if (ne.record.timerPaused)
-      out.push(<button key="resume" type="button" className="btn btn-tonal" disabled={busy || !connected}
-        onClick={() => void runIntent({ type: 'phase', nodeId: node.id, phase: null })}>{correctionMessages(locale).resume}</button>);
-    if (node.restarts === node.id && (ne.status === 'available' || (ne.failedBy === 'manual' && ne.ready && !ne.timing.notYet)))
-      out.push(<button key="retry" type="button" className="btn btn-tonal" disabled={busy}
-        onClick={() => void runIntent({ type: 'retry', nodeId: node.id })}>{m.common.retry}</button>);
     if (listLeft > 0 && !ne.record.checked)
       out.push(
         <p key="left" id={`left-${node.uid}`} className="field-hint">
@@ -256,32 +243,6 @@ function Actions({ ev, node, ne }: { ev: Evaluation; node: PlanNode; ne: NodeEva
   return out.length ? <div className="stack-sm">{out}</div> : null;
 }
 
-function AttemptHistory({ uid, iteration }: { uid: string; iteration: number }) {
-  const { m, fmt } = useI18n();
-  const version = useStore((s) => s.nodes[uid]?.version ?? 0);
-  const connected = useStore((s) => s.conn === 'live');
-  const [expanded, setExpanded] = useState(false);
-  const [records, setRecords] = useState<StepAttempts['entries'] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    if (!expanded || !connected) return;
-    let active = true;
-    setProblem(null);
-    void api.stepAttempts(uid).then(({ entries }) => { if (active) setRecords(entries); })
-      .catch((error: unknown) => { if (active) setProblem(errorText(error)); });
-    return () => { active = false; };
-  }, [uid, version, expanded, connected]);
-  return <details className="sheet-section" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary>{m.sheet.history} · {m.diagram.attempt({ n: iteration + 1 })}</summary>
-    {expanded && !connected && <p>{m.common.offline}</p>}
-    {expanded && problem && <p role="alert">{problem}</p>}
-    {expanded && records && <ol className="req-list">{records.map((entry, index) => <li key={index}>
-      {m.diagram.attempt({ n: entry.attempt })} · {entry.outcome === 'done' ? m.status.done : m.common.retry} ·
-      {entry.startedAt && <> <time dateTime={entry.startedAt}>{fmt.dateTime(entry.startedAt)}</time> →</>} <time dateTime={entry.endedAt}>{fmt.dateTime(entry.endedAt)}</time>
-    </li>)}</ol>}
-  </details>;
-}
-
 /**
  * Sheet of a step: status, countdowns, actions, dates, requirements, details and files. On large
  * screens it is docked in the side bar (left); on phones it is a sheet from the bottom.
@@ -304,8 +265,6 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
   const names = (ids: readonly string[]) => ids.map((id) => plan.nodes[id]?.title ?? id).join(', ');
   const s = m.sheet;
   const goal = !!lane && lane.objective === node.id;
-  const schedule = v8Messages(locale).schedule;
-  const balances = node.funds ? fundsBalances(node.funds) : null;
 
   const body = (
     <section aria-label={node.title} style={cssVars({ lc: laneVar(node.lane) })} className={`node-sheet ${docked ? 'node-sheet-docked' : 'node-sheet-compact'} ${goal ? 'is-goal' : ''}`}>
@@ -388,42 +347,12 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
           </div>
         )}
 
-        {ne.quantity && <div className="stack-sm">
-          <p className="text-strong">{schedule.quantity} · {fmt.percent(ne.quantity.percent / 100)}</p>
-          <progress aria-label={schedule.quantity} value={ne.quantity.percent} max={100} />
-          <p>{ne.quantity.collected} / {ne.quantity.target} {ne.quantity.unit}</p>
-        </div>}
-        {balances && node.funds && <dl className="stack-sm">
-          {(['free', 'reserved', 'paid'] as const).map((field) => <div key={field}>
-            <dt className="field-label">{schedule[field]}</dt><dd>{formatAmount(balances[field])} {node.funds?.currency}</dd>
-          </div>)}
-        </dl>}
-        {ne.goal && <div className="stack-sm">
-          <p className="text-strong">{schedule.successes} · {fmt.number(ne.goal.successes)} / {fmt.number(ne.goal.required)}</p>
-          <p>{schedule.remaining} · {fmt.number(ne.goal.remaining)} · {schedule.missing} · {fmt.number(ne.goal.missing)}</p>
-          {ne.goal.closed && <p>{schedule.periodClosed}</p>}
-        </div>}
         <StepTimers ne={ne} now={ev.now} />
-        <GroupNavigation plan={plan} ev={ev} node={node} />
-        <Connections key={node.uid} plan={plan} node={node} />
-        {node.kind === 'decision' && <DecisionActions key={node.uid} ev={ev} node={node} ne={ne} />}
-        <Actions key={`${node.uid}-${ne.record.updatedAt ?? ''}`} node={node} ne={ne} />
+        <Actions key={`${node.uid}-${ne.record.updatedAt ?? ''}`} ev={ev} node={node} ne={ne} />
         <QuantitativeSection key={`metrics-${node.uid}`} plan={plan} node={node} ne={ne} now={ev.now} />
-        {node.restarts === node.id && <AttemptHistory key={node.uid} uid={node.uid} iteration={ne.record.iteration} />}
-        {ne.blockReason?.kind === 'manual' && (
+        {node.block !== null && (
           <Row icon="block" label={m.status.blocked} tone="text-error">
-            {s.blockedManual({ reason: ne.blockReason.text })}
-          </Row>
-        )}
-        {ne.blockReason && 'controllers' in ne.blockReason && (
-          <Row icon="block" label={eventLabels(locale)[classifyEvent(ne)]} tone="text-warn">
-            {ne.blockReason.controllers.map((id) => (
-              <div key={id}>
-                <button type="button" className="link-btn" onClick={() => openNode(id, { sheet: true })}>{plan.nodes[id]?.title ?? id}</button>
-                {plan.nodes[id]?.gate?.reason && <span> · {plan.nodes[id]?.gate?.reason}</span>}
-              </div>
-            ))}
-            {ne.blockReason.until && <span>{fmt.dateTime(ne.blockReason.until)}</span>}
+            {s.blockedManual({ reason: node.block })}
           </Row>
         )}
         {ne.blockedBy.length > 0 && (
@@ -445,7 +374,6 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
           </Row>
         )}
         <Dates node={node} ne={ne} now={ev.now} />
-        {!ne.done && (ne.status !== 'available' || ne.record.timerPaused) && <BlockerDetails key={node.uid} plan={plan} evaluation={ev} nodeId={node.id} />}
 
         {reqRows.length > 0 && (
           <section className="sheet-section" aria-label={s.requirements}>

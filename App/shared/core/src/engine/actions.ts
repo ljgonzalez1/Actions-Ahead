@@ -1,10 +1,8 @@
 import { decimalUnits, metricSummary, releaseMoney, updateMoney, updatePartial, updateQuota, unitsText } from '../metrics.ts';
-import type { CompiledPlan, NodePatch, NodeRecord, Op, PlanNode, StateMap, WorkPhase } from '../model.ts';
+import type { CompiledPlan, NodePatch, NodeRecord, Op, StateMap, WorkPhase } from '../model.ts';
 import { checklistLeaves, findChecklistItem } from '../checklist.ts';
 import { EMPTY_RECORD } from '../model.ts';
-import type { Evaluation, NodeEval } from './evaluate.ts';
-import { applyDecisionFields, decisionStateOf, hasConfirmedDecision, sameConfirmedOptions } from './decision.ts';
-import { timerStart } from './stateRules.ts';
+import type { Evaluation } from './evaluate.ts';
 
 /**
  * Applies a patch to a record. This is the single source of truth of how a record changes: the
@@ -16,7 +14,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   const discarded = patch.discarded !== undefined ? [...new Set(patch.discarded)] : base.discarded;
   const next: NodeRecord = {
     checked: patch.checked ?? base.checked,
-    ...applyDecisionFields(base, patch),
+    choice: patch.choice !== undefined ? patch.choice : base.choice,
     ...(choices !== undefined ? { choices } : {}),
     ...(discarded !== undefined ? { discarded } : {}),
     value: patch.value !== undefined ? patch.value : base.value,
@@ -76,7 +74,6 @@ export type Intent =
   | { type: 'toggle'; nodeId: string; confirmLate?: boolean }
   | { type: 'check'; nodeId: string; value?: string; confirmLate?: boolean }
   | { type: 'uncheck'; nodeId: string }
-  | { type: 'retry'; nodeId: string }
   | { type: 'choose'; nodeId: string; option: string | null }
   | { type: 'discard'; nodeId: string; option: string }
   | { type: 'restore'; nodeId: string; option: string }
@@ -144,50 +141,10 @@ export interface IntentResult {
   detail?: string;
   /** The step failed for lack of time: checking it needs an explicit confirmation (it reopens its line) */
   needsLateConfirm?: boolean;
-  needsCorrection?: 'done' | 'pending';
 }
 
 const say = (code: IntentCode, params: Record<string, string | number> = {}): IntentMessage => ({ code, params });
 
-type DecisionIntent = Extract<Intent, { type: 'choose' | 'decide' | 'discard-option' | 'restore-option' }>;
-
-function planDecision(node: PlanNode, ne: NodeEval, options: Evaluation['options'][string], intent: DecisionIntent): IntentResult {
-  const title = node.title;
-  const reject = (code: IntentCode, option = ''): IntentResult => ({ ops: [], msg: say(code, { title, option }), rejected: true });
-  if (node.kind !== 'decision') return reject('not-decision');
-  const current = decisionStateOf(ne.record);
-  if (intent.type === 'discard-option' || intent.type === 'restore-option') {
-    const option = options.find((candidate) => candidate.label === intent.option);
-    const discard = intent.type === 'discard-option';
-    if (!option || current.confirmed.length || ne.status !== 'available') return reject('decision-unavailable', intent.option);
-    if (discard === option.discarded) return { ops: [], msg: say('decision-selection-invalid', { title }) };
-    if (discard && option.expired) return reject('option-expired', intent.option);
-    const discarded = discard ? [...current.discarded, option.label] : current.discarded.filter((label) => label !== option.label);
-    return {
-      ops: [{ nodeId: node.id, action: intent.type, patch: { decision: discarded.length ? { confirmed: [], discarded } : null } }],
-      msg: say(discard ? 'option-discarded' : 'option-restored', { title, option: option.label }),
-    };
-  }
-  if (node.decisionMode === 'many' && intent.type === 'choose' && intent.option !== null) return reject('decision-selection-invalid');
-  const selected = intent.type === 'decide' ? intent.options : intent.option === null ? [] : [intent.option];
-  if ((node.decisionMode !== 'many' && selected.length > 1) || new Set(selected).size !== selected.length) return reject('decision-selection-invalid');
-  if (selected.length) {
-    for (const label of selected) {
-      const option = options.find((candidate) => candidate.label === label);
-      if (!option || option.discarded || (option.disabled && !option.selected))
-        return reject(option?.expired ? 'option-expired' : 'decision-unavailable', label);
-    }
-  }
-  const confirmed = options.filter((option) => selected.includes(option.label)).map((option) => option.label);
-  const action = confirmed.length ? 'choose' : 'unchoose';
-  const patch: NodePatch = node.decisionMode === 'many' || current.discarded.length
-    ? { decision: { confirmed, discarded: [...current.discarded] } }
-    : { choice: confirmed[0] ?? null };
-  return {
-    ops: [{ nodeId: node.id, action, patch }],
-    msg: confirmed.length === 0 ? say('decision-reopened', { title }) : confirmed.length === 1 ? say('option-chosen', { title, option: confirmed[0]! }) : say('decision-options-confirmed', { title, option: confirmed.join(', ') }),
-  };
-}
 
 
 /** Why a step that is not available cannot be checked */
@@ -207,7 +164,7 @@ function rejection(ne: Evaluation['nodes'][string]): IntentMessage {
 }
 
 /** Turns a user intent into operations, following the rules. */
-export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent, correction = false): IntentResult {
+export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): IntentResult {
   const node = plan.nodes[intent.nodeId];
   const ne = ev.nodes[intent.nodeId];
   if (!node || !ne) return { ops: [], msg: say('step-unknown'), rejected: true };
@@ -342,10 +299,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent, c
   if (node.kind === 'decision') return { ops: [], msg: say('choose-needed', { title }), rejected: true };
   if (!node.checkable) return { ops: [], msg: say('auto-step', { title }), rejected: true };
 
-  const scheduled = timerStart(node, ne);
-  const wantChecked = intent.type === 'toggle' ? !(ne.record.checked || scheduled !== undefined && ne.done) : intent.type === 'check';
-  if (!correction && scheduled !== undefined && (wantChecked ? !ne.done && !ne.record.timerPaused : ne.done || ne.record.checked))
-    return { ops: [], msg: say('requirements-pending', { title }), rejected: true, needsCorrection: wantChecked ? 'done' : 'pending' };
+  const wantChecked = intent.type === 'toggle' ? !ne.record.checked : intent.type === 'check';
   if (!wantChecked) {
     return { ops: [{ nodeId: node.id, action: 'uncheck', patch: { checked: false } }], msg: say('unchecked', { title }) };
   }

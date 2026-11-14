@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { FALLBACK_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE_S, LOCALE_STORAGE_KEY, type LocaleCode } from '@plan/config';
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE_S, LOCALE_STORAGE_KEY, type LocaleCode } from '@plan/config';
 import { isLocale, type LocaleSignals } from './detect.ts';
 
 /* Browser helpers: where the chosen language is remembered (no-ops outside a browser) */
@@ -10,17 +10,17 @@ export function readStoredLocale(): LocaleCode | null {
   if (!hasWindow()) return null;
   try {
     const v = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (v) return isLocale(v) ? v : FALLBACK_LOCALE;
+    if (isLocale(v)) return v;
   } catch {
     /* storage blocked */
   }
-  const saved = new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=([^;]+)`).exec(document.cookie)?.[1];
-  return saved ? (isLocale(saved) ? saved : FALLBACK_LOCALE) : null;
+  const m = new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=([A-Za-z_]+)`).exec(document.cookie);
+  return isLocale(m?.[1]) ? m[1] : null;
 }
 
 /** Remembers the language in this browser (storage + a cookie the server reads for the first page) */
 export function storeLocale(locale: LocaleCode): void {
-  if (!hasWindow() || !isLocale(locale)) return;
+  if (!hasWindow()) return;
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {

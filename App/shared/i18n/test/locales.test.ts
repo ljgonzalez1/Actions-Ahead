@@ -1,9 +1,7 @@
 import { LOCALES } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { localeSync } from '../src/all.ts';
-import { LOADERS } from '../src/index.ts';
-import { makeFmt, formatReminderWhen } from '../src/format.ts';
-import { fillMissingMessages, polish } from '../src/build.ts';
+import { polish } from '../src/build.ts';
 
 /** Every path of a messages object with what is found there (arrays keep their length) */
 function shape(value: unknown, path = '', out = new Map<string, string>()): Map<string, string> {

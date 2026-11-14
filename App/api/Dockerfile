@@ -26,11 +26,8 @@ COPY shared/i18n/package.json shared/i18n/
 COPY shared/core/package.json shared/core/
 COPY api/package.json api/
 COPY web/package.json web/
-
-# Run the suite on the image's native build platform as well as the browser platform.
-FROM manifests AS sources
-ENV TZ=UTC
-RUN --mount=type=cache,target=/root/.npm npm ci --include=dev --no-audit --no-fund --ignore-scripts
+# Install scripts are not run (no package needs them: native code comes prebuilt)
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --ignore-scripts
 # The test stage needs all project sources; partial subsets hide cross-workspace regressions.
 COPY shared shared
 COPY api api
@@ -84,9 +81,3 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
   CMD wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1
 ENTRYPOINT ["entrypoint"]
 CMD ["node", "server.mjs", "serve"]
-
-# Optional, separate PostgreSQL worker. The HTTP API uses the smaller app target.
-FROM app AS backup
-RUN apk add --no-cache postgresql18-client
-HEALTHCHECK NONE
-CMD ["node", "server.mjs", "backup:run"]

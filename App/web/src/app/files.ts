@@ -1,4 +1,4 @@
-import { ATTACHMENT_KINDS, CLIENT_FILES, IMAGE, type AttachmentKind, type AttachmentOwnerKind, type UploadConfirmation } from '@plan/config';
+import { ATTACHMENT_KINDS, CLIENT_FILES, IMAGE, type AttachmentKind, type AttachmentOwnerKind, type ReplaceConfirmation } from '@plan/config';
 import type { AttachmentMeta, UploadFileBody } from '@plan/core';
 import { orderParts } from '@plan/core/file';
 import { kindOfFile } from '@plan/core/sanitize/text';
@@ -192,7 +192,7 @@ export async function chooseYaml(route: PlanRoute): Promise<void> {
 }
 
 /** Sends the files (their exact bytes): the API reads them as one plan and tells what would change */
-export async function previewYaml(route: PlanRoute, files: readonly File[], showFileProblem = true): Promise<void> {
+export async function previewYaml(route: PlanRoute, files: readonly File[]): Promise<void> {
   try {
     const parts: UploadFileBody[] = await Promise.all(files.map(async (file) => ({ name: file.name, base64: await fileToBase64(file) })));
     await previewYamlParts(route, parts);

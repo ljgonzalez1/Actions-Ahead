@@ -16,7 +16,6 @@ import { ReplaceWarning } from './PlanRoutes.tsx';
 
 /** Rows of the boxes: more than the suggestion, so it never fills the whole box */
 const ROWS = 9;
-const AUTOSAVE_MS = 600;
 
 /**
  * The document for an assistant, for one route. «Modify» (APP_EDITAR_SECCION_*): two boxes, the
@@ -114,27 +113,6 @@ export function AssistantDialog({ route }: { route: PlanRoute }) {
         ) : (
           <TextArea label={d.createLabel} hint={d.createExplain} value={request} onChange={setRequest} disabled={!draft.ready} rows={ROWS + 2} required error={requestError} placeholder={suggestion} className="field-ideas" />
         )}
-        {storageFailed && <p className="callout callout-error" role="alert">{copy.draftError}</p>}
-        {pending && !review && !storageFailed && <p className="note" role="status">{copy.draftPending}</p>}
-        {draftSaveFailed && connection === 'live' && <button type="button" className="btn btn-tonal" onClick={() => void syncDraft()}>{m.common.retry}</button>}
-        {review && <div className="callout callout-warn stack" role="status">
-          <p>{review.revision === draft.revision ? copy.draftReview : copy.draftConflict}</p>
-          <details className="details">
-            <summary>{copy.before}</summary>
-            <p className="draft-literal">{review.request}</p>
-            {review.structure && <p className="draft-literal">{review.structure}</p>}
-          </details>
-          <div className="chip-row">
-            <button type="button" className="btn btn-tonal" disabled={reviewBusy} onClick={() => {
-              interaction.current++;
-              setStorageFailed(!useSyncedAssistantDraft(scope, review));
-              setDraft(review);
-              setReview(undefined);
-              setPending(false);
-            }}>{copy.useServerDraft}</button>
-            <button type="button" className="btn btn-filled" disabled={reviewBusy || connection !== 'live'} onClick={() => void syncDraft({ revision: review.revision })}>{copy.saveLocalDraft}</button>
-          </div>
-        </div>}
         <ol className="steps-list">
           {d.flow.map((step, i) => (
             <li key={i} className={done && i === 0 ? 'step-done' : ''}>

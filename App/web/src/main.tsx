@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installErrorHandlers, reportError, startBootWatchdog } from './app/errors.ts';
-import { initPwa } from './app/pwa.ts';
 import { boot } from './app/session.ts';
 import { initPwa } from './app/pwa.ts';
 import { bootShare, shareTokenOf } from './app/share.ts';
@@ -18,7 +17,6 @@ import { ErrorBoundary } from './views/ui/ErrorBoundary.tsx';
  */
 async function start(): Promise<void> {
   installErrorHandlers();
-  initPwa();
   startBootWatchdog();
   // Register the service worker independently of locale, authentication and API startup.
   // A failed bootstrap must not leave the installed/offline app without its worker.

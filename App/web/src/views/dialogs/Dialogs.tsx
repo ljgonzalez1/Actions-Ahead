@@ -1,12 +1,13 @@
 import { LANGUAGE_CHOICES, LOCALES, MORE_LOCALES, localeLabel, type LocaleCode } from '@plan/config';
 import type { Issue } from '@plan/core';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { bcp47 } from '@plan/i18n';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { chooseLocale, setPrefs } from '../../app/account.ts';
 import { setArchived } from '../../app/edits.ts';
 import { useHoldLeave } from '../../app/leave.ts';
 import { usePlan } from '../../app/plan.ts';
 import { checkWithValue, confirmLateToggle, nextArchiveOffer, setValue } from '../../app/progress.ts';
-import { hardReload } from '../../app/pwa.ts';
+import { hardReload, installMode } from '../../app/pwa.ts';
 import { none, useStore } from '../../app/store.ts';
 import type { Dialog, ErrorInfo, Theme } from '../../app/types.ts';
 import { continueSetup } from '../../app/setup.ts';
@@ -14,13 +15,13 @@ import { closeDialog, showSnack, toggleSection } from '../../app/ui.ts';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
 import { Flag } from '../../i18n/flags.tsx';
 import { t, useI18n } from '../../i18n/index.ts';
+import { copyText } from '../../lib/files.ts';
 import { issuesAsText } from '../../lib/issues.ts';
 import { Segmented } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy, Lottie } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { SizesPanel } from '../ui/SizeSteps.tsx';
-import { InstallGuide } from './InstallGuide.tsx';
 import { AssistantDialog } from './AssistantDialog.tsx';
 import { RoutesDialog, UploadDialog, YamlFilesDialog } from './PlanRoutes.tsx';
 import { CopyBlock } from './CopyBlock.tsx';
@@ -28,9 +29,7 @@ import { DeleteLineDialog, DeleteStepDialog } from './DeleteDialogs.tsx';
 import { IssueList } from './IssueList.tsx';
 import { PasswordDialog } from './PasswordDialog.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
-import { OfflineReview } from './OfflineReview.tsx';
 import { ShareDialog } from './ShareDialog.tsx';
-import { StateCorrection } from './StateCorrection.tsx';
 import { LineTabsDialog, TabDialog, TabLinesDialog } from './TabDialog.tsx';
 
 const Viewer = lazy(() => import('../attachments/Viewer.tsx'));
@@ -61,12 +60,8 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
       return <ConfirmDialog d={dialog} />;
     case 'conflict':
       return <ConflictDialog />;
-    case 'offline-review':
-      return <OfflineReview />;
     case 'late':
       return <LateDialog d={dialog} />;
-    case 'correction':
-      return <StateCorrection key={`${dialog.uid}-${dialog.target}`} dialog={dialog} />;
     case 'archive':
       return <ArchiveDialog d={dialog} />;
     case 'upload':
@@ -86,7 +81,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'profile':
       return <ProfileDialog required={dialog.required} />;
     case 'install':
-      return <InstallGuide />;
+      return <InstallDialog />;
     case 'issues':
       return <IssuesDialog />;
     case 'deleteStep':
@@ -417,10 +412,10 @@ function LanguageDialog({ first }: { first: boolean }) {
     // A new account goes on with its first steps (the sizes, then the tutorial)
     if (first) continueSetup();
   };
-  const option = ({ code, name, flag, bcp47 }: (typeof LOCALES)[number]) => (
+  const option = (code: LocaleCode, name: ReactNode, flag: ReactNode, lang: string) => (
     <li key={code}>
-      <button type="button" className="lang-option" lang={bcp47} aria-pressed={locale === code} aria-busy={busy === code} disabled={!!busy} onClick={() => void pick(code)}>
-        <Flag country={flag} className="lang-flag" />
+      <button type="button" className="lang-option" lang={lang} aria-pressed={locale === code} aria-busy={busy === code} disabled={!!busy} onClick={() => void pick(code)}>
+        {flag}
         <span className="lang-name">{name}</span>
         {locale === code && <Icon name="check" className="lang-check" />}
       </button>

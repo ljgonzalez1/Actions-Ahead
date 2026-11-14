@@ -1,15 +1,13 @@
-import { CLIENT_FILES, FALLBACK_LOCALE, FORMAT_VERSION, LINE_KEY_MAX, LINE_KEY_MIN, LINE_PRIORITIES, PLAN_LIMITS, STEP_KEY_MAX, TAB_ICONS, TAB_LIMITS, UID_LENGTH, YAML_PARTS, type LocaleCode } from '@plan/config';
+import { CLIENT_FILES, FALLBACK_LOCALE, FORMAT_VERSION, LINE_KEY_MAX, LINE_KEY_MIN, LINE_PRIORITIES, LOCALES, PLAN_LIMITS, STEP_KEY_MAX, TAB_ICONS, TAB_LIMITS, UID_LENGTH, YAML_PARTS, type LocaleCode } from '@plan/config';
 import { buildJsonSchema } from '@plan/core/file';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { streamDocx } from './streamDocx.ts';
 import { localeSync } from '@plan/i18n/all';
-import { importMessages, localeForTag } from '@plan/i18n';
 import { code, h1, h2, marker, note, p, ps, renderDocx, title, userText, warn, type Block } from './docxKit.ts';
 import { edgeExamples } from './edge.ts';
 import { EN_RULES } from './text/en.ts';
 import { docText, type DocText } from './text/index.ts';
-import { exampleParts, exampleV8Plan } from './v8Examples.ts';
 
 /**
  * Document for an AI assistant (ChatGPT, Claude, Gemini, Copilot…). The person writes in the app
@@ -31,7 +29,7 @@ export type AssistantMode = 'create' | 'update';
 
 export interface AssistantOptions {
   mode: AssistantMode;
-  /** Locale of the person (es_CL, en-GB, pt…): the texts follow its language and the names of the interface its variant */
+  /** Locale of the person (es_CL, fr-CA, pt…): the texts follow its language and the names of the interface its variant */
   locale: string;
   /** What the person wants, in their words */
   request: string;
@@ -52,7 +50,11 @@ export interface AssistantOptions {
 
 /** The locale of the interface for a locale code («es_CL», «es-CL» or only the language, «es») */
 export function uiLocale(locale: string): LocaleCode {
-  return localeForTag(locale) ?? FALLBACK_LOCALE;
+  const norm = locale.trim().replace('-', '_').toLowerCase();
+  const exact = LOCALES.find((l) => l.code.toLowerCase() === norm);
+  if (exact) return exact.code;
+  const base = norm.split('_')[0];
+  return LOCALES.find((l) => l.language === base)?.code ?? FALLBACK_LOCALE;
 }
 
 /**
@@ -195,16 +197,12 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
   const base = planFileBase(o.stamp);
   const file = `${base}.yaml`;
   const language = EN_RULES.languages[u.language.split('-')[0] ?? 'en'] ?? 'English';
-  const boundary = randomUUID();
-  const requestMarker = (label: string, section: number) => marker(`${label} [${boundary}/${section}]`);
   const fmtN = (n: number) => n.toLocaleString('en-GB');
   const delivery = EN_RULES.delivery({
     format: FORMAT_VERSION,
     file,
     base,
     split: fmtN(YAML_PARTS.splitAt),
-    editorial: fmtN(YAML_PARTS.splitAt - 1),
-    declarations: fmtN(YAML_PARTS.declarationsPerFile),
     steps: fmtN(o.maxSteps ?? PLAN_LIMITS.steps),
     mb: `${fmtN(o.maxBytes ?? CLIENT_FILES.yamlMaxBytes)} bytes`,
   });
@@ -260,7 +258,7 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
     h2(t.partB.datesHeading),
     ...ps(...t.partB.dates),
     h2(t.partB.advancedHeading),
-    ...ps(...t.partB.advanced, ...EN_RULES.v8),
+    ...ps(...t.partB.advanced),
     ...code(seriesYaml(u), t.partB.seriesLabel),
     ...code(loopYaml(u), t.partB.loopLabel),
     h2(t.partB.stateHeading),
@@ -274,7 +272,6 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
     h2(t.partB.exampleHeading),
     p(t.partB.exampleIntro),
     ...code(exampleYaml(u), t.partB.exampleLabel),
-    ...code(exampleV8Plan(u), 'FORMAT 8 EXAMPLE'),
     h2(t.partB.checklistHeading),
     ...ps(...t.partB.checklist(limits)),
     h2(t.partB.edgeHeading),
@@ -282,20 +279,20 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
     ...edgeExamples(t, u).flatMap((c, i) => [p(`B.19.${i + 1} ${c.title}`), p(c.text), ...code(c.good, t.partB.goodLabel), ...(c.bad ? code(c.bad, t.partB.badLabel) : [])]),
 
     // Part C: the request, in the person's language. Editing: C.1 the tasks, C.2 the structure (optional)
-    h1(create ? u.partC.headingCreate : u.partC.headingUpdate, true),
+    h1(create ? u.partC.headingCreate : u.partC.headingUpdate),
     note(create ? u.partC.noteCreate : u.partC.noteUpdate),
     ...(create
-      ? [requestMarker(u.partC.start, 1), ...userText(o.request || u.partC.empty), requestMarker(u.partC.end, 1)]
+      ? [marker(u.partC.start), ...userText(o.request || u.partC.empty), marker(u.partC.end)]
       : [
           h2(u.partC.tasksHeading),
-          requestMarker(u.partC.start, 1),
+          marker(u.partC.start),
           ...userText(o.request || u.partC.empty),
-          requestMarker(u.partC.end, 1),
+          marker(u.partC.end),
           h2(u.partC.structureHeading),
           note(u.partC.structureNote),
-          requestMarker(u.partC.start, 2),
+          marker(u.partC.start),
           ...userText(structure || u.partC.structureEmpty),
-          requestMarker(u.partC.end, 2),
+          marker(u.partC.end),
         ]),
 
     // Part D: the file
@@ -303,7 +300,7 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
     p(t.partD.reference({ date: o.today })),
     h2(create ? t.partD.templateHeading : t.partD.currentHeading),
     p(create ? t.partD.templateText : t.partD.currentText),
-    ...code(dataMarker ?? o.yaml, `${create ? t.partD.templateLabel : t.partD.currentLabel} [${boundary}]`),
+    ...code(dataMarker ?? o.yaml, create ? t.partD.templateLabel : t.partD.currentLabel),
     h2(t.partD.uidsHeading),
     p(t.partD.uidsText),
     h2(`Machine-readable format ${FORMAT_VERSION} schema`),
@@ -315,9 +312,8 @@ export function assistantBlocks(o: AssistantOptions, dataMarker?: string): Block
     ...ps(...(create ? t.partE.rulesCreate(limits) : t.partE.rulesUpdate(limits))),
 
     // Part F: the answer (complete, its name, and the parts of a large plan)
-    h1(t.partF.heading, true),
+    h1(t.partF.heading),
     ...ps(...(create ? t.partF.rulesCreate(limits) : t.partF.rulesUpdate(limits)), ...delivery),
-    ...exampleParts(u, base).flatMap((part) => code(part.text, part.name)),
   ];
   return blocks;
 }

@@ -28,7 +28,7 @@ beforeAll(async () => {
     confirms++;
     return confirmAnswer;
   };
-  g['document'] = { documentElement: {}, cookie: '', querySelector: () => null, addEventListener: () => undefined, visibilityState: 'visible' };
+  g['document'] = { documentElement: {}, cookie: '', addEventListener: () => undefined, visibilityState: 'visible' };
   g['history'] = {
     get state() {
       return historyState;

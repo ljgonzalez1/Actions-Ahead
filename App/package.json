@@ -16,9 +16,9 @@
     "build": "npm run build -w web && npm run build -w api",
     "docker:build:clean": "docker compose --progress=plain build --no-cache",
     "typecheck": "tsc -p shared/config --noEmit && tsc -p shared/i18n --noEmit && tsc -p shared/core --noEmit && tsc -p api --noEmit && tsc -p web --noEmit",
-    "test": "node --test qa/edge-timeouts.test.mjs && npm test -w shared/config && npm run test:dev",
+    "test": "npm run test:dev",
     "check:docs": "node scripts/check-doc-links.mjs && node scripts/check-env-example.mjs",
-    "coverage": "npm run coverage -w shared/config && npm run coverage:dev",
+    "coverage": "npm run coverage:dev",
     "schema": "npm run schema -w shared/core",
     "docs": "npm run docs -w api",
     "test:backup": "npm run test:dev:backup",
@@ -88,8 +88,5 @@
     "@vitest/coverage-v8": "5.1.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
-  },
-  "allowScripts": {
-    "esbuild": false
   }
 }

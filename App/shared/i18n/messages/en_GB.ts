@@ -1,10 +1,8 @@
 import type { ApiErrorCode, ChangeCode, ExprErrorCode, IntentCode, IssueCode } from '@plan/core';
 import type { Fmt } from '../src/types.ts';
-import { decisionMessages } from '../src/decisions.ts';
-import { groupMessages } from '../src/groups.ts';
 
 /**
- * English (United Kingdom), the fallback catalogue.
+ * English (United Kingdom): the base messages file (English, Canada) with British spelling.
  * Functions receive the values of the sentence; `f` formats dates, numbers, plurals and lists.
  */
 
@@ -111,11 +109,7 @@ export default function messages(f: Fmt) {
     tabs: 'tabs were replaced by spaces',
   };
 
-  const decision = decisionMessages(f.locale);
-  const group = groupMessages(f.locale);
   const issues: Sentences<IssueCode> = {
-    ...decision.issues,
-    ...group.issues,
     'yaml-syntax': (p) => `YAML error: ${yamlKinds[s(p['kind'])] ?? yamlKinds['other']}${p['detail'] ? ` (${s(p['detail'])})` : ''}.`,
     'yaml-alias': (p) => `The alias ${q(p['name'])} cannot be resolved (or there are too many aliases).`,
     'documents-merged': (p) => `The file had ${f.number(Number(p['count']))} YAML documents (---): only the first one is read.`,
@@ -224,7 +218,6 @@ export default function messages(f: Fmt) {
   };
 
   const intents: Sentences<IntentCode> = {
-    ...decision.intents,
     'step-unknown': () => 'That step no longer exists.',
     'value-saved': (p) => `Date saved: ${s(p['title'])}`,
     'failure-accepted': (p) => `Accepted: ${q(p['title'])} failed`,
@@ -275,8 +268,6 @@ export default function messages(f: Fmt) {
 
   const prio = (v: string | number | undefined): string => ({ high: 'high', normal: 'normal', secondary: 'secondary', optional: 'optional' } as Record<string, string>)[s(v)] ?? s(v);
   const changes: Sentences<ChangeCode> = {
-    ...decision.changes,
-    ...group.changes,
     'plan-new': (p) => `New plan ${q(p['title'])}: ${lines(Number(p['lines']))} and ${steps(Number(p['steps']))}`,
     'plan-different': () => 'It is a different plan (another uid): only the steps that keep their uid keep their progress',
     'plan-renamed': (p) => `The plan is now called ${q(p['to'])} (it was ${q(p['from'])})`,

@@ -5,18 +5,6 @@ import { TABLES } from './schema.ts';
 
 /** This installation starts with a fresh v8 PostgreSQL schema. */
 export function buildMigrations(dialect: Dialect): Record<string, Migration> {
-  const accounts = TABLES.filter((table) => table.name === 'avatar_objects' || table.name === 'mail_outbox');
-  const users = TABLES.find((table) => table.name === 'users')!;
-  const push = TABLES.find((table) => table.name === 'push_subscriptions')!;
-  const pushDeviceIndex = push.indexes!.find((index) => index.name === 'push_device_uq')!;
-  const nodeState = TABLES.find((table) => table.name === 'node_state')!;
-  const initial = TABLES.filter((table) => !accounts.includes(table) && !V8_UPLOAD_TABLES.includes(table) && table !== V8_PUSH_JOBS && table !== V8_NODE_ATTEMPTS).map((table) => {
-    if (table === push) {
-      return { ...table, columns: table.columns.filter(({ name }) => name !== 'device_id' && name !== 'expires_at'), indexes: push.indexes!.filter((index) => index !== pushDeviceIndex) };
-    }
-    const laterColumns = table === users ? ['avatar_key'] : table === nodeState ? ['decision', 'exceptions', 'timer_paused'] : [];
-    return laterColumns.length ? { ...table, columns: table.columns.filter((column) => !laterColumns.includes(column.name)) } : table;
-  });
   return {
     '0001_v8': {
       async up(db: AnyDb): Promise<void> {

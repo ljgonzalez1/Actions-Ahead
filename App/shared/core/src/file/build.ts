@@ -1,14 +1,12 @@
-import { DEFAULT_LINE_PRIORITY, DEFAULT_WORKDAYS, isGoalHue, LINE_CHROMA, LINE_KEY_MAX, LINE_PRIORITIES, outsideGoalHue, PLAN_LIMITS, STEP_KEY_MAX, TAB_ICONS, TAB_LIMITS, UID_PATTERN, type LinePriority } from '@plan/config';
+import { DEFAULT_LINE_PRIORITY, DEFAULT_WORKDAYS, isGoalHue, LINE_CHROMA, LINE_KEY_MAX, LINE_PRIORITIES, outsideGoalHue, PLAN_LIMITS, STEP_KEY_MAX, TAB_ICONS, TAB_LIMITS, type LinePriority } from '@plan/config';
 import { assertMetricsRecord, decimalUnits, unitsText, validateFund, validateMoneySpec, validatePartialSpec, validateQuotaSpec, type FundSpec, type MoneySpec, type PartialSpec, type QuotaSpec } from '../metrics.ts';
 import { parseLocal } from '../dates.ts';
 import { fold, parseAbsolute, parseDateRange, parseDateString, parseDuration } from '../expr/date.ts';
 import { all, any, atom, ExprError, formatReq, hasNot, ID_PATTERN, liftNegations, parseReqLenient, RESERVED_IDS } from '../expr/req.ts';
 import type { IssueParams } from '../issues.ts';
-import { validTimeZone } from '../timeZone.ts';
-import { EMPTY_TIMING, STATE_EXCEPTION_RULES, type ChecklistItem, type DateExpr, type DateOffset, type DeclaredState, type LaneDef, type LinkRef, type NodeKind, type OptionDef, type PlanDefinition, type ReqExpr, type SourcePath, type StateExceptions, type TabDef, type TaskDef, type TimelineDef, type TimelineKind } from '../model.ts';
+import { EMPTY_TIMING, type ChecklistItem, type DateExpr, type DateOffset, type DeclaredState, type LaneDef, type LinkRef, type NodeKind, type OptionDef, type PlanDefinition, type ReqExpr, type SourcePath, type TabDef, type TaskDef, type TimelineDef, type TimelineKind } from '../model.ts';
 import { deriveUid, hash32, newUid } from '../uid.ts';
 import { checklistLeaves } from '../checklist.ts';
-import { hasDistinctOptions } from '../engine/decision.ts';
 import { colorFrom } from './color.ts';
 import type { Ctx } from './ctx.ts';
 import { isPlainObject, normKey, stripQuotes, toBool } from './normalize.ts';
@@ -110,7 +108,6 @@ function clip(text: string, max: number, field: string, path: SourcePath, ctx: C
 }
 
 interface Helpers {
-  timezone?: string;
   ctx: Ctx;
   substDate: (s: string) => string;
   substReq: (s: string) => string;
@@ -242,11 +239,10 @@ function parseReqField(v: unknown, path: SourcePath, field: string, h: Helpers, 
   return null;
 }
 
-function shiftDate(e: DateExpr | null, shift: DateOffset[], zone?: string): DateExpr | null {
-  if (!e || (!shift.length && !zone)) return e;
-  if (e.type === 'first') return { ...e, items: e.items.map((i) => shiftDate(i, shift, zone) as DateExpr) };
-  const src = shift.length ? `${e.src} ${shift.map((o) => `${o.n < 0 ? '-' : '+'} ${Math.abs(o.n)} ${o.unit}`).join(' ')}` : e.src;
-  return { ...e, offsets: [...e.offsets, ...shift], src, ...(zone ? { zone } : {}) };
+function shiftDate(e: DateExpr | null, shift: DateOffset[]): DateExpr | null {
+  if (!e || !shift.length) return e;
+  if (e.type === 'first') return { ...e, items: e.items.map((i) => shiftDate(i, shift) as DateExpr) };
+  return { ...e, offsets: [...e.offsets, ...shift], src: `${e.src} ${shift.map((o) => `${o.n < 0 ? '-' : '+'} ${Math.abs(o.n)} ${o.unit}`).join(' ')}` };
 }
 
 const DONE_WORDS = /^(done|completed?|finished|ok|yes|true|checked|hecho|hecha|listo|lista|completado|completada|terminado|terminada|realizado|si)$/;
@@ -307,9 +303,6 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
     const a = parseFixed(planObj['start'], ['plan', 'start'], 'plan.start', h0);
     if (a) start = a.iso;
   }
-  const rawTimeZone = planObj['timezone'];
-  const timezone = validTimeZone(rawTimeZone) ? rawTimeZone : undefined;
-  if (rawTimeZone !== undefined && !timezone) ctx.issue('fatal', 'value-not-allowed', { field: 'timezone', value: String(rawTimeZone) }, ['plan', 'timezone']);
   const rawDays = Array.isArray(planObj['workdays']) ? planObj['workdays'] : null;
   const workdays = rawDays
     ? [...new Set(rawDays.map((d) => (typeof d === 'number' ? d : WEEKDAYS.indexOf(String(d) as (typeof WEEKDAYS)[number]) + 1)).filter((d) => d >= 1 && d <= 7))].sort()
@@ -482,7 +475,6 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
     return (s: string) => res.reduce((acc, [re, to]) => acc.replace(re, (_m, pre: string) => pre + to), s);
   };
   const h: Helpers = {
-    timezone,
     ctx,
     substReq: mkSubst(pairs),
     substDate: mkSubst(pairs.filter(([a]) => !reservedRenames.has(a))),
@@ -607,7 +599,6 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
       title: planObj['title'] !== undefined ? String(planObj['title']).slice(0, PLAN_LIMITS.title) : '',
       subtitle: planObj['subtitle'] !== undefined ? String(planObj['subtitle']).slice(0, PLAN_LIMITS.title) : null,
       start: planStart,
-      ...(timezone ? { timezone } : {}),
       objective: planObj['goal'] !== undefined && planObj['goal'] !== null ? h.substId(String(planObj['goal'])) : null,
       workdays: workdays.length ? workdays : [...DEFAULT_WORKDAYS],
       holidays: [...new Set(holidays)].sort(),
@@ -635,15 +626,8 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
   title = clip(title, PLAN_LIMITS.title, 'title', p('title'), ctx, id);
   const text = has('label') ? clip(String(o['label']).replace(/\\n/g, '\n').replace(/\s+$/, ''), PLAN_LIMITS.label, 'label', p('label'), ctx, id) : title;
 
-  const group = o['group'];
-  const container = isPlainObject(group) && group['container'] === true;
-  const parent = isPlainObject(group) && typeof group['parent'] === 'string' ? group['parent'] : null;
-  const groupOrder = isPlainObject(group) && typeof group['order'] === 'number' ? group['order'] : null;
-  if (parent !== null && !UID_PATTERN.test(parent))
-    ctx.issue('error', 'value-not-allowed', { step: id, field: 'group.parent', value: parent }, p('group', 'parent'), { nodeId: id });
   let kind: NodeKind;
   if (has('type')) kind = KIND_MAP[String(o['type']) as StepType] ?? 'task';
-  else if (container) kind = 'milestone';
   else if (has('options')) {
     kind = 'decision';
     ctx.once(`type-decision`, 'info', 'type-inferred', { step: id, type: 'decision' }, path, { nodeId: id });
@@ -651,8 +635,6 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     kind = 'note';
     ctx.once(`type-note`, 'info', 'type-inferred', { step: id, type: 'note' }, path, { nodeId: id });
   } else kind = 'task';
-  if (container && (kind !== 'milestone' || has('repeat')))
-    ctx.issue('error', 'value-not-allowed', { step: id, field: 'group.container', value: String(o['type'] ?? 'repeat') }, p('group', 'container'), { nodeId: id });
 
   let req: ReqExpr | null = has('requires') ? parseReqField(o['requires'], p('requires'), 'requires', h, id) : null;
   // «requires: A and not B» = requires A, blocked while B is done
@@ -893,14 +875,14 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
     if (v === undefined || v === null || v === '') return undefined;
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v))) return new Date(v).toISOString();
     const a = parseFixed(v, [...path, 'at'], 'state.at', h, id);
-    const d = a ? parseLocal(a.dateOnly ? `${a.iso}T12:00` : a.iso, h.timezone) : null;
+    const d = a ? parseLocal(a.dateOnly ? `${a.iso}T12:00` : a.iso) : null;
     return d ? d.date.toISOString() : undefined;
   };
   // The option as written or, written in another form, the only option with that form (a text in
   // another script has no form of letters a-z: only the exact text chooses it)
   const sameForm = word ? (options ?? []).filter((x) => normKey(x.label) === word) : [];
   const optionMatch = kind === 'decision' && typeof s === 'string' ? ((options ?? []).find((x) => x.label === stripQuotes(s)) ?? (sameForm.length === 1 ? sameForm[0] : undefined)) : undefined;
-  if (optionMatch && s !== 'pending' && s !== 'done') return { choice: optionMatch.label };
+  if (optionMatch) return { choice: optionMatch.label };
   // Only «done» and «pending» (in English): other words are named to explain the rejection
   if (typeof s === 'boolean') ctx.issue('error', 'value-not-canonical', { field: 'state', value: String(s), expected: s ? 'done' : 'pending' }, path, { nodeId: id });
   else if (typeof s === 'string' && (DONE_WORDS.test(word) || PENDING_WORDS.test(word)) && s !== 'done' && s !== 'pending')
@@ -958,15 +940,11 @@ function parseState(s: unknown, kind: NodeKind, options: OptionDef[] | null, pat
         if (a) declared.value = a.iso;
       }
     }
-    const startedAt = doneAt(s['started_at']);
-    if (startedAt) declared.startedAt = startedAt;
     const at = doneAt(s['at']);
     if (at) {
       declared.doneAt = at;
       if (declared.checked === undefined && kind !== 'decision') declared.checked = true;
     }
-    if (declared.timerPaused && (declared.checked || kind === 'decision' || ['note', 'milestone', 'junction'].includes(kind)))
-      ctx.issue('error', 'state-invalid', { step: id, value: 'timer_paused' }, [...path, 'timer_paused'], { nodeId: id });
     return Object.keys(declared).length ? declared : null;
   }
   return null;
@@ -1004,41 +982,13 @@ function expandSeries(task: TaskDef, r: unknown, path: SourcePath, h: Helpers, t
       ctx.issue('warning', 'duration-invalid', exprParams(e, { field: 'repeat.every', value: String(everyRaw) }), [...path, 'every'], { nodeId: id });
     }
   }
-  const extended = isPlainObject(r) ? r : {};
-  const zone = extended['timezone'];
-  const timezone = validTimeZone(zone) ? zone : undefined;
-  if (zone !== undefined && !timezone) ctx.issue('fatal', 'value-not-allowed', { field: 'repeat.timezone', value: String(zone), step: id }, [...path, 'timezone'], { nodeId: id });
-  const successes = extended['successes'];
-  const goal = typeof successes === 'number' && Number.isSafeInteger(successes) && successes >= 1 && successes <= total ? successes : null;
-  if (successes !== undefined && goal === null || extended['closes'] !== undefined && goal === null)
-    ctx.issue('error', 'repeat-invalid', { step: id }, path, { nodeId: id });
-  if (goal !== null && extended['chained'] === undefined) chain = false;
-  const overrides = new Map<number, { value: Record<string, unknown>; path: SourcePath }>();
-  if (Array.isArray(extended['occurrences'])) for (const [index, occurrence] of extended['occurrences'].entries()) {
-    const at = [...path, 'occurrences', index];
-    const n = isPlainObject(occurrence) ? occurrence['n'] : null;
-    if (!isPlainObject(occurrence) || typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > total || overrides.has(n))
-      ctx.issue('error', 'repeat-invalid', { step: id }, at, { nodeId: id });
-    else overrides.set(n, { value: occurrence, path: at });
-  }
-  const closes = goal !== null ? shiftDate(parseDate(extended['closes'], [...path, 'closes'], 'repeat.closes', h, id), [], timezone) : null;
   const out: TaskDef[] = [];
   for (let n = 1; n <= total; n++) {
     const shift = every.flatMap((o2) => (n > 1 ? [{ n: o2.n * (n - 1), unit: o2.unit }] : []));
     const t2 = { ...task.timing };
     for (const k of Object.keys(t2) as Array<keyof typeof t2>) {
       if (k === 'validity' || k === 'duration') continue;
-      t2[k] = shiftDate(t2[k] as DateExpr | null, shift, timezone) as never;
-    }
-    const occurrence = overrides.get(n);
-    let declared: DeclaredState | null = null;
-    if (occurrence) {
-      const override = occurrence.value['date'];
-      if (override !== undefined) {
-        t2.date = shiftDate(parseDate(isPlainObject(override) ? override['from'] : override, [...occurrence.path, 'date'], 'date', h, id), [], timezone);
-        t2.dateEnd = isPlainObject(override) ? shiftDate(parseDate(override['to'], [...occurrence.path, 'date', 'to'], 'date.to', h, id), [], timezone) : null;
-      }
-      if (occurrence.value['state'] !== undefined) declared = parseState(occurrence.value['state'], task.kind, null, [...occurrence.path, 'state'], timezone ? { ...h, timezone } : h, id);
+      t2[k] = shiftDate(t2[k] as DateExpr | null, shift) as never;
     }
     const name = pattern ? pattern.replace(/\{n\}/g, String(n)).replace(/\{total\}/g, String(total)) : `${task.title} (${n}/${total})`;
     out.push({
@@ -1049,7 +999,7 @@ function expandSeries(task: TaskDef, r: unknown, path: SourcePath, h: Helpers, t
       text: pattern ? name : `${text} (${n}/${total})`,
       req: n === 1 || !chain ? task.req : atom(`${id}_${n - 1}`),
       timing: t2,
-      declared,
+      declared: null,
       series: { of: id, n, total },
     });
   }
@@ -1058,11 +1008,7 @@ function expandSeries(task: TaskDef, r: unknown, path: SourcePath, h: Helpers, t
     kind: 'milestone',
     title: task.title,
     text: `${text}\n(×${total})`,
-    req: goal !== null ? task.req : all(out.map((t) => atom(t.id))),
-    ...(goal !== null ? { successGoal: { required: goal, opportunities: out.map((t) => t.id), closes } } : {}),
-    quantity: undefined,
-    funds: undefined,
-    amounts: undefined,
+    req: all(out.map((t) => atom(t.id))),
     timing: { ...EMPTY_TIMING },
     input: null,
     checklist: null,

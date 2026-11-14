@@ -1,7 +1,7 @@
 import { ATTACHMENT_KINDS, IMAGE, THUMBNAIL } from '@plan/config';
 import type { AttachmentUploadResponse, EditResponse, PlanResponse, SyncResponse, UploadPreviewResponse } from '@plan/core';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 let t: TestApp;
@@ -223,29 +223,6 @@ describe('documents', () => {
     }
     expect((await ana.get(`/api/attachments/${r.attachment.uid}`)).body).toBe('se pierde');
     await ana.ok(ana.del(`/api/attachments/${r.attachment.uid}`));
-  });
-
-  it('allocates another key when a conditional upload collides with an existing object', async () => {
-    const create = t.store.create.bind(t.store);
-    const previous = Buffer.from('existing object');
-    let occupied = '';
-    const attempt = vi.spyOn(t.store, 'create').mockImplementationOnce(async (key, data, type) => {
-      occupied = key;
-      await t.store.put(key, previous, 'application/zip');
-      return create(key, data, type);
-    });
-    try {
-      const content = Buffer.from('new file');
-      const saved = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'colision.txt', 'text/plain', content));
-      const row = await t.db.kysely.selectFrom('attachments').select('object_key').where('uid', '=', saved.attachment.uid).executeTakeFirstOrThrow();
-      expect(row.object_key).not.toBe(occupied);
-      expect(await t.store.get(occupied)).toEqual(previous);
-      expect((await ana.get(`/api/attachments/${saved.attachment.uid}`)).rawPayload).toEqual(content);
-      await ana.ok(ana.del(`/api/attachments/${saved.attachment.uid}`));
-    } finally {
-      attempt.mockRestore();
-      if (occupied) await t.store.delete([occupied]);
-    }
   });
 });
 

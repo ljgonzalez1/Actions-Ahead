@@ -31,7 +31,6 @@ export function Hotkeys({ compact }: { compact: boolean }) {
 
   useEffect(() => {
     let timer: number | undefined;
-    const held = new Set<string>();
     const hide = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -57,7 +56,6 @@ export function Hotkeys({ compact }: { compact: boolean }) {
       const command = commandSave ? 'save' : (Object.keys(keys) as Hotkey[]).find((key) => keys[key] === hotkeyOf(event));
       if (!command || (s.dialog && command !== 'save')) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (!command || !availableInFocus(command, target)) return;
       if (command === 'save') {
         const button = focusedSave(target);
         if (!button) return;
@@ -99,8 +97,6 @@ export function Hotkeys({ compact }: { compact: boolean }) {
 
   if (compact || !show) return null;
   const names = labels(m);
-  const items = (Object.keys(keys) as Hotkey[]).filter((key) => availableInFocus(key, document.activeElement));
-  if (!items.length) return null;
   return <aside className="hotkey-map glass-strong" aria-label={m.panels.keysTitle}>
     <dl>{(Object.keys(keys) as Hotkey[]).map((key) => <div key={key}><dt>{names[key]}</dt><dd><kbd>{keys[key]}</kbd></dd></div>)}</dl>
   </aside>;

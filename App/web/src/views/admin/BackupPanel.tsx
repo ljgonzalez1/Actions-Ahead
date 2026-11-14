@@ -1,5 +1,3 @@
-import { v8Messages } from '@plan/i18n';
-import type { DatabaseBackupStatus } from '@plan/core';
 import { useEffect, useState } from 'react';
 import { api } from '../../app/api.ts';
 import { confirmAction, errorText } from '../../app/ui.ts';

@@ -1,5 +1,4 @@
 import { LOCALES, type LocaleCode } from '@plan/config';
-import type { DueNotification } from '@plan/core';
 import type { Fmt, PluralForms } from './types.ts';
 
 const KIB = 1024;
@@ -31,10 +30,6 @@ export type HourCycle = 'h12' | 'h23';
 export interface FmtOptions {
   /** The person's own 12 / 24 hours (APP_RELOJ): their device's format, or their choice */
   hourCycle?: HourCycle | null;
-}
-
-export function formatReminderWhen(fmt: Fmt, reminder: Pick<DueNotification, 'calendarDate' | 'target'>): string {
-  return reminder.calendarDate ? fmt.day(reminder.calendarDate) : `${fmt.day(reminder.target)}, ${fmt.time(reminder.target)}`;
 }
 
 /**

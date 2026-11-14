@@ -1,37 +1,29 @@
-import { issueOfflineAnchor, offlineConflict, registerOfflineDevice, verifyOfflineWrite } from './offline.ts';
-import { PLAN_LIMITS, REMOVE_LINES_CONFIRMATION, REPLACE_CONFIRMATIONS, SERVER, TAB_ICONS, TAB_LIMITS, UID_PATTERN } from '@plan/config';
+import { PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_ICONS, TAB_LIMITS, UID_PATTERN } from '@plan/config';
 import type {
   BackupInfo,
-  CorrectionPreview,
-  CorrectionRequest,
-  CorrectionResponse,
   EditResponse,
   Head,
   IntentRequest,
   IntentResponse,
   PlanChangeResponse,
   PlanResponse,
-  StepAttempts,
   TabInfo,
   TabsResponse,
-  UploadChangeDetail,
-  UploadChangePage,
   UploadIntent,
   UploadPreviewResponse,
 } from '@plan/core';
 import { assertFunds, assertMetricsRecord, type MetricsRecord } from '@plan/core';
-import { applyDecisionFields, applyOps, blockingIssues, checklistLeaves, evaluatePlan, hasConfirmedDecision, newUid, planIntent, previewCorrection, sameConfirmedOptions, summarizeChanges, type CompiledPlan, type DeclaredState, type DecisionState, type Issue, type LineState, type NodeRecord, type PlanDefinition, type StateExceptions, type StateExceptionRule } from '@plan/core';
-import { canRebaseOfflineEdits, checkEditOps, isOfflineEdit, planEdit, type EditOp } from '@plan/core/edit';
-import { compareUpload, loadPlanDocument, loadPlanParts, renderYaml, sanitizeId, splitDocument, stepUidsOf, type LoadResult, type PlanDocument, type TabDoc } from '@plan/core/file';
+import { applyOps, blockingIssues, checklistLeaves, evaluatePlan, newUid, planIntent, summarizeChanges, type CompiledPlan, type DeclaredState, type Issue, type LineState, type NodeRecord, type PlanDefinition } from '@plan/core';
+import { checkEditOps, planEdit, type EditOp } from '@plan/core/edit';
+import { loadPlanDocument, loadPlanParts, renderYaml, sanitizeId, splitDocument, stepUidsOf, type LoadResult, type PartFile, type PlanDocument, type TabDoc } from '@plan/core/file';
 import { readPrivateBackup, renderPrivateBackup, restorePrivateBackup } from './privatePlan.ts';
 import { selectionComponents } from './selectionWork.ts';
-import { readPrivateBackup, renderPrivateBackup, restorePrivateBackup } from './privatePlan.ts';
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import type { Transaction } from 'kysely';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
-import { getSetting, nowIso, parseJson, sameSecret, sha256, toBool, withAccount, type Q } from '../db/util.ts';
+import { getSetting, nowIso, parseJson, sha256, toBool, withAccount, type Q } from '../db/util.ts';
 import type { UploadFiles } from '../http/input.ts';
 import type { Deadline } from './ack.ts';
 import type { Actor, Audit } from './audit.ts';
@@ -63,22 +55,6 @@ interface Compiled {
 
 /** Compiled plans kept in memory per instance (by account and revision) */
 const CACHE_MAX = 50;
-const PREVIEW_PAGE_SIZE = 40;
-const PREVIEW_WRITE_BATCH = 32;
-const PREVIEW_CANDIDATE = -1;
-const CORRECTION_VALID_MS = 5 * 60_000;
-const CORRECTION_EFFECTS_SHOWN = 20;
-
-interface UploadCandidate {
-  document: PlanDocument;
-  intent: UploadIntent;
-  mode: LoadResult['mode'];
-  removedLines: number;
-  privateBackup?: unknown;
-  now: number;
-}
-
-const invalidPreview = () => badRequest('upload-token', 'The preview expired or the plan changed: preview the file again');
 
 const conflictError = (rev: number) => conflict('plan-conflict', 'The plan changed on another device: reload it', { params: { rev } });
 
@@ -186,7 +162,6 @@ export class Plans implements OwnerLookup {
         value: r.value,
         iteration: r.iteration,
         doneAt: r.done_at,
-        ...(r.started_at ? { startedAt: r.started_at } : {}),
         failedAck: r.failed_ack,
         updatedAt: r.updated_at,
         version: Number(r.version ?? 1),
@@ -257,12 +232,11 @@ export class Plans implements OwnerLookup {
 
   /* ───────── writing helpers ───────── */
 
-  private async saveDocument(trx: Transaction<Database>, userId: number, doc: PlanDocument, rev: number, epoch?: number): Promise<void> {
+  private async saveDocument(trx: Transaction<Database>, userId: number, doc: PlanDocument, rev: number): Promise<void> {
     const text = JSON.stringify(doc);
-    const has_timers = doc.lines.some((line) => line.steps.some((step) => step.auto_complete || step.type === 'wait' && step.date));
     await trx
       .updateTable('plans')
-      .set({ document: text, has_timers, hash: sha256(text).slice(0, 32), rev, ...(epoch === undefined ? {} : { epoch }), uid: doc.plan.uid, title: doc.plan.title.slice(0, 255), updated_at: nowIso() })
+      .set({ document: text, hash: sha256(text).slice(0, 32), rev, uid: doc.plan.uid, title: doc.plan.title.slice(0, 255), updated_at: nowIso() })
       .where('user_id', '=', userId)
       .execute();
   }
@@ -301,27 +275,11 @@ export class Plans implements OwnerLookup {
     if (!check.ok) throw badRequest('invalid-body', 'Invalid operations', { params: check.params });
     const ops = check.ops;
     const lineTabsIn = this.readLineTabs(body['lineTabs']);
-    const offline = body['offline'];
     const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
       const row = await this.planRow(trx, user.id);
       if (!row.doc) throw conflictError(row.rev);
       let merged = false;
-      if (offline !== undefined) {
-        if (!isOfflineEdit(ops) || lineTabsIn) throw offlineConflict();
-        const base = await verifyOfflineWrite(trx, this.secret, user.id, row.uid, row.epoch, offline);
-        const log = await changesSince(this.db, user.id, base.seq, base.hash, trx);
-        if (log.reset || (base.seq === log.seq && rev !== row.rev)) throw offlineConflict();
-        if (base.seq !== log.seq) {
-          const remote: EditOp[] = [];
-          for (const item of log.changes) {
-            if (item.kind !== 'plan') continue;
-            if (!item.ops) throw offlineConflict();
-            remote.push(...item.ops);
-          }
-          if (!canRebaseOfflineEdits(ops, remote)) throw offlineConflict();
-          merged = true;
-        }
-      } else if (rev !== row.rev) {
+      if (rev !== row.rev) {
         // Edits made on another device in between: accepted when they touched other things
         const touched = await touchedSince(trx, user.id, rev);
         const mine = touchedBy(ops);
@@ -329,12 +287,8 @@ export class Plans implements OwnerLookup {
         merged = true;
       }
       const before = await this.compiled(trx, user.id);
-      const needsProgress = before.plan?.gates?.length || ops.some((op) =>
-        op.op === 'step.update' && (op.set.gate !== undefined || op.set.options !== undefined || op.set.decision_mode !== undefined || op.set.type !== undefined)
-        || op.op === 'step.create' && op.step.gate !== undefined);
-      const r = planEdit(row.doc, ops, { now: new Date(), previous: before.def, maxSteps: this.cfg.maxSteps, states: needsProgress ? await this.states(trx, user.id) : undefined });
+      const r = planEdit(row.doc, ops, { now: new Date(), previous: before.def, maxSteps: this.cfg.maxSteps });
       if (!r.ok || !r.load?.document || !r.load.definition) throw unprocessable('plan-invalid', 'The change leaves the plan inconsistent', { issues: blockingIssues(r.issues).length ? r.issues : r.issues });
-      if (offline !== undefined && Object.keys(r.edit.uidMap).length) throw offlineConflict();
       const doc = r.load.document;
       const currentStates = await this.states(trx, user.id);
       for (const newDecision of r.load.definition.tasks) {
@@ -365,7 +319,7 @@ export class Plans implements OwnerLookup {
       }
       // Other devices replay the same operations (when the uids were kept); otherwise they reload
       const replay = Object.keys(r.edit.uidMap).length === 0;
-      let head = await appendChange(trx, user.id, { kind: 'plan', rev: newRev, ops: replay ? ops : null, reason: 'edit' }, [...new Set([...touchedBy(ops), ...r.edit.relatedSteps])]);
+      let head = await appendChange(trx, user.id, { kind: 'plan', rev: newRev, ops: replay ? ops : null, reason: 'edit' }, [...touchedBy(ops)]);
       if (gone.files.uids.length) head = await this.appendFiles(trx, user.id, gone.files.uids);
       if (tabsChanged) head = await this.appendTabs(trx, user.id);
       deadline.check();
@@ -444,15 +398,6 @@ export class Plans implements OwnerLookup {
         records[node.uid] = { ...rec, version };
         await this.upsertState(trx, user.id, node.uid, rec, version, late && op.nodeId === key);
       }
-      const node = plan.nodes[key];
-      if (node?.restarts === key && (intent.type === 'retry' || (next[key]?.checked && !current?.checked))) {
-        const attempt = ev.nodes[key]!.record;
-        await trx.insertInto('node_attempts').values({
-          user_id: user.id, node_uid: node.uid, version: req.version + 1, attempt: attempt.iteration + 1,
-          started_at: attempt.startedAt ?? null, ended_at: now.toISOString(), outcome: intent.type === 'retry' ? 'retry' : 'done',
-          state: JSON.stringify(intent.type === 'retry' ? attempt : next[key]),
-        }).execute();
-      }
       const head = await appendChange(trx, user.id, { kind: 'state', records }, Object.keys(records));
       deadline.check();
       return { head, records, result, late };
@@ -469,7 +414,6 @@ export class Plans implements OwnerLookup {
       msg: r.msg,
       ...(r.needsInput ? { needsInput: true } : {}),
       ...(r.needsLateConfirm ? { needsLateConfirm: true } : {}),
-      ...(r.needsCorrection ? { needsCorrection: r.needsCorrection } : {}),
       ...(r.loopRestarted ? { loopRestarted: r.loopRestarted } : {}),
     };
   }
@@ -545,7 +489,6 @@ export class Plans implements OwnerLookup {
       value: rec.value,
       iteration: rec.iteration,
       done_at: rec.doneAt,
-      started_at: rec.startedAt ?? null,
       failed_ack: rec.failedAck,
       late,
       version,
@@ -712,15 +655,8 @@ export class Plans implements OwnerLookup {
   }
 
   /** One hash for the files of an upload and what it does (a preview is valid only for both) */
-  private uploadHash(files: UploadFiles['files'], intent: UploadIntent): string {
-    const hash = createHash('sha256').update(`${intent}\0`);
-    for (const file of files) hash.update(`${Buffer.byteLength(file.name)}:`).update(file.name).update(file.digest);
-    return hash.digest('hex');
-  }
-
-  private previewToken(userId: number, rev: number, seq: number, epoch: number, digest: string, at: number): string {
-    const head = `${at}.${rev}.${seq}.${epoch}.${randomUUID()}`;
-    return `${head}.${this.signPreview(userId, digest, head)}`;
+  private uploadHash(files: readonly PartFile[], intent: UploadIntent): string {
+    return sha256(`${intent}\u0000${files.map((f) => `${f.name}\n${f.text}`).join('\u0000')}`);
   }
 
   private previewToken(userId: number, rev: number, seq: number, hash: string): string {
@@ -751,7 +687,7 @@ export class Plans implements OwnerLookup {
    * the current plan: a file of some lines is merged, a whole plan must be the same plan (its uid).
    * Without an intent (tools, older apps) it is inferred: some lines or the same plan → modify.
    */
-  private async loadUpload(userId: number, files: UploadFiles['files'], asked: UploadIntent | null, q: Q = this.db.kysely) {
+  private async loadUpload(userId: number, files: readonly PartFile[], asked: UploadIntent | null, q: Q = this.db.kysely) {
     const c = await this.compiled(q, userId);
     const current = await this.currentWithTabs(q, userId);
     // The progress the file declares is checked against the current one (steps it does not mention)
@@ -781,7 +717,7 @@ export class Plans implements OwnerLookup {
       const retainedTabs = new Set(r.definition.tabs.map((tab) => tab.uid));
       if (current.tabs?.some((tab) => !retainedTabs.has(tab.uid))) throw unprocessable('upload-intent', 'An update must keep existing tab UIDs', { params: { expected: 'modify' } });
     }
-    return { c, current, states, now, r, intent, hash: this.uploadHash(files, intent) };
+    return { c, r, intent, hash: this.uploadHash(files, intent) };
   }
 
   async preview(userId: number, up: UploadFiles, asked: UploadIntent | null): Promise<UploadPreviewResponse> {
@@ -810,17 +746,8 @@ export class Plans implements OwnerLookup {
   }
 
   async apply(user: Actor & { id: number }, token: unknown, up: UploadFiles, asked: UploadIntent | null, confirmations: readonly string[], deadline: Deadline, ip: string): Promise<PlanChangeResponse> {
-    if (typeof token !== 'string') throw invalidPreview();
-    const preview = await this.readPreview(this.db.kysely, user.id, token, PREVIEW_CANDIDATE);
-    const candidate = JSON.parse(preview.payload) as UploadCandidate;
-    const { intent, mode } = candidate;
-    const hash = this.uploadHash(up.files, asked ?? intent);
-    if (hash !== preview.digest) throw invalidPreview();
-    if (candidate.removedLines > 0 && !confirmations.includes(REMOVE_LINES_CONFIRMATION)) {
-      throw badRequest('invalid-body', 'Removing the listed lines requires explicit confirmation', { params: { field: 'confirmations' } });
-    }
-    const r = loadPlanDocument(candidate.document, { now: new Date(candidate.now), maxSteps: this.cfg.maxSteps });
-    if (!r.ok || !r.document || !r.definition) throw invalidPreview();
+    const { r, intent, hash } = await this.loadUpload(user.id, up.files, asked);
+    if (!r.ok || !r.document || !r.definition) throw unprocessable('plan-invalid', 'The file has problems', { issues: r.issues, llm: llmText(r.issues, r.files) });
     const split = splitDocument(r.document, r.definition);
     const def = r.definition;
     const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
@@ -838,8 +765,8 @@ export class Plans implements OwnerLookup {
       this.ensureDecisionCardinality(previous.def, def, persisted, split.states);
       await this.backup(trx, user.id, 'upload');
       const newRev = row.rev + 1;
-      await this.saveDocument(trx, user.id, split.document, newRev, row.epoch + 1);
-      await this.replaceTabs(trx, user.id, split.tabs, split.lineTabs, mode === 'lines' ? new Set(split.document.lines.map((l) => l.uid)) : null);
+      await this.saveDocument(trx, user.id, split.document, newRev);
+      await this.replaceTabs(trx, user.id, split.tabs, split.lineTabs, r.mode === 'lines' ? new Set(split.document.lines.map((l) => l.uid)) : null);
       const steps = stepUidsOf(def);
       const lineUids = new Set(split.document.lines.map((l) => l.uid));
       if (privateBackup) {
@@ -858,7 +785,7 @@ export class Plans implements OwnerLookup {
     this.cache.delete(user.id);
     await this.attachments.deleteObjects(out.objects);
     this.backups.schedule(user.id);
-    await this.audit.log(user, intent === 'replace' ? 'plan-replace' : 'plan-upload', `${mode}${up.files.length > 1 ? ` (${up.files.length} files)` : ''}: ${def.lanes.length} lines, ${def.tasks.length} steps`, ip);
+    await this.audit.log(user, intent === 'replace' ? 'plan-replace' : 'plan-upload', `${r.mode}${r.files.length > 1 ? ` (${r.files.length} files)` : ''}: ${def.lanes.length} lines, ${def.tasks.length} steps`, ip);
     return { ...out.head, rev: out.rev };
   }
 
@@ -920,7 +847,7 @@ export class Plans implements OwnerLookup {
       const list = d.checklist ?? (checked && d.checked && items ? leaves : prev?.checklist);
       const rec: NodeRecord = {
         checked,
-        ...decision,
+        choice,
         choices: selected,
         discarded: ignored,
         value: d.value !== undefined ? d.value : (prev?.value ?? null),
@@ -963,7 +890,7 @@ export class Plans implements OwnerLookup {
       await this.backup(trx, user.id, 'restore');
       const row = await this.planRow(trx, user.id);
       const newRev = row.rev + 1;
-      await this.saveDocument(trx, user.id, load.document, newRev, row.epoch + 1);
+      await this.saveDocument(trx, user.id, load.document, newRev);
       const keyToUid = new Map(savedTabs.tabs.map((t) => [t.id, t.uid]));
       const lineTabs: Record<string, string[]> = {};
       for (const [line, keys] of Object.entries(savedTabs.lineTabs)) lineTabs[line] = keys.map((k) => keyToUid.get(k)).filter((u): u is string => !!u);
@@ -990,7 +917,7 @@ export class Plans implements OwnerLookup {
   /** Returns the uid of the account: its files are deleted from the storage after the transaction */
   async deleteUserData(trx: Transaction<Database>, userId: number): Promise<string> {
     const userUid = await this.attachments.deleteUser(trx, userId);
-    for (const t of ['api_tokens', 'password_resets', 'plan_backups', 'node_state', 'line_state', 'tab_lines', 'tabs', 'changes', 'push_subscriptions', 'notifications_sent', 'ip_users', 'shares', 'notes', 'assistant_drafts', 'operations', 'offline_devices', 'upload_preview_pages', 'assistant_drafts'] as const)
+    for (const t of ['api_tokens', 'password_resets', 'plan_backups', 'node_state', 'line_state', 'tab_lines', 'tabs', 'changes', 'push_subscriptions', 'notifications_sent', 'ip_users', 'shares', 'notes', 'assistant_drafts', 'operations'] as const)
       await trx.deleteFrom(t).where('user_id', '=', userId).execute();
     await trx.deleteFrom('plans').where('user_id', '=', userId).execute();
     this.cache.delete(userId);
@@ -1050,12 +977,8 @@ export function touchedBy(ops: readonly EditOp[]): Set<string> {
       case 'step.create':
         if (op.uid) out.add(op.uid);
         out.add(op.line);
-        if (op.step.group?.parent) out.add(op.step.group.parent);
         break;
       case 'step.update':
-        if (op.set.group?.parent) out.add(op.set.group.parent);
-        out.add(op.uid);
-        break;
       case 'step.delete':
         out.add(op.uid);
         break;

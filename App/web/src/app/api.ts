@@ -1,18 +1,10 @@
 import { UI_TIMING, type AttachmentOwnerKind, type LocaleCode } from '@plan/config';
 import type {
   ActivityResponse,
-  AdminMailReceipt,
-  AdminMailStatus,
   AdminUser,
   AdminUsersResponse,
-  AssistantDraft,
-  AssistantDraftWrite,
   AttachmentUploadResponse,
-  CorrectionPreview,
-  CorrectionRequest,
-  CorrectionResponse,
   AuditEntry,
-  DatabaseBackupStatus,
   EditRequest,
   EditResponse,
   Head,
@@ -22,16 +14,13 @@ import type {
   PlanChangeResponse,
   PlanResponse,
   PublicConfig,
-  PushDeviceStatus,
   PushKeyResponse,
-  PushSubscribeRequest,
   SessionResponse,
   ShareCreateRequest,
   ShareHeadResponse,
   ShareInfo,
   SharesResponse,
   ShareViewResponse,
-  StepAttempts,
   NoteResponse,
   NotesResponse,
   NoteSaveRequest,
@@ -46,7 +35,6 @@ import type {
   TrimPreview,
   TrimResult,
   UploadApplyRequest,
-  UploadChangePage,
   UploadPreviewRequest,
   UploadPreviewResponse,
   UserPrefs,
@@ -84,7 +72,7 @@ interface SendOptions {
 
 async function send(method: string, path: string, body?: unknown, opts: SendOptions = {}): Promise<Response> {
   if (opts.ack && typeof navigator !== 'undefined' && navigator.onLine === false) throw offlineError();
-  const headers: Record<string, string> = { 'X-Requested-With': 'plan', ...accountHeaders(), ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { 'X-Requested-With': 'plan', ...(opts.headers ?? {}) };
   if (opts.raw) headers['Content-Type'] = opts.contentType || 'application/octet-stream';
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
   const ctrl = new AbortController();
@@ -93,42 +81,38 @@ async function send(method: string, path: string, body?: unknown, opts: SendOpti
     headers['X-Ack-Timeout'] = String(ackTime(opts.ack));
     timer = window.setTimeout(() => ctrl.abort(), ackTime(opts.ack));
   } else timer = window.setTimeout(() => ctrl.abort(), opts.timeoutMs ?? UI_TIMING.requestTimeoutMs);
-  const generation = authRequestGeneration();
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
+    res = await fetch(path, { method, credentials: 'include', headers, body: opts.raw ?? (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store', signal: ctrl.signal });
   } catch {
     if (ctrl.signal.aborted && !opts.ack) throw new ApiError(0, 'unavailable', 'The server took too long to answer', {}, true);
     throw ctrl.signal.aborted ? timeoutError() : opts.ack ? offlineError() : new ApiError(0, 'unavailable', 'The server cannot be reached', {}, true);
   } finally {
     if (timer !== null) clearTimeout(timer);
   }
-  requireCurrentAuthRequest(generation);
   if (res.ok) {
     noteContact();
     return res;
   }
-  throw await errorFrom(res, path, generation);
+  throw await errorFrom(res, path);
 }
 
 async function json<T>(method: string, path: string, body?: unknown, opts?: SendOptions): Promise<T> {
-  const generation = authRequestGeneration();
   const res = await send(method, path, body, opts);
   if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => {
-    // A proxy or an older server can return a page instead of data.
+  try {
+    return (await res.json()) as T;
+  } catch {
+    // A page instead of data (a proxy in front, an older server): an error, never a crash
     throw new ApiError(res.status, 'server-error', 'The server answered something unexpected', {}, true);
-  });
-  requireCurrentAuthRequest(generation);
-  return data as T;
+  }
 }
 
 /** One try of a change with fetch (small bodies: sent at once) */
 function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
-  const generation = authRequestGeneration();
-  const outcome = fetch(apiUrl(path), { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
-    (res) => outcomeOf(res, path, generation),
+  const outcome = fetch(path, { method, credentials: 'include', headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
+    (res) => outcomeOf(res, path),
     (): Outcome => ({ kind: 'lost' }),
   );
   return { outcome, sent: Promise.resolve(Date.now()), abort: () => ctrl.abort() };
@@ -139,14 +123,13 @@ function fetchAttempt(method: string, path: string, headers: Record<string, stri
  * time starts once the body was sent (a slow connection never turns into a false «not confirmed»).
  */
 function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | string, onProgress?: (fraction: number) => void): Attempt {
-  const generation = authRequestGeneration();
   const xhr = new XMLHttpRequest();
   let markSent: (t: number) => void = () => undefined;
   const sent = new Promise<number>((r) => {
     markSent = r;
   });
   const outcome = new Promise<Outcome>((resolve) => {
-    xhr.open('POST', apiUrl(path));
+    xhr.open('POST', path);
     xhr.withCredentials = true;
     xhr.responseType = 'text';
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
@@ -161,7 +144,7 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
       markSent(Date.now());
       if (xhr.status < 200 || xhr.status > 599) return resolve({ kind: 'lost' });
       const res = new Response(xhr.status === 204 ? null : xhr.responseText, { status: xhr.status, headers: { 'Content-Type': 'application/json' } });
-      void outcomeOf(res, path, generation).then(resolve, () => resolve({ kind: 'lost' }));
+      void outcomeOf(res, path).then(resolve, () => resolve({ kind: 'lost' }));
     };
     xhr.onerror = () => resolve({ kind: 'lost' });
     xhr.onabort = () => resolve({ kind: 'lost' });
@@ -173,7 +156,7 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
 /** A change that can be asked about (X-Op-Id): the routes of the API marked as such */
 async function change<T>(method: string, path: string, body: unknown, size: AckSize, id = newOpId(), keepPending = false): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw offlineError();
-  const headers: Record<string, string> = { 'X-Requested-With': 'plan', ...accountHeaders(), 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id };
+  const headers: Record<string, string> = { 'X-Requested-With': 'plan', 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const payload = body !== undefined ? JSON.stringify(body) : undefined;
   return runOp<T>(id, size, () => fetchAttempt(method, path, headers, payload), true, keepPending);
@@ -182,7 +165,7 @@ async function change<T>(method: string, path: string, body: unknown, size: AckS
 /** A large change (a whole plan) sent with progress */
 async function bigChange<T>(path: string, body: unknown, size: AckSize, onProgress?: (fraction: number) => void, id = newOpId()): Promise<T> {
   if (navigator.onLine === false) throw offlineError();
-  const headers = { 'X-Requested-With': 'plan', ...accountHeaders(), 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id, 'Content-Type': 'application/json' };
+  const headers = { 'X-Requested-With': 'plan', 'X-Ack-Timeout': String(ackTime(size)), 'X-Op-Id': id, 'Content-Type': 'application/json' };
   const payload = JSON.stringify(body);
   return runOp<T>(id, size, () => xhrAttempt(path, headers, payload, onProgress), false);
 }
@@ -196,7 +179,7 @@ async function download(path: string, fallback: string, init?: { method?: string
 function uploadFile(path: string, file: Blob, name: string, onProgress?: (fraction: number) => void): Promise<AttachmentUploadResponse> {
   if (navigator.onLine === false) return Promise.reject(offlineError());
   const id = newOpId();
-  const headers = { 'X-Requested-With': 'plan', ...accountHeaders(), 'X-File-Name': encodeURIComponent(name), 'X-Ack-Timeout': String(ackTime('major')), 'X-Op-Id': id, 'Content-Type': file.type || 'application/octet-stream' };
+  const headers = { 'X-Requested-With': 'plan', 'X-File-Name': encodeURIComponent(name), 'X-Ack-Timeout': String(ackTime('major')), 'X-Op-Id': id, 'Content-Type': file.type || 'application/octet-stream' };
   return runOp<AttachmentUploadResponse>(id, 'major', () => xhrAttempt(path, headers, file, onProgress), false);
 }
 
@@ -218,14 +201,12 @@ export const api = {
   requestReset: (email: string) => json<void>('POST', '/api/auth/password-reset', { email }),
   confirmReset: (token: string, password: string) => json<void>('POST', '/api/auth/password-reset/confirm', { token, password }),
   login: (username: string, password: string) => json<SessionResponse>('POST', '/api/auth/login', { username, password }),
-  logout: () => send('POST', '/api/auth/logout', { device: deviceId() }),
-  register: (body: Record<string, string>) => json<{ status: 'pending' }>('POST', '/api/auth/register', body, { timeoutMs: UI_TIMING.longRequestTimeoutMs }),
+  logout: () => send('POST', '/api/auth/logout', {}),
+  register: (body: Record<string, string>) => json<{ status: 'pending' }>('POST', '/api/auth/register', body),
   me: (boot = false) => json<SessionResponse>('GET', '/api/auth/me', undefined, boot ? { timeoutMs: UI_TIMING.sessionProbeTimeoutMs } : undefined),
   setLocale: (locale: LocaleCode) => json<SessionResponse>('PUT', '/api/me/locale', { locale }, { ack: 'minor' }),
   setPrefs: (prefs: UserPrefs) => change<SessionResponse & Partial<Head>>('PUT', '/api/me/prefs', prefs, 'minor'),
-  setProfile: (profile: Record<string, string | null>) => json<SessionResponse>('PUT', '/api/me/profile', profile, profile.avatar ? { timeoutMs: UI_TIMING.longRequestTimeoutMs } : undefined),
-  avatar: async (version: string, userId?: number) =>
-    (await send('GET', `${userId === undefined ? '/api/me/avatar' : `/api/admin/users/${userId}/avatar`}?v=${enc(version)}`, undefined, { timeoutMs: UI_TIMING.longRequestTimeoutMs })).blob(),
+  setProfile: (profile: Record<string, string>) => json<SessionResponse>('PUT', '/api/me/profile', profile, { ack: 'minor' }),
   uploadAvatar: (file: File, revision: number) => json<SessionResponse>('PUT', '/api/me/avatar', undefined, {
     raw: file, contentType: file.type, ack: 'major', headers: { 'X-Avatar-Revision': String(revision) },
   }),
@@ -256,7 +237,6 @@ export const api = {
   orderTabs: (order: string[]) => change<TabsResponse>('PUT', '/api/tabs/order', { order }, 'minor'),
   tabLines: (uid: string, lines: string[]) => change<TabsResponse>('PUT', `/api/tabs/${enc(uid)}/lines`, { lines }, 'minor'),
   uploadPreview: (body: UploadPreviewRequest, onProgress?: (f: number) => void) => bigChange<UploadPreviewResponse>('/api/plan/upload/preview', body, 'major', onProgress),
-  uploadDetails: (token: string, offset: number) => json<UploadChangePage>('POST', '/api/plan/upload/details', { token, offset }),
   uploadApply: (body: UploadApplyRequest, onProgress?: (f: number) => void, id?: string) => bigChange<PlanChangeResponse>('/api/plan/upload/apply', body, 'major', onProgress, id),
   restore: () => change<PlanChangeResponse>('POST', '/api/plan/restore', {}, 'major'),
   // Shared links (the owner) and what they show (anyone with the token)
@@ -281,16 +261,15 @@ export const api = {
   /** A file for a step or a line (same kinds and limits) */
   upload: (ownerKind: AttachmentOwnerKind, owner: string, file: Blob, name: string, onProgress?: (f: number) => void) => uploadFile(`/api/${ownerKind === 'line' ? 'lines' : 'steps'}/${enc(owner)}/attachments`, file, name, onProgress),
   removeAttachment: (uid: string) => change<Head & { storage: StorageUsage }>('DELETE', `/api/attachments/${enc(uid)}`, undefined, 'minor'),
-  attachmentUrl: (uid: string, inline = false) => apiUrl(`/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`),
-  thumbUrl: (uid: string) => apiUrl(`/api/attachments/${enc(uid)}/thumb`),
+  attachmentUrl: (uid: string, inline = false) => `/api/attachments/${enc(uid)}${inline ? '?inline=1' : ''}`,
+  thumbUrl: (uid: string) => `/api/attachments/${enc(uid)}/thumb`,
   downloadAttachment: (uid: string, fallback: string) => download(`/api/attachments/${enc(uid)}`, fallback),
 
   /* Notifications */
   pushKey: () => json<PushKeyResponse>('GET', '/api/push/key'),
-  pushStatus: (endpointHash?: string) => json<PushDeviceStatus>('GET', `/api/push/status?device=${enc(deviceId())}${endpointHash ? `&endpointHash=${enc(endpointHash)}` : ''}`),
-  pushSubscribe: (sub: Omit<PushSubscribeRequest, 'device'>) => json<void>('POST', '/api/push/subscribe', { ...sub, device: deviceId() }, { ack: 'minor' }),
-  pushUnsubscribe: (endpointHash?: string) => json<void>('POST', '/api/push/unsubscribe', { device: deviceId(), endpointHash }, { ack: 'minor' }),
-  pushTest: () => json<{ sent: number }>('POST', '/api/push/test', { device: deviceId() }),
+  pushSubscribe: (sub: PushSubscriptionJSON) => json<void>('POST', '/api/push/subscribe', sub, { ack: 'minor' }),
+  pushUnsubscribe: (endpoint: string) => json<void>('POST', '/api/push/unsubscribe', { endpoint }, { ack: 'minor' }),
+  pushTest: () => json<{ sent: number }>('POST', '/api/push/test', {}),
 
   /* SMTP configuration, verification and administrative messaging (administrator only) */
   smtpStatus: () => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('GET', '/api/admin/smtp'),
@@ -305,13 +284,6 @@ export const api = {
   backupMailRequest: () => json<{ requested: boolean }>('POST', '/api/admin/backup/mail/request', {}),
   backupMailConfirm: (code: string) => json<{ verified: boolean }>('POST', '/api/admin/backup/mail/confirm', { code }),
   users: () => json<AdminUsersResponse>('GET', '/api/admin/users'),
-  mailSettings: () => json<AdminMailStatus>('GET', '/api/admin/mail'),
-  saveMailSettings: (settings: Record<string, unknown>) => json<AdminMailStatus>('PUT', '/api/admin/mail', settings),
-  sendMailCode: (revision: string, to: string) => json<{ attempt: string }>('POST', '/api/admin/mail/test', { revision, to }, { timeoutMs: UI_TIMING.longRequestTimeoutMs }),
-  verifyMailCode: (revision: string, attempt: string, code: string) => json<AdminMailStatus>('POST', '/api/admin/mail/verify', { revision, attempt, code }),
-  sendAdminMessage: (body: { id: string; revision: string; userId: number; to: string; subject: string; message: string }) =>
-    json<AdminMailReceipt>('POST', '/api/admin/mail/messages', body),
-  adminMessageReceipt: (id: string) => json<AdminMailReceipt>('GET', `/api/admin/mail/messages/${enc(id)}`),
   createUser: (body: Record<string, unknown>) => json<{ user: AdminUser }>('POST', '/api/admin/users', body, { ack: 'minor' }),
   updateUser: (id: number, body: Record<string, unknown>) => json<{ user: AdminUser }>('PATCH', `/api/admin/users/${id}`, body, { ack: 'minor' }),
   setUserPassword: (id: number, password: string) => json<void>('PUT', `/api/admin/users/${id}/password`, { password }, { ack: 'minor' }),
@@ -320,9 +292,6 @@ export const api = {
   deleteUser: (id: number) => json<void>('DELETE', `/api/admin/users/${id}`, undefined, { ack: 'major' }),
   audit: () => json<{ entries: AuditEntry[] }>('GET', '/api/admin/audit'),
   ips: () => json<{ rows: IpRow[] }>('GET', '/api/admin/ips'),
-  backupStatus: () => json<DatabaseBackupStatus>('GET', '/api/admin/backup'),
-  changeBackup: (action: 'enable' | 'disable' | 'reclone', target: string, generation: number) =>
-    json<DatabaseBackupStatus>('POST', '/api/admin/backup', { action, target, generation }),
   trimPreview: () => json<TrimPreview>('POST', '/api/admin/trim/preview', {}),
   trimApply: (token: string) => json<TrimResult>('POST', '/api/admin/trim/apply', { token }, { ack: 'major' }),
 };

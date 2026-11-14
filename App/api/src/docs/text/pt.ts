@@ -1,7 +1,9 @@
 import type { DocText } from './types.ts';
 
 /**
- * Document for assistants in Brazilian Portuguese. Reusable terms are collected in Words.
+ * Document for assistants · Portuguese. One text for Brazil and Portugal: the words that change
+ * between them (and the articles that go with them) come from `Words`; everything else is written
+ * so that it reads naturally in both (no «você», no progressive forms, no clitics that differ).
  */
 interface Words {
   file: string;
@@ -66,6 +68,38 @@ const BR: Words = {
   metro: 'metrô',
   anAddress: 'um endereço físico',
   changesTo: 'Mudanças nas',
+};
+
+const PT: Words = {
+  file: 'ficheiro',
+  files: 'ficheiros',
+  File: 'Ficheiro',
+  FILE: 'FICHEIRO',
+  tab: 'separador',
+  tabs: 'separadores',
+  Tabs: 'Separadores',
+  TABS: 'SEPARADORES',
+  aTab: 'Um separador',
+  theTabs: 'os separadores',
+  ofTheTab: 'do separador',
+  ofTheTabs: 'dos separadores',
+  mainTab: 'o separador principal',
+  inMainTab: 'no separador principal',
+  severalTabs: 'vários separadores',
+  firstAfterMain: 'o primeiro depois do principal',
+  theDb: 'a base de dados',
+  inTheDb: 'na base de dados',
+  toTheDb: 'à base de dados',
+  saveIt: 'guarde-o',
+  uploadImp: 'carregue',
+  uploadInf: 'carregar',
+  uploaded: 'carregado',
+  byDefault: 'por omissão',
+  ByDefault: 'Por omissão',
+  charByChar: 'carácter a carácter',
+  metro: 'metro',
+  anAddress: 'uma morada',
+  changesTo: 'Alterações às',
 };
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -533,3 +567,5 @@ function portuguese(w: Words, language: string): DocText {
 
 /** Brazil (also the text for «pt» alone) */
 export const ptBR: DocText = portuguese(BR, 'pt-BR');
+/** Portugal */
+export const ptPT: DocText = portuguese(PT, 'pt-PT');

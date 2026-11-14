@@ -21,9 +21,6 @@ export interface OfflineSnapshot {
   savedAt: number;
 }
 
-export type OfflineCacheProblem = 'missing' | 'unreadable' | 'storage';
-type SnapshotRead = { snapshot: OfflineSnapshot } | { problem: OfflineCacheProblem };
-
 let opening: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -99,9 +96,7 @@ export async function writeOfflineSnapshot(value: OfflineSnapshot): Promise<void
     const transaction = db.transaction(STORE, 'readwrite');
     const records = transaction.objectStore(STORE);
     const request = records.get(uid);
-    let written = false;
     request.onsuccess = () => {
-      if (uid !== offlineAccount()) return;
       const current = request.result as OfflineSnapshot | undefined;
       if (!current || value.plan.seq >= current.plan.seq || value.plan.document.plan.uid !== current.plan.document.plan.uid) records.put(value, uid);
     };
@@ -193,7 +188,6 @@ export interface OfflineQueue {
   base: Head;
   entries: PendingIntent[];
   review?: boolean;
-  reason?: OfflineReviewReason;
 }
 
 export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQueue | null) => OfflineQueue | null): Promise<OfflineQueue | null> {
@@ -206,7 +200,6 @@ export async function accessOfflineQueue(uid: string, edit?: (before: OfflineQue
     const request = records.get(uid);
     let result: OfflineQueue | null = null;
     request.onsuccess = () => {
-      if (uid !== offlineAccount()) return;
       try {
         const before = (request.result as OfflineQueue | undefined) ?? null;
         result = edit ? edit(before) : before;

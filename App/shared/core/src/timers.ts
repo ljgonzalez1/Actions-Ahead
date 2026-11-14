@@ -1,5 +1,5 @@
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@plan/config';
-import { resolvedEndMs, resolvedStartMs, type ResolvedDate } from './dates.ts';
+import type { ResolvedDate } from './dates.ts';
 import type { NodeEval } from './engine/evaluate.ts';
 
 /**
@@ -31,8 +31,8 @@ export function formatCountdown(c: Countdown): string {
   return `${c.days}:${String(c.hours).padStart(2, '0')}:${String(c.minutes).padStart(2, '0')}`;
 }
 
-const startOf = (d: ResolvedDate): Date => new Date(resolvedStartMs(d));
-const endOf = (d: ResolvedDate): Date => new Date(resolvedEndMs(d) + Number(d.dateOnly));
+const startOf = (d: ResolvedDate): Date => (d.dateOnly ? new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate()) : d.date);
+const endOf = (d: ResolvedDate): Date => (d.dateOnly ? new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate() + 1) : d.date);
 
 export interface StepTimers {
   /** When it starts (its date, or the start of its range) */

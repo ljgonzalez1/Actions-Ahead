@@ -83,7 +83,7 @@ describe('settings (.env)', () => {
     expect(d.quota.bytes).toBe(10 * 1024 ** 3);
     expect(d.quota.warnBytes).toBe(9 * 1024 ** 3);
     expect(d.registration).toBe(true);
-    expect(d.passwordReset).toBe(true);
+    expect(d.passwordReset).toBe(false);
     expect(d.corsOrigins).toBe('*');
     expect(d.s3).toBeNull();
     const c = load({ ACK_MINOR_MS: '3000', ACK_MAJOR_MS: '1000', STORAGE_QUOTA_MB: '100', STORAGE_WARN_MB: '500', CORS_ORIGINS: 'https://a.example, capacitor://localhost/', REGISTRATION_ENABLED: 'false' });

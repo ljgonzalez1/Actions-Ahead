@@ -1,5 +1,5 @@
-import { PLAN_LIMITS, REMOVE_LINES_CONFIRMATION, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
-import { validateIntent, validateUidList, type CorrectionRequest, type UploadIntent } from '@plan/core';
+import { PLAN_LIMITS, REPLACE_CONFIRMATIONS, SERVER, TAB_LIMITS } from '@plan/config';
+import { validateIntent, validateUidList, type UploadIntent } from '@plan/core';
 import type { FastifyInstance } from 'fastify';
 import { deadlineFor } from '../../services/ack.ts';
 import { changesSince } from '../../services/changes.ts';
@@ -22,13 +22,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   const uidParam = (v: string): string => {
     if (!UID.test(v)) throw invalidBody('uid');
     return v;
-  };
-  const readCorrection = (body: Record<string, unknown>): CorrectionRequest => {
-    const { uid, version, target } = body;
-    if (typeof uid !== 'string' || !UID.test(uid)) throw invalidBody('uid');
-    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) throw invalidBody('version');
-    if (target !== 'done' && target !== 'pending') throw invalidBody('target');
-    return { uid, version, target };
   };
 
   app.get<{ Querystring: { device?: string } }>('/api/plan', async (req) => deps.plans.snapshot(userOf(req).id, req.query.device));
@@ -123,27 +116,16 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   const confirmationsOf = (b: Record<string, unknown>): string[] => {
     const v = b['confirmations'];
     if (v === undefined || v === null) return [];
-    const allowed: readonly string[] = [...REPLACE_CONFIRMATIONS, REMOVE_LINES_CONFIRMATION];
-    if (!Array.isArray(v) || v.length > allowed.length || !v.every((x) => typeof x === 'string' && allowed.includes(x))) throw invalidBody('confirmations');
+    if (!Array.isArray(v) || v.length > REPLACE_CONFIRMATIONS.length || !v.every((x) => typeof x === 'string' && (REPLACE_CONFIRMATIONS as readonly string[]).includes(x))) throw invalidBody('confirmations');
     return v as string[];
   };
 
   // One YAML file or the parts of one plan (APP_YAML_MULTIPLES): together at most MAX_UPLOAD_BYTES
-  app.post('/api/plan/upload/preview', { ...uploadLimit, ...OP }, async (req, reply) => {
+  app.post('/api/plan/upload/preview', { ...uploadLimit, ...OP }, async (req) => {
     const me = userOf(req);
     uploads.take(String(me.id));
     const b = objectBody(req.body);
-    reply.header('Cache-Control', 'private, no-store');
     return deps.plans.preview(me.id, readUploadFiles(b, deps.cfg.maxUploadBytes), intentOf(b));
-  });
-
-  app.post('/api/plan/upload/details', async (req, reply) => {
-    const me = userOf(req);
-    const { token, offset } = objectBody(req.body);
-    if (typeof token !== 'string') throw invalidBody('token');
-    if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0 || offset > 2_147_483_647) throw invalidBody('offset');
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.plans.previewPage(me.id, token, offset);
   });
 
   app.post('/api/plan/upload/apply', { ...uploadLimit, ...OP }, async (req) => {
@@ -155,15 +137,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/plan/restore', OP, async (req) => deps.plans.restore(userOf(req), deadlineFor(req, deps.cfg, 'major'), req.ip));
 
   /* Document for an assistant (create / update), in the user's language */
-  app.get<{ Querystring: Record<string, unknown> }>('/api/docs/assistant/draft', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.docs.draft(userOf(req).id, req.query);
-  });
-  app.put('/api/docs/assistant/draft', async (req, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
-    return deps.docs.saveDraft(userOf(req).id, objectBody(req.body));
-  });
-
   app.post('/api/docs/assistant', async (req, reply) => {
     const me = userOf(req);
     docs.take(String(me.id));

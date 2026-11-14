@@ -6,19 +6,6 @@ import { ackTime, opTimes } from './http.ts';
 import { newOpId } from './ops.ts';
 import { applySnapshot, mergeRecords, planOf, rememberPlan, stateByKey } from './plan.ts';
 import { getState, update } from './store.ts';
-import type { AppState, PlanData } from './types.ts';
-
-function matchesSnapshot(queue: OfflineQueue, s: AppState): boolean {
-  return !queue.review && queue.anchor.epoch === s.offlineAnchor?.epoch && queue.anchor.planUid === s.meta?.planUid &&
-    queue.base.seq === s.head?.seq && queue.base.hash === s.head?.hash;
-}
-
-function applyLocalEdit(data: PlanData, ops: readonly EditOp[]): PlanData | null {
-  const local = planEdit(data.document, ops, {
-    previous: data.definition, maxSteps: getState().config?.stepsMax ?? PLAN_LIMITS.steps,
-  });
-  return local.ok && local.load?.document && !Object.keys(local.edit.uidMap).length ? compile(local.load.document, local.issues) : null;
-}
 
 function showQueue(queue: OfflineQueue | null): void {
   const s = getState();
@@ -34,54 +21,6 @@ export async function loadPendingProgress(): Promise<void> {
   if (!uid) return;
   const queue = await accessOfflineQueue(uid).catch(() => null);
   if (getState().session?.uid === uid) showQueue(queue);
-}
-
-function nextCommand(s: AppState, before: OfflineQueue | null, entry: PendingOfflineCommand): OfflineQueue {
-  const { offlineAnchor: anchor, head, meta } = s;
-  if (!anchor || !head || !meta || !Number.isInteger(anchor.epoch) || anchor.planUid !== meta.planUid || anchor.device !== deviceId() ||
-    (before && (!matchesSnapshot(before, s) || before.entries.length >= 1000))) throw new Error('Review existing offline changes first');
-  return { anchor: before?.anchor ?? anchor, base: before?.base ?? head, rev: before?.rev ?? meta.rev, entries: [...(before?.entries ?? []), entry] };
-}
-
-function fieldsOf(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object') return null;
-  const source = value as Record<string, unknown>;
-  return Object.fromEntries(keys.map((key) => [key, source[key] ?? null]));
-}
-
-/** Preserve the affected fields in the draft, including an explicit null for an absent field. */
-function editContext(document: PlanDocument, ops: readonly EditOp[]): unknown[] {
-  return ops.map((op) => {
-    switch (op.op) {
-      case 'plan.update': return fieldsOf(document.plan, Object.keys(op.set));
-      case 'timeline.replace': return document.timeline ?? [];
-      case 'line.update': return fieldsOf(findLine(document, op.uid)?.line, Object.keys(op.set));
-      case 'step.update': return fieldsOf(findStep(document, op.uid)?.step, Object.keys(op.set));
-      case 'step.move': return findStep(document, op.uid)?.line.uid ?? null;
-      case 'line.reorder': return document.lines.map((line) => line.uid);
-      case 'line.create': return op.uid ? findLine(document, op.uid)?.line.name ?? null : null;
-      case 'step.create': return op.uid ? findStep(document, op.uid)?.step.title ?? null : null;
-      case 'line.delete': return findLine(document, op.uid)?.line.name ?? null;
-      case 'step.delete': return findStep(document, op.uid)?.step.title ?? null;
-    }
-  });
-}
-
-export async function queueOfflineEdit(ops: readonly EditOp[], lineTabs?: Record<string, string[]>): Promise<{ ok: boolean; uidMap: Record<string, string> }> {
-  const s = getState();
-  const uid = s.session?.uid;
-  const identified = identifyOfflineEdits(ops);
-  if (!uid || !s.data || !s.meta || s.session?.role !== 'user' || !isOfflineEdit(identified) || Object.keys(lineTabs ?? {}).length ||
-    !applyLocalEdit(s.data, identified)) throw new ApiError(409, 'state-conflict', 'This edit needs a current connection');
-  const { data, meta: { rev } } = s;
-  const queue = await accessOfflineQueue(uid, (before) => {
-    // Do not project a form against a different local draft from a second tab.
-    if ((before?.entries.length ?? 0) !== s.offlineCount) throw new ApiError(409, 'state-conflict', 'The local draft changed in another tab');
-    return nextCommand(s, before, { id: newOpId(), kind: 'edit', request: { rev, ops: identified }, original: editContext(data.document, identified) });
-  });
-  if (!queue || getState().session?.uid !== uid) return { ok: false, uidMap: {} };
-  showQueue(queue);
-  return { ok: true, uidMap: {} };
 }
 
 export async function queueProgress(intent: Intent, ops: readonly Op[]): Promise<boolean> {

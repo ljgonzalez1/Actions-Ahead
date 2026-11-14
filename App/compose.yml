@@ -118,7 +118,6 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
       WEB_SHUTDOWN_GRACE_MS: ${WEB_SHUTDOWN_GRACE_MS:-45000}
       PUBLIC_URL: ${PUBLIC_URL:-}
-      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       SITE_NAME: ${SITE_NAME:-}
       SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
       ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
@@ -214,7 +213,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
-      timeout: 6500ms
+      timeout: 5s
       retries: 30
 
   backup:

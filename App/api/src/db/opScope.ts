@@ -1,4 +1,3 @@
-import type { Head } from '@plan/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Transaction } from 'kysely';
 import { AppError } from '../services/errors.ts';
@@ -28,12 +27,4 @@ export async function confirmOp(trx: Transaction<Database>, userId: number): Pro
   const row = await trx.selectFrom('operations').select('status').where('user_id', '=', userId).where('op_id', '=', scope.opId).forUpdate().executeTakeFirst();
   if (!row || row.status === 'abandoned' || row.status === 'failed') throw opAbandoned();
   if (row.status === 'running') await trx.updateTable('operations').set({ status: 'applied', updated_at: new Date().toISOString() }).where('user_id', '=', userId).where('op_id', '=', scope.opId).execute();
-}
-
-/** Record the exact committed plan position even if the process dies before saving its HTTP answer. */
-export async function keepCommittedHead(trx: Transaction<Database>, userId: number, head: Head & { rev: number }): Promise<void> {
-  const scope = opScope.getStore();
-  if (scope?.userId !== userId) return;
-  await trx.updateTable('operations').set({ committed_head: JSON.stringify(head) })
-    .where('user_id', '=', userId).where('op_id', '=', scope.opId).where('status', '=', 'applied').execute();
 }

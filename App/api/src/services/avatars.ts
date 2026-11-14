@@ -30,7 +30,6 @@ export class Avatars {
     } catch {
       throw unprocessable('avatar-invalid', 'The selected avatar cannot be decoded as a safe image');
     }
-    throw this.storageError();
   }
 
   async prepare(userUid: string, input: Buffer): Promise<string> {

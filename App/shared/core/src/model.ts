@@ -73,7 +73,7 @@ export type DateBase =
   | { type: 'start' };
 
 export type DateExpr =
-  | { type: 'calc'; base: DateBase; offsets: DateOffset[]; src: string; zone?: string }
+  | { type: 'calc'; base: DateBase; offsets: DateOffset[]; src: string }
   /** List: the first date that can be computed is used */
   | { type: 'first'; items: DateExpr[]; src: string };
 
@@ -280,7 +280,6 @@ export interface PlanDefinition {
   subtitle: string | null;
   /** Base date of relative dates («start + 2 w») */
   start: string | null;
-  timezone?: string;
   /** Step meaning «plan accomplished» */
   objective: string | null;
   /** ISO workdays (1 = Monday … 7 = Sunday) */
@@ -367,7 +366,6 @@ export interface CompiledPlan {
   tabs: TabDef[];
   subtitle: string | null;
   start: string | null;
-  timezone?: string;
   objective: string | null;
   nodes: Record<string, PlanNode>;
   topo: string[];
@@ -382,8 +380,6 @@ export interface CompiledPlan {
   decisions: Record<string, DecisionOption[]>;
   loops: PlanLoop[];
   loopByTail: Record<string, PlanLoop>;
-  gates?: string[];
-  groups?: GroupIndex;
   uidToId: Record<string, string>;
   timeline: TimelineDef[];
   maxRank: number;

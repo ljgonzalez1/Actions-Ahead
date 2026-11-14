@@ -1,4 +1,4 @@
-import { FORMAT_VERSION, PLAN_LIMITS, YAML_PARTS } from '@plan/config';
+import { FORMAT_VERSION, PLAN_LIMITS } from '@plan/config';
 import { checkConsistency } from '../engine/consistency.ts';
 import { checkDeclaredProgress } from '../engine/progress.ts';
 import { compileDefinition } from '../engine/compile.ts';
@@ -15,7 +15,7 @@ import { repairDefinition } from './repair.ts';
 import { cleanText, isBlankYaml } from './text.ts';
 import { invalidYamlNul, locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
 import { mergeLines } from './merge.ts';
-import { checkPartEnvelope, combineParts, countDeclarations, orderParts, type PartEnvelope, type PartFile } from './parts.ts';
+import { combineParts, type PartFile } from './parts.ts';
 import { hierarchyIssues } from '../hierarchy.ts';
 import { FILE_STEP_DECLARATIONS_MAX } from './limitGuards.ts';
 
@@ -66,11 +66,10 @@ export interface ReadResult {
   origin: Origin | null;
   parsed: ParsedYaml | null;
   ctx: Ctx;
-  envelope?: PartEnvelope;
 }
 
 /** YAML text → normalized document (keys and value shapes), without whole-plan validation */
-export function readPlanText(input: string, part?: { name: string; count: number }): ReadResult {
+export function readPlanText(input: string): ReadResult {
   const ctx = makeCtx();
   const hash = hashText(input);
   // Never let the text normalizer erase a literal NUL before YAML validation.
@@ -89,7 +88,7 @@ export function readPlanText(input: string, part?: { name: string; count: number
   }
   const parsed = parseYaml(text);
   for (const p of parsed.problems) ctx.issue('fatal', 'yaml-syntax', { kind: p.kind, detail: p.detail }, undefined, { line: p.line, col: p.col });
-  if (parsed.documents > 1) ctx.issue('fatal', 'yaml-syntax', { kind: 'other', detail: 'Each file must contain exactly one YAML document' }, undefined, { line: 1, col: 1 });
+  if (parsed.documents > 1) ctx.issue('warning', 'documents-merged', { count: parsed.documents }, undefined, { line: 1, col: 1 });
   let js: unknown = null;
   if (!hasFatal(ctx.issues) && parsed.doc) {
     try {
@@ -105,12 +104,8 @@ export function readPlanText(input: string, part?: { name: string; count: number
     ctx.issue('fatal', 'file-not-mapping', {});
     return { doc: null, issues: ctx.issues, empty, hash, origin: null, parsed, ctx };
   }
-  const envelope = part ? checkPartEnvelope(js, part.name, part.count, parsed.documents, ctx) : undefined;
-  if (!part && (js.part !== undefined || js.end_part !== undefined)) {
-    ctx.issue('error', 'value-not-allowed', { field: 'part', value: 'part / end_part', allowed: '<base>.partN.yaml, <base>.partN.yml' }, ['part']);
-  }
   const { doc, origin } = normalizeRoot(js, ctx);
-  return { doc, issues: ctx.issues, empty, hash, origin, parsed, ctx, ...(envelope ? { envelope } : {}) };
+  return { doc, issues: ctx.issues, empty, hash, origin, parsed, ctx };
 }
 
 function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Omit<LoadResult, 'issues' | 'empty' | 'hash'> {
@@ -133,7 +128,7 @@ function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Om
   if (compiled.plan && !hasFatal(ctx.issues)) {
     plan = compiled.plan;
     ctx.issues.push(...checkConsistency(plan, now));
-    ctx.issues.push(...checkDeclaredProgress(plan, opts.states, now));
+    ctx.issues.push(...checkDeclaredProgress(plan, opts.states ?? {}, now));
   }
   const document = structuredClone(doc) as unknown as PlanDocument;
   delete (document as unknown as Record<string, unknown>)['private_backup'];
@@ -211,8 +206,8 @@ export interface UploadResult extends LoadResult {
 const declared = (doc: Record<string, unknown> | null): 'full' | 'lines' => (doc?.['mode'] === 'lines' ? 'lines' : 'full');
 
 /**
- * Upload of a YAML file over the current plan. «mode: full» (default) describes the whole plan;
- * «mode: lines» updates only the supplied content (see merge.ts). Problems point at the line
+ * Upload of a YAML file over the current plan. «mode: full» (default) replaces the whole plan;
+ * «mode: lines» replaces only the lines in the file (see merge.ts). Problems point at the line
  * and column of the file; problems in the untouched part of the plan are marked `existing`.
  */
 export function loadPlanUpload(input: string, current: PlanDocument | null, opts: LoadOptions = {}): UploadResult {
@@ -229,7 +224,18 @@ export function loadPlanUpload(input: string, current: PlanDocument | null, opts
   locateIssues(r, r.ctx.issues, (p) => p);
   const merged = mergeLines(current, r.doc, r.ctx);
   const base = validate(merged.doc, r.ctx, opts);
-  locateIssues(r, r.ctx.issues.slice(readIssues), merged.source);
+  const upload = r.doc;
+  locateIssues(r, r.ctx.issues.slice(readIssues), (p) => {
+    const [head, index, ...rest] = p;
+    if (head === 'lines' && typeof index === 'number') {
+      const ui = merged.fromUpload.get(index);
+      return ui === undefined ? null : ['lines', ui, ...rest];
+    }
+    if (head === 'plan' && upload['plan'] !== undefined) return p;
+    if (head === 'timeline' && upload['timeline'] !== undefined) return p;
+    if (head === 'remove_lines' || head === 'format' || head === 'mode') return p;
+    return null;
+  });
   return { ...finish(r.ctx, base, r.empty, r.hash), mode: 'lines', removeLines: Array.isArray(r.doc['remove_lines']) ? r.doc['remove_lines'].map(String) : [], merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' };
 }
 
@@ -303,9 +309,7 @@ export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument 
       ctx.issues.push(i);
     }
   });
-  if (reads.some((r) => !r.doc || !r.envelope) || blockingIssues(ctx.issues).length) {
-    return done({ ...FAILED }, reads.every((r) => r.empty), { merge: null, declaredMode: 'full' });
-  }
+  if (reads.some((r) => !r.doc)) return done({ ...FAILED }, reads.every((r) => r.empty), { merge: null, declaredMode: 'full' });
   const before = ctx.issues.length;
   const combined = combineParts(
     reads.map((r) => r.doc as Record<string, unknown>),

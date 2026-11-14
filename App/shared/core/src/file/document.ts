@@ -1,8 +1,6 @@
 import type { QuotaSpec, PartialSpec, MoneySpec, FundSpec, MetricsRecord } from '../metrics.ts';
 import type { LinePriority } from '@plan/config';
-import type { AmountRules, Funds, Quantity } from '../engine/quantities.ts';
 import type { StepType } from './spec.ts';
-import type { DecisionMode, DecisionState, StateExceptions, WorkPhase } from '../model.ts';
 
 /**
  * Canonical plan document: the normalized form of tasks.yaml (English keys only). It is what the
@@ -38,11 +36,7 @@ export interface InputDoc {
 }
 
 export interface RepeatDoc {
-  timezone?: string;
   times: number;
-  successes?: number;
-  closes?: DateText;
-  occurrences?: Array<{ n: number; date?: DateText | { from: DateText; to?: DateText }; state?: StateDoc | string | boolean }>;
   every?: string;
   chained?: boolean;
   title?: string;
@@ -53,7 +47,6 @@ export interface StateDoc {
   phase?: "doing" | "cancelled";
   done?: boolean;
   at?: DateText;
-  started_at?: DateText;
   choice?: string | null;
   choices?: string[];
   discarded?: string[];
@@ -109,7 +102,6 @@ export interface StepDoc {
   requires?: RequirementDoc;
   suggested?: string[];
   shared_with?: string[];
-  decision_mode?: DecisionMode;
   options?: Array<string | OptionDoc>;
   selection?: 'single' | 'multiple';
   date?: DateText | { from: DateText; to?: DateText };
@@ -185,7 +177,6 @@ export interface PlanInfoDoc {
   title: string;
   subtitle?: string;
   start?: DateText;
-  timezone?: string;
   goal?: string;
   workdays?: Array<string | number>;
   holidays?: DateText[];

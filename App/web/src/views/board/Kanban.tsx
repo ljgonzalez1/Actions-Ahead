@@ -12,7 +12,6 @@ import { useI18n } from '../../i18n/index.ts';
 
 type Column = 'todo' | 'doing' | 'done';
 const COLUMNS: readonly Column[] = ['todo', 'doing', 'done'];
-const PAGE_SIZE = 100;
 
 export function Kanban({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
   const { m, locale } = useI18n();

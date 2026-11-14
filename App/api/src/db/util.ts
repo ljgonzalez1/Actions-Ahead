@@ -8,7 +8,7 @@ import type { Database } from './schema.ts';
 
 export type Q = Kysely<Database> | Transaction<Database>;
 
-/** Decode booleans in stored rows and portable imports. */
+/** MySQL returns booleans as 0/1 */
 export const toBool = (v: unknown): boolean => v === true || v === 1 || v === '1' || v === 't' || v === 'true';
 export const nowIso = (): string => new Date().toISOString();
 

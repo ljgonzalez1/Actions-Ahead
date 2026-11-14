@@ -1,13 +1,10 @@
 import { FALLBACK_LOCALE, LOCALES, YAML_PARTS } from '@plan/config';
-import { loadPlanParts, loadPlanText } from '@plan/core/file';
-import { assistantSuggestions, importMessages } from '@plan/i18n';
 import { localeSync } from '@plan/i18n/all';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { buildAssistantDocx, uiLocale, uploadPath } from '../src/docs/assistant.ts';
 import { DOC_LANGUAGES, docText } from '../src/docs/text/index.ts';
 import type { Limits } from '../src/docs/text/types.ts';
-import { exampleParts, exampleV8Plan } from '../src/docs/v8Examples.ts';
 
 const LIMITS: Limits & { icons: string; priorities: string } = { uid: 64, lineMin: 2, lineMax: 5, stepMax: 40, tabs: 12, tabKeyMax: 12, steps: 500, lines: 40, format: 8, icons: 'home, money', priorities: 'high, normal, secondary, optional' };
 const ARGS = { date: '2027-01-02', app: 'Action Plan', plan: 'Plan X', path: 'Settings → Plan → Upload a plan (YAML)', ...LIMITS };
@@ -67,19 +64,19 @@ describe('document for assistants in every language', () => {
     }
   });
 
-  it('uses the Brazilian vocabulary and accepts Portuguese tags', () => {
+  it('Portuguese follows the words of Brazil or of Portugal', () => {
     const br = texts(docText('pt_BR')).join('\n');
+    const pt = texts(docText('pt-PT')).join('\n');
     expect(br).toMatch(/\barquivo\b/);
     expect(br).not.toMatch(/\bficheiro\b|base de dados|\bseparador/);
+    expect(pt).toMatch(/\bficheiro\b/);
+    expect(pt).not.toMatch(/\barquivo\b|banco de dados|\babas?\b/);
     expect(docText('pt')).toBe(docText('pt_BR'));
-    expect(docText('pt-PT')).toBe(docText('pt_BR'));
-    expect(docText('fr-CA')).toBe(docText('en-GB'));
-    expect(docText('constructor')).toBe(docText('en-GB'));
   });
 
   it('the place to upload a plan uses the names of the interface of each locale', () => {
     expect(uiLocale('es-CL')).toBe('es_CL');
-    expect(uiLocale('fr')).toBe(FALLBACK_LOCALE);
+    expect(uiLocale('fr')).toBe('fr_CA');
     expect(uiLocale('xx')).toBe(FALLBACK_LOCALE);
     for (const l of LOCALES) {
       const s = localeSync(l.code).m.docs;

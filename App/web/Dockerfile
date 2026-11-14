@@ -25,11 +25,7 @@ COPY shared/i18n/package.json shared/i18n/
 COPY shared/core/package.json shared/core/
 COPY api/package.json api/
 COPY web/package.json web/
-
-# Run the suite on the image's native build platform as well as the browser platform.
-FROM manifests AS sources
-ENV TZ=UTC
-RUN --mount=type=cache,target=/root/.npm npm ci --include=dev --no-audit --no-fund --ignore-scripts
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --ignore-scripts
 # The test stage needs all project sources; partial subsets hide cross-workspace regressions.
 COPY shared shared
 COPY api api

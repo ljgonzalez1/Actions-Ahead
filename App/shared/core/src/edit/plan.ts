@@ -1,5 +1,5 @@
 import { sortIssues, type Issue } from '../issues.ts';
-import type { NodeRecord, PlanDefinition } from '../model.ts';
+import type { PlanDefinition } from '../model.ts';
 import { stripStates } from '../file/docTools.ts';
 import type { PlanDocument } from '../file/document.ts';
 import { loadPlanDocument, type LoadResult } from '../file/load.ts';
@@ -19,11 +19,11 @@ export interface PlanEditResult {
   load: LoadResult | null;
 }
 
-export function planEdit(current: PlanDocument, ops: readonly EditOp[], opts: { now?: Date; previous?: PlanDefinition | null; maxSteps?: number; states?: Readonly<Record<string, NodeRecord>> } = {}): PlanEditResult {
+export function planEdit(current: PlanDocument, ops: readonly EditOp[], opts: { now?: Date; previous?: PlanDefinition | null; maxSteps?: number } = {}): PlanEditResult {
   const edit = applyEdits(current, ops);
   if (edit.issues.length) return { ok: false, issues: sortIssues(edit.issues), edit, load: null };
   stripStates(edit.document);
-  const load = loadPlanDocument(edit.document, { now: opts.now, previous: opts.previous ?? null, states: opts.states, ...(opts.maxSteps !== undefined ? { maxSteps: opts.maxSteps } : {}) });
+  const load = loadPlanDocument(edit.document, { now: opts.now, previous: opts.previous ?? null, ...(opts.maxSteps !== undefined ? { maxSteps: opts.maxSteps } : {}) });
   if (load.document) stripStates(load.document);
   return { ok: load.ok, issues: load.issues, edit, load };
 }

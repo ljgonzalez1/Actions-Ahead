@@ -3,8 +3,6 @@ import { DEVICE_ID, withinReplayWindow, type OfflineAnchor } from '@plan/core';
 import { sameSecret } from '../db/util.ts';
 import { conflict } from './errors.ts';
 
-export const offlineConflict = () => conflict('state-conflict', 'The offline change requires review before it can be applied');
-
 function sign(secret: string, userId: number, anchor: Omit<OfflineAnchor, 'token'>): string {
   return createHmac('sha256', secret).update(JSON.stringify(['offline-v8', userId, anchor.planUid, anchor.device, anchor.at])).digest('base64url');
 }

@@ -1,6 +1,5 @@
-import { apiUrl } from './apiOrigin.ts';
 import type { OpInfo, OpResponse } from '@plan/core';
-import { accountHeaders, ackTime, ApiError, authRequestGeneration, errorOf, noteContact, opTimes, readError, requireCurrentAuthRequest, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, errorOf, noteContact, opTimes, readError, timeoutError, type AckSize } from './http.ts';
 
 /**
  * Changes that can be asked about (APP_TIMEOUT_FRONTEND, APP_TIMEOUT_ROLLBACK).
@@ -52,7 +51,7 @@ export function newOpId(): string {
 }
 
 /** What an answer of a change means */
-export async function outcomeOf(res: Response, path: string, generation = authRequestGeneration()): Promise<Outcome> {
+export async function outcomeOf(res: Response, path: string): Promise<Outcome> {
   if (res.status === 202) {
     let b: unknown = null;
     try {
@@ -76,7 +75,7 @@ export async function outcomeOf(res: Response, path: string, generation = authRe
       return { kind: 'lost' };
     }
   }
-  const e = await readError(res, path, generation);
+  const e = await readError(res, path);
   return e.ours ? { kind: 'error', error: e.error } : { kind: 'lost' };
 }
 
@@ -120,18 +119,18 @@ function settle<T>(id: string, op: OpInfo, final: boolean): (() => T) | null {
   }
 }
 
-async function ask(path: string, method: 'GET' | 'POST', generation = authRequestGeneration()): Promise<Outcome | { kind: 'unknown' }> {
+async function ask(path: string, method: 'GET' | 'POST'): Promise<Outcome | { kind: 'unknown' }> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), ASK_TIMEOUT_MS);
   try {
-    const res = await fetch(apiUrl(path), { method, credentials: 'include', headers: { 'X-Requested-With': 'plan', ...accountHeaders(), ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, body: method === 'POST' ? '{}' : undefined, cache: 'no-store', signal: ctrl.signal });
+    const res = await fetch(path, { method, credentials: 'include', headers: { 'X-Requested-With': 'plan', ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, body: method === 'POST' ? '{}' : undefined, cache: 'no-store', signal: ctrl.signal });
     if (res.status === 404) {
-      const e = await readError(res, path, generation);
+      const e = await readError(res, path);
       if (e.ours && e.error.code === 'op-unknown') return { kind: 'unknown' };
       return { kind: 'lost' };
     }
     if (!res.ok) {
-      await readError(res, path, generation);
+      await readError(res, path);
       return { kind: 'lost' };
     }
     const b: unknown = await res.json();
@@ -147,7 +146,7 @@ async function ask(path: string, method: 'GET' | 'POST', generation = authReques
 const sleep = (ms: number) => new Promise<null>((r) => window.setTimeout(() => r(null), Math.max(0, ms)));
 
 /** Changes given up while the server could not be reached (asked about again later) */
-const unresolved = new Map<string, number>();
+const unresolved = new Set<string>();
 
 /**
  * Runs a change: `start` sends it (again, with the same identifier, when the API never got it;
@@ -164,12 +163,10 @@ export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, 
   let resends = 0;
   try {
     for (;;) {
-      requireCurrentAuthRequest(generation);
       const now = Date.now();
       if (now >= end) break;
       const wakeAt = Math.min(Math.max(askFrom, now), end);
       const o = pending ? await Promise.race([pending, sleep(wakeAt - now)]) : await sleep(wakeAt - now);
-      requireCurrentAuthRequest(generation);
       if (o) {
         pending = null;
         if (o.kind === 'answer') return o.body as T;
@@ -183,8 +180,7 @@ export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, 
         continue;
       }
       if (Date.now() < askFrom) continue;
-      const p = await ask(`/api/ops/${encodeURIComponent(id)}`, 'GET', generation);
-      requireCurrentAuthRequest(generation);
+      const p = await ask(`/api/ops/${encodeURIComponent(id)}`, 'GET');
       if (p.kind === 'op') {
         const done = settle<T>(id, p.op, false);
         if (done) return done();
@@ -203,7 +199,7 @@ export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, 
     if (g.kind === 'op') {
       const done = settle<T>(id, g.op, true);
       if (done) return done();
-    } else unresolved.set(id, generation);
+    } else unresolved.add(id);
     throw timeoutError();
   } finally {
     if (pending) current?.abort();
@@ -216,10 +212,8 @@ export async function runOp<T>(id: string, size: AckSize, start: () => Attempt, 
  */
 export async function reconcileOps(): Promise<number> {
   let made = 0;
-  for (const [id, generation] of unresolved) {
-    if (generation !== authRequestGeneration()) { unresolved.delete(id); continue; }
-    const g = await ask(`/api/ops/${encodeURIComponent(id)}/abandon`, 'POST', generation);
-    if (generation !== authRequestGeneration()) return made;
+  for (const id of [...unresolved]) {
+    const g = await ask(`/api/ops/${encodeURIComponent(id)}/abandon`, 'POST');
     if (g.kind === 'lost') continue;
     unresolved.delete(id);
     if (g.kind === 'op' && (g.op.status === 'done' || g.op.status === 'applied')) {
