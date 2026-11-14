@@ -1,7 +1,6 @@
 import { evaluatePlan, type CompiledPlan, type Evaluation, type LineState, type NodeRecord, type PlanNode, type PlanResponse, type StateMap, type VersionedLineState, type VersionedRecord } from '@plan/core';
 import { loadPlanDocument, type PlanDocument } from '@plan/core/file';
 import { writeOfflineSnapshot } from './offline.ts';
-import { loadDevice } from './prefs.ts';
 import { getState, update, useStore } from './store.ts';
 import type { AppState, PlanData } from './types.ts';
 
@@ -22,10 +21,6 @@ export function compile(document: PlanDocument, issues: PlanResponse['issues']):
 export function applySnapshot(r: PlanResponse): boolean {
   const data = compile(r.document, r.issues);
   if (!data) return false;
-  const state = getState();
-  const device = state.session?.role === 'user' && state.meta?.planUid !== r.document.plan.uid
-    ? loadDevice(state.session.uid, r.document.plan.uid) : state.device;
-  const tab = device.tab && r.tabs.some((entry) => entry.uid === device.tab) ? device.tab : null;
   update({
     device: { ...device, tab },
     prefs: { ...state.prefs, tab },
@@ -39,16 +34,17 @@ export function applySnapshot(r: PlanResponse): boolean {
     storage: r.storage,
     head: { seq: r.seq, hash: r.seqHash },
     offlineAnchor: r.offlineAnchor ?? null,
-    offlineBaseData: null,
-    offlineProjection: {},
   });
+  // A tab that no longer exists falls back to the main tab
+  const tab = getState().prefs.tab;
+  if (tab && !r.tabs.some((t) => t.uid === tab)) update((s) => ({ prefs: { ...s.prefs, tab: null }, device: { ...s.device, tab: null } }));
   return true;
 }
 
 /** The store only contains confirmed state here. Failed IndexedDB writes retain the previous record. */
 export function rememberPlan(): void {
-  const { session, meta, data, nodes, lines, tabs, lineTabs, attachments, storage, head, device, prefs, conn, offlineAnchor, offlineBaseData } = getState();
-  if (conn !== 'live' || offlineBaseData || session?.role !== 'user' || !meta || !data || !storage || !head) return;
+  const { session, meta, data, nodes, lines, tabs, lineTabs, attachments, storage, head, device, prefs, conn, offlineAnchor } = getState();
+  if (conn !== 'live' || session?.role !== 'user' || !meta || !data || !storage || !head) return;
   const savedAt = Date.now();
   void writeOfflineSnapshot({
     user: session,
@@ -56,9 +52,8 @@ export function rememberPlan(): void {
     prefs,
     savedAt,
     plan: { document: data.document, rev: meta.rev, hash: meta.hash, updatedAt: meta.updatedAt, backup: meta.backup, nodes, lines, tabs, lineTabs, attachments, storage, issues: data.issues, seq: head.seq, seqHash: head.hash, ...(offlineAnchor ? { offlineAnchor } : {}) },
-  }).then((written) => {
-    const current = getState();
-    if (written && current.session?.uid === session.uid && current.conn === 'live') update({ offlineSavedAt: savedAt });
+  }).then(() => {
+    if (getState().session?.uid === session.uid && getState().conn === 'live') update({ offlineSavedAt: savedAt });
   }).catch(() => undefined);
 }
 

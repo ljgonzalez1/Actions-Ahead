@@ -1,4 +1,4 @@
-import { localeLabel, LOCALES, type LocaleCode } from '@plan/config';
+import { LANGUAGE_CHOICES, LOCALES, MORE_LOCALES, localeLabel, type LocaleCode } from '@plan/config';
 import type { Issue } from '@plan/core';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { chooseLocale, setPrefs } from '../../app/account.ts';
@@ -34,7 +34,8 @@ import { StateCorrection } from './StateCorrection.tsx';
 import { LineTabsDialog, TabDialog, TabLinesDialog } from './TabDialog.tsx';
 
 const Viewer = lazy(() => import('../attachments/Viewer.tsx'));
-const AddWizard = lazy(() => import('../wizard/AddWizard.tsx'));
+const NewStepEditor = lazy(() => import('../editor/NewStepEditor.tsx'));
+const NewLineEditor = lazy(() => import('../editor/NewLineEditor.tsx'));
 const SizesDialog = lazy(() => import('../sizes/SizesDialog.tsx'));
 const Tutorial = lazy(() => import('../tutorial/Tutorial.tsx'));
 
@@ -75,7 +76,7 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
     case 'routes':
       return <RoutesDialog via={dialog.via} />;
     case 'assistant':
-      return <AssistantDialog route={dialog.route} />;
+      return <AssistantDialog key={dialog.route} route={dialog.route} />;
     case 'input':
       return <InputDialog nodeId={dialog.nodeId} />;
     case 'language':
@@ -113,11 +114,11 @@ function DialogBody({ dialog }: { dialog: Dialog }) {
         </Suspense>
       );
     case 'wizard':
-      return (
-        <Suspense fallback={<Loading />}>
-          <AddWizard mode={dialog.mode} line={dialog.line} date={dialog.date} time={dialog.time} connection={dialog.connection} />
-        </Suspense>
-      );
+      return <Suspense fallback={<Loading />}>
+        {dialog.mode === 'step'
+          ? <NewStepEditor line={dialog.line} date={dialog.date} time={dialog.time} />
+          : <NewLineEditor />}
+      </Suspense>;
     case 'sizes':
       return (
         <Suspense fallback={<Loading />}>
@@ -399,7 +400,11 @@ function InputDialog({ nodeId }: { nodeId: string }) {
   );
 }
 
-/** Language selector for the supported catalogues. */
+/**
+ * The primary languages (APP_IDIOMAS): Español, English, Português and Français, with the
+ * specified flags. Remaining supported regional variants are accessible under the English
+ * label «Other languages». The currently selected locale is always marked.
+ */
 function LanguageDialog({ first }: { first: boolean }) {
   const { m, locale } = useI18n();
   const [busy, setBusy] = useState<LocaleCode | null>(null);
@@ -425,8 +430,61 @@ function LanguageDialog({ first }: { first: boolean }) {
     <Modal title={m.language.title} icon="language" size="md" onClose={closeDialog} locked={first}>
       <p className="mb-3">{m.language.subtitle}</p>
       <ul className="lang-grid" aria-label={m.a11y.languageList}>
-        {LOCALES.map(option)}
+        {LANGUAGE_CHOICES.map((c) => option(c.code, c.name, <Flag country={c.flag} className="lang-flag" />, bcp47(c.code)))}
       </ul>
+      <details className="mt-3">
+        <summary>Other languages</summary>
+        <ul className="lang-grid" aria-label="Other languages">
+          {MORE_LOCALES.map((code) => {
+            const info = LOCALES.find((item) => item.code === code);
+            return info ? option(code, info.name, <Flag country={info.country} className="lang-flag" />, info.bcp47) : null;
+          })}
+        </ul>
+      </details>
+    </Modal>
+  );
+}
+
+function InstallDialog() {
+  const { m } = useI18n();
+  const mode = installMode();
+  return (
+    <Modal
+      title={m.install.title}
+      icon="install"
+      onClose={closeDialog}
+      actions={
+        <button type="button" className="btn btn-filled" onClick={closeDialog}>
+          {m.common.done}
+        </button>
+      }
+    >
+      {mode === 'ios-other' ? (
+        <div className="stack">
+          <p>{m.install.iosOther}</p>
+          <button type="button" className="btn btn-tonal self-start" onClick={async () => showSnack((await copyText(location.origin)) ? m.install.addressCopied : m.common.unknownError)}>
+            <Icon name="contentCopy" />
+            {m.install.copyAddress}
+          </button>
+        </div>
+      ) : mode === 'ios-safari' ? (
+        <ol className="steps-list">
+          {m.install.iosSteps.map((s, i) => (
+            <li key={i}>
+              {i === 0 && <Icon name="share" />}
+              {s}
+            </li>
+          ))}
+        </ol>
+      ) : mode === 'mac-safari' ? (
+        <p>{m.install.macSafari}</p>
+      ) : mode === 'unsupported' ? (
+        <p>{m.install.unsupported}</p>
+      ) : mode === 'installed' ? (
+        <p>{m.install.installed}</p>
+      ) : (
+        <p>{m.install.manual}</p>
+      )}
     </Modal>
   );
 }

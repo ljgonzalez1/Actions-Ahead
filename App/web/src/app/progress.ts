@@ -1,5 +1,5 @@
 import { queueProgress } from './offlineProgress.ts';
-import { decisionStateOf, isTerminalLine, lateCheck, newlyAvailable, newlyCompletedLines, planIntent, type Evaluation, type Intent, type NodeRecord } from '@plan/core';
+import { isTerminalLine, lateCheck, newlyAvailable, newlyCompletedLines, planIntent, type Evaluation, type Intent } from '@plan/core';
 import { t } from '../i18n/index.ts';
 import { announce } from '../lib/announce.ts';
 import { api } from './api.ts';
@@ -28,7 +28,6 @@ let archiveQueue: string[] = [];
 
 export interface IntentOptions {
   confirmLate?: boolean;
-  expectedVersion?: number;
   /** No «undo» in the notice (it is itself an undo) */
   quiet?: boolean;
   /** No notice when it works (ticking the items of a checklist) */
@@ -49,18 +48,12 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   // A shared link is read only
   if (!node || s.busy[node.uid] || s.share) return;
   const m = t();
-  const version = s.nodes[node.uid]?.version ?? 0;
-  if (opts.expectedVersion !== undefined && opts.expectedVersion !== version) {
-    showSnack(m.sync.saveFailed, undefined, 'error');
+  if (intent.type.startsWith('money.') && (s.conn !== 'live' || navigator.onLine === false)) {
+    showSnack('Financial movements require an active connection', undefined, 'error');
     return;
   }
   const withLate: Intent = opts.confirmLate && (intent.type === 'toggle' || intent.type === 'check') ? { ...intent, confirmLate: true } : intent;
   const local = planIntent(plan, ev, withLate);
-  if (local.needsCorrection) {
-    if (s.conn === 'live') openDialog({ kind: 'correction', uid: node.uid, target: local.needsCorrection });
-    else showSnack(m.common.offline);
-    return;
-  }
   if (local.needsInput) {
     openDialog({ kind: 'input', nodeId: intent.nodeId });
     return;
@@ -72,22 +65,19 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     return;
   }
   if (local.rejected || !local.ops.length) {
-    showSnack(m.intents[local.msg.code](local.msg.params));
+    showSnack(local.detail ?? m.intents[local.msg.code](local.msg.params));
     return;
   }
   if (s.conn !== 'live' || navigator.onLine === false) {
     if (!(await queueProgress(withLate, local.ops))) showSnack(m.common.unknownError, undefined, 'error');
     return;
   }
+  const version = s.nodes[node.uid]?.version ?? 0;
   const wire: Intent = { ...withLate, nodeId: node.uid };
   setBusy(node.uid, 'check');
   try {
     const before = evaluationOf(getState());
     const r = await api.intent({ version, intent: wire });
-    if (r.needsCorrection) {
-      openDialog({ kind: 'correction', uid: node.uid, target: r.needsCorrection });
-      return;
-    }
     if (r.needsLateConfirm) {
       // The server's clock says it is late (this device's clock may be behind)
       openDialog({ kind: 'late', nodeId: intent.nodeId, title: node.title, since: new Date().toISOString(), reason: 'late' });
@@ -96,11 +86,11 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     mergeRecords(r.records);
     advanceHead(r);
     const after = evaluationOf(getState());
-    const message = m.intents[r.msg.code](r.msg.params);
+    const message = intent.type.startsWith('money.') || intent.type.startsWith('quota.') || intent.type.startsWith('partial.')
+      ? (m.common.save) : m.intents[r.msg.code](r.msg.params);
     const opened = before && after ? newlyAvailable(before, after).map((id) => plan.nodes[id]?.title ?? id) : [];
     const extra = opened.length ? m.progress.unlocked({ steps: opened.slice(0, SHOWN_UNLOCKED).join(', '), more: Math.max(0, opened.length - SHOWN_UNLOCKED) }) : '';
-    const applied = r.records[node.uid];
-    const undo = !opts.quiet && applied ? undoOf(intent, s.nodes[node.uid], applied.version) : undefined;
+    const undo = opts.quiet || (intent.type === 'choose' && node.selection === 'multiple') ? undefined : undoOf(intent, ev.nodes[intent.nodeId]?.choice ?? null);
     const list = after?.nodes[intent.nodeId]?.checklist;
     if (!opts.silent) showSnack(`${message}${extra}`, undo ? { label: m.history.undo, run: undo } : undefined);
     // The last item of a checklist: the step can be completed now
@@ -114,19 +104,12 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   }
 }
 
-function undoOf(intent: Intent, previous: NodeRecord | undefined, expectedVersion: number): (() => void) | undefined {
-  const { nodeId } = intent;
-  const undo = (inverse: Intent) => () => void runIntent(inverse, { quiet: true, expectedVersion });
+function undoOf(intent: Intent, previousChoice: string | null): (() => void) | undefined {
   switch (intent.type) {
     case 'toggle':
-      return undo({ type: 'toggle', nodeId, confirmLate: true });
+      return () => void runIntent({ type: 'toggle', nodeId: intent.nodeId }, { quiet: true, confirmLate: true });
     case 'choose':
-    case 'decide':
-      return undo({ type: 'decide', nodeId, options: [...decisionStateOf(previous).confirmed] });
-    case 'discard-option':
-      return undo({ type: 'restore-option', nodeId, option: intent.option });
-    case 'restore-option':
-      return undo({ type: 'discard-option', nodeId, option: intent.option });
+      return () => void runIntent({ type: 'choose', nodeId: intent.nodeId, option: previousChoice }, { quiet: true });
     default:
       return undefined;
   }
@@ -171,6 +154,8 @@ export const nextArchiveOffer = (): void => offerArchive();
 export const toggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId });
 export const confirmLateToggle = (nodeId: string): Promise<void> => runIntent({ type: 'toggle', nodeId }, { confirmLate: true });
 export const choose = (nodeId: string, option: string | null): Promise<void> => runIntent({ type: 'choose', nodeId, option });
+export const discardOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'discard', nodeId, option });
+export const restoreOption = (nodeId: string, option: string): Promise<void> => runIntent({ type: 'restore', nodeId, option });
 export const setValue = (nodeId: string, value: string | null): Promise<void> => runIntent({ type: 'value', nodeId, value });
 export const checkWithValue = (nodeId: string, value: string): Promise<void> => runIntent({ type: 'check', nodeId, value });
 export const acknowledgeFailure = (nodeId: string, value: boolean): Promise<void> => runIntent({ type: 'ack', nodeId, value });

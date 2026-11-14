@@ -49,7 +49,16 @@ describe('shared links', () => {
     const o = owner();
     const out = shareDocument({ document: o.doc, plan: o.plan, ev: o.ev, records: o.records, lanes: new Set(['CASA']), seed: 'abcdefghij012345' });
     const text = JSON.stringify(out);
-    for (const secret of ['EXAMEN_VIH', 'Resultado del examen', 'SALUD', 'Salud privada', 'DECIDIR', 'Clínica', 'Norte', 'Sur', 'SEGUIR', 'Control']) expect(text).not.toContain(secret);
+    // Match whole sensitive words/phrases, not random UID substrings (e.g. an opaque UID
+    // containing 'Sur' is not evidence that the private decision choice leaked).
+    const sensitive = ['EXAMEN_VIH', 'Resultado del examen', 'SALUD', 'Salud privada', 'DECIDIR', 'Clínica', 'Norte', 'Sur', 'SEGUIR', 'Control'];
+    const hasPrivateTerm = (json: string, term: string) => {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'u').test(json);
+    };
+    for (const secret of sensitive) expect(hasPrivateTerm(text, secret), `Shared document leaked ${secret}`).toBe(false);
+    expect(hasPrivateTerm('{"uid":"xxSurNgKd4cbmaWPe"}', 'Sur')).toBe(false);
+    expect(hasPrivateTerm('{"choice":"Sur"}', 'Sur')).toBe(true);
     expect(out.document.lines.map((l) => l.id)).toEqual(['CASA', out.hiddenLine]);
     const hidden = out.document.lines[1];
     expect(hidden?.steps.every((s) => s.title === SHARE_HIDDEN_TITLE)).toBe(true);

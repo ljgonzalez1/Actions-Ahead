@@ -99,7 +99,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     const u = await deps.accounts.changePassword(userOf(req), b['current'], b['next'], req.ip);
     // The other sessions end; this one gets a new token
     const { token, maxAgeS } = await deps.accounts.issueSession(u);
-    reply.setCookie(deps.accounts.cookieName, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: isHttps(req), maxAge: maxAgeS });
+    reply.setCookie(deps.accounts.cookieName, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: isHttps(req, deps.cfg.publicUrl), maxAge: maxAgeS });
     return reply.code(204).send();
   });
 

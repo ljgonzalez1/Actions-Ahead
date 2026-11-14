@@ -1,6 +1,4 @@
 import { priorityLabel } from '../../i18n/v8.ts';
-import { navigationMessages } from '@plan/i18n';
-import { DEFAULT_DIAGRAM_PREFERENCES, moveDiagramLine, sortDiagramColumns } from '../../app/diagramPreferences.ts';
 import { LINE_PRIORITIES } from '@plan/config';
 import { setArchived, setCancelled, setPriority, toggleCollapse } from '../../app/edits.ts';
 import { useEvaluation, usePlan } from '../../app/plan.ts';
@@ -10,8 +8,8 @@ import { useI18n } from '../../i18n/index.ts';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 
 /** Menu of a line: add a step, edit, files, tabs, priority, collapse, archive, cancel or delete */
-export function LaneMenu({ uid, x, y, visibleLineIds, onClose }: { uid: string; x: number; y: number; visibleLineIds: readonly string[]; onClose: () => void }) {
-  const { m, locale, fmt } = useI18n();
+export function LaneMenu({ uid, x, y, onClose }: { uid: string; x: number; y: number; onClose: () => void }) {
+  const { m, locale } = useI18n();
   const plan = usePlan();
   const ev = useEvaluation();
   const collapsed = useStore((s) => s.lines[uid]?.collapsed ?? false);

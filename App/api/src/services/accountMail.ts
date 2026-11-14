@@ -1,12 +1,10 @@
 import { FALLBACK_LOCALE, type LocaleCode } from '@plan/config';
 import type { Messages } from '@plan/i18n';
 import { localeSync } from '@plan/i18n/all';
-import { accountMessages, bcp47, v8Messages } from '@plan/i18n';
-import type { Log } from '../bootstrap.ts';
-import type { Q } from '../db/util.ts';
-import type { MailOutbox } from './mailOutbox.ts';
-import type { MailMessage } from './mailer.ts';
-import type { SmtpSettings } from './smtpSettings.ts';
+import { bcp47 } from '@plan/i18n';
+import type { MailMessage, MailResult } from './mailer.ts';
+
+interface MailPort { enabled: boolean; send(message: MailMessage, kind: string): void; deliver(message: MailMessage, kind: string): Promise<MailResult> }
 
 /**
  * The e-mails about accounts (APP_CORREOS), in the language of the person:
@@ -49,10 +47,8 @@ ${url ? `<p style="margin:22px 0"><a href="${esc(url)}" style="display:inline-bl
 
 export class AccountMail {
   constructor(
-    private readonly smtp: SmtpSettings,
-    private readonly outbox: MailOutbox,
-    private readonly publicUrl: string | null,
-    private readonly log: Log,
+    private readonly mailer: MailPort,
+    private readonly cfg: AccountMailConfig,
   ) {}
 
   private parts(locale: LocaleCode | null): { m: Messages; locale: LocaleCode; site: string } {
@@ -105,14 +101,29 @@ export class AccountMail {
     return !!this.publicUrl?.startsWith('https://') && this.smtp.enabled();
   }
 
+  get resetEnabled(): boolean {
+    return this.enabled && !!this.cfg.publicUrl?.startsWith('https://');
+  }
+
   sendReset(person: MailPerson, token: string, minutes: number): void {
-    if (!person.email || !this.publicUrl) return;
+    if (!this.resetEnabled || !person.email || !this.cfg.publicUrl) return;
     const { m, locale, site } = this.parts(person.locale);
-    const url = new URL(this.publicUrl);
+    const url = new URL(this.cfg.publicUrl);
     url.hash = `reset=${encodeURIComponent(token)}`;
-    const subject = v8Messages(locale).reset.title;
-    const body = accountMessages(locale).resetBody(minutes);
-    const message = { to: person.email, ...compose(m, locale, site, subject, person.firstNames, [body], url.toString(), subject) };
-    void this.smtp.deliver(message, 'password-reset').catch(() => this.log.warn('Could not deliver a password reset message'));
+    const labels = {
+      es: ['Restablecer contraseña', `Usa el enlace para elegir una nueva contraseña. Caduca en ${minutes} minutos.`],
+      fr: ['Réinitialiser le mot de passe', `Utilisez le lien pour choisir un nouveau mot de passe. Il expire dans ${minutes} minutes.`],
+      pt: ['Redefinir senha', `Use o link para escolher uma nova senha. Ele expira em ${minutes} minutos.`],
+    } as const;
+    const language = locale.split('_')[0] ?? '';
+    const [subject, body] = labels[language as keyof typeof labels] ?? ['Reset your password', `Use this link to choose a new password. It expires in ${minutes} minutes.`];
+    this.mailer.send({ to: person.email, ...compose(m, locale, site, subject, person.firstNames ?? null, [body], url.toString()) }, 'password-reset');
+  }
+
+  /** A real test message (the «mail-test» command): waits for the mail server's answer */
+  async test(to: string, locale: LocaleCode | null): Promise<MailResult> {
+    const { m, locale: loc, site } = this.parts(locale);
+    const subject = m.mail.test.subject({ site });
+    return this.mailer.deliver({ to, ...compose(m, loc, site, subject, null, [m.mail.test.body], this.cfg.publicUrl) }, 'test');
   }
 }

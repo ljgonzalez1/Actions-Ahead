@@ -7,6 +7,7 @@ import { invalidBody } from '../../services/errors.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { disposition, objectBody, readUploadFiles, RateLimiter } from '../input.ts';
 import { PROGRESS_LIMITS, RATE_LIMITS, UI_TIMING } from '@plan/config';
+import { requestBodyMaximum } from '@plan/core/file';
 
 const UID = /^[A-Za-z0-9]{64}$/;
 /** Changes that can be asked about (X-Op-Id) */
@@ -39,8 +40,8 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     const seq = Number.parseInt(req.query.seq ?? '0', 10);
     const hash = typeof req.query.hash === 'string' ? req.query.hash.slice(0, 64) : '';
     const result = await changesSince(deps.db, me.id, Number.isFinite(seq) ? seq : -1, hash);
-    const row = await deps.db.kysely.selectFrom('plans').select(['uid', 'epoch']).where('user_id', '=', me.id).executeTakeFirst();
-    return { ...result, offlineAnchor: row ? await deps.plans.offlineAnchor(me.id, row.uid, row.epoch, req.query.device) : undefined };
+    const row = await deps.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', me.id).executeTakeFirst();
+    return { ...result, offlineAnchor: row ? await deps.plans.offlineAnchor(me.id, row.uid, req.query.device) : undefined };
   });
 
   app.post('/api/plan/edit', OP, async (req) => {
@@ -55,25 +56,6 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     const v = validateIntent(req.body);
     if (!v.ok) throw invalidBody(v.field);
     return deps.plans.intent(me, v.value, deadlineFor(req, deps.cfg, 'minor'), req.ip, objectBody(req.body)['offline']);
-  });
-
-  app.get<{ Params: { uid: string } }>('/api/state/:uid/attempts', async (req) =>
-    deps.plans.stepAttempts(userOf(req).id, uidParam(req.params.uid)));
-
-  app.post('/api/state/correction/preview', async (req) => {
-    const me = userOf(req);
-    edits.take(String(me.id));
-    return deps.plans.inspectCorrection(me.id, readCorrection(objectBody(req.body)), deadlineFor(req, deps.cfg, 'minor'));
-  });
-
-  app.post('/api/state/correction/apply', OP, async (req) => {
-    const me = userOf(req);
-    edits.take(String(me.id));
-    const body = objectBody(req.body);
-    const { token, reason } = body;
-    if (typeof token !== 'string' || !/^\d{13}\.[a-f0-9]{64}$/.test(token)) throw invalidBody('token');
-    if (typeof reason !== 'string' || !reason.trim() || reason.length > 240 || /[\x00-\x1f\x7f]/.test(reason)) throw invalidBody('reason');
-    return deps.plans.correctProgress(me, readCorrection(body), token, reason.trim(), deadlineFor(req, deps.cfg, 'minor'), req.ip);
   });
 
   app.post('/api/state/complete-selection', OP, async (req) => {
@@ -129,7 +111,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
 
   // A plan of up to MAX_UPLOAD_BYTES arrives inside JSON (every part of a split plan), with room for the escaping
-  const uploadLimit = { bodyLimit: deps.cfg.maxUploadBytes * SERVER.yamlRequestFactor + SERVER.jsonBodyLimitBytes };
+  const uploadLimit = { bodyLimit: requestBodyMaximum(deps.cfg.maxUploadBytes, SERVER.yamlRequestFactor, SERVER.jsonBodyLimitBytes) };
 
   /** «replace» or «modify» (APP_RUTAS_REEMPLAZAR_MODIFICAR); without it (tools, older apps) the API infers it */
   const intentOf = (b: Record<string, unknown>): UploadIntent | null => {

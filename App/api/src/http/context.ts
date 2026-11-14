@@ -1,7 +1,9 @@
 import type { Log } from '../bootstrap.ts';
+import type { AdminSmtp } from '../services/adminSmtp.ts';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Accounts, UserRow } from '../services/accounts.ts';
+import type { Avatars } from '../services/avatars.ts';
 import type { Attachments } from '../services/attachments/service.ts';
 import type { Audit } from '../services/audit.ts';
 import type { Avatars } from '../services/avatars.ts';
@@ -13,6 +15,7 @@ import type { MailOutbox } from '../services/mailOutbox.ts';
 import type { Notifications } from '../services/notifications.ts';
 import type { Ops } from '../services/ops.ts';
 import type { Notes } from '../services/notes.ts';
+import type { AssistantDrafts } from '../services/assistantDrafts.ts';
 import type { Shares } from '../services/shares.ts';
 import type { SmtpSettings } from '../services/smtpSettings.ts';
 import type { Plans } from '../services/plans.ts';
@@ -22,11 +25,10 @@ import type { Trim } from '../services/trim.ts';
 export interface AppDeps {
   cfg: ServerConfig;
   db: Db;
+  smtp: AdminSmtp;
   log: Log;
   accounts: Accounts;
   avatars: Avatars;
-  smtp: SmtpSettings;
-  mailOutbox: MailOutbox;
   plans: Plans;
   attachments: Attachments;
   audit: Audit;
@@ -41,6 +43,7 @@ export interface AppDeps {
   /** Read-only links to some tabs (APP_COMPARTIR) */
   shares: Shares;
   notes: Notes;
+  assistantDrafts: AssistantDrafts;
   /** Key the gateway sends with every request (null: not checked) */
   gatewayKey: string | null;
 }

@@ -94,7 +94,9 @@ export interface ServerConfig {
   gatewayRequired: boolean;
   /** Where the files are stored (required in production; without it, development keeps them in memory) */
   s3: S3Config | null;
-  /** Key external to PostgreSQL for encrypting SMTP credentials. */
+  /** E-mails about accounts through SMTP2Go (null: SMTP_USERNAME empty, nothing is sent) */
+  mail: MailConfig | null;
+  /** 32 random bytes in 64 hexadecimal characters, used to encrypt SMTP credentials at rest */
   smtpSettingsKey: string | null;
 }
 
@@ -334,7 +336,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     gatewayKeyFile: env['GATEWAY_KEY_FILE']?.trim() || SERVER.gatewayKeyFile,
     gatewayRequired: bool(env['GATEWAY_REQUIRED'], false),
     s3,
-    smtpSettingsKey: smtpSettingsKey(env),
+    mail: mailConfig(env),
+    smtpSettingsKey: env['SMTP_SETTINGS_KEY']?.trim() || null,
   };
 }
 

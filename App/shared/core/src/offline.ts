@@ -6,7 +6,6 @@ export interface OfflineAnchor {
   token: string;
   device: string;
   planUid: string;
-  epoch: number;
 }
 
 export interface OfflineWrite {

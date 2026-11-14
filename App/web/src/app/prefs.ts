@@ -100,25 +100,17 @@ export function mergePrefs(base: Prefs, raw: Partial<Prefs> | UserPrefs | null |
 export const loadPrefs = (): Prefs => mergePrefs(DEFAULT_PREFS, read<Prefs>(OFFLINE.settingsKey));
 export const savePrefsLocally = (p: Prefs): void => write(OFFLINE.settingsKey, p);
 
-export function loadDevice(account?: string, plan?: string): DeviceState {
-  const key = account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY;
-  const common = read<DeviceState>(key);
-  const raw = plan ? { ...common, ...read<DeviceState>(`${key}:${plan}`) } : common;
+export function loadDevice(account?: string): DeviceState {
+  const raw = read<DeviceState>(account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY);
   return {
     tab: typeof raw.tab === 'string' ? raw.tab : null,
     kanban: raw.kanban === true,
-    advancedEditor: raw.advancedEditor === true,
-    ...(raw.diagram ? { diagram: readDiagramPreferences(raw.diagram) } : {}),
     sidebarOpen: typeof raw.sidebarOpen === 'boolean' ? raw.sidebarOpen : true,
     view: raw.view && VIEWS.includes(raw.view) ? raw.view : 'diagram',
   };
 }
 
-export function saveDevice(device: DeviceState, account?: string, plan?: string): void {
-  const key = account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY;
-  write(key, plan ? { advancedEditor: device.advancedEditor, sidebarOpen: device.sidebarOpen } : device);
-  if (plan) write(`${key}:${plan}`, device);
-}
+export const saveDevice = (d: DeviceState, account?: string): void => write(account ? `${DEVICE_KEY}:${account}` : DEVICE_KEY, d);
 
 /* ───────────── Text size and interface size ───────────── */
 

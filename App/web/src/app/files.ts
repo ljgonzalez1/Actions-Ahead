@@ -197,7 +197,6 @@ export async function previewYaml(route: PlanRoute, files: readonly File[], show
     const parts: UploadFileBody[] = await Promise.all(files.map(async (file) => ({ name: file.name, base64: await fileToBase64(file) })));
     await previewYamlParts(route, parts);
   } catch (error) {
-    if (!showFileProblem) throw error;
     openDialog({ kind: 'yamlFiles', route, files: [...files], problem: errorInfo(error) });
   }
 }
@@ -208,7 +207,7 @@ export async function previewYamlParts(route: PlanRoute, files: UploadFileBody[]
 }
 
 /** Applies a previewed upload (with both confirmations when it replaces a plan with content) */
-export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: UploadConfirmation[], opId: string): Promise<'done' | 'failed' | 'unknown'> {
+export async function applyYaml(route: PlanRoute, files: UploadFileBody[], token: string, confirmations: ReplaceConfirmation[], opId: string): Promise<'done' | 'failed' | 'unknown'> {
   const m = t().upload;
   try {
     await working(m.applying, async () => {

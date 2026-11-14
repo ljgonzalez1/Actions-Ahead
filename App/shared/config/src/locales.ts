@@ -3,6 +3,7 @@ import { YEAR_S } from './units.ts';
 /** Supported catalogues and their presentation. The selector never displays the region. */
 export const LOCALES = [
   { code: 'es_CL', bcp47: 'es-CL', language: 'es', country: 'CL', name: 'Español', flag: 'ES', weekStart: 1 },
+  { code: 'en_US', bcp47: 'en-US', language: 'en', country: 'US', name: 'English (United States)', weekStart: 0 },
   { code: 'en_GB', bcp47: 'en-GB', language: 'en', country: 'GB', name: 'English', flag: 'GB-ENG', weekStart: 1 },
   { code: 'pt_BR', bcp47: 'pt-BR', language: 'pt', country: 'BR', name: 'Português', flag: 'BR', weekStart: 0 },
 ] as const;
@@ -10,27 +11,71 @@ export const LOCALES = [
 export type LocaleCode = (typeof LOCALES)[number]['code'];
 export type LocaleInfo = (typeof LOCALES)[number];
 
-export const FALLBACK_LOCALE = 'en_GB' satisfies LocaleCode;
+/** Used when nothing else tells the language (also the «Other languages» choice) */
+export const FALLBACK_LOCALE: LocaleCode = 'en_GB';
+
+/**
+ * The entries of the language selector (APP_IDIOMAS): the name and the flag shown, and the locale
+ * used inside. The region of these locales is never shown (Español uses the Chilean locale inside,
+ * which only decides formats and words; the selector does not say so).
+ */
+export const LANGUAGE_CHOICES = [
+  { code: 'es_CL', name: 'Español', flag: 'ES' },
+  { code: 'en_GB', name: 'English', flag: 'GB-ENG' },
+  { code: 'pt_BR', name: 'Português', flag: 'BR' },
+  { code: 'fr_CA', name: 'Français', flag: 'FR' },
+] as const satisfies ReadonlyArray<{ code: LocaleCode; name: string; flag: string }>;
+
+/**
+ * «Other languages», always written in English (whoever reads none of the languages above may read
+ * this one): it keeps its mechanism, the fallback locale.
+ */
+export const OTHER_LANGUAGES = { name: 'Other languages', hint: 'Continues in English', code: 'en_US' as const } as const;
 
 export function localeLabel(code: LocaleCode): { name: string; flag: LocaleInfo['flag'] } {
   const { name, flag } = LOCALES.find((l) => l.code === code) ?? LOCALES.find((l) => l.code === FALLBACK_LOCALE)!;
   return { name, flag };
 }
 
+/** The other locales of the app, offered folded under the selector (none of the entries above) */
+export const MORE_LOCALES: readonly LocaleCode[] = LOCALES.map((l) => l.code).filter((c) => c !== OTHER_LANGUAGES.code && !LANGUAGE_CHOICES.some((x) => x.code === c));
+
+/** Locale used for a language when the region is unknown */
+export const LANGUAGE_DEFAULTS: Readonly<Record<string, LocaleCode>> = {
+  es: 'es_ES',
+  en: 'en_GB',
+  fr: 'fr_FR',
+  pt: 'pt_BR',
+  it: 'it_IT',
+  hi: 'hi_IN',
+};
+
 /**
  * Locale suggested by the IP country when the device has no supported language.
  * Countries without a match fall through to the time zone.
  */
 export const COUNTRY_LOCALE: Readonly<Record<string, LocaleCode>> = {
-  ES: 'es_CL', AD: 'es_CL', GQ: 'es_CL',
-  MX: 'es_CL', US: 'en_GB', GT: 'es_CL', HN: 'es_CL', SV: 'es_CL', NI: 'es_CL', CR: 'es_CL', PA: 'es_CL', CU: 'es_CL', DO: 'es_CL', PR: 'es_CL',
-  CO: 'es_CL', VE: 'es_CL', EC: 'es_CL', PE: 'es_CL', BO: 'es_CL',
-  AR: 'es_CL', UY: 'es_CL', PY: 'es_CL',
+  ES: 'es_ES', AD: 'es_ES', GQ: 'es_ES',
+  MX: 'es_MX', US: 'en_US', GT: 'es_MX', HN: 'es_MX', SV: 'es_MX', NI: 'es_MX', CR: 'es_MX', PA: 'es_MX', CU: 'es_MX', DO: 'es_MX', PR: 'es_MX',
+  CO: 'es_MX', VE: 'es_MX', EC: 'es_MX', PE: 'es_MX', BO: 'es_MX',
+  AR: 'es_AR', UY: 'es_AR', PY: 'es_AR',
   CL: 'es_CL',
   CA: 'en_GB', GB: 'en_GB', IE: 'en_GB', AU: 'en_GB', NZ: 'en_GB', ZA: 'en_GB', MT: 'en_GB', GI: 'en_GB',
   IN: 'en_GB', LK: 'en_GB',
   BR: 'pt_BR',
-  PT: 'pt_BR', AO: 'pt_BR', MZ: 'pt_BR', CV: 'pt_BR', GW: 'pt_BR', ST: 'pt_BR', TL: 'pt_BR',
+  PT: 'pt_PT', AO: 'pt_PT', MZ: 'pt_PT', CV: 'pt_PT', GW: 'pt_PT', ST: 'pt_PT', TL: 'pt_PT',
+  FR: 'fr_FR', BE: 'fr_FR', LU: 'fr_FR', MC: 'fr_FR', SN: 'fr_FR', CI: 'fr_FR', ML: 'fr_FR', BF: 'fr_FR', NE: 'fr_FR', TG: 'fr_FR', BJ: 'fr_FR', GA: 'fr_FR', CG: 'fr_FR', CD: 'fr_FR', MG: 'fr_FR', HT: 'fr_FR',
+  IT: 'it_IT', SM: 'it_IT', VA: 'it_IT',
+};
+
+/** Country + device language → locale, for countries with more than one of our languages */
+export const COUNTRY_LANGUAGE_LOCALE: Readonly<Record<string, LocaleCode>> = {
+  'CA:fr': 'fr_CA', 'CA:en': 'en_CA',
+  'GB:en': 'en_GB', 'IE:en': 'en_GB',
+  'IN:hi': 'hi_IN', 'IN:en': 'en_IN',
+  'US:es': 'es_MX', 'US:en': 'en_US',
+  'CH:fr': 'fr_FR', 'CH:it': 'it_IT',
+  'BE:fr': 'fr_FR',
 };
 
 /** Time zone → locale (last resort before the fallback) */

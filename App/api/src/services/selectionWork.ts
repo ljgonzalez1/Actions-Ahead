@@ -1,71 +1,77 @@
-import { atomsOf, refsOfDate, START_ID, type CompiledPlan, type DateExpr } from '@plan/core';
+import { refsOfDate, type CompiledPlan, type DateExpr, type ReqExpr } from '@plan/core';
 
-/** Conservative dependency components for a single bulk completion request. */
-export function selectionComponents(plan: CompiledPlan): (id: string) => number {
-  const index = new Map(plan.topo.map((id, position) => [id, position]));
-  const sets = new Int32Array(index.size).fill(-1);
-  const find = (position: number): number => {
-    let root = position;
-    while (sets[root]! >= 0) root = sets[root]!;
-    while (position !== root) {
-      const parent = sets[position]!;
-      sets[position] = root;
-      position = parent;
+/**
+ * A bulk selection only needs another full evaluation when an earlier write can
+ * change the candidate's computed status. Link both ordinary dependencies and
+ * implicit (non-drawn) dependencies, such as blocked_if and relative dates.
+ *
+ * Components are deliberately conservative: unrelated steps may share one
+ * component, but steps whose availability can influence one another must not
+ * be classified as independent. No state or evaluation is cached across calls.
+ */
+export function selectionComponents(plan: CompiledPlan): (id: string) => string {
+  const parent = new Map(plan.topo.map((id) => [id, id]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root) ?? root;
+    let cursor = id;
+    while (parent.get(cursor) !== root) {
+      const next = parent.get(cursor) ?? root;
+      parent.set(cursor, root);
+      cursor = next;
     }
     return root;
   };
-  const link = (left: string, right: string) => {
-    if (left === START_ID || right === START_ID) return;
-    const a = index.get(left);
-    const b = index.get(right);
-    if (a === undefined || b === undefined) return;
-    let from = find(a);
-    let to = find(b);
-    if (from === to) return;
-    if (sets[from]! > sets[to]!) [from, to] = [to, from];
-    sets[from] = sets[from]! + sets[to]!;
-    sets[to] = from;
+  const link = (left: string, right: string): void => {
+    if (!parent.has(left) || !parent.has(right)) return;
+    const a = find(left);
+    const b = find(right);
+    if (a !== b) parent.set(a, b);
   };
-  const linkDate = (owner: string, expr: DateExpr | null) => {
+  const linkReq = (owner: string, expr: ReqExpr | null): void => {
+    if (!expr) return;
+    if (expr.op === 'atom') link(owner, expr.atom.id);
+    else if (expr.op === 'not') linkReq(owner, expr.item);
+    else for (const item of expr.items) linkReq(owner, item);
+  };
+  const linkDate = (owner: string, expr: DateExpr | null): void => {
     for (const ref of refsOfDate(expr)) link(owner, ref.id);
   };
 
-  for (const { from, to } of plan.edges) link(from, to);
-  for (const [child, parent] of Object.entries(plan.groups?.parents ?? {})) link(child, parent);
-  const gateTargets = new Map<string, string>();
-  const xor = new Map<string, string>();
-  for (const id of plan.gates ?? []) {
-    const gate = plan.nodes[id]?.gate;
-    if (!gate) continue;
-    for (const uid of gate.targets) {
-      const prior = gateTargets.get(uid);
-      if (prior) link(id, prior);
-      else gateTargets.set(uid, id);
-      const target = plan.uidToId[uid];
-      if (target) link(id, target);
+  const groups = new Map<string, string>();
+  const memberIds = new Map<string, string[]>();
+  const laneIdByUid = new Map(plan.lanes.map((lane) => [lane.uid, lane.id]));
+  for (const node of Object.values(plan.nodes)) {
+    const members = memberIds.get(node.lane) ?? [];
+    members.push(node.id);
+    memberIds.set(node.lane, members);
+  }
+  for (const node of Object.values(plan.nodes)) {
+    if (node.blocks) {
+      for (const target of node.blocks.targets) {
+        if (target.kind === 'step') link(node.id, plan.uidToId[target.uid] ?? '');
+        else for (const member of memberIds.get(laneIdByUid.get(target.uid) ?? '') ?? []) link(node.id, member);
+      }
+      linkDate(node.id, node.blocks.from);
+      linkDate(node.id, node.blocks.until);
     }
-    if (gate.exclusive) {
-      const prior = xor.get(gate.exclusive);
-      if (prior) link(id, prior);
-      else xor.set(gate.exclusive, id);
+    if (node.xor) {
+      const other = groups.get(node.xor.group);
+      if (other) link(node.id, other);
+      else groups.set(node.xor.group, node.id);
+      linkDate(node.id, node.xor.from);
+      linkDate(node.id, node.xor.until);
     }
   }
-  const laneGates = new Map(plan.lanes.map(({ id, uid }) => [id, gateTargets.get(uid)]));
-
-  for (const id of plan.topo) {
-    const node = plan.nodes[id];
-    if (!node) continue;
-    const laneGate = laneGates.get(node.lane);
-    if (laneGate) link(id, laneGate);
-    for (const atom of atomsOf(node.blockIf)) link(id, atom.id);
-    for (const value of Object.values(node.timing)) if (value && 'type' in value) linkDate(id, value);
-    for (const option of node.options ?? []) linkDate(id, option.hard);
-    linkDate(id, node.successGoal?.closes ?? null);
-    linkDate(id, node.input?.min ?? null);
-    linkDate(id, node.input?.max ?? null);
+  for (const edge of plan.edges) if (!edge.implicit) link(edge.from, edge.to);
+  for (const node of Object.values(plan.nodes)) {
+    linkReq(node.id, node.blockIf);
+    for (const value of Object.values(node.timing)) if (value && 'type' in value) linkDate(node.id, value);
+    if (node.input) {
+      linkDate(node.id, node.input.min);
+      linkDate(node.id, node.input.max);
+    }
+    for (const option of node.options ?? []) linkDate(node.id, option.hard);
   }
-  return (id) => {
-    const position = index.get(id);
-    return position === undefined ? -1 : find(position);
-  };
+  return find;
 }

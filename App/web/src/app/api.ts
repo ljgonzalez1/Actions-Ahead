@@ -35,6 +35,7 @@ import type {
   NoteResponse,
   NotesResponse,
   NoteSaveRequest,
+  AssistantDraftResponse,
   OfflineWrite,
   OpResponse,
   StorageUsage,
@@ -52,8 +53,7 @@ import type {
   VersionedRecord,
 } from '@plan/core';
 import { fileNameFrom } from '../lib/files.ts';
-import { accountHeaders, ackTime, ApiError, authRequestGeneration, errorFrom, GATEWAY_ERRORS, noteContact, offlineError, requireCurrentAuthRequest, timeoutError, type AckSize } from './http.ts';
-import { apiUrl } from './apiOrigin.ts';
+import { ackTime, ApiError, errorFrom, GATEWAY_ERRORS, noteContact, offlineError, timeoutError, type AckSize } from './http.ts';
 import { deviceId } from './offline.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
@@ -226,6 +226,12 @@ export const api = {
   setProfile: (profile: Record<string, string | null>) => json<SessionResponse>('PUT', '/api/me/profile', profile, profile.avatar ? { timeoutMs: UI_TIMING.longRequestTimeoutMs } : undefined),
   avatar: async (version: string, userId?: number) =>
     (await send('GET', `${userId === undefined ? '/api/me/avatar' : `/api/admin/users/${userId}/avatar`}?v=${enc(version)}`, undefined, { timeoutMs: UI_TIMING.longRequestTimeoutMs })).blob(),
+  uploadAvatar: (file: File, revision: number) => json<SessionResponse>('PUT', '/api/me/avatar', undefined, {
+    raw: file, contentType: file.type, ack: 'major', headers: { 'X-Avatar-Revision': String(revision) },
+  }),
+  removeAvatar: (revision: number) => json<SessionResponse>('DELETE', '/api/me/avatar', undefined, {
+    ack: 'minor', headers: { 'X-Avatar-Revision': String(revision) },
+  }),
   changePassword: (current: string, next: string) => json<void>('POST', '/api/me/password', { current, next }, { ack: 'minor' }),
   tokens: () => json<{ tokens: TokenInfo[] }>('GET', '/api/me/tokens'),
   createToken: (name: string, days: number) => json<TokenCreated>('POST', '/api/me/tokens', { name, days }, { ack: 'minor' }),
@@ -233,17 +239,14 @@ export const api = {
   activity: () => json<ActivityResponse>('GET', '/api/me/activity'),
 
   /* The plan */
-  plan: () => json<PlanResponse>('GET', `/api/plan?device=${enc(deviceId())}`, undefined, { timeoutMs: UI_TIMING.longRequestTimeoutMs }),
+  plan: () => json<PlanResponse>('GET', `/api/plan?device=${enc(deviceId())}`),
   sync: (seq: number, hash: string) => json<SyncResponse>('GET', `/api/sync?seq=${seq}&hash=${enc(hash)}&device=${enc(deviceId())}`),
   edit: (req: EditRequest, size: AckSize = 'minor') => change<EditResponse>('POST', '/api/plan/edit', req, size),
   intent: (req: IntentRequest) => change<IntentResponse>('POST', '/api/state/intent', req, 'minor'),
-  previewCorrection: (req: CorrectionRequest) => json<CorrectionPreview>('POST', '/api/state/correction/preview', req, { ack: 'minor' }),
-  applyCorrection: (req: CorrectionRequest & { token: string; reason: string }) => change<CorrectionResponse>('POST', '/api/state/correction/apply', req, 'minor'),
-  stepAttempts: (uid: string) => json<StepAttempts>('GET', `/api/state/${encodeURIComponent(uid)}/attempts`),
   completeSelection: (steps: { uid: string; version: number }[]) => change<Head & { records: Record<string, VersionedRecord> }>('POST', '/api/state/complete-selection', { steps }, 'major'),
-  abandonOperation: (id: string) => json<OpResponse>('POST', `/api/ops/${enc(id)}/abandon`, {}).then((r) => r.op),
   operation: (id: string) => json<OpResponse>('GET', `/api/ops/${enc(id)}`).then((r) => r.op),
-  replayEdit: (req: EditRequest, offline: OfflineWrite, id: string) => change<EditResponse>('POST', '/api/plan/edit', { ...req, offline }, 'major', id, true),
+  /** Atomic with the operation's commit: either it was applied or can never be applied later. */
+  abandonOperation: (id: string) => json<OpResponse>('POST', `/api/ops/${enc(id)}/abandon`, {}).then((r) => r.op),
   replayIntent: (req: IntentRequest, offline: OfflineWrite, id: string) => change<IntentResponse>('POST', '/api/state/intent', { ...req, offline }, 'minor', id, true),
   lineState: (uid: string, collapsed: boolean) => change<Head>('PUT', `/api/lines/${enc(uid)}/state`, { collapsed }, 'minor'),
   lineTabs: (uid: string, tabs: string[]) => change<TabsResponse>('PUT', `/api/lines/${enc(uid)}/tabs`, { tabs }, 'minor'),
@@ -264,6 +267,8 @@ export const api = {
   shareView: (token: string) => json<ShareViewResponse>('GET', `/api/share/${enc(token)}`),
   shareHead: (token: string) => json<ShareHeadResponse>('GET', `/api/share/${enc(token)}/head`),
   notes: () => json<NotesResponse>('GET', '/api/notes'),
+  assistantDraft: (mode: 'create' | 'update', planUid: string) => json<AssistantDraftResponse>('GET', `/api/docs/draft?mode=${mode}&planUid=${enc(planUid)}`).then((r) => r.draft),
+  saveAssistantDraft: (mode: 'create' | 'update', planUid: string, request: string, structure: string, baseVersion: number) => change<AssistantDraftResponse>('POST', '/api/docs/draft', { mode, planUid, request, structure, baseVersion }, 'minor').then((r) => r.draft),
   createNote: (body: string) => change<NoteResponse>('POST', '/api/notes', { body }, 'minor'),
   /** The floppy-disk button: the text, and the version it was read from */
   saveNote: (uid: string, body: string, base: string | null) => change<NoteResponse>('POST', `/api/notes/${enc(uid)}`, { body, base } satisfies NoteSaveRequest, 'minor'),
@@ -271,8 +276,6 @@ export const api = {
   deleteNote: (uid: string) => change<void>('DELETE', `/api/notes/${enc(uid)}`, undefined, 'minor'),
   downloadYaml: () => download('/api/plan/yaml', 'tasks.yaml'),
   assistantDoc: (mode: 'create' | 'update', request: string, structure = '') => download('/api/docs/assistant', `assistant-${mode}.docx`, { method: 'POST', body: { mode, request, structure, stamp: localStamp() }, timeoutMs: UI_TIMING.assistantDocTimeoutMs }),
-  assistantDraft: (mode: 'create' | 'update', planUid: string) => json<AssistantDraft>('GET', `/api/docs/assistant/draft?${new URLSearchParams({ mode, planUid })}`),
-  saveAssistantDraft: (body: AssistantDraftWrite) => json<AssistantDraft>('PUT', '/api/docs/assistant/draft', body),
 
   /* Files of the steps */
   /** A file for a step or a line (same kinds and limits) */
@@ -289,7 +292,18 @@ export const api = {
   pushUnsubscribe: (endpointHash?: string) => json<void>('POST', '/api/push/unsubscribe', { device: deviceId(), endpointHash }, { ack: 'minor' }),
   pushTest: () => json<{ sent: number }>('POST', '/api/push/test', { device: deviceId() }),
 
+  /* SMTP configuration, verification and administrative messaging (administrator only) */
+  smtpStatus: () => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('GET', '/api/admin/smtp'),
+  smtpSave: (settings: import('./smtpTypes.ts').SmtpDraft) => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('PUT', '/api/admin/smtp', settings),
+  smtpRequestTest: (recipient: string) => json<{ requested: boolean; expiresAt: string }>('POST', '/api/admin/smtp/test', { recipient }),
+  smtpVerify: (code: string, version: number) => json<{ smtp: import('./smtpTypes.ts').SmtpStatus }>('POST', '/api/admin/smtp/verify', { code, version }),
+  smtpSend: (message: { requestId: string; userId: number; recipientEmail: string; subject: string; text: string }) => json<{ status: string; requestId: string }>('POST', '/api/admin/smtp/messages', message, { timeoutMs: 90000 }),
+
   /* Administration */
+  backupStatus: () => json<{ emailVerified: boolean; backup: { configured: boolean; enabled: boolean; state: string; generation: number; lastSuccessAt: string | null; stalledSince: string | null; errorCode: string | null; pendingBytes: number | null } }>('GET', '/api/admin/backup'),
+  backupToggle: (enabled: boolean, generation: number) => json<{ backup: { configured: boolean; enabled: boolean; state: string; generation: number; lastSuccessAt: string | null; stalledSince: string | null; errorCode: string | null; pendingBytes: number | null } }>('PUT', '/api/admin/backup', { enabled, generation }, { ack: 'minor' }),
+  backupMailRequest: () => json<{ requested: boolean }>('POST', '/api/admin/backup/mail/request', {}),
+  backupMailConfirm: (code: string) => json<{ verified: boolean }>('POST', '/api/admin/backup/mail/confirm', { code }),
   users: () => json<AdminUsersResponse>('GET', '/api/admin/users'),
   mailSettings: () => json<AdminMailStatus>('GET', '/api/admin/mail'),
   saveMailSettings: (settings: Record<string, unknown>) => json<AdminMailStatus>('PUT', '/api/admin/mail', settings),

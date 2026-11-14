@@ -40,7 +40,9 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
  * counts against MAX_UPLOAD_BYTES (it is one plan), and the limit of steps applies to the combination.
  */
 export const YAML_PARTS = { splitAt: 10_001, declarationsPerFile: 16_384, max: 256 } as const;
-export const ASSISTANT_DRAFT = { requestChars: 20_000, structureChars: 10_000 } as const;
+
+/** Unicode code points allowed in each assistant request field after cleaning it. */
+export const ASSISTANT_TEXT_LIMITS = { request: 100_000, structure: 10_000 } as const;
 
 /**
  * Replacing a plan that has content needs both confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION):

@@ -1,4 +1,3 @@
-import { landingMessages, v8Messages } from '@plan/i18n';
 import { api } from '../../app/api.ts';
 import { Modal } from '../ui/Modal.tsx';
 import { LOGIN_CAROUSEL, LOGIN_PASSWORD_MAX, USERNAME_POLICY } from '@plan/config';
@@ -32,14 +31,13 @@ function photo(name: string, kind: 'l' | 'p'): string {
 }
 
 function PasswordReset({ token, close }: { token: string | null; close: () => void }) {
-  const { m, locale } = useI18n();
-  const copy = v8Messages(locale).reset;
+  const { m } = useI18n();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  return <Modal title={copy.title} icon="key" onClose={close} locked={busy}>
-    {done ? <p role="status">{token ? copy.updated : copy.sent}</p> :
+  return <Modal title={m.login.reset.title} icon="key" onClose={close} locked={busy}>
+    {done ? <p role="status">{token ? m.login.reset.updated : m.login.reset.requested}</p> :
       <form className="stack" onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
@@ -51,7 +49,7 @@ function PasswordReset({ token, close }: { token: string | null; close: () => vo
         } catch (error) { setProblem(errorText(error)); }
         finally { setBusy(false); }
       }}>
-        <label>{token ? m.login.password : copy.email}
+        <label>{token ? m.login.password : m.login.reset.email}
           <input type={token ? 'password' : 'email'} autoComplete={token ? 'new-password' : 'email'} value={value} required maxLength={token ? LOGIN_PASSWORD_MAX : 254} onChange={(event) => setValue(event.target.value)} />
         </label>
         {problem && <p role="alert">{problem}</p>}
@@ -61,7 +59,6 @@ function PasswordReset({ token, close }: { token: string | null; close: () => vo
 }
 
 export function LoginScreen() {
-  const signingOut = useStore((s) => s.signingOut);
   const allowReset = useStore((s) => s.config?.passwordReset === true);
   const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset'));
   const [reset, setReset] = useState(!!token);
@@ -70,7 +67,7 @@ export function LoginScreen() {
     if (token) history.replaceState(null, '', location.pathname + location.search);
     setToken(null);
   };
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const slides = m.login.slides;
   const total = Math.min(slides.length, LOGIN_CAROUSEL.photos.length);
   const [index, setIndex] = useState(0);
@@ -290,7 +287,7 @@ export function LoginScreen() {
                 {error}
               </p>
             )}
-            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{v8Messages(locale).reset.title}</button>}
+            {allowReset && <button type="button" className="btn btn-text" onClick={() => setReset(true)}>{m.login.reset.title}</button>}
             <div className="login-actions">
               <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
                 {m.common.back}

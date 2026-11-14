@@ -13,9 +13,11 @@ import { isPlainObject, normalizeRoot, type Origin } from './normalize.ts';
 import { reconcileIds } from './reconcile.ts';
 import { repairDefinition } from './repair.ts';
 import { cleanText, isBlankYaml } from './text.ts';
-import { locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
+import { invalidYamlNul, locate, MAX_ALIAS_COUNT, originalPath, parseYaml, type ParsedYaml } from './yaml.ts';
 import { mergeLines } from './merge.ts';
 import { checkPartEnvelope, combineParts, countDeclarations, orderParts, type PartEnvelope, type PartFile } from './parts.ts';
+import { hierarchyIssues } from '../hierarchy.ts';
+import { FILE_STEP_DECLARATIONS_MAX } from './limitGuards.ts';
 
 /**
  * Reads a plan (YAML text or canonical document) → canonical document + definition + compiled
@@ -71,6 +73,12 @@ export interface ReadResult {
 export function readPlanText(input: string, part?: { name: string; count: number }): ReadResult {
   const ctx = makeCtx();
   const hash = hashText(input);
+  // Never let the text normalizer erase a literal NUL before YAML validation.
+  const nul = invalidYamlNul(input);
+  if (nul) {
+    ctx.issue('fatal', 'yaml-syntax', { kind: 'reserved-char', detail: 'NUL (U+0000) is not permitted in YAML' }, undefined, nul);
+    return { doc: null, issues: ctx.issues, empty: false, hash, origin: null, parsed: null, ctx };
+  }
   const cleaned = cleanText(input);
   const text = cleaned.text;
   const empty = isBlankYaml(text);
@@ -132,6 +140,7 @@ function validate(doc: Record<string, unknown>, ctx: Ctx, opts: LoadOptions): Om
   delete document.mode;
   delete document.remove_lines;
   applyFixes(document, fixes);
+  ctx.issues.push(...hierarchyIssues(document));
   canonicalChecklists(document, definition);
   if (!Array.isArray(document.lines)) document.lines = [];
   for (const l of document.lines) if (!Array.isArray(l.steps)) l.steps = [];
@@ -239,41 +248,39 @@ function checkFileDeclarations(r: ReadResult): void {
     r.doc = null;
     return;
   }
-  const count = countDeclarations(r.doc);
-  if (count > YAML_PARTS.declarationsPerFile) {
-    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: YAML_PARTS.declarationsPerFile }, ['lines']);
+  if (!Array.isArray(r.doc.lines)) return;
+  const count = r.doc.lines.reduce((total: number, line: unknown) => total + (isPlainObject(line) && Array.isArray(line.steps) ? line.steps.length : 0), 0);
+  if (count > FILE_STEP_DECLARATIONS_MAX) {
+    const issue = r.ctx.issue('error', 'limit-exceeded', { what: 'steps per YAML file', count, max: FILE_STEP_DECLARATIONS_MAX }, ['lines']);
     locateIssues(r, [issue], (path) => path);
     r.doc = null;
   }
 }
 
-export function loadPlanParts(input: readonly PartFile[], current: PlanDocument | null, opts: LoadOptions = {}): UploadResult & { files: string[] } {
-  const orderResult = orderParts(input);
-  if (!orderResult.ok) {
-    const ctx = makeCtx();
-    ctx.issue('error', 'value-not-allowed', {
-      field: 'part', value: input.map((part) => part.name).join(', '), allowed: '<base>.partN.yaml, <base>.partN.yml',
-    });
-    return { ...finish(ctx, { ...FAILED }, false, ''), merge: null, declaredMode: 'full', files: input.map((part) => part.name) };
-  }
-  const parts = orderResult.files;
+export function loadPlanParts(parts: readonly PartFile[], current: PlanDocument | null, opts: LoadOptions = {}): UploadResult & { files: string[] } {
   const names = parts.map((p) => p.name);
-  if (!orderResult.split) {
+  if (parts.length === 1) {
     const result = loadPlanUpload((parts[0] as PartFile).text, current, opts);
     return { ...result, files: names };
   }
-  const reads = parts.map((p) => readPlanText(p.text, { name: p.name, count: parts.length }));
-  const delivery = reads[0]?.envelope;
-  reads.forEach((read, index) => {
+  const reads = parts.map((p) => readPlanText(p.text));
+  // Detect incompatible multipart headers before rejecting individual unsupported formats.
+  // Otherwise the per-file validation discards a document and hides the cross-part conflict.
+  const firstFormatIndex = reads.findIndex((r) => r.doc?.['format'] !== undefined);
+  if (firstFormatIndex >= 0) {
+    const expected = reads[firstFormatIndex]?.doc?.['format'];
+    reads.forEach((r, k) => {
+      const actual = r.doc?.['format'];
+      if (actual === undefined || actual === expected) return;
+      const issue = r.ctx.issue('error', 'part-conflict', {
+        what: 'format', file: names[k] ?? '', other: names[firstFormatIndex] ?? '',
+        value: String(actual), expected: String(expected),
+      }, ['format']);
+      locateIssues(r, [issue], (path) => path);
+    });
+  }
+  reads.forEach((read) => {
     checkFileDeclarations(read);
-    if (delivery && read.envelope) {
-      const envelope = read.envelope;
-      if (envelope.plan_uid !== delivery.plan_uid) {
-        read.ctx.issue('error', 'part-conflict', { what: 'plan.uid', file: names[index] ?? '', other: names[0] ?? '' }, ['plan', 'uid']);
-      } else if (envelope.delivery !== delivery.delivery) {
-        read.ctx.issue('error', 'part-conflict', { what: 'part.delivery', file: names[index] ?? '', other: names[0] ?? '', value: envelope.delivery, expected: delivery.delivery }, ['part', 'delivery']);
-      }
-    }
     if (read.doc?.['private_backup'] !== undefined) {
       read.ctx.issue('error', 'part-conflict', { what: 'private_backup', file: '', other: '' }, ['private_backup']);
       read.doc = null;
@@ -339,9 +346,18 @@ export function loadPlanParts(input: readonly PartFile[], current: PlanDocument 
   const merged = mergeLines(current, combined.doc, ctx);
   const base = validate(merged.doc, ctx, opts);
   const upload = combined.doc;
-  place(merged.source);
-  const removeLines = Array.isArray(upload['remove_lines']) ? upload['remove_lines'].map(String) : [];
-  return done({ ...base, mode: 'lines', removeLines }, false, { merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' });
+  place((p) => {
+    const [head, index, ...rest] = p;
+    if (head === 'lines' && typeof index === 'number') {
+      const ui = merged.fromUpload.get(index);
+      return ui === undefined ? null : ['lines', ui, ...rest];
+    }
+    if (head === 'plan' && upload['plan'] !== undefined) return p;
+    if (head === 'timeline' && upload['timeline'] !== undefined) return p;
+    if (head === 'remove_lines' || head === 'format' || head === 'mode') return p;
+    return null;
+  });
+  return done({ ...base, mode: 'lines', removeLines: Array.isArray(upload['remove_lines']) ? upload['remove_lines'].map(String) : [] }, false, { merge: { replaced: merged.replaced, added: merged.added, removed: merged.removed }, declaredMode: 'lines' });
 }
 
 /** Canonical document (database or edit) → validated plan */

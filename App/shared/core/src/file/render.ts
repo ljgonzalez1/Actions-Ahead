@@ -1,9 +1,9 @@
-import { deriveUid } from '../uid.ts';
 import { stringify } from 'yaml';
 import { DEFAULT_LINE_PRIORITY } from '@plan/config';
+import { deriveUid } from '../uid.ts';
 import type { NodeRecord } from '../model.ts';
 import type { ChecklistItemDoc, LineDoc, PlanDocument, StateDoc, StepDoc, TabDoc } from './document.ts';
-import { LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
+import { GROUP_SPEC, LINE_SPEC, PLAN_SPEC, ROOT_SPEC, STEP_SPEC, TAB_SPEC, TIMELINE_SPEC } from './spec.ts';
 
 /**
  * Canonical document (+ tabs and current progress) → YAML text (format 8), with the keys in a
@@ -39,23 +39,28 @@ const TAB_KEYS = Object.keys(TAB_SPEC.fields);
 /** Steps that complete by themselves (no «state» is written for them) */
 const AUTOMATIC = new Set(['milestone', 'junction', 'note']);
 const LINE_KEYS = Object.keys(LINE_SPEC.fields);
+const GROUP_KEYS = Object.keys(GROUP_SPEC.fields);
 const PLAN_KEYS = Object.keys(PLAN_SPEC.fields);
 const TIMELINE_KEYS = Object.keys(TIMELINE_SPEC.fields);
 const ROOT_KEYS = Object.keys(ROOT_SPEC.fields).filter((k) => k !== 'mode' && k !== 'remove_lines');
 
 /** «done», «pending» or the detailed state (when it was done, the option chosen, the value entered) */
-export function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
+function stateOf(step: StepDoc, rec: NodeRecord | undefined): StepDoc['state'] {
   if (AUTOMATIC.has(step.type ?? 'task')) return undefined;
   const s: StateDoc = {};
+  if (rec?.metrics) s.metrics = rec.metrics;
   if (rec?.phase) s.phase = rec.phase;
-  if (rec?.exceptions) s.exceptions = rec.exceptions;
-  if (rec?.timerPaused) s.timer_paused = true;
-  if (rec?.startedAt) s.started_at = rec.startedAt;
   if (step.type === 'decision') {
-    if (rec?.decision) s.decision = rec.decision;
-    else if (rec?.choice) s.choice = rec.choice;
+    const identities = (step.options ?? []).map((o) => typeof o === 'string' ? { uid: deriveUid(step.uid, `option:${o}`), name: o } : { uid: o.uid ?? deriveUid(step.uid, `option:${o.name}`), name: o.name });
+    const labels = (uids: readonly string[] | undefined): string[] => (uids ?? []).map((uid) => identities.find((o) => o.uid === uid)?.name).filter((label): label is string => !!label);
+    const selected = rec?.choices ? labels(rec.choices) : (rec?.choice ? [rec.choice] : []);
+    const discarded = labels(rec?.discarded);
+    if (step.selection === 'multiple') {
+      if (selected.length) s.choices = selected;
+    } else if (selected.length || rec?.choice) s.choice = selected[0] ?? rec?.choice;
+    if (discarded.length) s.discarded = discarded;
   } else if (rec?.checked) s.done = true;
-  if ((rec?.checked || rec?.choice || rec?.decision?.confirmed.length) && rec.doneAt) s.at = rec.doneAt;
+  if ((rec?.checked || rec?.choice || rec?.choices?.length) && rec.doneAt) s.at = rec.doneAt;
   if (rec?.value) s.value = rec.value;
   if (!Object.keys(s).length) return 'pending';
   if (Object.keys(s).length === 1 && s.done) return 'done';
@@ -75,18 +80,6 @@ function withDone(items: Array<string | ChecklistItemDoc>, done: readonly string
   return walk(items);
 }
 
-function repeatWithProgress(step: StepDoc, states: NonNullable<RenderOptions['states']>): StepDoc['repeat'] {
-  if (!step.repeat) return undefined;
-  const repeat = typeof step.repeat === 'number' ? { times: step.repeat } : step.repeat;
-  const occurrences = new Map((repeat.occurrences ?? []).map((item) => [item.n, { ...item }]));
-  for (let n = 1; n <= repeat.times; n++) {
-    const record = states[deriveUid(step.uid, n)];
-    const state = stateOf(step, record);
-    if (state !== 'pending' && state !== undefined) occurrences.set(n, { ...occurrences.get(n), n, state });
-  }
-  return occurrences.size ? { ...repeat, occurrences: [...occurrences.values()].sort((a, b) => a.n - b.n) } : step.repeat;
-}
-
 export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string {
   const states = opts.states;
   const lines: LineDoc[] = doc.lines.map((l) =>
@@ -95,7 +88,8 @@ export function renderYaml(doc: PlanDocument, opts: RenderOptions = {}): string 
         ...l,
         priority: l.priority ?? DEFAULT_LINE_PRIORITY,
         tabs: opts.lineTabs ? [...(opts.lineTabs[l.uid] ?? [])] : l.tabs,
-        steps: l.steps.map((s) => ordered({ ...s, repeat: states ? repeatWithProgress(s, states) : s.repeat, state: states ? (s.repeat ? undefined : stateOf(s, states[s.uid])) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
+        groups: l.groups?.map((g) => ordered(g, GROUP_KEYS)),
+        steps: l.steps.map((s) => ordered({ ...s, state: states ? stateOf(s, states[s.uid]) : s.state, checklist: states && s.checklist ? withDone(s.checklist, states[s.uid]?.checklist) : s.checklist }, STEP_KEYS)),
       },
       LINE_KEYS,
     ),

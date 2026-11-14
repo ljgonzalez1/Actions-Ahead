@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluatePlan, type CompiledPlan, type NodeRecord, type StateMap } from '../src/index.ts';
+import { applyOps, evaluatePlan, planIntent, type CompiledPlan, type NodeRecord, type StateMap } from '../src/index.ts';
 import { fixtureFree, local } from './waits.helpers.ts';
 
 /**
@@ -85,5 +85,41 @@ describe('waits with a fixed time complete by themselves', () => {
   it('a wait without a time still waits to be checked', () => {
     const p = plan('expected: { from: A.done + 2 d, to: A.done + 5 d }');
     expect(status(p, { A: doneAt(local('2026-11-01 10:00').toISOString()) }, '2026-11-20 10:00').w).not.toBe('done');
+  });
+});
+
+
+describe('cancelled automatic steps and completion-date references', () => {
+  const p = fixtureFree(`  - id: L
+    name: Línea
+    goal: W
+    steps:
+      - { id: A, title: Automatic step, auto_complete: "2026-11-10 10:00" }
+      - { id: W, type: wait, title: One hour after A, requires: none, auto_complete: "A.done + 1 h" }
+`);
+  const before = local('2026-11-10 09:00');
+  const after = local('2026-11-10 12:00');
+
+  it('a step cancelled before its automatic time never publishes A.done or completes the independent wait', () => {
+    expect(p.nodes['A']?.checkable).toBe(true);
+    const intent = planIntent(p, evaluatePlan(p, {}, before), { type: 'phase', nodeId: 'A', phase: 'cancelled' });
+    expect(intent.rejected).not.toBe(true);
+    const state = applyOps({}, intent.ops, before.toISOString());
+
+    const ev = evaluatePlan(p, state, after);
+    expect(ev.nodes['A']?.status).toBe('cancelled');
+    expect(ev.nodes['A']?.done).toBe(false);
+    expect(ev.dates.field('A', 'done')).toBeNull();
+    expect(ev.nodes['W']?.timing.autoAt).toBeNull();
+    expect(ev.nodes['W']?.done).toBe(false);
+    expect(ev.dates.field('W', 'done')).toBeNull();
+  });
+
+  it('without cancellation A.done is published and the independent wait completes at A.done + 1 h', () => {
+    const ev = evaluatePlan(p, {}, after);
+    expect(ev.nodes['A']?.status).toBe('done');
+    expect(ev.dates.field('A', 'done')?.date.getTime()).toBe(local('2026-11-10 10:00').getTime());
+    expect(ev.nodes['W']?.status).toBe('done');
+    expect(ev.dates.field('W', 'done')?.date.getTime()).toBe(local('2026-11-10 11:00').getTime());
   });
 });

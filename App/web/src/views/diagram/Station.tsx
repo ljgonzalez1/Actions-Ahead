@@ -16,7 +16,6 @@ interface Props {
   node: PlanNode;
   ne: NodeEval;
   layout: DiagramLayout;
-  stage: number;
   focused: boolean;
   selected: boolean;
   suggested: boolean;
@@ -40,7 +39,7 @@ const BADGE_TEXT = { size: 0.6875, weight: 800 };
 const KIND_TEXT = { size: 0.6875, weight: 650 };
 
 /** A station of the diagram. In a collapsed (narrow) line it is drawn as a dot */
-export const Station = memo(function Station({ plan, geo, node, ne, layout, stage, focused, selected, suggested, goal, busy, aria, laneCode, now, files, thumbUrl, svgHalo, directCheck, onRef }: Props) {
+export const Station = memo(function Station({ plan, geo, node, ne, layout, focused, selected, suggested, goal, busy, aria, laneCode, now, files, thumbUrl, svgHalo, directCheck, onRef }: Props) {
   const { m, fmt } = useI18n();
   // The thumbnail that could not be loaded (by address: another one is tried again)
   const [thumbFailed, setThumbFailed] = useState<string | null>(null);
@@ -87,10 +86,6 @@ export const Station = memo(function Station({ plan, geo, node, ne, layout, stag
 
   const d = bodyPath(shape, w, h, R);
   const ring = S.ringGap;
-
-  if (stage < 2) {
-    return <g {...common}>{desc}<path className="body" d={d} /></g>;
-  }
 
   if (shape === 'junction') {
     return (
@@ -190,7 +185,7 @@ export const Station = memo(function Station({ plan, geo, node, ne, layout, stag
           </>
         )}
         {label}
-        {stage >= 3 && description}
+        {description}
         {geo.thumb && thumbUrl && (
           <g className="thumb">
             <clipPath id={clipId}>

@@ -95,6 +95,8 @@ export interface ReqItem {
   option: string;
   label: string;
   strong: boolean;
+  atLeast: string;
+  paidAtLeast: string;
 }
 
 export interface ReqValue {
@@ -108,7 +110,7 @@ export const EMPTY_REQ: ReqValue = { mode: 'all', items: [], text: '' };
 /** From the compiled requirement (the simple shapes get the builder, the rest the text box) */
 export function reqFromExpr(e: ReqExpr | null): ReqValue {
   if (!e) return { ...EMPTY_REQ, items: [] };
-  const itemOf = (x: ReqExpr): ReqItem | null => (x.op === 'atom' ? { step: x.atom.id, option: x.atom.option ?? '', label: x.atom.label ?? '', strong: x.atom.strong } : null);
+  const itemOf = (x: ReqExpr): ReqItem | null => (x.op === 'atom' ? { step: x.atom.id, option: x.atom.option ?? '', label: x.atom.label ?? '', strong: x.atom.strong, atLeast: x.atom.atLeast ?? '', paidAtLeast: x.atom.paidAtLeast ?? '' } : null);
   if (e.op === 'atom') return { mode: 'all', items: [itemOf(e) as ReqItem], text: '' };
   if ((e.op === 'all' || e.op === 'any') && e.items.every((x) => x.op === 'atom')) return { mode: e.op, items: e.items.map((x) => itemOf(x) as ReqItem), text: '' };
   return { mode: 'text', items: [], text: formatReq(e) };
@@ -134,13 +136,13 @@ export function reqToDoc(r: ReqValue): RequirementDoc | undefined {
   const items = r.items.filter((i) => i.step);
   if (!items.length) return undefined;
   const exprs = items.map((i) => atom(i.step, i.option || null));
-  if (!items.some((i) => i.label || i.strong)) {
+  if (!items.some((i) => i.label || i.strong || i.atLeast || i.paidAtLeast)) {
     const e = r.mode === 'all' ? all(exprs) : any(exprs);
     return e ? formatReq(e) : undefined;
   }
   const docs: RequirementDoc[] = items.map((i, n) => {
     const text = formatReq(exprs[n] ?? null);
-    return i.label || i.strong ? { step: text, ...(i.label ? { label: i.label } : {}), ...(i.strong ? { style: 'critical' as const } : {}) } : text;
+    return i.label || i.strong || i.atLeast || i.paidAtLeast ? { step: text, ...(i.label ? { label: i.label } : {}), ...(i.strong ? { style: 'critical' as const } : {}), ...(i.atLeast ? { at_least: i.atLeast } : {}), ...(i.paidAtLeast ? { paid_at_least: i.paidAtLeast } : {}) } : text;
   });
   return r.mode === 'all' ? docs : { any: docs };
 }

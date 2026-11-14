@@ -1,0 +1,104 @@
+# Disposable, isolated QA services. Never references the application's .env, ports or volumes.
+# Run only via qa/run.mjs, which generates a unique Compose project and always cleans up.
+services:
+  qa-db:
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_USER: qa_runner
+      POSTGRES_PASSWORD: qa-local-postgres-not-production
+      POSTGRES_DB: postgres
+    # PostgreSQL 18 runs as UID/GID 999 and stores PGDATA beneath /var/lib/postgresql/18/docker.
+    # A root-owned 0700 tmpfs prevents even mkdir /var/lib/postgresql; make it postgres-owned.
+    tmpfs:
+      - /var/lib/postgresql:size=512m,mode=0700,uid=999,gid=999
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qa_runner -d postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 35
+  qa-s3:
+    build:
+      context: ..
+      dockerfile: storage/Dockerfile
+      target: target
+    environment:
+      ROOT_ACCESS_KEY: qa-access-only
+      ROOT_SECRET_KEY: qa-local-s3-secret-not-production
+      VGW_REGION: us-east-1
+    tmpfs:
+      - /data:size=256m
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7070/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 35
+  qa-smtp:
+    image: axllent/mailpit:v1.33.1
+    environment:
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+      MP_MAX_MESSAGES: '500'
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 35
+  qa-gateway:
+    build:
+      context: ..
+      dockerfile: gateway/Dockerfile
+      target: target
+    environment:
+      GATEWAY_SECRET: test-gateway-key-0123456789-abcdefghijklmnop
+      GATEWAY_BODY_MAX: '134217728'
+      API_UPSTREAM: qa-runner:38653
+      WEB_UPSTREAM: qa-runner:38652
+      GATEWAY_API_RATE: 300r/s
+      GATEWAY_API_BURST: '500'
+      GATEWAY_SITE_RATE: 300r/s
+      GATEWAY_SITE_BURST: '500'
+    depends_on:
+      qa-runner: { condition: service_started }
+    restart: on-failure
+    networks: [sandbox]
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/gateway-health']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  qa-browser:
+    image: selenium/standalone-chromium:4.52.0-20261101
+    shm_size: 768m
+    environment:
+      SE_NODE_MAX_SESSIONS: '1'
+      SE_SESSION_REQUEST_TIMEOUT: '120'
+    networks: [sandbox]
+  qa-runner:
+    build:
+      context: ..
+      dockerfile: qa/Dockerfile
+    environment:
+      QA_REAL_INFRA: isolated-action-plan-qa-v1
+      QA_DB_HOST: qa-db
+      QA_S3_ENDPOINT: http://qa-s3:7070
+      QA_SMTP_HOST: qa-smtp
+      QA_DB_PASSWORD: qa-local-postgres-not-production
+      QA_S3_ACCESS: qa-access-only
+      QA_S3_SECRET: qa-local-s3-secret-not-production
+      CI: 'true'
+    networks: [sandbox]
+    depends_on:
+      qa-db: { condition: service_healthy }
+      qa-s3: { condition: service_healthy }
+      qa-smtp: { condition: service_healthy }
+      qa-browser: { condition: service_started }
+    # Container filesystem is ephemeral; Vitest needs a writable cache directory.
+    tmpfs:
+      # Mocked CLI executables use /qa/.qa-tmp instead; keep /tmp non-executable.
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+    command: ["npm", "run", "qa:dev:docker:container"]
+networks:
+  sandbox:
+    internal: true

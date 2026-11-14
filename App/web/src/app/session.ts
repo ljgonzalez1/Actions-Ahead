@@ -1,5 +1,3 @@
-import { runAuthChange } from './authChanges.ts';
-import { clearAssistantDrafts, syncAssistantDrafts } from './assistantDrafts.ts';
 import { loadPendingProgress, replayPendingProgress } from './offlineProgress.ts';
 import { DAY_MS, UI_TIMING } from '@plan/config';
 import { isUidLike, type SessionUser } from '@plan/core';
@@ -10,19 +8,17 @@ import { loadAdmin } from './admin.ts';
 import { api, ApiError, setAckTimes, setUnauthorizedHandler } from './api.ts';
 import { startConnectionMonitor } from './connection.ts';
 import { installLeaveGuard } from './leave.ts';
-import { clearNotes } from './notes.ts';
-import { authRequestGeneration, bindRequestAccount, invalidateAuthRequests, setOpTimes } from './http.ts';
+import { setOpTimes } from './http.ts';
 import { setAppliedHandler } from './ops.ts';
-import { authorizeOfflineAccount, clearOfflineCommands, clearOfflineSnapshot, offlineAccount, onOfflineAccountChanged, readOfflineSnapshot, signedOutLocally, type OfflineCacheProblem } from './offline.ts';
+import { authorizeOfflineAccount, clearExpiredOfflineSnapshots, clearOfflineSnapshots, offlineAccount, onOfflineAccountChanged, readOfflineSnapshot, signedOutLocally } from './offline.ts';
 import { warnStorage } from './files.ts';
 import { applySnapshot, planOf, rememberPlan } from './plan.ts';
-import { hidePrivateSession } from './privateSession.ts';
 import { applyTextSize, applyTheme, loadDevice, watchSystemTheme, watchTextSize } from './prefs.ts';
-import { clearPushAccount, refreshPushState, startLocalReminders } from './push.ts';
+import { refreshPushState, startLocalReminders } from './push.ts';
 import { checkSiteVersion, purgeUserCaches } from './pwa.ts';
 import { getState, initialState, update } from './store.ts';
 import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
-import { openDialog, setTab, showOnDiagram, showSnack } from './ui.ts';
+import { errorText, openDialog, showOnDiagram, showSnack } from './ui.ts';
 
 /**
  * Start-up and session.
@@ -83,55 +79,44 @@ function nudgeProfile(uid: string): void {
   showSnack(t().profile.incomplete, { label: t().profile.completeAction, run: () => openDialog({ kind: 'profile', required: false }) });
 }
 
-async function startSession(user: SessionUser, newLogin = false): Promise<void> {
-  const before = getState().session?.uid ?? offlineAccount();
-  if (before !== user.uid) {
-    if (before && !signedOutLocally()) {
-      clearAssistantDrafts(before, false);
-      void clearOfflineSnapshot(before);
-      void clearPushAccount(before, false);
-    }
-    clearNotes();
+// Expiry cleanup runs asynchronously from the HTTP callback. Await it before a new
+// login writes a fresh snapshot, so an old cleanup cannot erase the new account's cache.
+let expiredCacheCleanup: Promise<void> = Promise.resolve();
+
+// A late logout response clears the session cookie. Never begin another login before
+// that response (and account-local cleanup) has settled.
+let logoutInFlight: Promise<void> | null = null;
+
+function clearExpiredCache(): void {
+  expiredCacheCleanup = expiredCacheCleanup.then(clearExpiredOfflineSnapshots);
+}
+
+async function startSession(user: SessionUser): Promise<void> {
+  await expiredCacheCleanup;
+  if (offlineAccount() !== user.uid) {
+    authorizeOfflineAccount(user.uid);
     update({ ...initialState(), boot: getState().boot, config: getState().config });
   }
-  authorizeOfflineAccount(user.uid);
-  bindRequestAccount(user.uid);
-  const generation = authRequestGeneration();
-  const device = loadDevice(user.uid);
-  update({ session: user, device });
+  update({ session: user, device: loadDevice(user.uid) });
   adoptAccountPrefs(user);
-  if (user.locale) await setLocale(user.locale).catch(() => undefined);
-  if (generation !== authRequestGeneration()) return;
+  if (user.locale) await setLocale(user.locale);
+  else openDialog({ kind: 'language', first: true });
+  // A first step left halfway (sizes, tutorial) comes back
+  continueSetup();
   if (user.role === 'admin') {
     await loadAdmin();
     return;
   }
   const snapshot = await api.plan();
-  if (generation !== authRequestGeneration() || getState().session?.uid !== user.uid) return;
-  if (!applySnapshot(snapshot)) throw new Error('The server returned an unreadable plan');
-  update({ conn: 'live', choosingTab: newLogin, offlineCacheProblem: null });
+  if (getState().session?.uid !== user.uid || !applySnapshot(snapshot)) throw new Error("The server returned an unreadable plan");
+  update({ conn: 'live' });
   rememberPlan();
-  void loadPendingProgress();
   replayPendingProgress(snapshot);
-  syncAssistantDrafts();
   startSync();
-  if (!newLogin) finishUserStart(user);
-  warnStorage();
-}
-
-function finishUserStart(user: SessionUser): void {
-  if (!user.locale) openDialog({ kind: 'language', first: true });
-  else continueSetup();
+  // The tutorial waits for the plan to be on the screen (it points at its parts)
+  continueSetup();
   if (user.profileIncomplete) nudgeProfile(user.uid);
-}
-
-export function chooseStartingTab(uid: string | null): void {
-  const { session, choosingTab, tabs } = getState();
-  if (!choosingTab || session?.role !== 'user' || (uid && !tabs.some((tab) => tab.uid === uid))) return;
-  setTab(uid);
-  update({ choosingTab: false });
-  finishUserStart(session);
-  openFromUrl();
+  warnStorage();
 }
 
 export async function boot(): Promise<void> {
@@ -147,7 +132,7 @@ export async function boot(): Promise<void> {
     const uid = getState().session?.uid;
     if (!uid || offlineAccount() === uid) return;
     stopSync();
-    hidePrivateSession(true);
+    update({ ...initialState(), boot: 'ready', session: null, conn: 'live', config: getState().config });
   });
   installLeaveGuard();
   // A change made whose answer was lost: what the screen shows is brought up to date
@@ -157,17 +142,26 @@ export async function boot(): Promise<void> {
   });
   startLocalReminders();
   setUnauthorizedHandler(() => {
-    if (getState().session || (!signedOutLocally() && offlineAccount())) {
+    if (getState().session) {
       stopSync();
-      hidePrivateSession();
+      authorizeOfflineAccount(null);
+      clearExpiredCache();
+      update({ ...initialState(), boot: 'ready', session: null, config: getState().config, prefs: getState().prefs });
       showSnack(t().session.expired, undefined, 'error');
     }
   });
   try {
+    const local = readOfflineSnapshot();
     void loadConfig();
     if (signedOutLocally()) update({ session: null, conn: 'live' });
-    else await restoreSession();
-
+    else {
+      try {
+        const me = await api.me(true);
+        await startSession(me.user);
+      } catch (error) {
+        if (!(await startFromCache(local, error))) startFailed(error);
+      }
+    }
   } catch (e) {
     startFailed(e);
   } finally {
@@ -187,90 +181,51 @@ export async function boot(): Promise<void> {
  * connection, a server that answers something unexpected, an older version of the site kept by
  * the browser): the screen to try again, and the site checks whether it is out of date.
  */
-async function restoreSession(): Promise<void> {
-  const generation = authRequestGeneration();
-  let verifiedUser: SessionUser | undefined;
-  let cacheAllowed = true;
-  const cached = readOfflineSnapshot().then(async (result): Promise<OfflineCacheProblem | null> => {
-    if ('problem' in result) return result.problem;
-    const saved = result.snapshot;
-    const canOpen = () => cacheAllowed && generation === authRequestGeneration() &&
-      getState().conn !== 'live' && offlineAccount() === saved.user.uid &&
-      (!verifiedUser || (verifiedUser.uid === saved.user.uid && verifiedUser.role === 'user'));
-    if (!canOpen()) return 'missing';
-    if (saved.user.locale) await setLocale(saved.user.locale).catch(() => undefined);
-    if (!canOpen()) return 'missing';
-    if (!applySnapshot(saved.plan)) return 'unreadable';
-    bindRequestAccount(saved.user.uid);
-    const device = loadDevice(saved.user.uid, saved.plan.document.plan.uid);
-    if (device.tab && !saved.plan.tabs.some((tab) => tab.uid === device.tab)) device.tab = null;
-    update({ session: saved.user, prefs: { ...saved.prefs, tab: device.tab }, device, boot: 'ready', conn: 'offline', offlineSavedAt: saved.savedAt, connNotice: 'lost' });
-    applyTheme(saved.prefs.theme);
-    applyTextSize(saved.prefs);
-    await loadPendingProgress();
-    return null;
-  }).catch((): OfflineCacheProblem => 'unreadable');
-  try {
-    const { user } = await api.me(true);
-    if (generation !== authRequestGeneration()) return;
-    verifiedUser = user;
-    await startSession(user);
-    cacheAllowed = false;
-  } catch (error) {
-    if (generation !== authRequestGeneration()) return;
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      cacheAllowed = false;
-      startFailed(error);
-    } else {
-      const problem = await cached;
-      if (generation !== authRequestGeneration()) return;
-      if (problem === null) startSync();
-      else startFailed(error, problem);
-    }
-  }
+async function startFromCache(local: ReturnType<typeof readOfflineSnapshot>, error: unknown): Promise<boolean> {
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return false;
+  const saved = await local;
+  if (!saved || offlineAccount() !== saved.user.uid || !applySnapshot(saved.plan)) return false;
+  if (saved.user.locale) await setLocale(saved.user.locale).catch(() => undefined);
+  update({ session: saved.user, prefs: saved.prefs, device: saved.device, conn: 'offline', offlineSavedAt: saved.savedAt, connNotice: 'lost' });
+  applyTheme(saved.prefs.theme);
+  applyTextSize(saved.prefs);
+  await loadPendingProgress();
+  startSync();
+  return true;
 }
 
-function startFailed(e: unknown, problem = getState().offlineCacheProblem): void {
+function startFailed(e: unknown): void {
   stopSync();
   if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-    hidePrivateSession();
+    authorizeOfflineAccount(null);
+    clearExpiredCache();
+    update({ ...initialState(), boot: getState().boot, config: getState().config, session: null, conn: 'live' });
     return;
   }
   console.warn('[plan] The session could not start', e);
-  update({ session: null, conn: 'offline', offlineCacheProblem: problem });
+  update({ session: null, conn: 'offline' });
   if (e instanceof ApiError && e.status === 404) void checkSiteVersion();
 }
 
 /** «/?step=<uid>» (from a notification) or «/?view=calendar» (shortcut of the app) */
 function openFromUrl(): void {
   const params = new URLSearchParams(location.search);
-  const { session, choosingTab } = getState();
   const step = params.get('step');
-  const account = params.get('account');
-  const planUid = params.get('plan');
   const view = params.get('view');
-  if (choosingTab || (!session && step)) return;
-  const plan = planOf(getState());
-  const authorized = (!account || account === session?.uid) && (!planUid || planUid === plan?.uid);
-  if (authorized && (view === 'calendar' || view === 'board')) update((s) => ({ device: { ...s.device, view } }));
-  if (authorized && step && isUidLike(step)) {
-    const key = plan?.uidToId[step];
-    const generation = authRequestGeneration();
-    if (key) setTimeout(() => {
-      if (generation === authRequestGeneration() && planOf(getState())?.uid === plan?.uid) showOnDiagram(key);
-    }, UI_TIMING.focusDelayMs);
+  if (view === 'calendar' || view === 'board') update((s) => ({ device: { ...s.device, view } }));
+  if (step && isUidLike(step)) {
+    const key = planOf(getState())?.uidToId[step];
+    if (key) setTimeout(() => showOnDiagram(key), UI_TIMING.focusDelayMs);
   }
-  if (location.search) history.replaceState(null, '', '/' + location.hash);
+  if (location.search) history.replaceState(null, '', '/');
 }
 
-export function login(username: string, password: string): Promise<void> {
-  return runAuthChange(async () => {
-    invalidateAuthRequests();
-    const r = await api.login(username, password);
-    update({ snack: null });
-    await startSession(r.user, true);
-    void refreshPushState();
-  });
+export async function login(username: string, password: string): Promise<void> {
+  if (logoutInFlight) await logoutInFlight;
+  const r = await api.login(username, password);
+  update({ snack: null });
+  await startSession(r.user);
+  void refreshPushState();
 }
 
 /** A request for an account: the administrator approves it from the administration */
@@ -278,38 +233,40 @@ export async function register(fields: Record<string, string>): Promise<void> {
   await api.register(fields);
 }
 
-let signingOut: Promise<void> | undefined;
 export function logout(): Promise<void> {
-  if (signingOut) return signingOut;
-  const uid = getState().session?.uid;
-  invalidateAuthRequests();
-  stopSync();
-  bindRequestAccount(null);
-  authorizeOfflineAccount(null);
-  if (uid) clearAssistantDrafts(uid, true);
-  clearNotes();
-  update({ ...initialState(), boot: 'ready', signingOut: true, session: null, config: getState().config, conn: 'live' });
-  signingOut = runAuthChange(async () => {
+  if (logoutInFlight) return logoutInFlight;
+  const finish = async (): Promise<void> => {
+    try {
+      // The HttpOnly cookie can only be removed by the server's Clear-Cookie response.
+      // Do not claim success, erase offline data, or show the sign-in screen if that
+      // request was rejected (e.g. by the origin/CSRF guard or by a reverse proxy).
+      await api.logout();
+    } catch (error) {
+      // An explicitly expired session is already signed out; other errors are not.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        showSnack(errorText(error), undefined, 'error');
+        return;
+      }
+    }
+    const uid = getState().session?.uid;
+    stopSync();
     authorizeOfflineAccount(null);
-    await Promise.allSettled([api.logout(), purgeUserCaches(), ...(uid ? [clearOfflineSnapshot(uid), clearOfflineCommands(uid), clearPushAccount(uid)] : [])]);
-  }).finally(() => {
-    signingOut = undefined;
-    update({ signingOut: false });
+    update({ ...initialState(), boot: 'ready', session: null, config: getState().config, conn: 'live' });
+    await Promise.allSettled([purgeUserCaches(), clearOfflineSnapshots(uid)]);
     showSnack(t().session.loggedOut);
-  });
-  return signingOut;
+  };
+  logoutInFlight = finish().finally(() => { logoutInFlight = null; });
+  return logoutInFlight;
 }
 
 /** Without connection at start: try again */
 export async function retryStart(): Promise<void> {
-  if (getState().signingOut || signedOutLocally()) return;
-  const generation = authRequestGeneration();
   update({ conn: 'checking' });
   try {
     await loadConfig();
     const me = await api.me();
-    if (generation === authRequestGeneration()) await startSession(me.user);
+    await startSession(me.user);
   } catch (e) {
-    if (generation === authRequestGeneration()) startFailed(e);
+    startFailed(e);
   }
 }

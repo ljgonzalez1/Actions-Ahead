@@ -1,25 +1,24 @@
-import { navigationMessages } from '@plan/i18n';
 import { PANEL_UI } from '@plan/config';
 import type { CompiledPlan, Evaluation, NodeEval, PlanNode } from '@plan/core';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { setArchived, toggleCollapse } from '../../app/edits.ts';
-import { EMPTY_SEARCH, indexNodes, sameSearchAttachment, searchNodes, type NodeSearch } from '../../app/nodeIndex.ts';
 import { loadFolds, saveFolds } from '../../app/folds.ts';
 import { inOpenTab, useOutsideTab } from '../../app/plan.ts';
 import { acknowledgeFailure, toggle } from '../../app/progress.ts';
-import { getState, update, useStore } from '../../app/store.ts';
-import { openDialog, openNode, openNodeByUid, showOnDiagram, showSnack } from '../../app/ui.ts';
+import { useStore } from '../../app/store.ts';
+import { openDialog, openNode, showOnDiagram } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { statusIcon, statusLine } from '../../lib/describe.ts';
 import { pct } from '../../lib/format.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { StepTimers } from '../ui/Countdown.tsx';
-import { SelectField, TextField } from '../ui/Field.tsx';
+import { TextField } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { ScrollRow } from '../ui/ScrollRow.tsx';
+import { searchEntries } from './searchIndex.ts';
 
 type Filter = 'available' | 'pending' | 'all' | 'done';
 
@@ -36,7 +35,8 @@ function matches(f: Filter, ne: NodeEval): boolean {
   }
 }
 
-const SEARCH_PAGE_SIZE = 50;
+/** Results of a search shown at most */
+const RESULTS_MAX = 200;
 
 /** Ring of the progress (SVG units) */
 const RING_R = 15.5;
@@ -50,24 +50,20 @@ let lastFilter: Filter = 'available';
  * tab has every line (APP_FILTRAR). Each line of the list folds on its own (APP_COMPACTAR).
  */
 export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation }) {
-  const { m, locale } = useI18n();
-  const navigation = navigationMessages(locale);
+  const { m } = useI18n();
   const [filter, setFilterState] = useState<Filter>(lastFilter);
   const setFilter = (f: Filter) => {
     lastFilter = f;
     setFilterState(f);
   };
-  const search = useStore((state) => state.search?.planUid === plan.uid ? state.search : EMPTY_SEARCH);
-  const { query, tags } = search;
-  const deferred = useDeferredValue(search);
-  const tabs = useStore((state) => state.tabs);
-  const lineTabs = useStore((state) => state.lineTabs);
-  const attachments = useStore((state) => state.attachments);
+  const [query, setQuery] = useState('');
+  const [tags, setTags] = useState<readonly string[]>([]);
   const [folded, setFolded] = useState<ReadonlySet<string>>(loadFolds);
+  const q = useDeferredValue(query).trim();
   const lines = useStore((s) => s.lines);
-  const setSearch = (patch: Partial<NodeSearch>) => update((state) => ({
-    search: { ...(state.search?.planUid === plan.uid ? state.search : EMPTY_SEARCH), page: 0, ...patch, planUid: plan.uid },
-  }));
+  const attachments = useStore((s) => s.attachments);
+  const tabs = useStore((s) => s.tabs);
+  const lineTabs = useStore((s) => s.lineTabs);
   const outside = useOutsideTab();
 
   const lanes = plan.lanes.filter((l) => !l.synthetic && !l.archived && !outside?.has(l.id));
@@ -125,22 +121,47 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
     });
   const allFolded = lanes.length > 0 && lanes.every((l) => folded.has(l.uid));
 
+  // Tags of the steps of the lines shown, with how many steps have each one
   const tagCounts = useMemo(() => {
+    const shown = new Set(laneKeys.split('|'));
     const counts = new Map<string, number>();
-    for (const node of Object.values(plan.nodes)) for (const tag of node.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    for (const id of plan.topo) {
+      const n = plan.nodes[id];
+      if (!n || !shown.has(n.lane)) continue;
+      for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [plan]);
-  const searching = !!(deferred.query.trim() || deferred.line || deferred.tab || deferred.tags.length);
-  const index = useMemo(() => searching ? indexNodes(plan, { tabs, lineTabs }, attachments, m.kinds) : [], [searching, plan, tabs, lineTabs, attachments, m.kinds]);
-  const results = useMemo(() => searchNodes(index, deferred, (node) => {
-    const state = ev.nodes[node.id];
-    return !!state && matches(filter, state);
-  }), [index, deferred, ev, filter]);
-  const visibleResults = (search.page + 1) * SEARCH_PAGE_SIZE;
-  const startSearch = () => { if (!searching) setFilter('all'); };
-  const toggleTag = (tag: string) => {
+  }, [plan, laneKeys]);
+  const searching = q !== '' || tags.length > 0;
+  const results = useMemo(() => {
+    if (!searching) return [];
+    const shown = new Map(lanes.map((l) => [l.id, l]));
+    const byOwner = new Map<string, string[]>();
+    for (const attachment of attachments) {
+      const names = byOwner.get(attachment.owner) ?? [];
+      names.push(attachment.name);
+      byOwner.set(attachment.owner, names);
+    }
+    const tabNames = new Map(tabs.map((tab) => [tab.uid, tab.name]));
+    const candidates = plan.topo.flatMap((id) => {
+      const n = plan.nodes[id];
+      const ne = ev.nodes[id];
+      if (!n || !ne || n.kind === 'note' || n.kind === 'start' || !shown.has(n.lane) || !matches(filter, ne)) return [];
+      const lane = shown.get(n.lane);
+      return [{ ...n, lineName: lane?.name ?? '',
+        tabNames: (lineTabs[lane?.uid ?? ''] ?? []).map((uid) => tabNames.get(uid) ?? '').filter(Boolean),
+        attachmentNames: [...(byOwner.get(n.uid) ?? []), ...(byOwner.get(lane?.uid ?? '') ?? [])], }];
+    });
+    return searchEntries(candidates, q, tags, RESULTS_MAX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching, q, tags, plan, ev, filter, laneKeys, attachments, tabs, lineTabs]);
+  // A search looks among every step at first (the status chips can narrow it afterwards)
+  const startSearch = () => {
+    if (!searching) setFilter('all');
+  };
+  const toggleTag = (t: string) => {
     startSearch();
-    setSearch({ tags: tags.includes(tag) ? tags.filter((current) => current !== tag) : [...tags, tag] });
+    setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
   };
   const filters: Array<{ id: Filter; label: string }> = [
     { id: 'available', label: m.status.available },
@@ -172,19 +193,13 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
           value={query}
           onChange={(v) => {
             if (v.trim()) startSearch();
-            setSearch({ query: v });
+            setQuery(v);
           }}
           icon="search"
-          placeholder={navigation.searchHint}
+          placeholder={m.panels.searchHint}
           spellCheck={false}
           maxLength={120}
         />
-        <div className="form-grid">
-          <SelectField label={navigation.match.line} value={search.line} onChange={(line) => { startSearch(); setSearch({ line }); }}
-            options={[{ value: '', label: m.common.all }, ...plan.lanes.filter((line) => !line.synthetic).map(({ uid, name }) => ({ value: uid, label: name }))]} />
-          <SelectField label={navigation.match.tab} value={search.tab} onChange={(tab) => { startSearch(); setSearch({ tab }); }}
-            options={[{ value: '', label: navigation.allTabs }, ...tabs.map(({ uid, name }) => ({ value: uid, label: name }))]} />
-        </div>
         {tagCounts.length > 0 && (
           <ScrollRow className="chip-row scroll-x tag-filter" role="group" aria-label={m.panels.tagFilter}>
             <Icon name="tag" className="text-muted" />
@@ -251,7 +266,10 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
             <button
               type="button"
               className="btn btn-text btn-sm"
-              onClick={() => update({ search: null })}
+              onClick={() => {
+                setQuery('');
+                setTags([]);
+              }}
             >
               <Icon name="close" />
               {m.panels.clearSearch}
@@ -260,33 +278,11 @@ export function StepsSection({ plan, ev }: { plan: CompiledPlan; ev: Evaluation 
           {results.length === 0 ? (
             <p className="muted small">{m.panels.noResults}</p>
           ) : (
-            <>
-              <ul>
-                {results.slice(0, visibleResults).map(({ node, location, matches: fields }) => (
-                  <li key={node.uid} className="attention-row stack-sm">
-                    <button type="button" className="link-btn text-left" onClick={() => openNodeByUid(node.uid, { from: 'next' })}>
-                      <strong>{node.title}</strong> <span className="muted small">{location}</span>
-                    </button>
-                    {fields.map(({ field, text, attachment }) => (
-                      <span key={`${field}-${attachment?.uid ?? text}`} className="muted small">
-                        {navigation.match[field]} · {attachment
-                          ? <button type="button" className="link-btn" onClick={() => {
-                            const state = getState();
-                            const current = state.attachments.find((file) => sameSearchAttachment(file, attachment));
-                            if (state.share || state.data?.plan.uid !== plan.uid || !current || !state.data.plan.uidToId[current.owner]) {
-                              showSnack(navigation.resultChanged, undefined, 'error');
-                              return;
-                            }
-                            openDialog({ kind: 'viewer', uid: current.uid, list: [current.uid] });
-                          }}>{text}</button>
-                          : text}
-                      </span>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-              {results.length > visibleResults && <button type="button" className="btn btn-text" onClick={() => setSearch({ page: search.page + 1 })}>{m.common.more}</button>}
-            </>
+            <ul>
+              {results.map((n) => (
+                <StepRow key={n.uid} plan={plan} ev={ev} node={n} ne={ev.nodes[n.id] as NodeEval} showLine />
+              ))}
+            </ul>
           )}
         </section>
       )}
@@ -355,7 +351,7 @@ function Attention({ icon, tone, label, node }: { icon: IconName; tone: string; 
   );
 }
 
-function StepRow({ plan, ev, node, ne }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode; ne: NodeEval }) {
+function StepRow({ plan, ev, node, ne, showLine = false }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode; ne: NodeEval; showLine?: boolean }) {
   const { m } = useI18n();
   const busy = useStore((s) => !!s.busy[node.uid]);
   const release = ne.timing.notBefore?.date.getTime();
@@ -381,10 +377,12 @@ function StepRow({ plan, ev, node, ne }: { plan: CompiledPlan; ev: Evaluation; n
           <Icon name={statusIcon(node.kind, ne)} className={ne.done ? 'text-lane' : 'text-muted'} label={m.status[ne.status]} />
         </span>
       )}
-      <button type="button" className="step-row-main" onClick={() => openNode(node.id, { sheet: true, from: 'next' })}>
+      <button type="button" className="step-row-main" onClick={() => openNode(node.id, { sheet: true, from: 'next' })} style={showLine ? cssVars({ lc: laneVar(node.lane) }) : undefined}>
         <span className={`list-title ${ne.done ? 'is-done' : ''}`}>
+          {showLine && <span className="line-badge line-badge-sm">{node.lane.slice(0, 6)}</span>}
           {node.title}
         </span>
+        {showLine && node.tags.length > 0 && <span className="step-row-tags">{node.tags.map((t) => `#${t}`).join(' ')}</span>}
         <span className={`list-sub ${ne.status === 'failed' ? 'text-error' : ''}`}>{statusLine(plan, node, ne, ev)}</span>
         <StepTimers ne={ne} now={ev.now} compact />
       </button>

@@ -1,6 +1,7 @@
 import { FIELD_KEYWORD, fold, mapDateRefs, refsOfDate } from '../expr/date.ts';
 import { atomsOf, formatReq, simplify } from '../expr/req.ts';
 import { levenshtein, suggest } from '../issues.ts';
+import { deriveUid } from '../uid.ts';
 import { START_ID, type DateBase, type DateExpr, type DateField, type OptionDef, type PlanDefinition, type ReqAtom, type ReqExpr, type SourcePath, type TaskDef, type Timing } from '../model.ts';
 import type { Ctx } from './ctx.ts';
 import { stripQuotes } from './normalize.ts';
@@ -286,7 +287,7 @@ function repairOptions(tasks: TaskDef[], target: (id: string) => TaskDef | undef
     const labels = [...m.keys()];
     if (d.options?.length || labels.length >= 2) {
       d.kind = 'decision';
-      if (!d.options?.length) d.options = labels.map((label) => ({ label, note: null, hard: null, exception: null }));
+      if (!d.options?.length) d.options = labels.map((label) => ({ uid: deriveUid(d.uid, `option:${label}`), label, note: null, hard: null, exception: null }));
       ctx.issue('warning', 'decision-inferred', { step: d.id, options: labels.join(', ') }, sub(d.src, 'type'), { nodeId: d.id });
     } else {
       degrade.add(d);
@@ -300,7 +301,7 @@ function repairOptions(tasks: TaskDef[], target: (id: string) => TaskDef | undef
     if (t.kind !== 'decision' || t.options?.length) continue;
     const m = used.get(t);
     if (m?.size) {
-      t.options = [...m.keys()].map((label) => ({ label, note: null, hard: null, exception: null }));
+      t.options = [...m.keys()].map((label) => ({ uid: deriveUid(t.uid, `option:${label}`), label, note: null, hard: null, exception: null }));
       ctx.issue('warning', 'decision-no-options', { step: t.id, options: [...m.keys()].join(', ') }, sub(t.src, 'options'), { nodeId: t.id });
     } else {
       t.kind = 'task';
@@ -353,6 +354,22 @@ function repairOptions(tasks: TaskDef[], target: (id: string) => TaskDef | undef
       t.blockIf = mapAtoms(t.blockIf, fn);
     }
 
+  // Declared state of decisions: resolve every option independently and preserve stable identities.
+  for (const t of tasks) {
+    if (!t.declared || (!t.declared.choices && !t.declared.discarded)) continue;
+    if (t.kind !== 'decision') {
+      ctx.issue('error', 'state-invalid', { step: t.id, value: 'option state on non-decision' }, sub(t.src, 'state'), { nodeId: t.id });
+      continue;
+    }
+    const options = t.options ?? [];
+    for (const field of ['choices', 'discarded'] as const) {
+      const list = t.declared[field];
+      if (list === undefined) continue;
+      for (const label of list) if (!options.some((o) => o.label === label)) ctx.issue('error', 'state-invalid', { step: t.id, value: `unknown ${field} option: ${label}` }, sub(t.src, 'state', field), { nodeId: t.id });
+    }
+    if (t.selection === 'single' && (t.declared.choices?.length ?? 0) > 1) ctx.issue('error', 'state-invalid', { step: t.id, value: 'single cardinality cannot select multiple options' }, sub(t.src, 'state', 'choices'), { nodeId: t.id });
+    if (t.declared.choice && t.declared.discarded?.includes(t.declared.choice)) ctx.issue('error', 'state-invalid', { step: t.id, value: 'selected option cannot also be discarded' }, sub(t.src, 'state'), { nodeId: t.id });
+  }
   // Declared state of decisions: the option must exist
   for (const t of tasks) {
     const c = t.declared?.choice;

@@ -37,6 +37,8 @@ export interface AgendaEvent {
   upcoming: boolean;
   risky: boolean;
   impossible: boolean;
+  /** Active blocking controller summaries, navigable through the event detail. */
+  blockInfo: string[];
   /** Group of the visibility filters (null: no state of its own, always shown) */
   group: CalendarGroup | null;
   eventStatus?: EventStatus;
@@ -127,6 +129,7 @@ function toEvents(entries: TimelineEntry[], plan: CompiledPlan, ev: Evaluation):
       upcoming: !!ne?.timing.upcoming,
       risky: !!ne?.risk || (ne?.atRiskBy.length ?? 0) > 0,
       impossible: !!ne?.impossible,
+      blockInfo: (ne?.blockedBy ?? []).map((source) => source.kind === 'event' ? `${plan.nodes[source.controller]?.title ?? source.controller}${source.reason ? ` · ${source.reason}` : ''}` : `XOR ${source.group ?? ''}: ${plan.nodes[source.controller]?.title ?? source.controller}`),
       group,
       ...(ne && node?.kind !== 'note' ? { eventStatus: classifyEvent(ne) } : {}),
     };

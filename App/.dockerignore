@@ -2,6 +2,8 @@
 **/node_modules
 **/dist
 **/coverage
+reports
+**/reports
 **/*.log
 **/.DS_Store
 **/.vite
@@ -11,6 +13,10 @@
 .env
 .env.*
 **/*.env
+# These public example templates are needed by both Dockerfile test stages.
+# Private .env files remain excluded by the rules above.
+!example.env
+!template.env
 *.pem
 *.key
 *.crt
@@ -21,6 +27,9 @@ s3
 data/*
 !data/examples
 !data/schema
-docs
+# docs are included for test and requirement evidence validation
 SOURCE.md*
-qa-results
+
+# Generated only inside the Docker builder; not a source artifact
+.qa-tmp
+api/.runtime-lock

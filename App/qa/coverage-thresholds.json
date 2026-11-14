@@ -1,0 +1,28 @@
+{
+  "$comment": "Coverage regression floors, not quality targets. Based conservatively on the most recent measured baseline before new tests (2026-11-12). Do not lower automatically on failures. Recompute after running full coverage.",
+  "shared/config": {
+    "lines": 99,
+    "functions": 99,
+    "branches": 99
+  },
+  "shared/core": {
+    "lines": 82,
+    "functions": 82,
+    "branches": 65
+  },
+  "shared/i18n": {
+    "lines": 80,
+    "functions": 76,
+    "branches": 73
+  },
+  "api": {
+    "lines": 80,
+    "functions": 79,
+    "branches": 65
+  },
+  "web": {
+    "lines": 18,
+    "functions": 11,
+    "branches": 15
+  }
+}

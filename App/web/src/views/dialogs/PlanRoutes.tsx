@@ -1,7 +1,5 @@
-import { CLIENT_FILES, FORMAT_VERSION, REMOVE_LINES_CONFIRMATION, REPLACE_CONFIRMATIONS, type UploadConfirmation } from '@plan/config';
-import { pathToString, type ChangeKind, type UploadChangePage } from '@plan/core';
-import { importMessages } from '@plan/i18n';
-import { api } from '../../app/api.ts';
+import { CLIENT_FILES, REPLACE_CONFIRMATIONS, type ReplaceConfirmation } from '@plan/config';
+import type { ChangeKind } from '@plan/core';
 import { newOpId } from '../../app/ops.ts';
 import { useRef, useState } from 'react';
 import { applyYaml, chooseYaml, planHasContent, previewYaml, previewYamlParts } from '../../app/files.ts';
@@ -19,16 +17,11 @@ import { IssueList } from './IssueList.tsx';
 function ImportProblem({ problem }: { problem?: ErrorInfo }) {
   const { m } = useI18n();
   const [selected, setSelected] = useState<NonNullable<ErrorInfo['issues']>[number] | null>(null);
-  const [limit, setLimit] = useState(SHOWN_WARNINGS);
   if (!problem) return null;
   return <div className="callout callout-error" role="alert">
     <p>{problem.code === 'unknown' ? problem.message : m.errors[problem.code](problem.params)}</p>
-    {problem.issues && <IssueList issues={problem.issues} max={limit} onDetails={setSelected} />}
-    {(problem.issues?.length ?? 0) > limit && <button type="button" className="btn btn-text" onClick={() => setLimit((count) => count + SHOWN_WARNINGS)}>{m.common.more}</button>}
-    {selected && problem.issues?.includes(selected) && <div tabIndex={0} role="status">
-      <p>{[selected.file, issueWhere(selected), pathToString(selected.path)].filter(Boolean).join(' · ')}</p>
-      <p>{m.issues[selected.code](selected.params)}</p>
-    </div>}
+    {problem.issues && <IssueList issues={problem.issues} max={SHOWN_WARNINGS} onShow={(id) => setSelected(problem.issues?.find((issue) => issue.nodeId === id) ?? null)} />}
+    {selected && <p tabIndex={0}>{[selected.file, selected.line, selected.col].filter(Boolean).join(' · ')} · {m.issues[selected.code](selected.params)}</p>}
   </div>;
 }
 
@@ -77,7 +70,7 @@ export function RoutesDialog({ via }: { via: 'ai' | 'yaml' }) {
         return;
       }
       const file = new File([bytes], 'tasks.yaml', { type: 'application/yaml' });
-      await previewYaml(route, [file], false);
+      await previewYaml(route, [file]);
     } catch (error) { setProblem(errorInfo(error)); }
   };
   const go = (route: PlanRoute, how: 'ai' | 'yaml') => {
@@ -112,13 +105,10 @@ export function RoutesDialog({ via }: { via: 'ai' | 'yaml' }) {
     <Modal title={via === 'yaml' ? m.settings.uploadYaml : via === 'ai' ? m.docs.title : m.routes.title} icon={via === 'yaml' ? 'uploadFile' : 'smartToy'} size="md" fullOnPhone locked={busy} onClose={() => { if (window.confirm(m.leave.unsaved)) closeDialog(); }}>
       <div className="stack">
         <p>{m.routes.intro}</p>
-        {via === 'yaml' && <>
-          <p className="note">{importMessages(locale).saveYaml}</p>
-          <label className="field">
-            <span>{m.settings.uploadYaml}</span>
-            <textarea value={paste} onChange={(event) => setPaste(event.target.value)} placeholder={`format: ${FORMAT_VERSION}`} rows={6} spellCheck={false} />
-          </label>
-        </>}
+        {via === 'yaml' && <label className="field">
+          <span>{m.settings.uploadYaml}</span>
+          <textarea value={paste} onChange={(event) => setPaste(event.target.value)} placeholder="format: 8" rows={6} spellCheck={false} />
+        </label>}
         <ImportProblem problem={problem} />
         {card('modify')}
         {card('replace')}
@@ -258,8 +248,7 @@ export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) 
   const confirmBoth = replacing && !!p.replace?.confirm;
   const counts = (Object.entries(s.counts) as Array<[ChangeKind, number]>).filter(([, n]) => n > 0);
   const warnings = p.issues.filter((i) => i.severity === 'warning');
-  const previewAgain = () => void previewYamlParts(d.route, d.files).catch((error) => openDialog({ ...d, problem: errorInfo(error) }));
-  const apply = (confirmations: UploadConfirmation[]) => {
+  const apply = (confirmations: ReplaceConfirmation[]) => {
     opId.current ??= newOpId();
     void applyYaml(d.route, d.files, p.token, confirmations, opId.current).then((result) => {
       setFailed(result !== 'done');
@@ -322,7 +311,7 @@ export function UploadDialog({ d }: { d: Extract<Dialog, { kind: 'upload' }> }) 
     >
       <div className="stack">
         <ImportProblem problem={d.problem} />
-        {failed && d.problem?.code === 'upload-token' && <button type="button" className="btn btn-tonal" onClick={previewAgain}>{m.yamlFiles.check}</button>}
+        {failed && d.problem?.code === 'upload-token' && <button type="button" className="btn btn-tonal" onClick={() => void previewYamlParts(d.route, d.files).catch((error) => openDialog({ ...d, problem: errorInfo(error) }))}>{m.yamlFiles.check}</button>}
         <ul className="file-names compact" aria-label={m.upload.files}>
           {p.files.map((name) => (
             <li key={name}>

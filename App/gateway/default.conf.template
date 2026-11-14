@@ -23,6 +23,14 @@ limit_req_zone $binary_remote_addr zone=auth:10m rate=${GATEWAY_LOGIN_RATE};
 limit_req_zone $binary_remote_addr zone=site:10m rate=${GATEWAY_SITE_RATE};
 limit_conn_zone $binary_remote_addr zone=per_ip:10m;
 
+# Preserve the exact Host authority (including an explicit :port) for same-origin
+# CSRF checks.  $host deliberately strips that port; $http_host retains it.
+# A missing Host header (legacy HTTP/1.0) falls back to Nginx's parsed host.
+map $http_host $forward_host {
+  default $http_host;
+  ""      $host;
+}
+
 # «https» only when a proxy in front says so; otherwise the scheme of this connection
 map $http_x_forwarded_proto $forwarded_proto {
   default $scheme;
@@ -45,8 +53,9 @@ server {
   # What every instance receives (the locations below do not redefine headers, so they inherit these)
   proxy_http_version 1.1;
   proxy_set_header Connection "";
-  proxy_set_header Host $host;
-  proxy_set_header X-Forwarded-Host $host;
+  # $forward_host includes any explicitly requested port; $host would lose it.
+  proxy_set_header Host $forward_host;
+  proxy_set_header X-Forwarded-Host $forward_host;
   # Never the X-Forwarded-For a client sent: the address of the connection (or of a trusted proxy, see TRUSTED_PROXIES)
   proxy_set_header X-Forwarded-For $remote_addr;
   proxy_set_header X-Real-IP $remote_addr;
@@ -82,13 +91,6 @@ server {
     proxy_pass http://api_pool;
   }
 
-  location = /api/auth/register {
-    limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
-    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
-    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
-    proxy_pass http://api_pool;
-  }
-
   # Sign-in, requests for accounts and passwords: a slower pace per address
   location ^~ /api/auth/ {
     limit_req zone=auth burst=${GATEWAY_LOGIN_BURST} nodelay;
@@ -103,15 +105,7 @@ server {
     proxy_pass http://api_pool;
   }
 
-  # File streams, large previews, SMTP and avatar processing need the transfer allowance.
-  location ~ ^/api/(?:plan(?:$|/yaml$|/upload/)|(?:steps|lines)/[^/]+/attachments$|attachments/|me/(?:profile|avatar)$|admin/(?:mail/test$|users/[^/]+/avatar$)) {
-    limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
-    proxy_send_timeout ${GATEWAY_DOCX_TIMEOUT};
-    proxy_read_timeout ${GATEWAY_DOCX_TIMEOUT};
-    proxy_pass http://api_pool;
-  }
-
-  location /api/ {
+  location ^~ /api/ {
     limit_req zone=api burst=${GATEWAY_API_BURST} nodelay;
     proxy_pass http://api_pool;
   }

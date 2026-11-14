@@ -175,13 +175,12 @@ export async function removeNote(uid: string): Promise<void> {
 }
 
 export async function archiveNote(uid: string, archived: boolean): Promise<void> {
-  const current = noteSession();
-  if (!current()) return;
+  const owner = state.owner;
   try {
     const { note } = await api.archiveNote(uid, archived);
-    if (!current()) return;
+    if (getState().session?.uid !== owner || state.owner !== owner) return;
     set({ list: state.list?.map((entry) => entry.uid === uid ? note : entry) ?? null });
   } catch (error) {
-    if (current()) changeFailed(error, t().nav.notes);
+    changeFailed(error, t().nav.notes);
   }
 }

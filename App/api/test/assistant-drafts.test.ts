@@ -1,44 +1,73 @@
-import { OFFLINE_REPLAY_LIMIT_MS, type AssistantDraft, type PlanResponse } from '@plan/core';
-import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ANA, codeOf, startApp, type TestApp } from './helpers.ts';
+import type { AssistantDraftResponse } from '@plan/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADMIN, ANA, codeOf, profile, startApp, type Client, type TestApp } from './helpers.ts';
 
+/** AP2_DOC_BORRADORES: a saved AI request belongs to the account, mode and plan revision. */
 let app: TestApp;
-const route = '/api/docs/assistant/draft';
-beforeAll(async () => { app = await startApp(); });
+let ana: Client;
+
+beforeAll(async () => {
+  app = await startApp();
+  ana = await app.login(ANA);
+});
 afterAll(async () => app.close());
 
-describe('assistant drafts', () => {
-  it('keeps the literal text across sessions and rejects an older version', async () => {
-    const first = await app.login(ANA);
-    const second = await app.login(ANA);
-    const literal = '  Cambia el título a Café & Té.\n\n\n\nUID original.  ';
-    const body = { mode: 'create', request: literal, revision: null };
-    const saved = await first.ok<AssistantDraft>(first.put(route, body));
-    expect(saved.request).toBe(literal);
-    expect(await second.ok<AssistantDraft>(second.get(`${route}?mode=create`))).toEqual(saved);
-    expect((await second.put(route, { ...body, request: 'older version' })).statusCode).toBe(409);
-    expect(await first.ok<AssistantDraft>(first.get(`${route}?mode=create`))).toEqual(saved);
-    expect((await app.client().get(`${route}?mode=create`)).statusCode).toBe(401);
+const getDraft = async (client: Client, mode: 'create' | 'update', planUid = '') =>
+  (await client.ok<AssistantDraftResponse>(client.get(`/api/docs/draft?mode=${mode}&planUid=${planUid}`))).draft;
+
+const saveDraft = async (client: Client, mode: 'create' | 'update', planUid: string, request: string, structure: string, baseVersion: number) =>
+  client.post('/api/docs/draft', { mode, planUid, request, structure, baseVersion });
+
+describe('assistant request drafts', () => {
+  it('saves exact text and restores each mode independently', async () => {
+    const plan = await app.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', (await app.db.kysely.selectFrom('users').select('id').where('username', '=', ANA.username).executeTakeFirstOrThrow()).id).executeTakeFirstOrThrow();
+    const newPlan = await getDraft(ana, 'create');
+    expect(newPlan.revision).toBe(0);
+    expect(newPlan.request).toBe('');
+    const request = 'Paso inicial:\n\tGestionar una cita.\u00a0\nSegunda línea\u202f';
+    const saved = (await ana.ok<AssistantDraftResponse>(saveDraft(ana, 'create', '', request, '', 0))).draft;
+    expect(saved.revision).toBe(1);
+    expect(saved.request).toBe(request);
+    expect(await getDraft(ana, 'create')).toMatchObject(saved);
+    const edit = (await ana.ok<AssistantDraftResponse>(saveDraft(ana, 'update', plan.uid, 'Cambiar una tarea', 'Mover una línea', 0))).draft;
+    expect(edit.structure).toBe('Mover una línea');
+    expect((await getDraft(ana, 'update', plan.uid)).request).toBe('Cambiar una tarea');
+    expect((await getDraft(ana, 'create')).request).toBe(request);
+    // A retried idempotent save returns the same revision.
+    const replay = (await ana.ok<AssistantDraftResponse>(saveDraft(ana, 'create', '', request, '', 0))).draft;
+    expect(replay.revision).toBe(1);
   });
 
-  it('binds an update draft to its plan and applies the six-hour boundary to automatic writes', async () => {
-    const client = await app.login(ANA);
-    const plan = await client.ok<PlanResponse>(client.get(`/api/plan?device=${randomUUID()}`));
-    const { offlineAnchor: anchor } = plan;
-    if (!anchor) throw new Error('Expected an authenticated offline anchor');
-    const planUid = plan.document.plan.uid;
-    const body = { mode: 'update', planUid, revision: null, request: 'Move a step', offline: { anchor, seq: plan.seq, hash: plan.seqHash } };
-    expect(codeOf(await client.put(route, { ...body, planUid: 'X'.repeat(64) }))).toBe('plan-conflict');
-    const query = `${route}?mode=update&planUid=${planUid}`;
-    try {
-      vi.setSystemTime(anchor.at + OFFLINE_REPLAY_LIMIT_MS + 1);
-      expect(codeOf(await client.put(route, body))).toBe('state-conflict');
-      expect((await client.ok<AssistantDraft>(client.get(query))).revision).toBeNull();
-      vi.setSystemTime(anchor.at + OFFLINE_REPLAY_LIMIT_MS);
-      expect((await client.ok<AssistantDraft>(client.put(route, body))).request).toBe(body.request);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('rejects an old base revision without destroying the confirmed request', async () => {
+    const first = await getDraft(ana, 'create');
+    const newOne = (await ana.ok<AssistantDraftResponse>(saveDraft(ana, 'create', '', 'Desde otro dispositivo', '', first.revision))).draft;
+    const rejected = await saveDraft(ana, 'create', '', 'Edición desactualizada', '', first.revision);
+    expect(rejected.statusCode).toBe(409);
+    expect(codeOf(rejected)).toBe('draft-changed');
+    expect((await getDraft(ana, 'create')).request).toBe('Desde otro dispositivo');
+    expect((await getDraft(ana, 'create')).revision).toBe(newOne.revision);
+  });
+
+  it('isolates accounts and rejects invalid scopes and oversized drafts', async () => {
+    const admin = await app.login(ADMIN);
+    await admin.ok(admin.post('/api/admin/users', { username: 'draft-berta', password: 'Berta-p4ss-w0rd', ...profile(20) }));
+    const berta = await app.login({ username: 'draft-berta', password: 'Berta-p4ss-w0rd' });
+    expect((await getDraft(berta, 'create')).revision).toBe(0);
+    expect((await getDraft(berta, 'create')).request).toBe('');
+    const oldPlan = await app.db.kysely.selectFrom('plans').select('uid').where('user_id', '=', (await app.db.kysely.selectFrom('users').select('id').where('username', '=', ANA.username).executeTakeFirstOrThrow()).id).executeTakeFirstOrThrow();
+    expect(codeOf(await berta.get(`/api/docs/draft?mode=update&planUid=${oldPlan.uid}`))).toBe('plan-conflict');
+    const oversized = await saveDraft(berta, 'create', '', '🐶'.repeat(100_001), '', 0);
+    expect(oversized.statusCode).toBe(400);
+    expect(codeOf(oversized)).toBe('invalid-body');
+    expect((await getDraft(berta, 'create')).revision).toBe(0);
+    expect(codeOf(await saveDraft(berta, 'create', '', 'x', 'not allowed', 0))).toBe('invalid-body');
+    expect(codeOf(await saveDraft(berta, 'update', '', 'x', '', 0))).toBe('invalid-body');
+    // Removing an account removes its independent request drafts.
+    await berta.ok<AssistantDraftResponse>(saveDraft(berta, 'create', '', 'private text', '', 0));
+    const users = await admin.ok<{ users: Array<{ id: number; username: string }> }>(admin.get('/api/admin/users'));
+    const id = users.users.find((u) => u.username === 'draft-berta')?.id;
+    expect(id).toBeDefined();
+    await admin.ok(admin.send('DELETE', `/api/admin/users/${id}`));
+    expect(await app.db.kysely.selectFrom('assistant_drafts').select('request').where('request', '=', 'private text').execute()).toEqual([]);
   });
 });

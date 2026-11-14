@@ -1,6 +1,7 @@
 import { FALLBACK_LOCALE } from '@plan/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '../src/browser.ts';
+import { localeSync } from '../src/all.ts';
 import { detectLocale, isLocale, parseAcceptLanguage } from '../src/detect.ts';
 import { loadLocale, LOCALE_LIST } from '../src/index.ts';
 
@@ -94,7 +95,13 @@ describe('loading a language', () => {
     expect(pt.m.tabs.main).toBeTruthy();
     const unknown = await loadLocale('xx_XX' as never);
     expect(unknown.locale).toBe(FALLBACK_LOCALE);
-    expect(LOCALE_LIST.map(({ code }) => code)).toEqual(['es_CL', 'en_GB', 'pt_BR']);
+    expect(LOCALE_LIST.length).toBe(14);
+  });
+
+  it.each(['', 'es-CL', 'old', '__proto__', 'constructor', 'toString'])('falls back safely for a stale locale %j', async (invalid) => {
+    expect(detectLocale({ saved: invalid, timeZone: invalid })).toEqual({ locale: FALLBACK_LOCALE, source: 'fallback' });
+    expect((await loadLocale(invalid as never)).locale).toBe(FALLBACK_LOCALE);
+    expect(localeSync(invalid as never, 'h23')).toBe(localeSync(FALLBACK_LOCALE, 'h23'));
   });
 
   it('builds the same messages again in 12 or 24 hours without loading them again', async () => {

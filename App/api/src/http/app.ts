@@ -14,6 +14,7 @@ import { authRoutes } from './routes/auth.ts';
 import { planRoutes } from './routes/plan.ts';
 import { publicRoutes } from './routes/public.ts';
 import { noteRoutes } from './routes/notes.ts';
+import { assistantDraftRoutes } from './routes/assistantDrafts.ts';
 import { shareRoutes } from './routes/shares.ts';
 import { errorAnswer } from './answer.ts';
 import { installOps, opRoutes } from './ops.ts';
@@ -25,7 +26,7 @@ import { installOps, opRoutes } from './ops.ts';
  *  · Requests must come through the gateway: it adds a secret header (x-gateway-key) that the API
  *    checks (the health check excepted, used by Docker inside the container).
  *  · Only the hosts of ALLOWED_HOSTS are answered.
- *  · CORS allows external clients by default. Credentialed browser requests require a trusted origin. The session travels
+ *  · CORS: CORS_ORIGINS (default «*»: any origin, without cross-origin credentials). The session travels
  *    in a SameSite=Lax cookie (browsers) or as «Authorization: Bearer» (apps).
  *  · Everything needs a session except the routes marked public. User routes refuse the
  *    administrator (who has no plan) and admin routes refuse users.
@@ -40,22 +41,62 @@ const LIVE = '/api/livez';
 /** Room on top of the largest original photo (multipart framing is not used: raw bodies) */
 const UPLOAD_SLACK = 64 * KIB;
 
+/** A browser cookie may modify data only from this origin or an explicitly trusted one. */
+export function cookieOriginAllowed(
+  origin: string | undefined, protocol: string, host: string | undefined,
+  allowed: '*' | string[], publicUrl: string | null = null,
+): boolean {
+  // A missing Origin is allowed for non-browser clients. Never trust an opaque or malformed
+  // Origin, even when the reverse proxy provides incorrect scheme/host information.
+  if (origin === undefined) return true;
+  if (origin.length === 0 || origin.length > ORIGIN_MAX) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.origin !== origin) return false;
+    if (allowed !== '*' && allowed.includes(origin)) return true;
+    // PUBLIC_URL is the configured external browser origin, unlike req.protocol which may
+    // describe the internal HTTP hop when TLS was terminated by an upstream reverse proxy.
+    // It must be explicitly configured; CORS_ORIGINS=* never grants cookie writes.
+    if (publicUrl && new URL(publicUrl).origin === origin) return true;
+    return !!host && new URL(`${protocol}://${host}`).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
 export function applyCors(req: FastifyRequest, reply: FastifyReply, allowed: '*' | string[], trustedOrigin: boolean): void {
   const origin = req.headers.origin;
-  if (typeof origin === 'string' && origin.length < ORIGIN_MAX) {
-    if (!trustedOrigin && allowed !== '*' && !allowed.includes(origin.replace(/\/+$/, ''))) return;
-    reply.header('Access-Control-Allow-Origin', trustedOrigin || allowed !== '*' ? origin : '*');
+  if (allowed === '*') {
+    // A literal wildcard must never be combined with Access-Control-Allow-Credentials.
+    reply.header('Access-Control-Allow-Origin', '*');
+  } else if (typeof origin === 'string' && origin.length <= ORIGIN_MAX && allowed.includes(origin)) {
+    reply.header('Access-Control-Allow-Origin', origin);
     reply.header('Vary', 'Origin');
     if (trustedOrigin) reply.header('Access-Control-Allow-Credentials', 'true');
-  } else if (allowed === '*') reply.header('Access-Control-Allow-Origin', '*');
+  } else if (typeof origin === 'string') {
+    return;
+  }
   reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Op-Id, X-Plan-Account');
+  reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Ack-Timeout, X-File-Name, X-Avatar-Revision, X-Op-Id, X-Plan-Account');
   reply.header('Access-Control-Expose-Headers', 'Content-Disposition, Retry-After, X-Op-Replay');
   reply.header('Access-Control-Max-Age', String(CORS_MAX_AGE_S));
 }
 
-/** The request came over HTTPS (directly or through the gateway): only then is the cookie «Secure» */
-export const isHttps = (req: FastifyRequest): boolean => req.protocol === 'https';
+/** Mark cookies Secure on the configured HTTPS site even if a proxy loses X-Forwarded-Proto.
+ * Do not force Secure for unrelated local HTTP hosts used during development. */
+export function isHttps(req: FastifyRequest, publicUrl: string | null = null): boolean {
+  if (req.protocol === 'https') return true;
+  if (!publicUrl || !req.headers.host) return false;
+  try {
+    const canonical = new URL(publicUrl);
+    if (canonical.protocol !== 'https:') return false;
+    // Prefer the external browser origin when the proxy rewrites the Host header.
+    if (req.headers.origin === canonical.origin) return true;
+    return canonical.host === new URL(`http://${req.headers.host}`).host;
+  } catch {
+    return false;
+  }
+}
 
 export function sessionToken(req: FastifyRequest, cookieName: string): string | null {
   const header = req.headers.authorization;
@@ -113,6 +154,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Session and role
   app.addHook('preHandler', async (req) => {
+    // CORS controls which responses scripts can read; it does not prevent a browser from
+    // sending an unsafe request. Independently reject foreign origins for cookie sessions.
+    // Bearer clients are not subject to browser cookie CSRF protections.
+    const bearer = typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith(BEARER);
+    const usesCookie = !bearer && typeof req.cookies[deps.accounts.cookieName] === 'string';
+    const unsafe = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS';
+    if (usesCookie && unsafe && !cookieOriginAllowed(req.headers.origin, req.protocol, req.headers.host, deps.cfg.corsOrigins, deps.cfg.publicUrl)) throw forbidden();
     const config = req.routeOptions.config;
     // Unknown addresses answer 404 (without asking for a session first)
     if (req.routeOptions.url === undefined) return;
@@ -162,6 +210,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     planRoutes(api, deps);
     shareRoutes(api, deps);
     noteRoutes(api, deps);
+    assistantDraftRoutes(api, deps);
     adminRoutes(api, deps);
   });
   // Raw file uploads get their own content parsers (encapsulated in this plugin)

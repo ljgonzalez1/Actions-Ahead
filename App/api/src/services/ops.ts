@@ -32,8 +32,7 @@ const ROUTE_MAX = 120;
 /** PostgreSQL lock wait for abandoning a change while its transaction is committing. */
 const ABANDON_LOCK_MS = 5000;
 
-const RECEIPT_COLUMNS = ['op_id', 'status', 'http_status', 'result', 'route', 'request_hash', 'created_at', 'committed_head'] as const;
-type Row = Pick<Selectable<Database['operations']>, (typeof RECEIPT_COLUMNS)[number]>;
+type Row = Pick<Selectable<Database['operations']>, 'op_id' | 'status' | 'http_status' | 'result' | 'route' | 'request_hash'>;
 
 function info(r: Row): OpInfo {
   const committedHead = r.committed_head ? parseJson<OpInfo['committedHead']>(r.committed_head, undefined) : undefined;
@@ -47,7 +46,7 @@ export class Ops {
   constructor(private readonly db: Db) {}
 
   private async row(userId: number, opId: string): Promise<Row | undefined> {
-    return this.db.kysely.selectFrom('operations').select(RECEIPT_COLUMNS).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
+    return this.db.kysely.selectFrom('operations').select(['op_id', 'status', 'http_status', 'result', 'route', 'request_hash']).where('user_id', '=', userId).where('op_id', '=', opId).executeTakeFirst();
   }
 
   /** Inserts a row unless one exists (two requests with the same identifier: only one runs) */

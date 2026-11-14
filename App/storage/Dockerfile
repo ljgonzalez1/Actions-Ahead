@@ -14,11 +14,17 @@
 # ─────────────────────────────────────────────────────────────────────────────
 ARG VERSITYGW_IMAGE=versity/versitygw:v1.10.0
 
-FROM ${VERSITYGW_IMAGE}
+FROM ${VERSITYGW_IMAGE} AS builder
+COPY storage/docker-entrypoint.sh /build/storage-entrypoint.sh
+RUN command -v versitygw && versitygw --version && command -v apk && command -v sh && sh -n /build/storage-entrypoint.sh && touch /builder-verified
+
+FROM ${VERSITYGW_IMAGE} AS target
+COPY --from=builder /builder-verified /builder-verified
+RUN test -f /builder-verified && rm /builder-verified
 RUN apk add --no-cache su-exec \
  && addgroup -S -g 1000 s3 \
  && adduser -S -D -H -u 1000 -G s3 -s /sbin/nologin s3
-COPY storage/docker-entrypoint.sh /usr/local/bin/storage-entrypoint
+COPY --from=builder /build/storage-entrypoint.sh /usr/local/bin/storage-entrypoint
 RUN chmod 755 /usr/local/bin/storage-entrypoint
 ENV S3_PORT=7070 \
     VGW_QUIET=true

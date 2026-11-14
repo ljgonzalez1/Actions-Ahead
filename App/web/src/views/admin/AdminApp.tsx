@@ -18,15 +18,17 @@ import { LogPanel } from './LogPanel.tsx';
 import { MailPanel } from './MailPanel.tsx';
 import { BackupPanel } from './BackupPanel.tsx';
 import { TrimPanel } from './TrimPanel.tsx';
+import { BackupPanel } from './BackupPanel.tsx';
+import { SmtpPanel } from './SmtpPanel.tsx';
 
 /**
  * The administration (the account from .env has no plan of its own): accounts and requests for
  * accounts, the activity log, the addresses that make requests and the trimming of the database.
  */
 
-type AdminView = 'accounts' | 'log' | 'ips' | 'database' | 'mail';
-const VIEWS: readonly AdminView[] = ['accounts', 'log', 'ips', 'database', 'mail'];
-const VIEW_ICONS: Record<AdminView, IconName> = { accounts: 'group', log: 'history', ips: 'network', database: 'broom', mail: 'mail' };
+type AdminView = 'accounts' | 'log' | 'ips' | 'database' | 'smtp';
+const VIEWS: readonly AdminView[] = ['accounts', 'smtp', 'log', 'ips', 'database'];
+const VIEW_ICONS: Record<AdminView, IconName> = { accounts: 'group', smtp: 'mail', log: 'history', ips: 'network', database: 'broom' };
 
 function readView(): AdminView {
   try {
@@ -103,7 +105,7 @@ export default function AdminApp() {
               onClick={() => choose(v)}
             >
               <Icon name={VIEW_ICONS[v]} />
-              <span className="admin-tab-label">{v === 'mail' ? accountMessages(locale).mail.title : m.accounts.views[v]}</span>
+              <span className="admin-tab-label">{v === 'smtp' ? 'SMTP' : m.accounts.views[v]}</span>
               {v === 'accounts' && pending > 0 && (
                 <span className="badge" aria-label={m.accounts.pendingCount({ n: pending })}>
                   {pending}
@@ -116,10 +118,10 @@ export default function AdminApp() {
 
       <main id="admin-main" className="admin-main" role="tabpanel" aria-labelledby={`admin-tab-${view}`} tabIndex={-1}>
         {view === 'accounts' && <AccountsPanel />}
+        {view === 'smtp' && <SmtpPanel />}
         {view === 'log' && <LogPanel />}
         {view === 'ips' && <IpsPanel />}
         {view === 'database' && <><BackupPanel /><TrimPanel /></>}
-        {view === 'mail' && <MailPanel />}
       </main>
 
       {account && (

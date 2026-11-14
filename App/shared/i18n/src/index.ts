@@ -22,6 +22,8 @@ export type MessagesFactory = (f: Fmt) => Messages;
  */
 export const LOADERS: Readonly<Record<LocaleCode, () => Promise<{ default: MessagesFactory }>>> = {
   es_CL: () => import('../messages/es_CL.ts'),
+  en_CA: () => import('../messages/en_CA.ts'),
+  en_US: () => import('../messages/en_US.ts'),
   en_GB: () => import('../messages/en_GB.ts'),
   pt_BR: () => import('../messages/pt_BR.ts'),
 };
@@ -42,12 +44,9 @@ export function buildLocale(code: LocaleCode, factory: MessagesFactory, opts: Fm
 }
 
 export async function loadLocale(locale: LocaleCode, opts: FmtOptions = {}): Promise<LoadedLocale> {
-  if (!isLocale(locale) || locale === FALLBACK_LOCALE) {
-    const { default: english } = await LOADERS[FALLBACK_LOCALE]();
-    return buildLocale(FALLBACK_LOCALE, english, opts);
-  }
-  const [{ default: factory }, { default: english }] = await Promise.all([LOADERS[locale](), LOADERS[FALLBACK_LOCALE]()]);
-  return buildLocale(locale, factory, opts, english);
+  const code = isLocale(locale) ? locale : FALLBACK_LOCALE;
+  const mod = await LOADERS[code]();
+  return built(code, mod.default, opts);
 }
 
 export const LOCALE_LIST = LOCALES;

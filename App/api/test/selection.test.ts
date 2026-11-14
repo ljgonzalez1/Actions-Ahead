@@ -1,5 +1,4 @@
 import { evaluatePlan, type PlanResponse, type UploadPreviewResponse } from '@plan/core';
-import { loadPlanDocument } from '@plan/core/file';
 import { Deadline } from '../src/services/ack.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
@@ -44,13 +43,13 @@ describe('bulk completion with changing availability', () => {
   afterEach(async () => t.close());
 
   it('rejects A and C together when completing A blocks C, without saving either change', async () => {
-    const before = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    const plan = loadPlanDocument(before.document).plan;
-    if (!plan) throw new Error('Could not load test plan');
-    const initial = evaluatePlan(plan, {}, new Date());
+    const account = await t.deps.accounts.byUsername(ANA.username);
+    const compiled = await t.deps.plans.current(account!.id);
+    const initial = evaluatePlan(compiled.plan!, {}, new Date());
     expect(initial.nodes['A']?.status).toBe('available');
     expect(initial.nodes['C']?.status).toBe('available');
 
+    const before = await ana.ok<PlanResponse>(ana.get('/api/plan'));
     const response = await ana.post('/api/state/complete-selection', steps('a', 'c'));
     expect(response.statusCode).toBe(409);
     expect(codeOf(response)).toBe('state-conflict');

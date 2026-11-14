@@ -193,6 +193,29 @@ describe('format 8: basic reading', () => {
     expect(formatReq(r.plan!.nodes['X']!.blockIf)).toBe('Q');
   });
 
+  it('locates a negated alternative in requires and accepts the same nested operators in blocked_if', () => {
+    const input = (field: string) => planWith(`  - id: AA
+    name: Nested requirements
+    goal: TARGET
+    steps:
+      - { id: A, title: First }
+      - { id: B, title: Second }
+      - { id: C, title: Third }
+      - id: TARGET
+        title: Target
+        ${field}: "A and (B or not C)"
+`);
+    const rejected = loadYaml(input('requires'));
+    expect(rejected.ok).toBe(false);
+    expect(rejected.issues.find((issue) => issue.code === 'requires-not-in-any')).toMatchObject({
+      severity: 'error', nodeId: 'TARGET', params: { step: 'TARGET' },
+      line: input('requires').split('\n').findIndex((line) => line.includes('requires:')) + 1,
+    });
+    const accepted = loadYaml(input('blocked_if'));
+    expect(accepted.ok).toBe(true);
+    expect(formatReq(accepted.plan?.nodes['TARGET']?.blockIf ?? null)).toBe('A and (B or not C)');
+  });
+
   it('series: instances have a derived, stable uid', () => {
     const text = planWith(`  - id: A\n    name: A\n    goal: S\n    steps:\n      - { uid: "${UID_A}", id: S, title: Session, date: "2026-11-10", repeat: { times: 3, every: "1 w" } }\n`);
     const a = loadYaml(text).plan!;
@@ -263,12 +286,13 @@ describe('uploading some lines («mode: lines»)', () => {
     expect(lines[0]!.steps.find((s) => s.id === 'A1')!.uid).toBe(current.document!.lines[0]!.steps[0]!.uid);
   });
 
-  it('preserves omitted steps in touched lines and locates problems in the upload', () => {
-    const text = 'format: 8\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: UNKNOWN\n    steps:\n      - { id: A9, title: Other }\n';
+  it('problems point at the line of the file; problems elsewhere are marked «existing»', () => {
+    const text = 'format: 8\nmode: lines\nlines:\n  - id: A\n    name: A\n    goal: A1\n    steps:\n      - { id: A9, title: Other }\n';
     const r = loadPlanUpload(text, current.document, { now: NOW, previous: current.definition });
     expect(r.ok).toBe(false);
-    expect(r.document?.lines[0]?.steps.map(({ id }) => id)).toEqual(['A1', 'A9']);
-    expect(r.issues.some((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1')).toBe(false);
+    // B1 requires A1, which the file removed
+    const missing = r.issues.find((i) => i.code === 'ref-unknown' && i.params['ref'] === 'A1' && i.nodeId === 'B1');
+    expect(missing?.existing).toBe(true);
     const goal = r.issues.find((i) => i.code === 'ref-unknown' && i.path?.[2] === 'goal');
     expect(goal?.line).toBe(6);
   });

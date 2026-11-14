@@ -33,7 +33,9 @@ x-api: &api
   build:
     context: .
     dockerfile: api/Dockerfile
-    target: app
+    target: target
+    args:
+      AP_TEST_MAX_WORKERS: ${AP_TEST_MAX_WORKERS:-8}
   image: action-plan-api:${IMAGE_TAG:-8}
   env_file:
     - .env
@@ -45,6 +47,8 @@ x-api: &api
   volumes:
     - ./data:/app/data
   read_only: true
+  stop_signal: SIGTERM
+  stop_grace_period: 70s
   tmpfs:
     - /tmp
   security_opt:
@@ -62,6 +66,7 @@ services:
     build:
       context: .
       dockerfile: gateway/Dockerfile
+      target: target
     image: action-plan-gateway:${IMAGE_TAG:-8}
     restart: unless-stopped
     ports:
@@ -98,15 +103,20 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      target: target
       args:
+        AP_TEST_MAX_WORKERS: ${AP_TEST_MAX_WORKERS:-8}
         BUILD_ID: ${BUILD_ID:-}
     image: action-plan-web:${IMAGE_TAG:-8}
     restart: unless-stopped
     deploy:
       replicas: ${WEB_REPLICAS:-1}
     # Only what the site needs: the passwords of .env never reach these containers
+    stop_signal: SIGTERM
+    stop_grace_period: 70s
     environment:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-0.0.0.0}
+      WEB_SHUTDOWN_GRACE_MS: ${WEB_SHUTDOWN_GRACE_MS:-45000}
       PUBLIC_URL: ${PUBLIC_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       SITE_NAME: ${SITE_NAME:-}
@@ -148,6 +158,7 @@ services:
     build:
       context: .
       dockerfile: storage/Dockerfile
+      target: target
     image: action-plan-s3:${IMAGE_TAG:-8}
     profiles: [s3]
     restart: unless-stopped
@@ -171,6 +182,7 @@ services:
 
   db:
     image: postgres:18.6-trixie
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=16", "-c", "max_wal_senders=16"]
     profiles: [postgres]
     restart: unless-stopped
     environment:
@@ -190,7 +202,7 @@ services:
 
   backup-db:
     image: postgres:18.6-trixie
-    profiles: [backup-postgres]
+    profiles: [backup]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${BACKUP_DB_NAME:-plan_backup}
@@ -198,7 +210,7 @@ services:
       POSTGRES_PASSWORD: ${BACKUP_DB_PASSWORD:-}
     volumes:
       - backup-pgdata:/var/lib/postgresql
-    networks: [backup-data]
+    networks: [backup-data, data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -206,30 +218,38 @@ services:
       retries: 30
 
   backup:
-    build:
-      context: .
-      dockerfile: api/Dockerfile
-      target: backup
-    image: action-plan-backup:${IMAGE_TAG:-8}
+    image: postgres:18.6-trixie
+    stop_signal: SIGTERM
+    stop_grace_period: 60s
     profiles: [backup]
-    healthcheck:
-      disable: true
     restart: unless-stopped
-    env_file: [.env]
+    entrypoint: ["/bin/sh", "/backup/worker.sh"]
     environment:
-      BACKUP_HOST: ${BACKUP_HOST:-backup-db}
-      BACKUP_PORT: ${BACKUP_PORT:-5432}
-    read_only: true
-    tmpfs: [/tmp]
-    security_opt:
-      - no-new-privileges:true
-    networks: [data, backup-data, storage, egress]
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-plan}
+      DB_USER: ${DB_USER:-plan}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      BACKUP_HOST: ${BACKUP_DB_HOST:-backup-db}
+      BACKUP_PORT: ${BACKUP_DB_PORT:-5432}
+      BACKUP_DB_NAME: ${BACKUP_DB_NAME:-plan_backup}
+      BACKUP_DB_USER: ${BACKUP_DB_USER:-plan_backup}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:-}
+      BACKUP_CONFIRM_TARGET: ${BACKUP_CONFIRM_TARGET:-}
+      BACKUP_IDLE_S: ${BACKUP_IDLE_S:-5}
+      BACKUP_MAX_DELAY_S: ${BACKUP_MAX_DELAY_S:-300}
+      BACKUP_WAL_WARN_BYTES: ${BACKUP_WAL_WARN_BYTES:-1073741824}
+      BACKUP_SOURCE_SSLMODE: ${BACKUP_SOURCE_SSLMODE:-disable}
+      BACKUP_TARGET_SSLMODE: ${BACKUP_TARGET_SSLMODE:-disable}
+    volumes:
+      - ./backup:/backup:ro
+    networks: [data, backup-data, egress]
     depends_on:
       migrate:
         condition: service_completed_successfully
       backup-db:
         condition: service_healthy
-        required: false
+
 
 networks:
   # The published port of the gateway

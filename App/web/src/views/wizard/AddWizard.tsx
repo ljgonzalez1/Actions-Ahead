@@ -1,3 +1,4 @@
+import { decisionLabels } from '../../lib/decisionLabels.ts';
 import { priorityLabel } from '../../i18n/v8.ts';
 import { DOCUMENT_ACCEPT, LINE_PRIORITIES, PLAN_LIMITS } from '@plan/config';
 import { newUid, type CompiledPlan, type Issue } from '@plan/core';
@@ -12,6 +13,8 @@ import { useEvaluation, usePlan } from '../../app/plan.ts';
 import { getState, useStore } from '../../app/store.ts';
 import { closeDialog, openNode } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { locationOptions } from '../../lib/groupHierarchy.ts';
+import { groupLabels } from '../../lib/groupLabels.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { pickFiles } from '../../lib/files.ts';
 import { isIconName, type IconName } from '../../lib/icons.ts';
@@ -91,12 +94,12 @@ function StepPicker({ plan, picked, onChange, exclude, label, hint }: { plan: Co
   );
 }
 
-export default function AddWizard({ mode, line, date = '', time = '', connection }: { mode: 'step' | 'line'; line: string | null; date?: string; time?: string; connection?: ConnectionRef }) {
+export default function AddWizard({ mode, line, date = '', time = '' }: { mode: 'step' | 'line'; line: string | null; date?: string; time?: string }) {
   const { m, fmt, locale } = useI18n();
-  const decisionText = decisionMessages(locale);
   const plan = usePlan();
   const tabs = useStore((s) => s.tabs);
   const lineTabs = useStore((s) => s.lineTabs);
+  const groupDocument = useStore((s) => s.data?.document);
   const openTab = useStore((s) => s.prefs.tab);
   const lanes = useMemo(() => (plan?.lanes ?? []).filter((l) => !l.synthetic && !l.archived), [plan]);
   const firstLine = line ?? lanes[0]?.uid ?? 'new';
@@ -105,6 +108,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
     description: '',
     kind: 'task',
     options: [],
+    selection: 'single',
     lineUid: mode === 'line' ? 'new' : firstLine,
     newLine: '',
     priority: 'normal',
@@ -124,6 +128,10 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
     files: [],
   });
   const [step, setStep] = useState<Step>(mode === 'line' ? 'where' : 'what');
+  const [groupUid, setGroupUid] = useState('');
+  const [newGroupName, setNewGroupName] = useState('');
+  const [groupParent, setGroupParent] = useState('');
+  const newGroupUid = useRef(newUid());
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<ReturnType<typeof build>>(null);
   const [issues, setIssues] = useState<Parameters<typeof IssueList>[0]['issues']>([]);
@@ -137,10 +145,11 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
   const before = useRef<Set<string> | null>(null);
   /** Uids of what will be created: the same for the checks and for «Create» */
   const uids = useRef({ lane: newUid(), step: newUid() });
+  const optionUids = useRef(new Map<string, string>());
   const ev = useEvaluation();
   const nowMs = useStore((s) => s.nowMs);
   // Something written: leaving asks first (APP_CIERRE)
-  const started = !!(form.title.trim() || form.description.trim() || form.options.length || form.newLine.trim() || form.requires.length || form.dependents.length || form.date || form.due || form.deadline || form.durationN || form.address.trim() || form.tags.length || form.files.length || form.blocked.trim());
+  const started = !!(newGroupName.trim() || form.title.trim() || form.description.trim() || form.options.length || form.newLine.trim() || form.requires.length || form.dependents.length || form.date || form.due || form.deadline || form.durationN || form.address.trim() || form.tags.length || form.files.length || form.blocked.trim());
   useHoldLeave(started || busy, 'edit');
 
   /** The edit the wizard sends (also checked while answering) */
@@ -167,17 +176,18 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
     let stepUid: string | null = null;
     let key: string | null = null;
     if (!lineOnly) {
+      if (newGroupName.trim()) {
+        ops.push({ op: 'group.create', uid: newGroupUid.current, line: laneUid, group: { name: cleanLine(newGroupName, PLAN_LIMITS.title), ...(groupParent && !isNewLine ? { parent: groupParent } : {}) } });
+      }
       stepUid = uids.current.step;
       key = suggestStepKey(doc, title);
       const st: Partial<StepDoc> & { title: string } = { id: key, title };
+      if (newGroupName.trim()) st.group = newGroupUid.current;
+      else if (groupUid && !isNewLine) st.group = groupUid;
       if (form.kind !== 'task') st.type = form.kind;
       const description = cleanText(form.description, PLAN_LIMITS.description);
       if (description) st.description = description;
-      if (form.kind === 'decision') {
-        st.options = form.options;
-        if (form.decisionMode === 'many') st.decision_mode = 'many';
-      }
-      if (form.group) st.group = groupDocumentOf(form.group, form.kind === 'milestone');
+      if (form.kind === 'decision') { st.options = form.options.map((name) => { let uid = optionUids.current.get(name); if (!uid) { uid = newUid(); optionUids.current.set(name, uid); } return { uid, name }; }); if (form.selection === 'multiple') st.selection = 'multiple'; }
       // Notes neither wait for other steps nor are waited for
       const linked = form.kind !== 'note';
       if (linked && form.requires.length) st.requires = form.requires.length === 1 ? form.requires[0] : form.requires;
@@ -232,7 +242,7 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the edit depends on the answers only
-  }, [form, mode]);
+  }, [form, mode, groupUid, newGroupName, groupParent]);
 
   if (!plan) return null;
   const w = m.wizard;
@@ -355,8 +365,11 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
             {form.kind === 'decision' && (
               <fieldset>
                 <legend className="field-label">{w.options}</legend>
-                <SelectField label={decisionText.mode} value={form.decisionMode ?? 'one'} onChange={(value) => set('decisionMode', value === 'many' ? 'many' : 'one')}
-                  options={[{ value: 'one', label: decisionText.one }, { value: 'many', label: decisionText.many }]} />
+                <label className="field-label" htmlFor="wizard-selection">{decisionLabels(locale).selectionMode}</label>
+                <select id="wizard-selection" value={form.selection} onChange={(event) => set('selection', event.target.value as 'single' | 'multiple')}>
+                  <option value="single">{decisionLabels(locale).single}</option>
+                  <option value="multiple">{decisionLabels(locale).multiple}</option>
+                </select>
                 <div className="chip-row">
                   {form.options.map((o) => (
                     <button key={o} type="button" className="tag tag-removable" onClick={() => set('options', form.options.filter((x) => x !== o))}>
@@ -394,13 +407,31 @@ export default function AddWizard({ mode, line, date = '', time = '', connection
                 <div className="choice-grid">
                   {lanes.map((l) => (
                     <span key={l.uid} style={cssVars({ lc: laneVar(l.id) })}>
-                      {chip(l.uid, form.lineUid === l.uid, l.name, () => setForm((f) => ({ ...f, lineUid: l.uid, group: { ...(f.group ?? groupDraftOf()), parent: f.lineUid === l.uid ? f.group?.parent ?? '' : '' }, tabs: lineTabs[l.uid] ?? [] })), 'route')}
+                      {chip(l.uid, form.lineUid === l.uid, l.name, () => { setForm((f) => ({ ...f, lineUid: l.uid, group: { ...(f.group ?? groupDraftOf()), parent: f.lineUid === l.uid ? f.group?.parent ?? '' : '' }, tabs: lineTabs[l.uid] ?? [] })); setGroupUid(''); setGroupParent(''); }, 'route')}
                     </span>
                   ))}
-                  {chip('new', isNewLine, w.newLineChoice, () => setForm((f) => ({ ...f, lineUid: 'new', group: { ...(f.group ?? groupDraftOf()), parent: '' } })), 'add')}
+                  {chip('new', isNewLine, w.newLineChoice, () => { set('lineUid', 'new'); setGroupUid(''); setGroupParent(''); }, 'add')}
                 </div>
               </fieldset>
             )}
+            {(mode === 'step' || form.title.trim()) && <fieldset className="stack-sm">
+              <legend className="field-label">{groupLabels(locale).title}</legend>
+              <label className="field">
+                <span className="field-label">{groupLabels(locale).parent}</span>
+                <select disabled={!!newGroupName.trim()} value={groupUid} onChange={(e) => setGroupUid(e.target.value)}>
+                  <option value="">{groupLabels(locale).root}</option>
+                  {!isNewLine && groupDocument && locationOptions(groupDocument, form.lineUid).map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                </select>
+              </label>
+              <TextField label={groupLabels(locale).createChild} value={newGroupName} onChange={(v) => { setNewGroupName(v); if (v.trim()) setGroupUid(''); }} maxLength={PLAN_LIMITS.title} placeholder={groupLabels(locale).name} />
+              {!!newGroupName.trim() && !isNewLine && <label className="field">
+                <span className="field-label">{groupLabels(locale).parent}</span>
+                <select value={groupParent} onChange={(e) => setGroupParent(e.target.value)}>
+                  <option value="">{groupLabels(locale).root}</option>
+                  {locationOptions(groupDocument!, form.lineUid).map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                </select>
+              </label>}
+            </fieldset>}
             {isNewLine && (
               <>
                 <TextField

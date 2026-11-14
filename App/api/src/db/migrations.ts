@@ -1,7 +1,7 @@
 import type { Migration } from 'kysely/migration';
 import type { Dialect } from './connection.ts';
-import { addColumn, createTable, ensureIndex, type AnyDb } from './ddl.ts';
-import { TABLES, V8_NODE_ATTEMPTS, V8_PUSH_JOBS, V8_UPLOAD_TABLES } from './schema.ts';
+import { addColumn, createTable, existingTables, type AnyDb } from './ddl.ts';
+import { TABLES } from './schema.ts';
 
 /** This installation starts with a fresh v8 PostgreSQL schema. */
 export function buildMigrations(dialect: Dialect): Record<string, Migration> {
@@ -20,76 +20,56 @@ export function buildMigrations(dialect: Dialect): Record<string, Migration> {
   return {
     '0001_v8': {
       async up(db: AnyDb): Promise<void> {
-        for (const table of initial) await createTable(db, table, dialect);
+        for (const table of TABLES) await createTable(db, table, dialect);
       },
       async down(db: AnyDb): Promise<void> {
-        for (const table of [...initial].reverse()) await db.schema.dropTable(table.name).ifExists().execute();
+        for (const table of [...TABLES].reverse()) await db.schema.dropTable(table.name).ifExists().execute();
       },
     },
-    '0002_account_media_and_mail': {
+    '0002_decision_paths': {
       async up(db: AnyDb): Promise<void> {
-        for (const table of accounts) await createTable(db, table, dialect);
-        await addColumn(db, users, 'avatar_key', dialect);
-        await db.schema.alterTable('users').addForeignKeyConstraint('users_avatar_fk', ['avatar_key'], 'avatar_objects', ['object_key']).execute();
+        const cols = (await existingTables(db)).get('node_state') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'node_state');
+        if (!table) throw new Error('node_state schema is missing');
+        for (const name of ['choices', 'discarded']) if (!cols.has(name)) await addColumn(db, table, name, dialect);
       },
       async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('node_state').dropColumn('discarded').execute();
+        await db.schema.alterTable('node_state').dropColumn('choices').execute();
+      },
+    },
+    '0005_admin_smtp': {
+      async up(db: AnyDb): Promise<void> {
+        const table = TABLES.find((t) => t.name === 'admin_mail_deliveries');
+        if (!table) throw new Error('admin_mail_deliveries schema is missing');
+        await createTable(db, table, dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.dropTable('admin_mail_deliveries').ifExists().execute();
+      },
+    },
+    '0004_account_avatars': {
+      async up(db: AnyDb): Promise<void> {
+        const columns = (await existingTables(db)).get('users') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'users');
+        if (!table) throw new Error('users schema is missing');
+        if (!columns.has('avatar_key')) await addColumn(db, table, 'avatar_key', dialect);
+        if (!columns.has('avatar_revision')) await addColumn(db, table, 'avatar_revision', dialect);
+      },
+      async down(db: AnyDb): Promise<void> {
+        await db.schema.alterTable('users').dropColumn('avatar_revision').execute();
         await db.schema.alterTable('users').dropColumn('avatar_key').execute();
-        for (const table of [...accounts].reverse()) await db.schema.dropTable(table.name).ifExists().execute();
       },
     },
-    '0003_uploads_and_drafts': {
+    '0003_quantitative_progress': {
       async up(db: AnyDb): Promise<void> {
-        for (const table of V8_UPLOAD_TABLES) await createTable(db, table, dialect);
-        for (const table of V8_UPLOAD_TABLES) {
-          await db.schema.alterTable(table.name).addForeignKeyConstraint(`${table.name}_user_fk`, ['user_id'], 'users', ['id']).onDelete('cascade').execute();
-        }
+        const cols = (await existingTables(db)).get('node_state') ?? new Set<string>();
+        const table = TABLES.find((t) => t.name === 'node_state');
+        if (!table) throw new Error('node_state schema is missing');
+        if (!cols.has('metrics')) await addColumn(db, table, 'metrics', dialect);
       },
       async down(db: AnyDb): Promise<void> {
-        for (const table of [...V8_UPLOAD_TABLES].reverse()) await db.schema.dropTable(table.name).ifExists().execute();
-      },
-    },
-    '0004_decision_progress': {
-      async up(db: AnyDb): Promise<void> {
-        await addColumn(db, nodeState, 'decision', dialect);
-      },
-      async down(db: AnyDb): Promise<void> {
-        await db.schema.alterTable('node_state').dropColumn('decision').execute();
-      },
-    },
-    '0005_device_push_jobs': {
-      async up(db: AnyDb): Promise<void> {
-        await addColumn(db, push, 'device_id', dialect);
-        await addColumn(db, push, 'expires_at', dialect);
-        await ensureIndex(db, dialect, push.name, pushDeviceIndex);
-        await db.schema.alterTable('push_subscriptions').addForeignKeyConstraint('push_subscription_device_fk', ['user_id', 'device_id'], 'offline_devices', ['user_id', 'device_id']).onDelete('cascade').execute();
-        await createTable(db, V8_PUSH_JOBS, dialect);
-        await db.schema.alterTable('push_jobs').addForeignKeyConstraint('push_job_device_fk', ['user_id', 'device_id'], 'offline_devices', ['user_id', 'device_id']).onDelete('cascade').execute();
-      },
-      async down(db: AnyDb): Promise<void> {
-        await db.schema.dropTable('push_jobs').execute();
-        await db.schema.alterTable('push_subscriptions').dropConstraint('push_subscription_device_fk').execute();
-        await db.schema.dropIndex(pushDeviceIndex.name).execute();
-        await db.schema.alterTable('push_subscriptions').dropColumn('expires_at').execute();
-        await db.schema.alterTable('push_subscriptions').dropColumn('device_id').execute();
-      },
-    },
-    '0006_progress_exceptions': {
-      async up(db: AnyDb): Promise<void> {
-        await addColumn(db, nodeState, 'exceptions', dialect);
-        await addColumn(db, nodeState, 'timer_paused', dialect);
-      },
-      async down(db: AnyDb): Promise<void> {
-        await db.schema.alterTable('node_state').dropColumn('timer_paused').execute();
-        await db.schema.alterTable('node_state').dropColumn('exceptions').execute();
-      },
-    },
-    '0007_node_attempts': {
-      async up(db: AnyDb): Promise<void> {
-        await createTable(db, V8_NODE_ATTEMPTS, dialect);
-        await db.schema.alterTable('node_attempts').addForeignKeyConstraint('node_attempts_user_fk', ['user_id'], 'users', ['id']).onDelete('cascade').execute();
-      },
-      async down(db: AnyDb): Promise<void> {
-        await db.schema.dropTable('node_attempts').execute();
+        await db.schema.alterTable('node_state').dropColumn('metrics').execute();
       },
     },
   };

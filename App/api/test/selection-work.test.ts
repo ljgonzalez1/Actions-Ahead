@@ -1,7 +1,7 @@
 import { loadPlanText } from '@plan/core/file';
 import { describe, expect, it } from 'vitest';
 import { selectionComponents } from '../src/services/selectionWork.ts';
-const uid = (value: string): string => value.padEnd(64, 'x');
+import { uid } from './helpers.ts';
 
 /** Dependency groups include rules that have no visible graph edge. */
 describe('bulk selection dependency groups', () => {
@@ -12,7 +12,7 @@ plan:
   title: Component test
 lines:
   - uid: ${uid('componentline')}
-    id: COMPONENTS
+    id: COMP
     name: Steps
     steps:
       - { uid: ${uid('componenta')}, id: A, title: Action A }
@@ -32,10 +32,11 @@ lines:
   });
 });
 
+
 describe('large selections are not grouped as one dependency component', () => {
   it('keeps thousands of independent steps independent for bounded bulk checks', () => {
     const steps = Array.from({ length: 5_001 }, (_, index) =>
-      `      - { uid: ${uid(`independent${index}`)}, id: STEP${index}, title: Action ${index} }`).join('\n');
+      `      - { uid: ${uid(`independent-${index}`)}, id: STEP${index}, title: Action ${index} }`).join('\n');
     const yaml = `format: 8
 plan:
   uid: ${uid('largecomponentplan')}

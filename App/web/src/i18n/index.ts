@@ -55,7 +55,7 @@ export async function initLocale(): Promise<LoadedLocale> {
   const signals = browserSignals();
   let picked = detectLocale({ saved, ...signals });
   if (picked.source !== 'saved') {
-    // The country can suggest a catalogue when the device language is unsupported.
+    // Region and country signals select among all supported regional locales.
     const h = await hint();
     if (h) picked = detectLocale({ saved, ...signals, country: h.country });
   }

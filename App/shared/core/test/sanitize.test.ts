@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { adminPasswordOk, passwordProblems, profileProblems, usernameProblems } from '../src/policy.ts';
+import { adminPasswordOk, assistantTextFits, cleanAssistantRequest, passwordProblems, profileProblems, usernameProblems } from '../src/policy.ts';
 import { decodeUtf8, displayName, kindOfFile, looksBinary, shortName, storedName } from '../src/sanitize/text.ts';
 
 describe('text documents and file names', () => {
+  it('normalizes assistant text and removes controls while preserving its visible content', () => {
+    const safe = cleanAssistantRequest('Cafe\u0301\r\n\t10\u00a0€\u202f🐶\u202e\u0000\u001b');
+    expect(safe).toBe('Café\n\t10\u00a0€\u202f🐶');
+    expect(cleanAssistantRequest(safe)).toBe(safe);
+  });
+
+  it('counts supplementary Unicode characters once at the assistant text boundary', () => {
+    const exact = '🐶'.repeat(100_000);
+    expect(assistantTextFits(exact, 100_000)).toBe(true);
+    expect(assistantTextFits(exact + 'a', 100_000)).toBe(false);
+    expect(assistantTextFits('abc', 3)).toBe(true);
+  });
   it('rejects invalid UTF-8 and binary files', () => {
     expect(decodeUtf8(new Uint8Array([0xff, 0xfe, 0x41]))).toBeNull();
     expect(decodeUtf8(new TextEncoder().encode('# Título'))).toBe('# Título');

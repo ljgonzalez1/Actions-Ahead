@@ -1,5 +1,5 @@
 import { HotkeySettings } from '../shell/Hotkeys.tsx';
-import { EditorMode } from '../editor/EditorMode.tsx';
+import { setEditorMode, useEditorMode } from '../../app/editorMode.ts';
 import { API_TOKENS, HOUR_CYCLES, localeLabel, SETTINGS_FOLDERS, type HourCyclePref, type SettingsFolder } from '@plan/config';
 import type { AuditEntry, TokenCreated, TokenInfo } from '@plan/core';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -186,7 +186,7 @@ function Apps() {
 export default function SettingsSection() {
   const { m, locale, fmt } = useI18n();
   const prefs = useStore((s) => s.prefs);
-  const installedApp = useStore((s) => s.installedApp);
+  const editorMode = useEditorMode();
   const pushEnabled = useStore((s) => s.pushEnabled);
   const session = useStore((s) => s.session);
   const storage = useStore((s) => s.storage);
@@ -236,8 +236,15 @@ export default function SettingsSection() {
     ),
     plan: (
       <div className="card card-list">
+        <label className="list-row check-row">
+          <Icon name="editNote" />
+          <span className="min-w-0 flex-1">
+            <span className="list-title">{locale.startsWith('es') ? 'Activar modo avanzado de edición' : locale.startsWith('fr') ? 'Activer le mode d’édition avancé' : 'Enable advanced editing mode'}</span>
+            <span className="list-sub">{locale.startsWith('es') ? 'Desactivado por defecto. Solo se guarda en este dispositivo; puedes alternar sin perder el borrador.' : locale.startsWith('fr') ? 'Désactivé par défaut. Préférence locale; le brouillon est conservé.' : 'Off by default. This device only; switching preserves your draft.'}</span>
+          </span>
+          <input type="checkbox" checked={editorMode === 'advanced'} onChange={(event) => setEditorMode(event.target.checked ? 'advanced' : 'simple')} />
+        </label>
         <HotkeySettings />
-        <EditorMode className="list-row" />
         <Row icon="download" label={m.settings.downloadYaml} hint={m.settings.downloadYamlHint} onClick={() => void downloadYaml()} />
         <Row icon="uploadFile" label={m.settings.uploadYaml} hint={m.settings.uploadYamlHint} onClick={() => openDialog({ kind: 'routes', via: 'yaml' })} />
         <Row icon="share" label={m.shareDialog.menu} hint={m.shareDialog.hint} onClick={() => openDialog({ kind: 'share', tab: getState().prefs.tab })} />
@@ -263,7 +270,7 @@ export default function SettingsSection() {
     apps: (
       <div className="stack-sm">
         <div className="card card-list">
-          {!installedApp && installMode() !== 'installed' && <Row icon="install" label={m.settings.installApp} onClick={() => void install()} />}
+          <Row icon="install" label={m.settings.installApp} hint={installMode() === 'installed' ? m.install.installed : null} onClick={() => void install()} />
         </div>
         <Apps />
       </div>

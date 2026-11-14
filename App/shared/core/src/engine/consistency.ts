@@ -115,6 +115,29 @@ export function checkConsistency(plan: CompiledPlan, now: Date = new Date()): Is
     }
   }
 
+  // Time-window controllers and resource leases use half-open intervals.
+  // Simultaneous scheduled XOR occupations are rejected before importing a plan.
+  const groupWindows = new Map<string, Array<{ id: string; from: number; until: number }>>();
+  for (const id of plan.topo) {
+    const node = plan.nodes[id];
+    if (!node) continue;
+    const windows = [node.blocks, node.xor].filter((value): value is NonNullable<typeof node.blocks> | NonNullable<typeof node.xor> => !!value && value.when === 'window');
+    for (const rule of windows) {
+      const from = dates.resolve(rule.from);
+      const until = dates.resolve(rule.until);
+      if (!from || !until) continue; // Dynamic references are evaluated when they become available.
+      if (lo(from) >= lo(until)) push('error', 'range-reversed', { step: id, field: rule === node.xor ? 'xor' : 'blocks', from: isoOf(from), to: isoOf(until) }, id, sub(node.src, rule === node.xor ? 'xor' : 'blocks'));
+      if (rule === node.xor && lo(from) < lo(until)) {
+        const group = node.xor!.group;
+        const items = groupWindows.get(group) ?? [];
+        for (const previous of items) if (lo(from) < previous.until && previous.from < lo(until))
+          push('error', 'state-invalid', { step: id, value: `Overlapping XOR window ${group} with ${previous.id}` }, id, sub(node.src, 'xor'));
+        items.push({ id, from: lo(from), until: lo(until) });
+        groupWindows.set(group, items);
+      }
+    }
+  }
+
   for (const tl of plan.timeline) {
     const a = dates.resolve(tl.date);
     const b = dates.resolve(tl.until);

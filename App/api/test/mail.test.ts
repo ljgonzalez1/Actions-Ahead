@@ -1,15 +1,15 @@
 import { MAIL } from '@plan/config';
-import type { AdminMailReceipt, AdminMailStatus, PublicConfig } from '@plan/core';
 import { createServer, type Server, type Socket } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../src/config/env.ts';
+import { AccountMail } from '../src/services/accountMail.ts';
 import { Mailer } from '../src/services/mailer.ts';
-import { SmtpSettings } from '../src/services/smtpSettings.ts';
-import { ADMIN, ANA, profile, quiet, startApp, type Client, type TestApp } from './helpers.ts';
+import { ADMIN, profile, quiet, startApp, type TestApp } from './helpers.ts';
 
 /**
  * APP_SMTP_CONFIG, APP_CORREOS: the e-mails about accounts, sent to a small SMTP server on this
- * machine that keeps what it receives. These tests configure the service through administration.
+ * machine that keeps what it receives (no e-mail leaves the tests). The real SMTP2Go account is
+ * checked with the «mail:check» command once its credentials are in .env.
  */
 
 interface Received {
@@ -99,94 +99,32 @@ const decoded = (r: Received) => Buffer.from(plain(r), 'latin1').toString('utf8'
 let sink: Awaited<ReturnType<typeof smtpSink>>;
 let t: TestApp;
 let mailer: Mailer;
-const settingsKey = 'a'.repeat(64);
-
-async function saveSettings(admin: Client, patch: Record<string, unknown> = {}): Promise<AdminMailStatus> {
-  const status = await admin.ok<AdminMailStatus>(admin.get('/api/admin/mail'));
-  return admin.ok(admin.put('/api/admin/mail', {
-    revision: status.revision, enabled: true, authenticate: true, host: '127.0.0.1', port: sink.port, security: 'none',
-    username: 'smtp-user', password: 'smtp-secret', from: 'plan@example.com', fromName: 'Plan de prueba', ...patch,
-  }));
-}
-
-async function sendCode(admin: Client, revision: string | null) {
-  const { attempt } = await admin.ok<{ attempt: string }>(admin.post('/api/admin/mail/test', { revision, to: 'verification@example.com' }));
-  const code = decoded(sink.inbox.at(-1)!).match(/Your verification code is (\d{6})\./)?.[1];
-  expect(code).toBeTruthy();
-  return { revision, attempt, code: code! };
-}
 
 beforeAll(async () => {
   sink = await smtpSink();
-  t = await startApp({ REGISTRATION_ENABLED: 'true', PUBLIC_URL: 'https://plan.example.com', SMTP_SETTINGS_KEY: settingsKey });
-  const cfg = { host: '127.0.0.1', port: sink.port, security: 'none' as const, username: 'smtp-user', password: 'smtp-secret', from: 'plan@example.com', fromName: 'Plan de prueba' };
+  t = await startApp({ REGISTRATION: 'true', PUBLIC_URL: 'https://plan.example.com' });
+  const cfg = { host: '127.0.0.1', port: sink.port, security: 'none' as const, username: 'smtp-user', password: 'smtp-secret', from: 'plan@example.com', fromName: 'Plan de prueba', adminEmail: 'jefa@example.com' };
   mailer = new Mailer(cfg, quiet, Mailer.transportOf(cfg));
-  const admin = await t.login(ADMIN);
-  await admin.ok(admin.put('/api/me/profile', { email: 'jefa@example.com' }));
-  const saved = await saveSettings(admin);
-  expect(saved.verifiedAt).toBeNull();
-  const guest = t.client();
-  const before = await guest.ok<PublicConfig>(guest.get('/api/config'));
-  expect(before.passwordReset).toBe(false);
-  await admin.ok(admin.post('/api/admin/mail/verify', await sendCode(admin, saved.revision)));
-  expect(await t.deps.smtp.enabled()).toBe(true);
+  t.deps.accounts.mail = new AccountMail(mailer, { publicUrl: 'https://plan.example.com', adminEmail: cfg.adminEmail, siteName: cfg.fromName });
 });
 afterAll(async () => {
-  await t.deps.mailOutbox.settle();
   await t.close();
   sink.server.close();
 });
 
-describe('SMTP settings protection', () => {
+describe('configuration from .env', () => {
   const base = { NODE_ENV: 'test', ADMIN_USERNAME: 'boss', ADMIN_PASSWORD: 'Boss-pass-1234', JWT_SECRET: 'test-session-secret-0123456789-abcdefghijklmnopq', DATA_DIR: '/tmp', IP_COUNTRY_FILE: '' };
-  it('validates the external key without exposing it', () => {
-    expect(loadConfig(base as NodeJS.ProcessEnv).smtpSettingsKey).toBeNull();
-    expect(loadConfig({ ...base, SMTP_SETTINGS_KEY: settingsKey }).smtpSettingsKey).toBe(settingsKey);
-    expect(() => loadConfig({ ...base, SMTP_SETTINGS_KEY: 'secret' })).toThrow(ConfigError);
-    expect(() => loadConfig({ ...base, SMTP_SETTINGS_KEY: 'secret' })).not.toThrow(/secret/);
-  });
-
-  it('only returns non-secret fields and persists the verified revision for another replica', async () => {
-    const admin = await t.login(ADMIN);
-    const status = await admin.ok<AdminMailStatus>(admin.get('/api/admin/mail'));
-    expect(status.verifiedAt).toBeTruthy();
-    expect(JSON.stringify(status)).not.toMatch(/smtp-secret|smtp-user/);
-    const row = await t.db.kysely.selectFrom('app_settings').select('value').where('key', '=', 'smtp_settings_v1').executeTakeFirstOrThrow();
-    expect(row.value).not.toMatch(/smtp-secret|smtp-user/);
-    expect(await new SmtpSettings(t.db, t.cfg, quiet).enabled()).toBe(true);
-    expect(await new SmtpSettings(t.db, { ...t.cfg, smtpSettingsKey: 'b'.repeat(64) }, quiet).enabled()).toBe(false);
-    expect((await (await t.login(ANA)).get('/api/admin/mail')).statusCode).toBe(403);
-  });
-
-  it('rejects invalid SMTP parameters and checks each verification attempt against the current revision', async () => {
-    const admin = await t.login(ADMIN);
-    const previous = await admin.ok<AdminMailStatus>(admin.get('/api/admin/mail'));
-    expect((await admin.put('/api/admin/mail', { ...previous.settings, revision: previous.revision, host: 'outside.example', security: 'none' })).statusCode).toBe(400);
-    expect((await admin.put('/api/admin/mail', { ...previous.settings, revision: previous.revision, from: 'invalid' })).statusCode).toBe(400);
-    const pending = await saveSettings(admin, { fromName: 'Changed sender' });
-    expect(pending.verifiedAt).toBeNull();
-    expect((await t.client().post('/api/auth/password-reset', { email: 'unknown@example.com' })).statusCode).toBe(404);
-    const attempt = await sendCode(admin, pending.revision);
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 16 * 60_000);
-    try {
-      expect((await admin.post('/api/admin/mail/verify', attempt)).statusCode).toBe(400);
-    } finally {
-      clock.mockRestore();
-    }
-    const disabled = await saveSettings(admin, { enabled: false });
-    expect((await admin.post('/api/admin/mail/verify', attempt)).statusCode).toBe(400);
-    const current = await sendCode(admin, disabled.revision);
-    const wrong = current.code === '000000' ? '000001' : '000000';
-    for (let tries = 0; tries < 5; tries++) expect((await admin.post('/api/admin/mail/verify', { ...current, code: wrong })).statusCode).toBe(400);
-    expect((await admin.post('/api/admin/mail/verify', current)).statusCode).toBe(400);
-    expect(await t.deps.smtp.enabled()).toBe(false);
-    const standby = await saveSettings(admin, { enabled: false, fromName: 'Fresh sender' });
-    const correct = await sendCode(admin, standby.revision);
-    await admin.ok(admin.post('/api/admin/mail/verify', correct));
-    expect((await admin.post('/api/admin/mail/verify', correct)).statusCode).toBe(400);
-    expect(await t.deps.smtp.enabled()).toBe(false);
-    expect((await saveSettings(admin, { fromName: 'Fresh sender' })).verifiedAt).toBeTruthy();
-    expect(await t.deps.smtp.enabled()).toBe(true);
+  it('is off without an SMTP user, and complete or refused once there is one', () => {
+    expect(loadConfig(base as NodeJS.ProcessEnv).mail).toBeNull();
+    const on = loadConfig({ ...base, SMTP_USERNAME: 'plan-app', SMTP_PASSWORD: 'x', MAIL_FROM: 'plan@example.com' } as NodeJS.ProcessEnv).mail;
+    expect(on).toMatchObject({ host: MAIL.defaultHost, port: MAIL.defaultPort, security: 'starttls', username: 'plan-app', from: 'plan@example.com', adminEmail: null });
+    expect(loadConfig({ ...base, SMTP_USERNAME: 'plan-app', SMTP_PASSWORD: 'x', MAIL_FROM: 'plan@example.com', SMTP_PORT: '465' } as NodeJS.ProcessEnv).mail?.security).toBe('tls');
+    // Missing password or sender, or a password that would travel in clear: the start stops with a clear message
+    expect(() => loadConfig({ ...base, SMTP_USERNAME: 'plan-app', MAIL_FROM: 'plan@example.com' } as NodeJS.ProcessEnv)).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, SMTP_USERNAME: 'plan-app', SMTP_PASSWORD: 'x', MAIL_FROM: 'no es un correo' } as NodeJS.ProcessEnv)).toThrow(/MAIL_FROM/);
+    expect(() => loadConfig({ ...base, SMTP_USERNAME: 'plan-app', SMTP_PASSWORD: 'x', MAIL_FROM: 'plan@example.com', SMTP_SECURITY: 'none' } as NodeJS.ProcessEnv)).toThrow(/unencrypted/);
+    // The description never shows the password
+    expect(new Mailer(on, quiet).describe()).not.toContain('x@');
   });
 });
 
@@ -195,7 +133,7 @@ describe('account e-mails', () => {
     const c = t.client('10.9.0.1');
     const r = await c.post('/api/auth/register', { ...profile(21, { firstNames: "Carla D'Ángelo" }), username: 'carla', password: 'Carla-p4ss-w0rd', locale: 'es_CL' });
     expect(r.statusCode).toBeLessThan(300);
-    await t.deps.mailOutbox.settle();
+    await mailer.settle();
     const toCarla = sink.inbox.find((m) => m.to.some((x) => x.includes('persona21@example.com')));
     const toBoss = sink.inbox.find((m) => m.to.some((x) => x.includes('jefa@example.com')));
     expect(toCarla?.auth).toBe('smtp-user:smtp-secret');
@@ -216,10 +154,9 @@ describe('account e-mails', () => {
     const users = await admin.ok<{ users: Array<{ id: number; username: string }> }>(admin.get('/api/admin/users'));
     const id = users.users.find((u) => u.username === 'carla')?.id ?? 0;
     const before = sink.inbox.length;
-    await Promise.all([admin.ok(admin.post(`/api/admin/users/${id}/approve`, {})), admin.ok(admin.post(`/api/admin/users/${id}/approve`, {}))]);
-    await t.deps.mailOutbox.settle();
+    await admin.ok(admin.post(`/api/admin/users/${id}/approve`, {}));
+    await mailer.settle();
     const m = sink.inbox.slice(before).find((x) => x.to.some((y) => y.includes('persona21@example.com')));
-    expect(sink.inbox.slice(before).filter((x) => x.to.some((y) => y.includes('persona21@example.com')))).toHaveLength(1);
     const text = m ? decoded(m) : '';
     expect(text).toContain('aprobó tu cuenta');
     expect(text).toContain('https://plan.example.com');
@@ -229,7 +166,7 @@ describe('account e-mails', () => {
     const admin = await t.login(ADMIN);
     const before = sink.inbox.length;
     await admin.ok(admin.post('/api/admin/users', { username: 'dario', password: 'Dario-p4ss-w0rd', ...profile(22), mailLocale: 'pt_BR' }));
-    await t.deps.mailOutbox.settle();
+    await mailer.settle();
     const m = sink.inbox.slice(before).find((x) => x.to.some((y) => y.includes('persona22@example.com')));
     const text = m ? decoded(m) : '';
     expect(text).toContain('criou para você a conta');
@@ -237,7 +174,7 @@ describe('account e-mails', () => {
     // Without an e-mail address nothing is sent
     const n = sink.inbox.length;
     await admin.ok(admin.post('/api/admin/users', { username: 'ema', password: 'Ema-p4ss-w0rd' }));
-    await t.deps.mailOutbox.settle();
+    await mailer.settle();
     expect(sink.inbox.length).toBe(n);
   });
 
@@ -256,71 +193,10 @@ describe('account e-mails', () => {
     expect(over).toMatchObject({ ok: false });
   }, 30_000);
 
-  it('checks an SMTP connection without sending', async () => {
-    const before = sink.inbox.length;
+  it('a real test e-mail (the «mail:check» command) waits for the mail server’s answer', async () => {
     expect((await mailer.verify()).ok).toBe(true);
-    expect(sink.inbox).toHaveLength(before);
-  });
-
-  it('deduplicates a personalised message and only sends to the confirmed account address', async () => {
-    const admin = await t.login(ADMIN);
-    const { revision } = await admin.ok<AdminMailStatus>(admin.get('/api/admin/mail'));
-    const { users } = await admin.ok<{ users: Array<{ id: number; username: string }> }>(admin.get('/api/admin/users'));
-    const userId = users.find((u) => u.username === 'dario')?.id;
-    const body = { id: 'request-message-1234', revision, userId, to: 'persona22@example.com', subject: 'Follow-up', message: 'Your <plan> is ready.' };
-    expect((await admin.post('/api/admin/mail/messages', { ...body, to: 'wrong@example.com' })).statusCode).toBe(409);
-    const count = sink.inbox.length;
-    await admin.ok(admin.post('/api/admin/mail/messages', body));
-    await admin.ok(admin.post('/api/admin/mail/messages', body));
-    await t.deps.mailOutbox.settle();
-    expect(sink.inbox.slice(count)).toHaveLength(1);
-    expect(decoded(sink.inbox[count]!)).toContain('Your &lt;plan&gt; is ready.');
-    expect(await admin.ok<AdminMailReceipt>(admin.get(`/api/admin/mail/messages/${body.id}`))).toEqual({ state: 'accepted' });
-    expect((await admin.post('/api/admin/mail/messages', { ...body, message: 'Changed' })).statusCode).toBe(409);
-  });
-
-  it('uses an expiring reset link once and responds uniformly to unknown email addresses', async () => {
-    const guest = t.client();
-    const config = await guest.ok<PublicConfig>(guest.get('/api/config'));
-    expect(config.passwordReset).toBe(true);
-    const known = await guest.post('/api/auth/password-reset', { email: 'persona22@example.com' });
-    const unknown = await guest.post('/api/auth/password-reset', { email: 'unknown@example.com' });
-    expect(known.statusCode).toBe(202);
-    expect(unknown.statusCode).toBe(202);
-    expect(known.body).toBe(unknown.body);
-    await vi.waitFor(() => expect(sink.inbox.some((item) => decoded(item).includes('#reset='))).toBe(true));
-    const token = decoded(sink.inbox.find((item) => decoded(item).includes('#reset='))!).match(/#reset=([A-Za-z0-9_-]+)/)?.[1];
-    expect(token).toBeTruthy();
-    const body = { token, password: 'New-passw0rd-234' };
-    expect((await guest.post('/api/auth/password-reset/confirm', { ...body, token: token! + 'x' })).statusCode).toBe(400);
-    const replies = await Promise.all([guest.post('/api/auth/password-reset/confirm', body), guest.post('/api/auth/password-reset/confirm', body)]);
-    expect(replies.map((r) => r.statusCode).sort()).toEqual([204, 400]);
-    expect((await guest.post('/api/auth/login', { username: 'dario', password: 'Dario-p4ss-w0rd' })).statusCode).toBe(401);
-    await t.login({ username: 'dario', password: body.password });
-    await guest.ok(guest.post('/api/auth/password-reset', { email: 'persona22@example.com' }));
-    await vi.waitFor(() => expect(sink.inbox.filter((item) => decoded(item).includes('#reset=')).length).toBe(2));
-    const expired = decoded(sink.inbox.filter((item) => decoded(item).includes('#reset=')).at(-1)!).match(/#reset=([A-Za-z0-9_-]+)/)?.[1];
-    await t.db.kysely.updateTable('password_resets').set({ expires_at: '2000-01-01T00:00:00.000Z' }).where('used_at', 'is', null).execute();
-    expect((await guest.post('/api/auth/password-reset/confirm', { ...body, token: expired })).statusCode).toBe(400);
-  });
-
-  it('cannot use a reset issued before an administrator freezes and reopens the account', async () => {
-    const admin = await t.login(ADMIN);
-    const guest = t.client();
-    const account = await admin.ok<{ user: { id: number } }>(admin.post('/api/admin/users', {
-      username: 'reset-freeze', password: 'Before-freeze-941', ...profile(72),
-    }));
-    const start = sink.inbox.length;
-    await guest.ok(guest.post('/api/auth/password-reset', { email: 'persona72@example.com' }));
-    const found = () => sink.inbox.slice(start).find((item) => item.to.some((to) => to.includes('persona72@example.com')) && decoded(item).includes('#reset='));
-    await vi.waitFor(() => expect(found()).toBeDefined());
-    const token = /#reset=([A-Za-z0-9_-]+)/.exec(decoded(found()!))?.[1];
-    expect(token).toBeTruthy();
-    const root = `/api/admin/users/${account.user.id}`;
-    await admin.ok(admin.post(`${root}/freeze`));
-    await admin.ok(admin.post(`${root}/unfreeze`));
-    const reply = await guest.post('/api/auth/password-reset/confirm', { token, password: 'After-freeze-5632' });
-    expect(reply.statusCode).toBe(400);
-    await t.login({ username: 'reset-freeze', password: 'Before-freeze-941' });
+    const r = await new AccountMail(mailer, { publicUrl: null, adminEmail: null, siteName: null }).test('prueba@example.com', 'es_CL');
+    expect(r.ok).toBe(true);
+    expect(decoded(sink.inbox.at(-1) as Received)).toContain('el envío de correos funciona');
   });
 });

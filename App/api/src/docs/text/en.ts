@@ -180,7 +180,7 @@ export const en: DocText = {
     ],
     requiresHeading: 'B.10 Requirements',
     requires: [
-      'B.10.1 «requires» takes a key or an expression with and, or, not and parentheses: «A and (B or C)», «A and not B». A list [A, B] also works (= all of them). Never &, |, commas or words in other languages.',
+      'B.10.1 Use keys with and, or and parentheses in «requires» (for example «A and (B or C)»), or a list [A, B] for all requirements. For «A and not B», write «requires: A» and «blocked_if: B». Inside «requires», a not under or is rejected. A list uses commas between entries. Text expressions use the English operators.',
       'B.10.2 To require an option of a decision: KEY="Option", with the exact name of the option between double quotes. E.g.: «requires: TRP_MODE="Plane" and DOC_READY».',
       'B.10.3 «requires: none» (or no requires at all) = no requirements: the step hangs from the start of the plan.',
       'B.10.4 Dependencies cannot form a circle (A requires B and B requires A). To repeat something, use «restarts» (B.12).',
@@ -418,7 +418,7 @@ export const en: DocText = {
       `E9. Always «format: ${l.format}» and only keys of this specification.`,
       'E10. Change only what Part C asks for: do not reorder, do not reformat, do not «improve» titles, do not change what is not mentioned, and keep the comments.',
       'E11. When something asked would break a rule, do the closest valid version and explain it in a «# NOTE: …» comment.',
-      'E12. For a scoped change, «mode: lines» can include only the affected lines and step declarations. Omitted steps are kept. A supplied step is its complete revised declaration. Use «remove_lines: [KEY]» only for explicitly authorised whole-line deletions.',
+      'E12. By default answer with the complete file. Only when the plan is very long and the change affects a few lines, you may answer with «mode: lines» and just those lines. Use «remove_lines: [KEY]» only for explicitly authorised line deletions.',
     ],
   },
   partF: {

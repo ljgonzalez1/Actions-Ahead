@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip, constants as zlib } from 'node:zlib';
 import { build } from 'esbuild';
+import { writeRuntimeLock } from '../scripts/runtime-lock.mjs';
 
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 rmSync('dist', { recursive: true, force: true });
@@ -82,3 +83,6 @@ function installedVersion(pkg) {
 const runtime = Object.fromEntries(RUNTIME_PACKAGES.map((p) => [p, installedVersion(p)]));
 writeFileSync('dist/package.json', `${JSON.stringify({ name: 'action-plan-api-runtime', version, private: true, type: 'module', dependencies: runtime }, null, 2)}\n`);
 console.log(`dist/package.json: ${Object.entries(runtime).map(([k, v]) => `${k}@${v}`).join(', ')}`);
+rmSync('.runtime-lock', { recursive: true, force: true });
+mkdirSync('.runtime-lock', { recursive: true });
+console.log(`.runtime-lock/package-lock.json: ${writeRuntimeLock('../package-lock.json', 'dist/package.json', '.runtime-lock/package-lock.json')} tested packages pinned`);

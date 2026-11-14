@@ -4,18 +4,19 @@ import { advanceHead } from '../../app/sync.ts';
 import { ATTACHMENT_KIND_ORDER, DIAGRAM_KEYS, DIAGRAM_PERF, DIAGRAM_TEXT as TX, DIAGRAM_UI, HOVER_TIP, LANE_BOX, LANE_HEAD as LH, MARKS, STEP_RULER, THUMBNAIL, UI_TIMING, ZOOM } from '@plan/config';
 import { navigationMessages, v8Messages } from '@plan/i18n';
 import { editableConnection } from '@plan/core/edit';
-import { layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
+import { groupFrames, hiddenContainerUids, groupAggregates, doneUidsFromEvaluation, layoutDiagram, START_LANE, type CompiledPlan, type DiagramLayout, type EdgeStatus, type Evaluation, type LaneEval, type LaneFactor, type TabInfo, type ThumbSize } from '@plan/core';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_DIAGRAM_PREFERENCES, DIAGRAM_ORDERS, foldedDescendants, sortDiagramColumns } from '../../app/diagramPreferences.ts';
 import { openTab } from '../../app/account.ts';
 import { api } from '../../app/api.ts';
 import { toggleCollapse } from '../../app/edits.ts';
+import { toggleGroupClosed, useClosedGroups } from '../../app/groups.ts';
 import { mergeRecords, useOutsideTab } from '../../app/plan.ts';
 import { TEXT_SIZE_EVENT, textRemPx } from '../../app/prefs.ts';
 import { exportDiagramPng, setDiagramSource } from '../../app/exporter.ts';
 import { runIntent, toggle } from '../../app/progress.ts';
 import { getState, update, useStore } from '../../app/store.ts';
-import { changeDiagramPreferences, clearSelection, errorText, openDialog, openEditor, openNode, showSnack, toggleDiagramGroup, toggleSection } from '../../app/ui.ts';
+import { clearSelection, errorText, openDialog, openEditor, openNode, showSnack, toggleSection } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { cssVars, laneVar } from '../../lib/colors.ts';
 import { ariaFor } from '../../lib/describe.ts';
@@ -28,7 +29,7 @@ import { animateLayout, newRegistry, type Registry, type Viewport } from './anim
 import { cullRect, visibleIn, type Visible } from './cull.ts';
 import { browserFxEnvironment, buildScene, EMPTY_SCENE, fxModeOf, type FxMode } from './fx.ts';
 import { LaneMenu } from './LaneMenu.tsx';
-import { DIAGRAM_STAGES, useDiagramStage } from './renderStages.ts';
+import { GroupOutlines, GroupControls } from './GroupFrames.tsx';
 import { markdownPlain } from '../../lib/markdown.ts';
 import { Station } from './Station.tsx';
 import { HoverTip, type TipContent } from './Tooltip.tsx';
@@ -468,7 +469,7 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.s
 /* ───────────── Diagram ───────────── */
 
 export function Diagram({ plan, ev, insets, compact }: Props) {
-  const { m, locale, fmt } = useI18n();
+  const { m, locale } = useI18n();
   // The screen of the diagram (gestures, keys, size), and its layers: tracks below, the canvas of
   // effects, stations and labels above (each SVG in a stage the compositor moves, see usePanZoom)
   const rootRef = useRef<HTMLDivElement>(null);
@@ -481,6 +482,18 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const fxStage = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
   const reg = useRef<Registry>(newRegistry()).current;
+  const doc = useStore((s) => s.data?.document);
+  const closedGroups = useClosedGroups(plan.uid);
+  const closedContainers = useMemo(() => doc ? hiddenContainerUids(doc, closedGroups) : new Set<string>(), [doc, closedGroups]);
+  const groupHiddenSteps = useMemo(() => {
+    const hidden = new Set<string>();
+    if (!doc || !closedContainers.size) return hidden;
+    for (const line of doc.lines) for (const step of line.steps) if (step.group && closedContainers.has(step.group)) {
+      const id = plan.uidToId[step.uid];
+      if (id) hidden.add(id);
+    }
+    return hidden;
+  }, [doc, plan, closedContainers]);
   const lines = useStore((s) => s.lines);
   const selected = useStore((s) => s.selected);
   const multiSelection = useStore((s) => s.multiSelection);
@@ -504,7 +517,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const [focusedId, setFocusedId] = useState<string | null>(ev.suggested);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [menu, setMenu] = useState<{ uid: string; x: number; y: number } | null>(null);
-  const [context, setContext] = useState<{ x: number; y: number; id: string | null; edge?: number } | null>(null);
+  const [context, setContext] = useState<{ x: number; y: number; id: string | null; laneUid: string | null } | null>(null);
   const [tip, setTip] = useState<TipContent | null>(null);
   // Whether a tip is shown, for the handlers (hiding none must not render the whole diagram again)
   const tipShown = useRef(false);
@@ -549,11 +562,16 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   const target = useMemo(() => build(hidden), [build, hidden]);
   const [shown, setShown] = useState<DiagramLayout>(target);
   const layout = shown;
+  const allFrames = useMemo(() => doc ? groupFrames(doc, plan, layout) : [], [doc, plan, layout]);
+  const frames = useMemo(() => allFrames.filter((g) => !g.parent || !closedContainers.has(g.parent)), [allFrames, closedContainers]);
+  const aggregates = useMemo(() => doc ? groupAggregates(doc, doneUidsFromEvaluation(doc, ev)) : new Map(), [doc, ev]);
   const goals = useMemo(() => new Set(plan.lanes.map((l) => l.objective).filter((x): x is string => !!x)), [plan]);
   const laneCode = useMemo(() => new Map(plan.lanes.map((l) => [l.id, l.synthetic ? '' : l.id.slice(0, LH.codeMax)])), [plan]);
 
   /* Pan and zoom */
   const onTap = useCallback((target: Element | null, e: PointerEvent) => {
+    const group = target?.closest('[data-group-toggle]');
+    if (group) { toggleGroupClosed(plan.uid, group.getAttribute('data-group-toggle') ?? ''); return; }
     const t = target?.closest('[data-lane-toggle]');
     if (t) {
       void toggleCollapse(t.getAttribute('data-lane-toggle') ?? '');
@@ -589,7 +607,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       openNode(id, { sheet: true });
     } else clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compact]);
+  }, [compact, plan.uid]);
 
   const layers = useMemo(
     () => ({
@@ -660,13 +678,19 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
   // The picture of the diagram has them in its SVG (a canvas is not part of it)
   const svgFx = fxMode === 'svg' || !!exporting;
   const scene = useMemo(() => (fxMode === 'canvas' ? buildScene(layout, plan, ev, false) : EMPTY_SCENE), [fxMode, layout, plan, ev]);
-  useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas', onFxUnavailable);
+  useFxCanvas(fxRef, rootRef, api2, scene, fxMode === 'canvas' && closedGroups.size === 0, onFxUnavailable);
 
   const stage = exporting ? DIAGRAM_STAGES.length - 1 : staged;
-  const visible: Visible = exporting || !big ? null : culled?.layout === layout ? culled.visible : NO_VISIBLE_NODES;
+  const visible: Visible = useMemo(() => {
+    if (!groupHiddenSteps.size) return exporting || !big ? null : culled?.layout === layout ? culled.visible : NO_VISIBLE_NODES;
   const renderedIds = useMemo(() => visible
     ? [...visible].filter((id) => layout.nodes[id]).sort((a, b) => (plan.nodes[a]?.topo ?? 0) - (plan.nodes[b]?.topo ?? 0))
     : plan.topo, [layout, visible, plan]);
+    const keep = new Set(culled ?? [...Object.keys(layout.nodes), ...layout.edges.map((edge) => `e${edge.index}`)]);
+    for (const id of groupHiddenSteps) keep.delete(id);
+    for (const edge of plan.edges) if (groupHiddenSteps.has(edge.from) || groupHiddenSteps.has(edge.to)) keep.delete(`e${edge.index}`);
+    return keep;
+  }, [exporting, culled, layout, plan.edges, groupHiddenSteps]);
   // What a screen reader says of each step, worked out once per plan and evaluation (not on every render)
   const ariaOf = useMemo(() => {
     const cache = new Map<string, string>();
@@ -1004,33 +1028,15 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         onContextMenu={(event) => {
           if (getState().share || !(event.target instanceof Element)) return;
           event.preventDefault();
-          openContext(event.target, event.clientX, event.clientY);
+          const element = event.target.closest('[data-node]');
+          const lane = event.target.closest('[data-lane-menu],[data-lane-toggle]');
+          const laneUid = lane?.getAttribute('data-lane-menu') ?? lane?.getAttribute('data-lane-toggle') ?? null;
+          if (laneUid) setMenu({ uid: laneUid, x: event.clientX, y: event.clientY });
+          else setContext({ x: event.clientX, y: event.clientY, id: element?.getAttribute('data-node') ?? null, laneUid: null });
         }}
-        onPointerMove={(event) => {
-          if (hold.current && Math.hypot(event.clientX - hold.current.x, event.clientY - hold.current.y) > 8) cancelHold();
-          onPointerMove(event);
-        }}
-        onPointerLeave={() => { hideTip(); cancelHold(); }}
-        onPointerDown={(event) => {
-          hideTip();
-          if (hold.current || !event.isPrimary) { cancelHold(); return; }
-          held.current = false;
-          if (event.pointerType !== 'touch' || readOnly || !(event.target instanceof Element)) return;
-          const { pointerId: pointer, clientX: x, clientY: y, target } = event;
-          hold.current = { pointer, x, y, timer: window.setTimeout(() => {
-            held.current = true;
-            hold.current = null;
-            openContext(target, x, y);
-          }, 500) };
-        }}
-        onPointerUp={cancelHold}
-        onPointerCancel={cancelHold}
-        onClickCapture={(event) => {
-          if (!held.current) return;
-          held.current = false;
-          event.preventDefault();
-          event.stopPropagation();
-        }}
+        onPointerMove={onPointerMove}
+        onPointerLeave={hideTip}
+        onPointerDown={hideTip}
         tabIndex={-1}
       >
         <div ref={underStage} className="diagram-stage" aria-hidden="true">
@@ -1046,7 +1052,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
             </defs>
             <g ref={underCam} className="diagram-content">
               <Lanes layout={layout} lanes={ev.lanes} reg={reg} />
-              {stage >= 1 && <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />}
+              {stage >= 1 && <GroupOutlines frames={frames} closed={closedGroups} />
+              <Tracks layout={layout} ev={ev} visible={visible} reg={reg} />}
             </g>
           </svg>
         </div>
@@ -1069,6 +1076,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
               {stage >= 1 && <Stubs layout={layout} plan={plan} outside={outside} tabs={tabs} lineTabs={lineTabs} hiddenLine={hiddenLine} />}
               {stage >= 2 && <EdgeLabels layout={layout} statuses={ev.edges} visible={visible} />}
               <LaneHeads layout={layout} plan={plan} ev={ev} reg={reg} busy={busy} readOnly={readOnly} />
+              <GroupControls frames={frames} planUid={plan.uid} closed={closedGroups} aggregates={aggregates} rem={layout.rem} />
               <g>
                 {renderedIds.map((id) => {
                   const geo = layout.nodes[id];
@@ -1113,7 +1121,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
       {!compact && multiSelection.length > 0 && <button type="button" className="btn btn-filled selection-complete" onClick={async () => {
         try {
           const state = getState();
-          const steps = multiSelection.map((id) => plan.nodes[id]).filter((node) => node?.checkable).map((node) => ({ uid: node.uid, version: state.nodes[node.uid]?.version ?? 0 }));
+          const steps = multiSelection.map((id) => plan.nodes[id]).filter((node): node is NonNullable<typeof node> => !!node?.checkable).map((node) => ({ uid: node.uid, version: state.nodes[node.uid]?.version ?? 0 }));
           if (!steps.length || steps.length !== multiSelection.length) return;
           const result = await api.completeSelection(steps);
           mergeRecords(result.records);
@@ -1123,15 +1131,8 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
           showSnack(errorText(error), undefined, 'error');
         }
       }}>{m.sheet.check} ({multiSelection.length})</button>}
-      <MapControls api={api2} onSuggested={goSuggested} compact={compact} bottom={ins.bottom} order={preferences.order} />
+      <MapControls api={api2} onSuggested={goSuggested} compact={compact} bottom={ins.bottom} />
       {context && <Menu anchor={context} label={m.nav.menu} items={(() => {
-        const connection = context.edge === undefined ? null : editableConnection(plan, plan.edges[context.edge]);
-        if (connection) {
-          const node = plan.nodes[plan.uidToId[connection.to] ?? ''];
-          const lane = plan.lanes.find((line) => line.id === node?.lane);
-          return [{ icon: 'add', label: v8Messages(locale).insert,
-            onSelect: () => openDialog({ kind: 'wizard', mode: 'step', line: lane?.uid ?? null, connection }) }];
-        }
         const node = context.id ? plan.nodes[context.id] : undefined;
         if (!node || node.kind === 'start') return [
           { icon: 'add', label: m.wizard.newStep, onSelect: () => openDialog({ kind: 'wizard', mode: 'step', line: null }) },
@@ -1140,11 +1141,6 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
         const state = ev.nodes[node.id];
         return [
           { icon: 'info', label: m.common.open, onSelect: () => openNode(node.id, { sheet: true }) },
-          ...(plan.groups?.children[node.id]?.length ? [{
-            icon: 'folder' as const,
-            label: preferences.foldedGroups.includes(node.uid) ? navigationMessages(locale).expandGroup : navigationMessages(locale).collapseGroup,
-            onSelect: () => toggleDiagramGroup(node.uid),
-          }] : []),
           { icon: 'editNote', label: m.common.edit, onSelect: () => openEditor({ kind: 'step', uid: node.uid }) },
           { icon: 'check', label: m.sheet.check, disabled: !node.checkable || state?.status !== 'available', onSelect: () => void runIntent({ type: 'check', nodeId: node.id }) },
           { icon: 'close', label: state?.record.phase === 'cancelled' ? m.panels.restore : m.common.cancel, disabled: !node.checkable || state?.done, onSelect: () => {
@@ -1153,7 +1149,7 @@ export function Diagram({ plan, ev, insets, compact }: Props) {
           } },
         ];
       })()} onClose={() => setContext(null)} />}
-      {menu && <LaneMenu uid={menu.uid} x={menu.x} y={menu.y} visibleLineIds={layout.lanes.map((line) => line.id)} onClose={() => setMenu(null)} />}
+      {menu && <LaneMenu uid={menu.uid} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
       {tip && <HoverTip tip={tip} />}
     </div>
   );

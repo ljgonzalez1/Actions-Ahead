@@ -80,7 +80,7 @@ export function stationChip(plan: CompiledPlan, node: PlanNode, ne: NodeEval, no
   if (ne.status === 'failed') {
     parts.push({ text: ne.failedBy === 'upstream' ? m.failedUpstream : ne.failedBy === 'downstream' ? m.failedDownstream : m.failed, tone: 'danger' });
   } else if (node.kind === 'decision') {
-    if (ne.confirmedOptions?.length) parts.push({ text: m.chosen({ option: ne.confirmedOptions.join(', ') }), tone: 'ok' });
+    if (ne.choices.length) parts.push({ text: m.chosen({ option: ne.choices.join(', ') }), tone: 'ok' });
     else if (ne.status === 'available') parts.push({ text: m.choose, tone: 'warn' });
   }
   if (!ne.done && ne.status !== 'excluded' && ne.status !== 'cancelled' && ne.status !== 'failed') {
@@ -119,7 +119,7 @@ export function statusLine(plan: CompiledPlan, node: PlanNode, ne: NodeEval, ev:
   const names = (ids: readonly string[]) => ids.map((id) => titleOf(plan, id));
   switch (ne.status) {
     case 'done':
-      if (node.kind === 'decision' && ne.confirmedOptions?.length) return m.chosen({ option: ne.confirmedOptions.join(', ') });
+      if (node.kind === 'decision' && ne.choices.length) return m.chosen({ option: ne.choices.join(', ') });
       return node.auto ? m.autoDone : m.done;
     case 'excluded':
       return ne.excludedBy === 'cancel' ? m.excludedCancel : ne.excludedBy === 'prune' ? m.excludedPrune : m.excludedRoute;

@@ -1,4 +1,3 @@
-import { apiUrl } from './apiOrigin.ts';
 import { loadPendingProgress } from './offlineProgress.ts';
 import { CONNECTION } from '@plan/config';
 import { t } from '../i18n/index.ts';

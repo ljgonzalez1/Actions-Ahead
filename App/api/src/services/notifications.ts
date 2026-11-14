@@ -130,10 +130,34 @@ export class Notifications {
   }
 
   async subscribe(userId: number, input: unknown): Promise<void> {
-    const now = this.clock().getTime();
-    const sub = parseSubscription(input, now);
-    const hash = sha256(sub.endpoint);
-    const updatedAt = new Date(now).toISOString();
+    const sub = parseSubscription(input);
+    const now = nowIso();
+    const row = { user_id: userId, endpoint_hash: sha256(sub.endpoint), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, failures: 0, created_at: now, updated_at: now };
+    const set = { user_id: userId, p256dh: row.p256dh, auth: row.auth, failures: 0, updated_at: now };
+    const ins = this.db.kysely.insertInto('push_subscriptions').values(row);
+    await ins.onConflict((oc) => oc.column('endpoint_hash').doUpdateSet(set)).execute();
+  }
+
+  async unsubscribe(userId: number, endpoint: unknown): Promise<void> {
+    if (typeof endpoint !== 'string' || endpoint.length > ENDPOINT_MAX) throw badRequest('push-endpoint', 'Invalid subscription');
+    await this.db.kysely.deleteFrom('push_subscriptions').where('user_id', '=', userId).where('endpoint_hash', '=', sha256(endpoint)).execute();
+  }
+
+  private async list(userId?: number): Promise<PushRow[]> {
+    let q = this.db.kysely.selectFrom('push_subscriptions').selectAll();
+    if (userId !== undefined) q = q.where('user_id', '=', userId);
+    return (await q.execute()).map((s) => ({ id: Number(s.id), userId: Number(s.user_id), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, failures: Number(s.failures) }));
+  }
+
+  async test(userId: number, locale: string | null): Promise<number> {
+    const { m } = localeSync(localeOf(locale));
+    let sent = 0;
+    for (const s of await this.list(userId)) if (await this.send(s, { title: m.notify.test, body: m.notify.testBody, tag: 'test', url: '/' })) sent++;
+    return sent;
+  }
+
+  private async send(s: PushRow, payload: { title: string; body: string; tag: string; url: string }): Promise<boolean> {
+    if (!this.keys) return false;
     try {
       await withAccount(this.db, userId, null, async (trx) => {
         await registerOfflineDevice(trx, userId, sub.device);

@@ -66,7 +66,7 @@ export class Mailer {
       // STARTTLS is required: without it nothing is sent (the password would travel in clear)
       requireTLS: cfg.security === 'starttls',
       ignoreTLS: cfg.security === 'none',
-      ...(cfg.username && cfg.password ? { auth: { user: cfg.username, pass: cfg.password } } : {}),
+      auth: cfg.username ? { user: cfg.username, pass: cfg.password } : undefined,
       connectionTimeout: MAIL.connectionTimeoutMs,
       greetingTimeout: MAIL.greetingTimeoutMs,
       socketTimeout: MAIL.socketTimeoutMs,
@@ -74,7 +74,23 @@ export class Mailer {
     });
   }
 
-  async deliver(msg: MailMessage, kind: string, retries: number = MAIL.retries, mayRetry?: () => Promise<boolean>): Promise<MailResult> {
+  get enabled(): boolean {
+    return !!this.cfg && !!this.transport;
+  }
+
+  /** In the background: the caller goes on at once */
+  send(msg: MailMessage, kind: string): void {
+    const p = this.deliver(msg, kind).finally(() => this.pending.delete(p));
+    this.pending.add(p);
+  }
+
+  /** Every message started has finished (tests; shutting down) */
+  async settle(): Promise<void> {
+    while (this.pending.size) await Promise.allSettled([...this.pending]);
+  }
+
+  async deliver(msg: MailMessage, kind: string, maxRetries: number = MAIL.retries): Promise<MailResult> {
+    if (!this.cfg || !this.transport) return { ok: false, error: 'mail is not configured' };
     const to = msg.to.trim().toLowerCase();
     if (!this.perRecipient.hit(to)) {
       this.log.warn(`E-mail «${kind}» not sent: this address got ${MAIL.perRecipientPerDay} e-mails today`);
@@ -95,10 +111,13 @@ export class Mailer {
         this.log.info(`E-mail «${kind}» accepted by the SMTP server`);
         return { ok: true, ...(info.messageId ? { id: info.messageId } : {}) };
       } catch (e) {
-        const failure = smtpError(e);
-        if (!failure.retry || attempt >= retries) {
-          this.log.warn(`E-mail «${kind}»: ${failure.safe}`);
-          return { ok: false, error: failure.safe, ...(failure.uncertain ? { uncertain: true } : {}) };
+        const err = e as { message?: string; responseCode?: number; code?: string };
+        // 5xx answers do not get better by trying again; connections and 4xx may
+        const permanent = typeof err.responseCode === 'number' && err.responseCode >= 500;
+        const text = `${err.code ?? ''} ${err.responseCode ?? ''} ${err.message ?? String(e)}`.trim();
+        if (permanent || attempt >= maxRetries) {
+          this.log.warn(`E-mail «${kind}» not sent: ${text}`);
+          return { ok: false, error: text };
         }
         await new Promise((r) => setTimeout(r, MAIL.retryDelayMs * 2 ** attempt));
         if (mayRetry && !await mayRetry()) return { ok: false, disabled: true, error: 'SMTP settings changed before retry' };

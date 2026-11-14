@@ -1,9 +1,13 @@
 import type { ColumnType, Generated } from 'kysely';
 
 /**
- * The PostgreSQL schema for a fresh v8 instance. Versioned migrations and the backup worker
- * use these table definitions. Dates use UTC ISO text and plan documents use JSON text.
- * Attachment rows carry owned object keys. S3 stores the document and thumbnail bytes.
+ * Fresh v8 database schema (PostgreSQL only). No in-place upgrade from v7.
+ *
+ * Single source of truth: the migration creates the tables from here and the repair at start-up
+ * compares the real database against it (adding missing tables, columns or indexes).
+ *
+ * PostgreSQL conventions: 64-character uids, dates as ISO text (UTC), native booleans,
+ * structured documents as JSON text and file contents in the configured S3-compatible store.
  *
  * Every user owns their plan, tabs, progress, changes and files (column user_id). The
  * administrator is a row of users with role «admin», whose credentials come from .env.
@@ -47,7 +51,6 @@ export const V7_TABLES: readonly TableDef[] = [
       c('op_id', 'key'),
       c('route', 'name'),
       opt('request_hash', 'id'),
-      opt('committed_head', 'text'),
       /** running · done · failed · abandoned */
       c('status', 'short'),
       opt('http_status', 'int'),
@@ -89,51 +92,11 @@ export const V7_TABLES: readonly TableDef[] = [
   },
 ];
 
-export const V8_UPLOAD_TABLES: readonly TableDef[] = [
-  {
-    name: 'upload_preview_pages',
-    columns: [c('user_id', 'bigint'), c('preview_id', 'id'), c('page_offset', 'int'), c('digest', 'id'), c('payload', 'longtext'), c('expires_at', 'ts')],
-    primaryKey: ['user_id', 'preview_id', 'page_offset'],
-    indexes: [{ name: 'upload_previews_expiry_idx', columns: ['expires_at'] }],
-  },
-  {
-    name: 'assistant_drafts',
-    columns: [c('user_id', 'bigint'), c('scope', 'id'), c('revision', 'id'), c('request', 'longtext'), c('structure', 'longtext')],
-    primaryKey: ['user_id', 'scope'],
-  },
-];
-
-export const V8_PUSH_JOBS: TableDef = {
-  name: 'push_jobs',
-  columns: [
-    c('user_id', 'bigint'), c('device_id', 'key'), c('nkey', 'key'), c('scheduled_at', 'ts'), c('next_at', 'ts'),
-    c('attempts', 'int', { default: 0 }), opt('lease_id', 'key'), opt('lease_until', 'ts'), opt('finished_at', 'ts'), opt('outcome', 'short'),
-  ],
-  primaryKey: ['user_id', 'device_id', 'nkey'],
-  indexes: [{ name: 'push_jobs_due_idx', columns: ['finished_at', 'next_at', 'lease_until'] }],
-};
-
-export const V8_NODE_ATTEMPTS: TableDef = {
-  name: 'node_attempts',
-  columns: [
-    c('id', 'serial'), c('user_id', 'bigint'), c('node_uid', 'id'), c('version', 'int'), c('attempt', 'int'), opt('started_at', 'ts'),
-    c('ended_at', 'ts'), c('outcome', 'short'), c('state', 'longtext'),
-  ],
-  primaryKey: ['id'],
-  indexes: [{ name: 'node_attempts_step_idx', columns: ['user_id', 'node_uid', 'id'] }],
-};
-
 export const TABLES: readonly TableDef[] = [
   {
     name: 'app_settings',
     columns: [c('key', 'key'), c('value', 'longtext'), c('updated_at', 'ts')],
     primaryKey: ['key'],
-  },
-  {
-    name: 'avatar_objects',
-    columns: [c('object_key', 'text'), c('owner_uid', 'id'), opt('retire_after', 'ts')],
-    primaryKey: ['object_key'],
-    indexes: [{ name: 'avatar_objects_retire_idx', columns: ['retire_after'] }],
   },
   {
     name: 'users',
@@ -151,10 +114,11 @@ export const TABLES: readonly TableDef[] = [
       opt('phone', 'short'),
       opt('email', 'name'),
       opt('email_key', 'name'),
-      opt('avatar_key', 'text'),
       opt('admin_notes', 'text'),
       opt('locale', 'short'),
       opt('prefs', 'text'),
+      opt('avatar_key', 'text'),
+      c('avatar_revision', 'int', { default: 0 }),
       c('api_access', 'bool', { default: false }),
       c('token_version', 'int', { default: 1 }),
       c('created_at', 'ts'),
@@ -171,15 +135,6 @@ export const TABLES: readonly TableDef[] = [
       { name: 'users_email_key_uq', columns: ['email_key'], unique: true },
       { name: 'users_status_idx', columns: ['status'] },
     ],
-  },
-  {
-    name: 'mail_outbox',
-    columns: [
-      c('job_id', 'id'), c('request_hash', 'id'), c('kind', 'key'), opt('payload', 'longtext'),
-      c('state', 'short'), c('created_at', 'ts'), c('updated_at', 'ts'),
-    ],
-    primaryKey: ['job_id'],
-    indexes: [{ name: 'mail_outbox_pending_idx', columns: ['state', 'created_at'] }],
   },
   {
     name: 'api_tokens',
@@ -218,19 +173,12 @@ export const TABLES: readonly TableDef[] = [
       c('document', 'longtext'),
       c('hash', 'short'),
       c('rev', 'bigint', { default: 0 }),
-      c('epoch', 'int', { default: 0 }),
-      c('has_timers', 'bool', { default: false }),
       /** Head of the change log of the account (number and hash of the last change) */
       c('seq', 'bigint', { default: 0 }),
       c('seq_hash', 'key', { default: '' }),
       c('updated_at', 'ts'),
     ],
     primaryKey: ['user_id'],
-  },
-  {
-    name: 'offline_devices',
-    columns: [c('user_id', 'bigint'), c('device_id', 'key'), c('registered_at', 'ts')],
-    primaryKey: ['user_id', 'device_id'],
   },
   {
     name: 'plan_backups',
@@ -245,13 +193,11 @@ export const TABLES: readonly TableDef[] = [
       c('checked', 'bool', { default: false }),
       opt('phase', 'short'),
       opt('choice', 'name'),
-      opt('decision', 'longtext'),
-      opt('exceptions', 'longtext'),
-      c('timer_paused', 'bool', { default: false }),
+      opt('choices', 'longtext'),
+      opt('discarded', 'longtext'),
       opt('value', 'short'),
       c('iteration', 'int', { default: 0 }),
       opt('done_at', 'ts'),
-      opt('started_at', 'ts'),
       opt('failed_ack', 'ts'),
       /** Checked after its time had passed (confirmed by the user) */
       c('late', 'bool', { default: false }),
@@ -259,6 +205,7 @@ export const TABLES: readonly TableDef[] = [
       c('updated_at', 'ts'),
       /** v7: items of its checklist that are done (JSON: item uid → when), APP_CHECKLIST */
       opt('checklist', 'longtext'),
+      opt('metrics', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
   },
@@ -340,8 +287,6 @@ export const TABLES: readonly TableDef[] = [
     columns: [
       c('id', 'serial'),
       c('user_id', 'bigint'),
-      opt('device_id', 'key'),
-      opt('expires_at', 'ts'),
       c('endpoint_hash', 'key'),
       c('endpoint', 'text'),
       c('p256dh', 'name'),
@@ -354,7 +299,6 @@ export const TABLES: readonly TableDef[] = [
     indexes: [
       { name: 'push_endpoint_uq', columns: ['endpoint_hash'], unique: true },
       { name: 'push_user_idx', columns: ['user_id'] },
-      { name: 'push_device_uq', columns: ['user_id', 'device_id'], unique: true },
     ],
   },
   {
@@ -380,23 +324,42 @@ export const TABLES: readonly TableDef[] = [
     primaryKey: ['ip', 'user_id'],
     indexes: [{ name: 'ip_users_user_idx', columns: ['user_id'] }],
   },
+  {
+    name: 'assistant_drafts',
+    columns: [
+      c('user_id', 'bigint'),
+      c('plan_uid', 'id'),
+      c('mode', 'short'),
+      c('request', 'longtext'),
+      c('structure', 'text'),
+      c('revision', 'int', { default: 0 }),
+      c('updated_at', 'ts'),
+    ],
+    primaryKey: ['user_id', 'plan_uid', 'mode'],
+    indexes: [{ name: 'assistant_drafts_user_idx', columns: ['user_id'] }],
+  },
+  {
+    name: 'admin_mail_deliveries',
+    columns: [
+      c('request_id', 'key'), c('payload_hash', 'key'), c('admin_id', 'bigint'), c('user_id', 'bigint'),
+      c('config_version', 'int'), c('status', 'short'), c('created_at', 'ts'), c('updated_at', 'ts'),
+    ],
+    primaryKey: ['request_id'],
+    indexes: [{ name: 'admin_mail_deliveries_admin_idx', columns: ['admin_id', 'created_at'] }],
+  },
   ...V7_TABLES,
-  ...V8_UPLOAD_TABLES,
-  V8_PUSH_JOBS,
-  V8_NODE_ATTEMPTS,
 ];
 
 /* ───────── Kysely types (what queries see) ───────── */
 
 type Ts = string;
+/** MySQL returns booleans as 0/1 */
 type Bool = ColumnType<boolean | number, boolean, boolean>;
 type Big = ColumnType<number, number | undefined, number>;
 
 export interface Database {
-  node_attempts: { id: Generated<number>; user_id: number; node_uid: string; version: number; attempt: number; started_at: Ts | null; ended_at: Ts; outcome: 'retry' | 'done'; state: string };
-  upload_preview_pages: { user_id: number; preview_id: string; page_offset: number; digest: string; payload: string; expires_at: Ts };
-  assistant_drafts: { user_id: number; scope: string; revision: string; request: string; structure: string };
   app_settings: { key: string; value: string; updated_at: Ts };
+  admin_mail_deliveries: { request_id: string; payload_hash: string; admin_id: number; user_id: number; config_version: number; status: string; created_at: Ts; updated_at: Ts };
   users: {
     id: Generated<number>;
     uid: string;
@@ -411,10 +374,11 @@ export interface Database {
     phone: string | null;
     email: string | null;
     email_key: string | null;
-    avatar_key: string | null;
     admin_notes: string | null;
     locale: string | null;
     prefs: string | null;
+    avatar_key: string | null;
+    avatar_revision: ColumnType<number, number | undefined, number>;
     api_access: Bool;
     token_version: ColumnType<number, number | undefined, number>;
     created_at: Ts;
@@ -424,8 +388,6 @@ export interface Database {
     last_login_at: Ts | null;
     last_seen_at: Ts | null;
   };
-  avatar_objects: { object_key: string; owner_uid: string; retire_after: Ts | null };
-  mail_outbox: { job_id: string; request_hash: string; kind: string; payload: string | null; state: string; created_at: Ts; updated_at: Ts };
   api_tokens: {
     id: Generated<number>;
     user_id: number;
@@ -438,8 +400,7 @@ export interface Database {
     revoked_at: Ts | null;
   };
   password_resets: { id: Generated<number>; user_id: number; token_hash: string; created_at: Ts; expires_at: Ts; used_at: Ts | null };
-  offline_devices: { user_id: number; device_id: string; registered_at: Ts };
-  plans: { user_id: number; uid: string; title: string; document: string; hash: string; rev: Big; epoch: Generated<number>; has_timers: Generated<boolean>; seq: Big; seq_hash: ColumnType<string, string | undefined, string>; updated_at: Ts };
+  plans: { user_id: number; uid: string; title: string; document: string; hash: string; rev: Big; seq: Big; seq_hash: ColumnType<string, string | undefined, string>; updated_at: Ts };
   plan_backups: { user_id: number; reason: string; title: string; document: string; states: string; tabs: string; created_at: Ts };
   node_state: {
     user_id: number;
@@ -447,18 +408,17 @@ export interface Database {
     checked: Bool;
     phase: ColumnType<string | null, string | null | undefined, string | null>;
     choice: string | null;
-    decision: ColumnType<string | null, string | null | undefined, string | null>;
-    exceptions: ColumnType<string | null, string | null | undefined, string | null>;
-    timer_paused: ColumnType<boolean | number, boolean | undefined, boolean>;
+    choices: ColumnType<string | null, string | null | undefined, string | null>;
+    discarded: ColumnType<string | null, string | null | undefined, string | null>;
     value: string | null;
     iteration: number;
     done_at: Ts | null;
-    started_at: ColumnType<string | null, string | null | undefined, string | null>;
     failed_ack: Ts | null;
     late: Bool;
     version: ColumnType<number, number | undefined, number>;
     updated_at: Ts;
     checklist: ColumnType<string | null, string | null | undefined, string | null>;
+    metrics: ColumnType<string | null, string | null | undefined, string | null>;
   };
   line_state: { user_id: number; line_uid: string; collapsed: Bool; version: ColumnType<number, number | undefined, number>; updated_at: Ts };
   tabs: { user_id: number; uid: string; tab_key: string; name: string; icon: string | null; color: string | null; position: number; created_at: Ts; updated_at: Ts };
@@ -490,8 +450,6 @@ export interface Database {
   push_subscriptions: {
     id: Generated<number>;
     user_id: number;
-    device_id: ColumnType<string | null, string | null | undefined, string | null>;
-    expires_at: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
     endpoint_hash: string;
     endpoint: string;
     p256dh: string;
@@ -501,18 +459,11 @@ export interface Database {
     updated_at: Ts;
   };
   notifications_sent: { user_id: number; nkey: string; sent_at: Ts };
-  push_jobs: {
-    user_id: number; device_id: string; nkey: string; scheduled_at: Ts; next_at: Ts;
-    attempts: ColumnType<number, number | undefined, number>;
-    lease_id: ColumnType<string | null, string | null | undefined, string | null>;
-    lease_until: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
-    finished_at: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
-    outcome: ColumnType<'sent' | 'cancelled' | 'failed' | null, 'sent' | 'cancelled' | 'failed' | null | undefined, 'sent' | 'cancelled' | 'failed' | null>;
-  };
   audit_log: { id: Generated<number>; at: Ts; user_id: number | null; username: string | null; action: string; detail: string; ip: string | null };
   ip_stats: { ip: string; requests: Big; first_seen: Ts; last_seen: Ts };
   ip_users: { ip: string; user_id: number; last_seen: Ts };
-  operations: { user_id: number; op_id: string; route: string; request_hash: ColumnType<string | null, string | null | undefined, string | null>; committed_head: ColumnType<string | null, string | null | undefined, string | null>; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
+  operations: { user_id: number; op_id: string; route: string; request_hash: ColumnType<string | null, string | null | undefined, string | null>; status: string; http_status: number | null; result: string | null; created_at: Ts; updated_at: Ts };
   notes: { uid: string; user_id: number; body: string; position: number; created_at: Ts; updated_at: Ts; archived_at: ColumnType<string | null, string | null | undefined, string | null> };
+  assistant_drafts: { user_id: number; plan_uid: string; mode: string; request: string; structure: string; revision: ColumnType<number, number | undefined, number>; updated_at: Ts };
   shares: { id: Generated<number>; user_id: number; token: string; label: string | null; tabs: string; created_at: Ts; expires_at: Ts | null; revoked_at: Ts | null; last_seen_at: Ts | null };
 }

@@ -27,11 +27,10 @@ export async function renderPrivateBackup(q: Q, userId: number, secret: string):
     q.selectFrom('shares').select(['token', 'label', 'tabs', 'created_at', 'expires_at', 'revoked_at', 'last_seen_at']).where('user_id', '=', userId).orderBy('token').execute(),
     q.selectFrom('attachments').select(REF_FIELDS).where('user_id', '=', userId).orderBy('uid').execute(),
   ]);
-  const payload = JSON.stringify({ account_uid: user.uid, notes, shares, objects } satisfies PrivatePayload);
-  // Keep the signed JSON intact through the importer's Unicode cleanup.
-  const envelope = JSON.stringify({ payload, signature: sign(secret, payload) })
-    .replace(/[^\x20-\x7e]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
-  return `private_backup: ${envelope}\n`;
+  // YAML import normalizes whitespace (including NBSP). Encode the signed bytes so
+  // valid private data is never altered before the signature can be verified.
+  const payload = Buffer.from(JSON.stringify({ account_uid: user.uid, notes, shares, objects } satisfies PrivatePayload), 'utf8').toString('base64url');
+  return `private_backup: ${JSON.stringify({ payload, signature: sign(secret, payload) })}\n`;
 }
 
 export async function readPrivateBackup(q: Q, userId: number, input: unknown, secret: string): Promise<PrivatePayload | null> {
@@ -39,8 +38,14 @@ export async function readPrivateBackup(q: Q, userId: number, input: unknown, se
   const invalid = () => badRequest('invalid-body', 'Invalid private backup or wrong account', { params: { field: 'private_backup' } });
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid();
   const { payload, signature } = input as Record<string, unknown>;
-  if (typeof payload !== 'string' || typeof signature !== 'string' || !sameSecret(signature, sign(secret, payload))) throw invalid();
-  const data = JSON.parse(payload) as PrivatePayload;
+  if (typeof payload !== 'string' || !/^[A-Za-z0-9_-]+$/.test(payload) || typeof signature !== 'string' || !sameSecret(signature, sign(secret, payload))) throw invalid();
+  let data: PrivatePayload;
+  try {
+    const decoded = Buffer.from(payload, 'base64url');
+    if (decoded.toString('base64url') !== payload) throw invalid();
+    data = JSON.parse(decoded.toString('utf8')) as PrivatePayload;
+    if (!data || typeof data !== 'object' || !Array.isArray(data.notes) || !Array.isArray(data.shares) || !Array.isArray(data.objects)) throw invalid();
+  } catch { throw invalid(); }
   const user = await q.selectFrom('users').select('uid').where('id', '=', userId).executeTakeFirstOrThrow();
   if (data.account_uid !== user.uid) throw invalid();
   const existing = await q.selectFrom('attachments').select(REF_FIELDS).where('user_id', '=', userId).execute();

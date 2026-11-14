@@ -14,62 +14,8 @@
       "minimum": 8,
       "maximum": 8
     },
-    "part": {
-      "description": "Envelope of a numbered YAML part. The part header and end_part footer must be identical.",
-      "type": "object",
-      "properties": {
-        "format": {
-          "description": "Version of the part",
-          "type": "integer",
-          "minimum": 8,
-          "maximum": 8
-        },
-        "plan_uid": {
-          "description": "UID of the plan in this delivery",
-          "type": "string",
-          "pattern": "^[A-Za-z0-9]{64}$"
-        },
-        "delivery": {
-          "description": "Opaque delivery identifier, shared only by parts of this delivery",
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{16,64}$"
-        },
-        "base": {
-          "description": "File name without the .partN.yaml or .partN.yml suffix",
-          "type": "string"
-        },
-        "index": {
-          "description": "One-based part index",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256
-        },
-        "total": {
-          "description": "Number of parts in this delivery",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256
-        },
-        "declarations": {
-          "description": "Number of entries under lines[].steps in this part, before expansion",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 16384
-        }
-      },
-      "required": [
-        "format",
-        "plan_uid",
-        "delivery",
-        "base",
-        "index",
-        "total",
-        "declarations"
-      ],
-      "additionalProperties": false
-    },
     "mode": {
-      "description": "Upload mode: full (the file describes the whole plan) or lines (updates supplied lines and steps and retains omitted elements)",
+      "description": "Upload mode: full (default: the file replaces the whole plan) or lines (only the lines in the file are replaced or added)",
       "type": "string",
       "enum": [
         "full",
@@ -77,7 +23,7 @@
       ]
     },
     "remove_lines": {
-      "description": "Only with «mode: lines»: keys or UIDs of the whole lines to delete after confirmation",
+      "description": "Only with «mode: lines»: keys of the lines to delete",
       "anyOf": [
         {
           "type": "string"
@@ -130,13 +76,6 @@
           "type": "string",
           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$"
         },
-        "timezone": {
-          "description": "IANA time zone for local times, business days and automatic completion",
-          "type": "string",
-          "examples": [
-            "America/Santiago"
-          ]
-        },
         "workdays": {
           "description": "Working days used to count «business days»",
           "type": "array",
@@ -163,6 +102,72 @@
                 "maximum": 7
               }
             ]
+          }
+        },
+        "funds": {
+          "description": "Shared available monetary funds (not per-step balance)",
+          "type": "array",
+          "items": {
+            "description": "Fund",
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Fund key",
+                "type": "string"
+              },
+              "currency": {
+                "description": "ISO 4217 currency",
+                "type": "string"
+              },
+              "available": {
+                "description": "Exact spendable total",
+                "type": "string"
+              },
+              "decimals": {
+                "description": "Currency fractional precision (0..3)",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "fx": {
+                "description": "Documented conversion provenance; never mixes currencies implicitly",
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "description": "Source ISO currency",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "description": "Exact rate to target currency",
+                    "type": "string"
+                  },
+                  "date": {
+                    "description": "Date YYYY-MM-DD",
+                    "type": "string"
+                  },
+                  "rounding": {
+                    "description": "Explicit rounding",
+                    "type": "string",
+                    "enum": [
+                      "half-up"
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "rate",
+                  "date",
+                  "rounding"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "currency",
+              "available"
+            ],
+            "additionalProperties": false
           }
         },
         "holidays": {
@@ -467,158 +472,51 @@
               }
             ]
           },
+          "groups": {
+            "description": "Flat list of nested containers identified by stable UIDs",
+            "type": "array",
+            "items": {
+              "description": "UID-addressed container, independent of dependency edges. Flat entries support unrestricted nesting.",
+              "type": "object",
+              "properties": {
+                "uid": {
+                  "description": "Internal identifier: exactly 64 random characters [A-Za-z0-9]. Never change it: it is the identity of the element in the database. For a new element, generate a new one (or omit it: the app generates it).",
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9]{64}$"
+                },
+                "name": {
+                  "description": "Container name",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "Optional explanation",
+                  "type": "string"
+                },
+                "parent": {
+                  "description": "UID of its parent group in the same line (omit for a root container)",
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9]{64}$"
+                },
+                "order": {
+                  "description": "Position among siblings (groups and steps)",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
           "steps": {
-            "description": "Steps of the line (order does not matter)",
+            "description": "Steps of the line (order does not matter for dependencies)",
             "type": "array",
             "items": {
               "description": "A step of a line",
               "type": "object",
               "properties": {
-                "quantity": {
-                  "description": "Progress measured in exact nonnegative decimal quantities.",
-                  "type": "object",
-                  "properties": {
-                    "unit": {
-                      "description": "Unit of measure",
-                      "type": "string"
-                    },
-                    "target": {
-                      "description": "Positive decimal string",
-                      "type": "string"
-                    },
-                    "collected": {
-                      "description": "Quantity already collected as a decimal string",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "unit",
-                    "target",
-                    "collected"
-                  ],
-                  "additionalProperties": false
-                },
-                "funds": {
-                  "description": "A funding source, with mutually exclusive free, reserved and paid amounts.",
-                  "type": "object",
-                  "properties": {
-                    "currency": {
-                      "description": "Three-letter currency code",
-                      "type": "string"
-                    },
-                    "total": {
-                      "description": "Total funding in a decimal string",
-                      "type": "string"
-                    },
-                    "reserved": {
-                      "description": "Reserved amount in the same currency",
-                      "type": "string"
-                    },
-                    "paid": {
-                      "description": "Confirmed payments in the same currency",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "currency",
-                    "total"
-                  ],
-                  "additionalProperties": false
-                },
-                "amounts": {
-                  "description": "Quantitative conditions in addition to the regular requirements.",
-                  "type": "object",
-                  "properties": {
-                    "mode": {
-                      "description": "All conditions or any condition",
-                      "type": "string",
-                      "enum": [
-                        "all",
-                        "any"
-                      ]
-                    },
-                    "items": {
-                      "description": "Quantitative conditions",
-                      "type": "array",
-                      "items": {
-                        "description": "One threshold",
-                        "type": "object",
-                        "properties": {
-                          "source": {
-                            "description": "Stable UID of the step that provides the amount",
-                            "type": "string",
-                            "pattern": "^[A-Za-z0-9]{64}$"
-                          },
-                          "metric": {
-                            "description": "Amount to compare",
-                            "type": "string",
-                            "enum": [
-                              "collected",
-                              "free",
-                              "reserved",
-                              "paid"
-                            ]
-                          },
-                          "unit": {
-                            "description": "Matching unit or currency code",
-                            "type": "string"
-                          },
-                          "minimum": {
-                            "description": "Positive minimum as a decimal string",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "metric",
-                          "unit",
-                          "minimum"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "mode",
-                    "items"
-                  ],
-                  "additionalProperties": false
-                },
-                "gate": {
-                  "description": "Directed event blocker or mutual-exclusion group. Scheduled windows are [from, to).",
-                  "type": "object",
-                  "properties": {
-                    "mode": {
-                      "description": "Activation by progress (doing) or a confirmed schedule (scheduled)",
-                      "type": "string",
-                      "enum": [
-                        "doing",
-                        "scheduled"
-                      ]
-                    },
-                    "targets": {
-                      "description": "Stable UIDs of affected nodes or lines",
-                      "type": "array",
-                      "items": {
-                        "description": "Target UID",
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9]{64}$"
-                      }
-                    },
-                    "exclusive": {
-                      "description": "Stable resource key shared by mutually exclusive events",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "description": "Why the event blocks these actions",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "mode"
-                  ],
-                  "additionalProperties": false
-                },
                 "priority": {
                   "description": "Priority of the step; inherits the line when absent",
                   "type": "string",
@@ -630,6 +528,17 @@
                     "secondary",
                     "optional"
                   ]
+                },
+                "group": {
+                  "description": "UID of containing group in this line (independent of requirements)",
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9]{64}$"
+                },
+                "order": {
+                  "description": "Sibling position inside its group, or the line root",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
                 },
                 "uid": {
                   "description": "Internal identifier: exactly 64 random characters [A-Za-z0-9]. Never change it: it is the identity of the element in the database. For a new element, generate a new one (or omit it: the app generates it).",
@@ -708,6 +617,14 @@
                             "critical"
                           ]
                         },
+                        "at_least": {
+                          "type": "string",
+                          "description": "Partial amount required, without completing the entire step"
+                        },
+                        "paid_at_least": {
+                          "type": "string",
+                          "description": "Confirmed amount paid, not merely reserved"
+                        },
                         "all": {
                           "$ref": "#/definitions/req"
                         },
@@ -728,6 +645,151 @@
                     "CHOOSE=«Yes»",
                     "none"
                   ]
+                },
+                "quota": {
+                  "description": "Count n successes among identified opportunities, per IANA period",
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "description": "Required successful opportunities",
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "time_zone": {
+                      "description": "IANA time zone, e.g. America/Santiago",
+                      "type": "string"
+                    },
+                    "opportunities": {
+                      "description": "Identified opportunities",
+                      "type": "array",
+                      "items": {
+                        "description": "Opportunity",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "description": "Stable opportunity key",
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "Name",
+                            "type": "string"
+                          },
+                          "period": {
+                            "description": "Period key, required for multiple periods",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "periods": {
+                      "description": "Half-open periods [start, end) with explicit ISO offsets (DST safe)",
+                      "type": "array",
+                      "items": {
+                        "description": "Period",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "description": "Stable period key",
+                            "type": "string"
+                          },
+                          "start": {
+                            "description": "ISO instant with UTC offset",
+                            "type": "string"
+                          },
+                          "end": {
+                            "description": "ISO instant with UTC offset",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "start",
+                          "end"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "required",
+                    "time_zone",
+                    "opportunities"
+                  ],
+                  "additionalProperties": false
+                },
+                "partial": {
+                  "description": "Exact additive partial quantity",
+                  "type": "object",
+                  "properties": {
+                    "required": {
+                      "description": "Exact target decimal",
+                      "type": "string"
+                    },
+                    "unit": {
+                      "description": "Measurement unit",
+                      "type": "string"
+                    },
+                    "decimals": {
+                      "description": "Allowed decimal places (0 to 6)",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "thresholds": {
+                      "description": "Explicit partial thresholds",
+                      "type": "array",
+                      "items": {
+                        "description": "Exact decimal",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "required",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                "money": {
+                  "description": "Monetary goal funded from a named shared account; payments require confirmation",
+                  "type": "object",
+                  "properties": {
+                    "fund": {
+                      "description": "Fund ID",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency",
+                      "type": "string"
+                    },
+                    "required": {
+                      "description": "Exact decimal monetary goal",
+                      "type": "string"
+                    },
+                    "min": {
+                      "description": "Slider minimum",
+                      "type": "string"
+                    },
+                    "max": {
+                      "description": "Slider maximum",
+                      "type": "string"
+                    },
+                    "step": {
+                      "description": "Slider increment",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fund",
+                    "currency",
+                    "required"
+                  ],
+                  "additionalProperties": false
                 },
                 "suggested": {
                   "description": "Recommended order (dotted edge): does not block",
@@ -757,47 +819,12 @@
                     }
                   ]
                 },
-                "group": {
-                  "description": "Containment independent of requires. A container is an automatic milestone that completes after its active members.",
-                  "type": "object",
-                  "properties": {
-                    "container": {
-                      "description": "Makes this milestone a group container",
-                      "anyOf": [
-                        {
-                          "type": "boolean"
-                        },
-                        {
-                          "type": "string",
-                          "enum": [
-                            "yes",
-                            "no",
-                            "true",
-                            "false"
-                          ]
-                        }
-                      ]
-                    },
-                    "parent": {
-                      "description": "UID of the parent group in the same line",
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9]{64}$"
-                    },
-                    "order": {
-                      "description": "Sibling position. Unspecified positions follow the ordered entries.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1048576
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "decision_mode": {
-                  "description": "Decisions only: confirm one or several options. Defaults to one.",
+                "selection": {
+                  "description": "Decision cardinality: one option (single, default) or any number (multiple)",
                   "type": "string",
                   "enum": [
-                    "one",
-                    "many"
+                    "single",
+                    "multiple"
                   ]
                 },
                 "options": {
@@ -817,6 +844,11 @@
                             "description": "Option of a decision",
                             "type": "object",
                             "properties": {
+                              "uid": {
+                                "description": "Stable identity of this option; retain it when renaming",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9]{64}$"
+                              },
                               "name": {
                                 "description": "Name of the option (used in «requires: DECISION=«Option»»)",
                                 "type": "string"
@@ -883,6 +915,11 @@
                             "description": "Option of a decision",
                             "type": "object",
                             "properties": {
+                              "uid": {
+                                "description": "Stable identity of this option; retain it when renaming",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9]{64}$"
+                              },
                               "name": {
                                 "description": "Name of the option (used in «requires: DECISION=«Option»»)",
                                 "type": "string"
@@ -1127,7 +1164,7 @@
                   ]
                 },
                 "auto_complete": {
-                  "description": "A checkable step completes automatically at this time once its requirements hold",
+                  "description": "Waits only: completes by itself on this date",
                   "anyOf": [
                     {
                       "type": "string"
@@ -1375,325 +1412,6 @@
                           "minimum": 1,
                           "maximum": 1000
                         },
-                        "successes": {
-                          "description": "Required successes among these opportunities; defaults to all",
-                          "type": "integer"
-                        },
-                        "closes": {
-                          "description": "Optional close of the opportunity period",
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              },
-                              "description": "List: the first date that can be computed is used"
-                            }
-                          ],
-                          "examples": [
-                            "2026-11-04",
-                            "2026-11-04 11:30",
-                            "APPT - 1 h",
-                            "FORM + 8 bd",
-                            "BOOK.value - 10 d",
-                            "SEND.done + 4 w",
-                            "start + 2 mo",
-                            "WAIT.auto | SEND.done + 3 w"
-                          ]
-                        },
-                        "occurrences": {
-                          "description": "Overrides keyed by the original ordinal. Moving a date retains the occurrence UID.",
-                          "type": "array",
-                          "items": {
-                            "description": "An individual occurrence",
-                            "type": "object",
-                            "properties": {
-                              "n": {
-                                "description": "Original ordinal",
-                                "type": "integer"
-                              },
-                              "date": {
-                                "description": "New date or range",
-                                "anyOf": [
-                                  {
-                                    "description": "Scheduled date",
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        },
-                                        "description": "List: the first date that can be computed is used"
-                                      }
-                                    ],
-                                    "examples": [
-                                      "2026-11-04",
-                                      "2026-11-04 11:30",
-                                      "APPT - 1 h",
-                                      "FORM + 8 bd",
-                                      "BOOK.value - 10 d",
-                                      "SEND.done + 4 w",
-                                      "start + 2 mo",
-                                      "WAIT.auto | SEND.done + 3 w"
-                                    ]
-                                  },
-                                  {
-                                    "description": "Scheduled range",
-                                    "type": "object",
-                                    "properties": {
-                                      "from": {
-                                        "description": "Start of the range",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            },
-                                            "description": "List: the first date that can be computed is used"
-                                          }
-                                        ],
-                                        "examples": [
-                                          "2026-11-04",
-                                          "2026-11-04 11:30",
-                                          "APPT - 1 h",
-                                          "FORM + 8 bd",
-                                          "BOOK.value - 10 d",
-                                          "SEND.done + 4 w",
-                                          "start + 2 mo",
-                                          "WAIT.auto | SEND.done + 3 w"
-                                        ]
-                                      },
-                                      "to": {
-                                        "description": "End of the range",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            },
-                                            "description": "List: the first date that can be computed is used"
-                                          }
-                                        ],
-                                        "examples": [
-                                          "2026-11-04",
-                                          "2026-11-04 11:30",
-                                          "APPT - 1 h",
-                                          "FORM + 8 bd",
-                                          "BOOK.value - 10 d",
-                                          "SEND.done + 4 w",
-                                          "start + 2 mo",
-                                          "WAIT.auto | SEND.done + 3 w"
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "from"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                ]
-                              },
-                              "state": {
-                                "description": "Declared state: applied to the database whenever this declaration changes",
-                                "anyOf": [
-                                  {
-                                    "description": "done or pending (also true/false; for decisions: the chosen option)",
-                                    "type": "string",
-                                    "examples": [
-                                      "done",
-                                      "pending"
-                                    ]
-                                  },
-                                  {
-                                    "description": "Detailed state",
-                                    "type": "object",
-                                    "properties": {
-                                      "started_at": {
-                                        "description": "Instant when the step started",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            },
-                                            "description": "List: the first date that can be computed is used"
-                                          }
-                                        ]
-                                      },
-                                      "phase": {
-                                        "description": "Explicit progress phase of an unfinished step",
-                                        "type": "string",
-                                        "enum": [
-                                          "doing",
-                                          "cancelled",
-                                          "failed"
-                                        ]
-                                      },
-                                      "exceptions": {
-                                        "description": "Exact rule scopes preserved by an exported correction",
-                                        "type": "object",
-                                        "properties": {
-                                          "manual": {
-                                            "description": "Previously approved scope",
-                                            "type": "string"
-                                          },
-                                          "condition": {
-                                            "description": "Previously approved scope",
-                                            "type": "string"
-                                          },
-                                          "not-before": {
-                                            "description": "Previously approved scope",
-                                            "type": "string"
-                                          },
-                                          "deadline": {
-                                            "description": "Previously approved scope",
-                                            "type": "string"
-                                          },
-                                          "late": {
-                                            "description": "Previously approved scope",
-                                            "type": "string"
-                                          }
-                                        },
-                                        "additionalProperties": false
-                                      },
-                                      "timer_paused": {
-                                        "description": "An expired timer was reopened manually and is awaiting resumption",
-                                        "anyOf": [
-                                          {
-                                            "type": "boolean"
-                                          },
-                                          {
-                                            "type": "string",
-                                            "enum": [
-                                              "yes",
-                                              "no",
-                                              "true",
-                                              "false"
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      "done": {
-                                        "description": "Checked",
-                                        "anyOf": [
-                                          {
-                                            "type": "boolean"
-                                          },
-                                          {
-                                            "type": "string",
-                                            "enum": [
-                                              "yes",
-                                              "no",
-                                              "true",
-                                              "false"
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      "at": {
-                                        "description": "When it was done (for dates depending on «STEP.done»)",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            },
-                                            "description": "List: the first date that can be computed is used"
-                                          }
-                                        ],
-                                        "examples": [
-                                          "2026-11-03",
-                                          "2026-11-03 10:00"
-                                        ]
-                                      },
-                                      "choice": {
-                                        "description": "Chosen option (decisions); null to reopen",
-                                        "anyOf": [
-                                          {
-                                            "description": "Option",
-                                            "type": "string"
-                                          },
-                                          {
-                                            "description": "null"
-                                          }
-                                        ]
-                                      },
-                                      "decision": {
-                                        "description": "Explicit decision state. Each label appears only once across both lists. An empty confirmed list leaves the decision open.",
-                                        "type": "object",
-                                        "properties": {
-                                          "confirmed": {
-                                            "description": "Confirmed labels (at most one with decision_mode: one)",
-                                            "type": "array",
-                                            "items": {
-                                              "description": "Option label",
-                                              "type": "string"
-                                            }
-                                          },
-                                          "discarded": {
-                                            "description": "Explicitly discarded labels",
-                                            "type": "array",
-                                            "items": {
-                                              "description": "Option label",
-                                              "type": "string"
-                                            }
-                                          }
-                                        },
-                                        "required": [
-                                          "confirmed",
-                                          "discarded"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      "value": {
-                                        "description": "Entered value (input); null to clear",
-                                        "anyOf": [
-                                          {
-                                            "description": "Value",
-                                            "type": "string"
-                                          },
-                                          {
-                                            "description": "null"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    "additionalProperties": false
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "n"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "timezone": {
-                          "description": "IANA time zone of this series, e.g. America/Santiago",
-                          "type": "string",
-                          "examples": [
-                            "America/Santiago"
-                          ]
-                        },
                         "every": {
                           "description": "Spacing between instances (shifts all their dates)",
                           "anyOf": [
@@ -1749,7 +1467,7 @@
                   ]
                 },
                 "restarts": {
-                  "description": "Loop: completing this step restarts the given earlier step and the path between them. Use the current step key for explicit retries with normal completion as the exit.",
+                  "description": "Loop: when this step is completed, the plan goes back to the given step and restarts everything in between",
                   "type": "string",
                   "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$"
                 },
@@ -1817,6 +1535,14 @@
                             "critical"
                           ]
                         },
+                        "at_least": {
+                          "type": "string",
+                          "description": "Partial amount required, without completing the entire step"
+                        },
+                        "paid_at_least": {
+                          "type": "string",
+                          "description": "Confirmed amount paid, not merely reserved"
+                        },
                         "all": {
                           "$ref": "#/definitions/req"
                         },
@@ -1830,6 +1556,131 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "blocks": {
+                  "description": "Directed event block: a controller blocks step and/or line UIDs while doing or within [from, until)",
+                  "type": "object",
+                  "properties": {
+                    "targets": {
+                      "description": "Destination identities",
+                      "type": "array",
+                      "items": {
+                        "description": "Exactly one stable UID",
+                        "type": "object",
+                        "properties": {
+                          "step": {
+                            "description": "Step UID",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{64}$"
+                          },
+                          "line": {
+                            "description": "Line UID",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{64}$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "reason": {
+                      "description": "Explanation shown on the affected actions",
+                      "type": "string"
+                    },
+                    "when": {
+                      "description": "Activation: doing (default) or a time window",
+                      "type": "string",
+                      "enum": [
+                        "doing",
+                        "window"
+                      ]
+                    },
+                    "from": {
+                      "description": "Inclusive beginning of a time window",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "description": "Exclusive end of a time window",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "targets"
+                  ],
+                  "additionalProperties": false
+                },
+                "xor": {
+                  "description": "Mutually exclusive resource group (a single active occupant)",
+                  "type": "object",
+                  "properties": {
+                    "group": {
+                      "description": "Shared group key (1–64 ASCII letters, digits, underscore or hyphen)",
+                      "type": "string"
+                    },
+                    "when": {
+                      "description": "Acquisition: doing (default) or a time window",
+                      "type": "string",
+                      "enum": [
+                        "doing",
+                        "window"
+                      ]
+                    },
+                    "from": {
+                      "description": "Inclusive beginning of a timed occupation",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "description": "Exclusive end of a timed occupation",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List: the first date that can be computed is used"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "group"
+                  ],
+                  "additionalProperties": false
                 },
                 "address": {
                   "description": "Physical address (offered to open in a map)",
@@ -2081,72 +1932,12 @@
                       "description": "Detailed state",
                       "type": "object",
                       "properties": {
-                        "started_at": {
-                          "description": "Instant when the step started",
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              },
-                              "description": "List: the first date that can be computed is used"
-                            }
-                          ]
-                        },
                         "phase": {
                           "description": "Explicit progress phase of an unfinished step",
                           "type": "string",
                           "enum": [
                             "doing",
-                            "cancelled",
-                            "failed"
-                          ]
-                        },
-                        "exceptions": {
-                          "description": "Exact rule scopes preserved by an exported correction",
-                          "type": "object",
-                          "properties": {
-                            "manual": {
-                              "description": "Previously approved scope",
-                              "type": "string"
-                            },
-                            "condition": {
-                              "description": "Previously approved scope",
-                              "type": "string"
-                            },
-                            "not-before": {
-                              "description": "Previously approved scope",
-                              "type": "string"
-                            },
-                            "deadline": {
-                              "description": "Previously approved scope",
-                              "type": "string"
-                            },
-                            "late": {
-                              "description": "Previously approved scope",
-                              "type": "string"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        "timer_paused": {
-                          "description": "An expired timer was reopened manually and is awaiting resumption",
-                          "anyOf": [
-                            {
-                              "type": "boolean"
-                            },
-                            {
-                              "type": "string",
-                              "enum": [
-                                "yes",
-                                "no",
-                                "true",
-                                "false"
-                              ]
-                            }
+                            "cancelled"
                           ]
                         },
                         "done": {
@@ -2186,7 +1977,7 @@
                           ]
                         },
                         "choice": {
-                          "description": "Chosen option (decisions); null to reopen",
+                          "description": "Chosen option (single decisions); null to reopen",
                           "anyOf": [
                             {
                               "description": "Option",
@@ -2197,32 +1988,24 @@
                             }
                           ]
                         },
-                        "decision": {
-                          "description": "Explicit decision state. Each label appears only once across both lists. An empty confirmed list leaves the decision open.",
-                          "type": "object",
-                          "properties": {
-                            "confirmed": {
-                              "description": "Confirmed labels (at most one with decision_mode: one)",
-                              "type": "array",
-                              "items": {
-                                "description": "Option label",
-                                "type": "string"
-                              }
-                            },
-                            "discarded": {
-                              "description": "Explicitly discarded labels",
-                              "type": "array",
-                              "items": {
-                                "description": "Option label",
-                                "type": "string"
-                              }
-                            }
-                          },
-                          "required": [
-                            "confirmed",
-                            "discarded"
-                          ],
-                          "additionalProperties": false
+                        "choices": {
+                          "description": "Selected option labels (multiple decisions)",
+                          "type": "array",
+                          "items": {
+                            "description": "Option label",
+                            "type": "string"
+                          }
+                        },
+                        "discarded": {
+                          "description": "Discarded option labels; reversible without making a selection",
+                          "type": "array",
+                          "items": {
+                            "description": "Option label",
+                            "type": "string"
+                          }
+                        },
+                        "metrics": {
+                          "description": "Replayable quantitative history. Validated against the goal and fund configuration on import"
                         },
                         "value": {
                           "description": "Entered value (input); null to clear",
@@ -2252,65 +2035,10 @@
         },
         "required": [
           "id",
-          "name",
-          "goal"
+          "name"
         ],
         "additionalProperties": false
       }
-    },
-    "end_part": {
-      "description": "Envelope of a numbered YAML part. The part header and end_part footer must be identical.",
-      "type": "object",
-      "properties": {
-        "format": {
-          "description": "Version of the part",
-          "type": "integer",
-          "minimum": 8,
-          "maximum": 8
-        },
-        "plan_uid": {
-          "description": "UID of the plan in this delivery",
-          "type": "string",
-          "pattern": "^[A-Za-z0-9]{64}$"
-        },
-        "delivery": {
-          "description": "Opaque delivery identifier, shared only by parts of this delivery",
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{16,64}$"
-        },
-        "base": {
-          "description": "File name without the .partN.yaml or .partN.yml suffix",
-          "type": "string"
-        },
-        "index": {
-          "description": "One-based part index",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256
-        },
-        "total": {
-          "description": "Number of parts in this delivery",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256
-        },
-        "declarations": {
-          "description": "Number of entries under lines[].steps in this part, before expansion",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 16384
-        }
-      },
-      "required": [
-        "format",
-        "plan_uid",
-        "delivery",
-        "base",
-        "index",
-        "total",
-        "declarations"
-      ],
-      "additionalProperties": false
     }
   },
   "required": [
@@ -2321,14 +2049,6 @@
   "additionalProperties": false,
   "patternProperties": {
     "^(x-|_)": {}
-  },
-  "dependencies": {
-    "part": [
-      "end_part"
-    ],
-    "end_part": [
-      "part"
-    ]
   },
   "definitions": {
     "req": {
@@ -2363,6 +2083,14 @@
                 "normal",
                 "critical"
               ]
+            },
+            "at_least": {
+              "type": "string",
+              "description": "Partial amount required, without completing the entire step"
+            },
+            "paid_at_least": {
+              "type": "string",
+              "description": "Confirmed amount paid, not merely reserved"
             },
             "all": {
               "$ref": "#/definitions/req"

@@ -11,9 +11,12 @@ import type { Plugin, ResolvedConfig } from 'vite';
  *
  * Service worker:
  *  · Precaches only the core (page, entry code, styles, fonts, icons): the app opens offline.
- *  · All chunks of the matching build are precached, including lazy screens and locales.
- *  · One previous application cache can still answer hashed assets for an open older editor.
- *  · API responses bypass the worker. Authorized offline plan data lives in IndexedDB.
+ *  · Code loaded on demand (languages, editor, viewers) is cached the first time it is used;
+ *    old versions are deleted when the site updates; the runtime cache keeps a bounded number
+ *    of entries.
+ *  · The user's files (/api/attachments/<uid>) are kept for offline viewing with limits on
+ *    count and size (least recently used go first) and erased when signing out.
+ *  · The rest of the API is never cached (progress lives in IndexedDB and on the server).
  *  · Push notifications: shows them and opens the step when tapped.
  */
 
@@ -55,10 +58,6 @@ const SW_TEMPLATE = (build: string, precache: string[]): string => `/* Generated
 const PREFIX = ${JSON.stringify(OFFLINE.cachePrefix)};
 const APP = PREFIX + '-app-${build}';
 const RUNTIME = PREFIX + '-runtime-${build}';
-const PUSH_SCOPE = PREFIX + '-push-scope';
-const PUSH_SCOPE_KEY = '/__ap-notification-scope';
-let updatingScope = Promise.resolve();
-
 const PRECACHE = ${JSON.stringify(precache)};
 const RUNTIME_MAX = ${OFFLINE.runtimeCacheMaxEntries};
 
@@ -70,10 +69,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => {
-        const previous = keys.filter((k) => k.startsWith(PREFIX + '-app-') && k !== APP).at(-1);
-        return Promise.all(keys.filter((k) => k.startsWith(PREFIX + '-') && k !== APP && k !== RUNTIME && k !== previous && k !== PUSH_SCOPE).map((k) => caches.delete(k)));
-      })
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX + '-') && k !== APP && k !== RUNTIME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -100,30 +96,9 @@ async function trim(name, max, maxBytes) {
   }
 }
 
-function validScope(scope) {
-  return scope && /^[A-Za-z0-9]{64}$/.test(scope.accountUid) && /^[0-9a-f-]{36}$/i.test(scope.deviceId);
-}
-
-async function readScope(cache) {
-  const response = await cache.match(PUSH_SCOPE_KEY);
-  return response ? await response.json().catch(() => null) : null;
-}
-
-async function writeScope(scope) {
-  const cache = await caches.open(PUSH_SCOPE);
-  if (validScope(scope)) await cache.put(PUSH_SCOPE_KEY, new Response(JSON.stringify(scope)));
-  else if (scope.accountUid === null) {
-    const current = await readScope(cache);
-    if (!scope.previousAccountUid || current?.accountUid === scope.previousAccountUid) await cache.delete(PUSH_SCOPE_KEY);
-  }
-}
-
 self.addEventListener('message', (event) => {
   const d = event.data;
-  if (d?.type === 'AP_PUSH_ACCOUNT') {
-    updatingScope = updatingScope.catch(() => undefined).then(() => writeScope(d));
-    event.waitUntil(updatingScope);
-  } else if (d === 'SKIP_WAITING') self.skipWaiting();
+  if (d === 'SKIP_WAITING') self.skipWaiting();
   else if (d === 'PURGE_USER') event.waitUntil(caches.delete(PREFIX + '-files'));
   else if (d === 'TRIM') event.waitUntil(Promise.all([caches.delete(RUNTIME), caches.delete(PREFIX + '-files')]));
 });
@@ -140,22 +115,19 @@ self.addEventListener('fetch', (event) => {
   // Each worker serves the shell that matches its precached application modules.
   if (req.mode === 'navigate') {
     if (/\\.[a-z0-9]+$/i.test(path)) return;
-    event.respondWith(caches.open(APP).then(async (cache) => (await cache.match('/index.html')) || fetch(req)));
+    event.respondWith(caches.open(APP).then(async (cache) => (await cache.match('/index.html')) || fetch(req)).catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' })));
     return;
   }
-  // Try the current build before any older immutable filename.
-  event.respondWith((async () => {
-    const app = await caches.open(APP);
-    const runtime = await caches.open(RUNTIME);
-    const hit = (await app.match(req)) || (await runtime.match(req)) || (/^\\/assets\\//.test(path) ? await caches.match(req) : null);
-    if (hit) return hit;
-    const res = await fetch(req);
-    if (res.ok && res.type === 'basic' && /^\\/(assets|icons|login)\\//.test(path)) {
-      const copy = res.clone();
-      event.waitUntil(runtime.put(req, copy).then(() => trim(RUNTIME, RUNTIME_MAX, 0)));
-    }
-    return res;
-  })());
+  // Code and pictures: kept versions first; what loads on demand is kept for next time
+  event.respondWith(
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok && res.type === 'basic' && /^\\/(assets|icons|login)\\//.test(path)) {
+        const copy = res.clone();
+        event.waitUntil(caches.open(RUNTIME).then((c) => c.put(req, copy)).then(() => trim(RUNTIME, RUNTIME_MAX, 0)));
+      }
+      return res;
+    })).catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' })),
+  );
 });
 
 self.addEventListener('push', (event) => {
@@ -163,57 +135,31 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
   const title = typeof data.title === 'string' ? data.title.slice(0, 120) : 'Action Plan';
   const body = typeof data.body === 'string' ? data.body.slice(0, 300) : '';
-  const url = safeNotificationUrl(data.url);
-  event.waitUntil((async () => {
-    await updatingScope.catch(() => undefined);
-    const scope = await readScope(await caches.open(PUSH_SCOPE));
-    if (!validScope(scope) || scope.accountUid !== data.accountUid || scope.deviceId !== data.deviceId) return;
-    await self.registration.showNotification(title, {
-      body,
-      tag: typeof data.tag === 'string' ? data.tag.slice(0, 120) : undefined,
-      data: { url, accountUid: scope.accountUid, deviceId: scope.deviceId, push: true },
-      icon: '/icons/light/icon-192.png',
-      badge: '/icons/monochrome-96.png',
-      lang: typeof data.lang === 'string' ? data.lang.slice(0, 20) : '',
-    });
-  })());
+  const url = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag: typeof data.tag === 'string' ? data.tag.slice(0, 120) : undefined,
+    data: { url },
+    icon: '/icons/light/icon-192.png',
+    badge: '/icons/monochrome-96.png',
+    lang: typeof data.lang === 'string' ? data.lang.slice(0, 20) : '',
+  }));
 });
-
-function safeNotificationUrl(raw) {
-  if (typeof raw !== 'string') return '/';
-  try {
-    const url = new URL(raw, self.location.origin);
-    if (url.origin !== self.location.origin || url.pathname !== '/') return '/';
-    const params = new URLSearchParams();
-    for (const key of ['step', 'plan', 'account']) {
-      const value = url.searchParams.get(key);
-      if (value && /^[A-Za-z0-9]{64}$/.test(value)) params.set(key, value);
-    }
-    const query = params.toString();
-    return query ? '/?' + query : '/';
-  } catch {
-    return '/';
-  }
-}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const data = event.notification.data;
-  const url = safeNotificationUrl(data?.url);
-  event.waitUntil((async () => {
-    if (data?.push) {
-      await updatingScope.catch(() => undefined);
-      const scope = await readScope(await caches.open(PUSH_SCOPE));
-      if (!validScope(scope) || scope.accountUid !== data.accountUid || scope.deviceId !== data.deviceId) return;
-    }
-    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of clients) {
-      if (new URL(client.url).origin !== self.location.origin || !('focus' in client)) continue;
-      const opened = await client.navigate(url).catch(() => null);
-      if (opened) return opened.focus();
-    }
-    return self.clients.openWindow(url);
-  })());
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+          c.navigate(url).catch(() => undefined);
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });
 `;
 

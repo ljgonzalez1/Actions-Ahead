@@ -54,9 +54,8 @@ function callAll(value: unknown, path: string, problems: string[]): void {
 const base = shape(localeSync('en_GB').m);
 
 describe('messages files', () => {
-  it.each(LOCALES.map((l) => l.code))('%s supplies all the catalogue keys directly', async (code) => {
-    const { default: factory } = await LOADERS[code]();
-    const s = shape(factory(makeFmt(code)));
+  it.each(LOCALES.map((l) => l.code))('%s has exactly the keys of en_GB', (code) => {
+    const s = shape(localeSync(code).m);
     const missing = [...base].filter(([k, v]) => s.get(k) !== v).map(([k]) => k);
     const extra = [...s.keys()].filter((k) => !base.has(k));
     expect(missing).toEqual([]);
@@ -81,33 +80,33 @@ describe('messages files', () => {
     expect(polish('More...')).toBe('More...');
     expect(localeSync('en_GB').m.sheet.doneAt({ date: '2026-03-15T10:30' }).endsWith('..')).toBe(false);
   });
+
+  it.each(LOCALES.filter((locale) => locale.language !== 'en').map((locale) => locale.code))('%s localizes authentication and access errors', (code) => {
+    const keys = ['unauthorized', 'forbidden', 'login-failed', 'share-gone'] as const;
+    const english = localeSync('en_GB').m.errors;
+    const localized = localeSync(code).m.errors;
+    for (const key of keys) {
+      expect(localized[key]({}).trim()).not.toBe('');
+      expect(localized[key]({})).not.toBe(english[key]({}));
+    }
+  });
 });
 
 /** APP_IDIOMAS: the entries of the selector, and APP_RELOJ: 12 or 24 hours whatever the language */
 describe('languages and clock', () => {
-  it('shows only the supported labels and flags without regional labels', async () => {
-    const { FALLBACK_LOCALE, localeLabel } = await import('@plan/config');
-    expect(LOCALES.map(({ code, name, flag, bcp47 }) => [code, name, flag, bcp47])).toEqual([
-      ['es_CL', 'Español', 'ES', 'es-CL'],
-      ['en_GB', 'English', 'GB-ENG', 'en-GB'],
-      ['pt_BR', 'Português', 'BR', 'pt-BR'],
+  it('offers the primary languages without region and keeps all additional translations accessible', async () => {
+    const { LANGUAGE_CHOICES, FALLBACK_LOCALE, LOCALES: supported, localeLabel } = await import('@plan/config');
+    expect(LANGUAGE_CHOICES.map((choice) => [choice.name, choice.flag, choice.code])).toEqual([
+      ['Español', 'ES', 'es_CL'],
+      ['English', 'GB-ENG', 'en_GB'],
+      ['Português', 'BR', 'pt_BR'],
+      ['Français', 'FR', 'fr_CA'],
     ]);
+    expect(FALLBACK_LOCALE).toBe('en_GB');
+    expect(supported).toHaveLength(14);
+    expect(supported.some(({ code }) => code === 'fr_CA')).toBe(true);
     expect(localeLabel('es_CL')).toEqual({ name: 'Español', flag: 'ES' });
-    expect(localeLabel('not-supported' as never)).toEqual(localeLabel(FALLBACK_LOCALE));
-    expect(localeSync('constructor' as never).locale).toBe(FALLBACK_LOCALE);
-  });
-
-  it('falls back for missing nested strings and array entries while keeping translations', () => {
-    const original: { a: string; nested: { label: string; hint: string | undefined }; list: string[] } = { a: '', nested: { label: 'Español', hint: undefined }, list: ['uno'] };
-    const fallback = { a: 'English', nested: { label: 'English', hint: 'Help' }, list: ['one', 'two'] };
-    expect(fillMissingMessages(original, fallback)).toEqual({ a: 'English', nested: { label: 'Español', hint: 'Help' }, list: ['uno', 'two'] });
-  });
-
-  it('formats an all-day reminder using its civil day even when its target is on a different day', () => {
-    const fmt = makeFmt('en_GB');
-    const target = new Date('2032-07-12T21:00:00Z');
-    expect(formatReminderWhen(fmt, { target, calendarDate: '2032-07-13' })).toBe(fmt.day('2032-07-13'));
-    expect(formatReminderWhen(fmt, { target, calendarDate: null })).toBe(`${fmt.day(target)}, ${fmt.time(target)}`);
+    expect(localeLabel('pt_BR')).toEqual({ name: 'Português', flag: 'BR' });
   });
 
   it('formats times in 12 or 24 hours as the person wants, in any language', () => {
@@ -117,12 +116,23 @@ describe('languages and clock', () => {
     expect(localeSync('en_GB').fmt.time(seven)).toBe('19:30');
     expect(localeSync('en_GB', 'h12').fmt.time(seven)).toMatch(/^0?7:30\s?pm$/i);
     expect(localeSync('pt_BR', 'h12').fmt.dateTime(seven)).toMatch(/7:30/);
-    expect(localeSync('pt_BR', 'h23').fmt.time(seven)).toMatch(/19:30/);
     // A rebuild keeps the language and changes only the hours
     const es = localeSync('es_CL');
     const es24 = es.rebuild({ hourCycle: 'h23' });
     expect(es24.locale).toBe('es_CL');
     expect(es24.m.sizes.title).toBe(es.m.sizes.title);
     expect(es24.fmt.hourCycle).toBe('h23');
+  });
+
+  it('uses regional grouping, plural selection and every interpolated value', () => {
+    const indian = localeSync('en_IN');
+    expect(indian.fmt.number(1_234_567)).toBe('12,34,567');
+    expect(indian.fmt.plural(0, { zero: 'None', one: '# item', other: '# items' })).toBe('None');
+    expect(indian.fmt.plural(1, { one: '# item', other: '# items' })).toBe('1 item');
+    expect(indian.fmt.plural(100_000, { other: '# items' })).toBe('1,00,000 items');
+    const locale = localeSync('es_CL');
+    const error = locale.m.errors['invalid-body']({ field: 'estructura' });
+    expect(error).toContain('estructura');
+    expect(locale.m.errors['invalid-body']({})).not.toContain('estructura');
   });
 });

@@ -19,23 +19,26 @@ import type {
   UploadIntent,
   UploadPreviewResponse,
 } from '@plan/core';
+import { assertFunds, assertMetricsRecord, type MetricsRecord } from '@plan/core';
 import { applyDecisionFields, applyOps, blockingIssues, checklistLeaves, evaluatePlan, hasConfirmedDecision, newUid, planIntent, previewCorrection, sameConfirmedOptions, summarizeChanges, type CompiledPlan, type DeclaredState, type DecisionState, type Issue, type LineState, type NodeRecord, type PlanDefinition, type StateExceptions, type StateExceptionRule } from '@plan/core';
 import { canRebaseOfflineEdits, checkEditOps, isOfflineEdit, planEdit, type EditOp } from '@plan/core/edit';
 import { compareUpload, loadPlanDocument, loadPlanParts, renderYaml, sanitizeId, splitDocument, stepUidsOf, type LoadResult, type PlanDocument, type TabDoc } from '@plan/core/file';
+import { readPrivateBackup, renderPrivateBackup, restorePrivateBackup } from './privatePlan.ts';
+import { selectionComponents } from './selectionWork.ts';
 import { readPrivateBackup, renderPrivateBackup, restorePrivateBackup } from './privatePlan.ts';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { Transaction } from 'kysely';
 import type { ServerConfig } from '../config/env.ts';
 import type { Db } from '../db/connection.ts';
 import type { Database } from '../db/schema.ts';
-import { nowIso, parseJson, sameSecret, sha256, toBool, withAccount, type Q } from '../db/util.ts';
+import { getSetting, nowIso, parseJson, sameSecret, sha256, toBool, withAccount, type Q } from '../db/util.ts';
 import type { UploadFiles } from '../http/input.ts';
 import type { Deadline } from './ack.ts';
 import type { Actor, Audit } from './audit.ts';
 import type { Attachments, Owner, OwnerLookup } from './attachments/service.ts';
 import type { BackupFiles } from './backups.ts';
-import { appendChange, changesSince, headOf, touchedSince } from './changes.ts';
-import { selectionComponents } from './selectionWork.ts';
+import { appendChange, headOf, touchedSince } from './changes.ts';
+import { issueOfflineAnchor, verifyOfflineWrite } from './offline.ts';
 import { AppError, badRequest, conflict, notFound, unprocessable } from './errors.ts';
 
 /**
@@ -91,6 +94,34 @@ export class Plans implements OwnerLookup {
     private readonly secret: string,
   ) {}
 
+  /** The account lock protects XOR acquisition from concurrent requests and replica races.
+   * It also prevents imports and edits from silently creating a second occupant.
+   */
+  private assertXorCapacity(plan: CompiledPlan, states: Record<string, Record2>): void {
+    const byKey: Record<string, NodeRecord> = {};
+    for (const [uid, record] of Object.entries(states)) {
+      const id = plan.uidToId[uid];
+      if (id) byKey[id] = record;
+    }
+    const conflicts = evaluatePlan(plan, byKey, new Date()).xorConflicts;
+    const clash = Object.entries(conflicts)[0];
+    if (clash) throw conflict('state-conflict', `Exclusive group ${clash[0]} has multiple active occupants: ${clash[1].join(', ')}`);
+  }
+
+  /** Every balance and every payment is checked under withAccount's PostgreSQL lock. */
+  private assertMoneyCapacity(plan: CompiledPlan, states: Record<string, Record2> | Record<string, NodeRecord>): void {
+    const byKey: Record<string, NodeRecord> = {};
+    for (const [uid, rec] of Object.entries(states)) {
+      const key = plan.uidToId[uid];
+      if (key) byKey[key] = rec;
+    }
+    try {
+      for (const [id, rec] of Object.entries(byKey)) if (rec.metrics) assertMetricsRecord(plan.nodes[id] ?? {}, rec.metrics, plan.funds ?? []);
+      assertFunds(plan.funds ?? [], plan.nodes, byKey);
+    }
+    catch (e) { throw conflict('state-conflict', (e as Error).message); }
+  }
+
   /* ───────── reading ───────── */
 
   private async planRow(q: Q, userId: number) {
@@ -113,6 +144,25 @@ export class Plans implements OwnerLookup {
     return c;
   }
 
+  /** Reject cardinality downgrades that would silently lose confirmed routes.
+   * This check runs during preview and again under the account's write lock on apply.
+   */
+  private ensureDecisionCardinality(previous: PlanDefinition | null, next: PlanDefinition, states: Record<string, Record2>, declared: Record<string, DeclaredState>): void {
+    for (const candidate of next.tasks) {
+      if (candidate.kind !== 'decision' || candidate.selection !== 'single') continue;
+      const old = previous?.tasks.find((task) => task.uid === candidate.uid);
+      if (old?.kind !== 'decision' || old.selection !== 'multiple') continue;
+      const record = states[candidate.uid];
+      const existing = record?.choices ?? (record?.choice ? (old.options ?? []).filter((option) => option.label === record.choice).map((option) => option.uid) : []);
+      if (existing.length <= 1) continue;
+      const requested = declared[candidate.uid];
+      if (requested?.choice === undefined && requested?.choices === undefined)
+        throw conflict('state-conflict', 'Multiple routes are selected: resolve the decision before reducing it to single-choice');
+      const resolved = requested.choices ?? (requested.choice ? [requested.choice] : []);
+      if (resolved.length > 1) throw conflict('state-conflict', 'A single-choice decision cannot retain multiple selected routes');
+    }
+  }
+
   /** Compiled plan of an account (outside any transaction) */
   current(userId: number): Promise<Compiled> {
     return this.compiled(this.db.kysely, userId);
@@ -129,11 +179,10 @@ export class Plans implements OwnerLookup {
     for (const r of rows)
       out[r.node_uid] = {
         checked: toBool(r.checked),
-        ...(r.phase === 'doing' || r.phase === 'cancelled' || r.phase === 'failed' ? { phase: r.phase } : {}),
-        ...(r.exceptions ? { exceptions: parseJson<StateExceptions>(r.exceptions, {}) } : {}),
-        ...(toBool(r.timer_paused) ? { timerPaused: true } : {}),
+        ...(r.phase === 'doing' || r.phase === 'cancelled' ? { phase: r.phase } : {}),
         choice: r.choice,
-        ...(r.decision ? { decision: parseJson<DecisionState>(r.decision, { confirmed: [], discarded: [] }) } : {}),
+        ...(r.choices !== null ? { choices: parseJson<string[]>(r.choices, []).filter((v) => typeof v === 'string') } : {}),
+        ...(r.discarded !== null ? { discarded: parseJson<string[]>(r.discarded, []).filter((v) => typeof v === 'string') } : {}),
         value: r.value,
         iteration: r.iteration,
         doneAt: r.done_at,
@@ -142,6 +191,7 @@ export class Plans implements OwnerLookup {
         updatedAt: r.updated_at,
         version: Number(r.version ?? 1),
         ...(r.checklist ? { checklist: parseJson<string[]>(r.checklist, []).filter((x) => typeof x === 'string') } : {}),
+        ...(r.metrics ? { metrics: parseJson<MetricsRecord>(r.metrics, {}) } : {}),
       };
     return out;
   }
@@ -167,7 +217,6 @@ export class Plans implements OwnerLookup {
   }
 
   async snapshot(userId: number, device?: unknown): Promise<PlanResponse> {
-    await registerOfflineDevice(this.db.kysely, userId, device);
     return this.db.kysely.transaction().setIsolationLevel('repeatable read').execute(async (q) => {
       const row = await this.planRow(q, userId);
       const c = await this.compiled(q, userId);
@@ -195,14 +244,15 @@ export class Plans implements OwnerLookup {
         issues: c.load.issues.filter((i) => i.severity !== 'info'),
         seq: head.seq,
         seqHash: head.hash,
-        offlineAnchor: await this.offlineAnchor(userId, c.doc.plan.uid, row.epoch, device, q),
+        offlineAnchor: await this.offlineAnchor(userId, c.doc.plan.uid, device, q),
         serverNow: Date.now(),
       };
     });
   }
 
-  offlineAnchor(userId: number, planUid: string, epoch: number, device: unknown, q: Q = this.db.kysely) {
-    return issueOfflineAnchor(q, this.secret, userId, planUid, epoch, device);
+  async offlineAnchor(userId: number, planUid: string, device: unknown, query: Q = this.db.kysely) {
+    const epoch = (await getSetting(query, 'offline_epoch')) ?? 'initial';
+    return issueOfflineAnchor(`${this.secret}:${epoch}`, userId, planUid, device);
   }
 
   /* ───────── writing helpers ───────── */
@@ -286,6 +336,16 @@ export class Plans implements OwnerLookup {
       if (!r.ok || !r.load?.document || !r.load.definition) throw unprocessable('plan-invalid', 'The change leaves the plan inconsistent', { issues: blockingIssues(r.issues).length ? r.issues : r.issues });
       if (offline !== undefined && Object.keys(r.edit.uidMap).length) throw offlineConflict();
       const doc = r.load.document;
+      const currentStates = await this.states(trx, user.id);
+      for (const newDecision of r.load.definition.tasks) {
+        if (newDecision.kind !== 'decision' || newDecision.selection !== 'single') continue;
+        const oldDecision = before.def?.tasks.find((t) => t.uid === newDecision.uid);
+        if (!oldDecision || oldDecision.selection !== 'multiple') continue;
+        const rec = currentStates[newDecision.uid];
+        const selected = rec?.choices ?? (rec?.choice ? oldDecision.options?.filter((o) => o.label === rec.choice).map((o) => o.uid) ?? [] : []);
+        if (selected.length > 1) throw conflict('state-conflict', 'Multiple options are still selected: resolve them before switching to single-choice');
+      }
+      if (r.load.plan) { this.assertXorCapacity(r.load.plan, currentStates); this.assertMoneyCapacity(r.load.plan, currentStates); }
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, doc, newRev);
       const steps = stepUidsOf(r.load.definition);
@@ -338,11 +398,8 @@ export class Plans implements OwnerLookup {
       if (!c.plan) throw unprocessable('plan-invalid', 'The plan has problems: fix them first');
       const plan = c.plan;
       const head0 = await headOf(trx, user.id);
-      if (offline !== undefined) {
-        const row = await this.planRow(trx, user.id);
-        const base = await verifyOfflineWrite(trx, this.secret, user.id, row.uid, row.epoch, offline);
-        if (base.seq !== head0.seq || base.hash !== head0.hash) throw offlineConflict();
-      }
+      const epoch = (await getSetting(trx, 'offline_epoch')) ?? 'initial';
+      verifyOfflineWrite(`${this.secret}:${epoch}`, user.id, c.doc.plan.uid, head0, offline);
       const uidToKey = plan.uidToId;
       const key = uidToKey[req.intent.nodeId];
       if (!key) throw notFound('step-not-found', 'The step does not exist (any more)');
@@ -358,16 +415,26 @@ export class Plans implements OwnerLookup {
       const linesByKey: Record<string, LineState> = {};
       for (const l of plan.lanes) {
         const st = lines[l.uid];
-        if (st) linesByKey[l.id] = st;
+        if (st) linesByKey[l.uid] = st;
       }
       const now = new Date();
       const ev = evaluatePlan(plan, byKey, now, linesByKey);
       const intent = { ...req.intent, nodeId: key } as typeof req.intent;
       const result = planIntent(plan, ev, intent);
+      // A selected route must be deselected explicitly before it can be discarded.
+      // Reject atomically so HTTP clients cannot mistake an unsuccessful intent for a committed change.
+      if (result.rejected && result.msg.code === 'option-selected')
+        throw conflict('option-selected', 'Deselect this route before discarding it', { params: result.msg.params });
+      if (result.detail) throw badRequest('invalid-body', result.detail);
       if (result.rejected || !result.ops.length)
         return { head: head0, records: {}, result, late: false };
       const late = result.msg.code === 'done-late';
       const next = applyOps(byKey, result.ops, now.toISOString());
+      if (intent.type.startsWith('money.')) {
+        const recordByUid: Record<string, NodeRecord> = {};
+        for (const [k, r] of Object.entries(next)) if (plan.nodes[k]) recordByUid[plan.nodes[k]!.uid] = r;
+        this.assertMoneyCapacity(plan, recordByUid);
+      }
       const records: Record<string, Record2> = {};
       for (const op of result.ops) {
         const node = plan.nodes[op.nodeId];
@@ -407,78 +474,6 @@ export class Plans implements OwnerLookup {
     };
   }
 
-  async stepAttempts(userId: number, uid: string): Promise<StepAttempts> {
-    return this.db.kysely.transaction().setIsolationLevel('repeatable read').execute(async (trx) => {
-      const { plan } = await this.compiled(trx, userId);
-      if (!plan?.uidToId[uid]) throw notFound('step-not-found', 'The step no longer exists');
-      const rows = await trx.selectFrom('node_attempts').select(['attempt', 'started_at', 'ended_at', 'outcome'])
-        .where('user_id', '=', userId).where('node_uid', '=', uid).orderBy('id', 'desc').limit(100).execute();
-      return { entries: rows.map((row) => ({ attempt: row.attempt, startedAt: row.started_at, endedAt: row.ended_at, outcome: row.outcome })) };
-    });
-  }
-
-  private async calculateCorrection(trx: Transaction<Database>, userId: number, request: CorrectionRequest, now: Date) {
-    const { plan, rev } = await this.compiled(trx, userId);
-    if (!plan) throw unprocessable('plan-invalid', 'Fix the plan before correcting progress');
-    const key = plan.uidToId[request.uid];
-    if (!key) throw notFound('step-not-found', 'The step no longer exists');
-    const current = await this.states(trx, userId);
-    if ((current[request.uid]?.version ?? 0) !== request.version) throw conflict('state-conflict', 'Progress changed since it was opened');
-    const state = Object.fromEntries(Object.entries(current).flatMap(([uid, record]) => plan.uidToId[uid] ? [[plan.uidToId[uid], record]] : []));
-    const lineRecords = await this.lineStates(trx, userId);
-    const lines = Object.fromEntries(plan.lanes.flatMap((line) => lineRecords[line.uid] ? [[line.id, lineRecords[line.uid]]] : []));
-    const evaluation = evaluatePlan(plan, state, now, lines);
-    const candidate = previewCorrection(plan, state, evaluation, key, request.target, lines);
-    const { epoch } = await this.planRow(trx, userId);
-    const head = await headOf(trx, userId);
-    const digest = sha256(JSON.stringify([userId, plan.uid, epoch, rev, head, request, candidate.diagnosis, candidate.effects, candidate.timer, candidate.ops]));
-    return { key, state, head, candidate, digest };
-  }
-
-  private correctionToken(digest: string, at: number): string {
-    return `${at}.${createHmac('sha256', this.secret).update(`state-correction|${at}|${digest}`).digest('hex')}`;
-  }
-
-  async inspectCorrection(userId: number, request: CorrectionRequest, deadline: Deadline): Promise<CorrectionPreview> {
-    return withAccount(this.db, userId, deadline.remaining(), async (trx) => {
-      const now = new Date();
-      const { candidate, digest } = await this.calculateCorrection(trx, userId, request, now);
-      deadline.check();
-      return {
-        token: candidate.ops.length ? this.correctionToken(digest, now.getTime()) : null,
-        diagnosis: candidate.diagnosis,
-        effects: candidate.effects.slice(0, CORRECTION_EFFECTS_SHOWN),
-        affected: candidate.effects.length,
-        timer: candidate.timer,
-        rules: Object.keys(candidate.exceptions) as StateExceptionRule[],
-      };
-    });
-  }
-
-  async correctProgress(user: Actor & { id: number }, request: CorrectionRequest, token: string, reason: string, deadline: Deadline, ip: string): Promise<CorrectionResponse> {
-    const response = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
-      const now = new Date();
-      const { key, state, candidate, digest } = await this.calculateCorrection(trx, user.id, request, now);
-      const at = Number(token.split('.', 1)[0]);
-      if (!candidate.ops.length || !Number.isSafeInteger(at) || at > now.getTime() || now.getTime() - at > CORRECTION_VALID_MS || !sameSecret(token, this.correctionToken(digest, at)))
-        throw conflict('state-conflict', 'The correction preview changed or expired. Review it again.');
-      const iso = now.toISOString();
-      const record = applyOps({ [key]: state[key] }, candidate.ops, iso)[key]!;
-      const version = request.version + 1;
-      const records = { [request.uid]: { ...record, version } };
-      await this.upsertState(trx, user.id, request.uid, record, version, !!candidate.exceptions.late || !!candidate.exceptions.deadline);
-      const head = await appendChange(trx, user.id, { kind: 'state', records }, [request.uid]);
-      await trx.insertInto('audit_log').values({
-        at: iso, user_id: user.id, username: user.username, action: 'step-correction', ip,
-        detail: JSON.stringify({ uid: request.uid, from: state[key]?.checked ?? false, to: request.target, rules: Object.keys(candidate.exceptions), timer: candidate.timer, reason }),
-      }).execute();
-      deadline.check();
-      return { ...head, records };
-    });
-    this.backups.schedule(user.id);
-    return response;
-  }
-
   async completeSelection(userId: number, requests: readonly IntentRequest[], deadline: Deadline): Promise<Head & { records: Record<string, Record2> }> {
     const result = await withAccount(this.db, userId, deadline.remaining(), async (trx) => {
       const c = await this.compiled(trx, userId);
@@ -495,81 +490,47 @@ export class Plans implements OwnerLookup {
       const now = new Date();
       const iso = now.toISOString();
       const records: Record<string, Record2> = {};
-      // Only recompute when a preceding check may affect the next selected step.
-      const component = wanted.size > 1 ? selectionComponents(plan) : () => 0;
-      const dirty = new Set<number>();
-      let work = 0;
-      const recompute = () => {
-        deadline.check();
-        work += plan.topo.length;
-        if (work > 8_000_000) throw conflict('state-conflict', 'Complete this selection in smaller batches');
-        dirty.clear();
-        return evaluatePlan(plan, byKey, now);
-      };
-      let evaluation = recompute();
+      const componentOf = selectionComponents(plan);
+      const changedComponents = new Set<string>();
+      // A single evaluation is reusable for independent components. If an earlier
+      // completion could affect a later selection, recalculate against the current
+      // transactional state rather than trusting its old availability.
+      let evaluation = evaluatePlan(plan, byKey, now);
+      let evaluatedNodes = plan.topo.length;
+      deadline.check();
       for (const key of plan.topo) {
         const req = wanted.get(key);
         if (!req) continue;
-        const uid = req.intent.nodeId;
         deadline.check();
-        const scope = component(key);
-        if (dirty.has(scope)) evaluation = recompute();
+        const component = componentOf(key);
+        if (changedComponents.has(component)) {
+          // Full graph evaluation can be expensive even with a tiny response.
+          // Bound synchronous JS work while the account's write lock is held.
+          if (evaluatedNodes + plan.topo.length > 8_000_000) throw unprocessable('selection-too-complex', 'The selection requires too much dependent work: submit smaller groups');
+          evaluation = evaluatePlan(plan, byKey, now);
+          evaluatedNodes += plan.topo.length;
+          deadline.check();
+        }
+        const uid = req.intent.nodeId;
         if ((states[uid]?.version ?? 0) !== req.version || evaluation.nodes[key]?.status !== 'available') throw conflict('state-conflict', 'The selection changed or is no longer available');
         const action = planIntent(plan, evaluation, { type: 'check', nodeId: key });
-        if (action.rejected || action.needsInput || action.loopRestarted || action.ops.length !== 1 || plan.nodes[key]?.restarts === key) throw badRequest('invalid-body', 'A selected step must be completed individually');
+        if (action.rejected || action.needsInput || action.loopRestarted || action.ops.length !== 1) throw badRequest('invalid-body', 'A selected step must be completed individually');
         const next = applyOps({ [key]: byKey[key] }, action.ops, iso)[key];
         if (!next) throw badRequest('invalid-body', 'Invalid selection');
+        byKey[key] = next;
+        changedComponents.add(component);
         const version = req.version + 1;
         records[uid] = { ...next, version };
-        byKey[key] = next;
-        dirty.add(scope);
+        await this.upsertState(trx, userId, uid, next, version, false);
+        deadline.check();
       }
-      if (dirty.size) evaluation = recompute();
-      for (const key of wanted.keys()) {
-        if (!key || !evaluation.nodes[key]?.done) throw conflict('state-conflict', 'A selected step became blocked during the batch');
-      }
-      for (const [uid, record] of Object.entries(records)) await this.upsertState(trx, userId, uid, record, record.version, false);
+      deadline.check();
       const head = await appendChange(trx, userId, { kind: 'state', records }, Object.keys(records));
       deadline.check();
       return { ...head, records };
     });
     this.backups.schedule(userId);
     return result;
-  }
-
-  /** Re-evaluate under the same account lock as user actions. The effective instant survives restarts. */
-  async persistTimers(userId: number, now: Date): Promise<void> {
-    const changed = await withAccount(this.db, userId, 10_000, async (trx) => {
-      const row = await trx.selectFrom('plans').select('has_timers').where('user_id', '=', userId).executeTakeFirst();
-      if (!row?.has_timers) return false;
-      const { plan } = await this.compiled(trx, userId);
-      if (!plan) return false;
-      const stored = await this.states(trx, userId);
-      const byKey: Record<string, NodeRecord> = {};
-      for (const [uid, record] of Object.entries(stored)) {
-        const id = plan.uidToId[uid];
-        if (id) byKey[id] = record;
-      }
-      const ev = evaluatePlan(plan, byKey, now);
-      const records: Record<string, Record2> = {};
-      for (const id of plan.topo) {
-        const node = plan.nodes[id];
-        if (!node?.checkable || (!node.timing.auto && node.kind !== 'wait') || !ev.nodes[id]?.done || byKey[id]?.checked) continue;
-        const at = ev.dates.field(id, 'done');
-        if (!at) continue;
-        const op = { nodeId: id, patch: { checked: true, doneAt: at.date.toISOString() } };
-        const record = applyOps({ [id]: byKey[id] }, [op], now.toISOString())[id];
-        if (!record) continue;
-        const version = (stored[node.uid]?.version ?? 0) + 1;
-        await this.upsertState(trx, userId, node.uid, record, version, false);
-        records[node.uid] = { ...record, version };
-        if (Object.keys(records).length >= 250) break;
-      }
-      if (!Object.keys(records).length) return false;
-      await appendChange(trx, userId, { kind: 'state', records }, Object.keys(records));
-      return true;
-    });
-    if (changed) this.backups.schedule(userId);
   }
 
   private async upsertState(trx: Transaction<Database>, userId: number, nodeUid: string, rec: NodeRecord, version: number, late: boolean): Promise<void> {
@@ -579,9 +540,8 @@ export class Plans implements OwnerLookup {
       checked: rec.checked,
       phase: rec.phase ?? null,
       choice: rec.choice,
-      decision: rec.decision ? JSON.stringify(rec.decision) : null,
-      exceptions: rec.exceptions ? JSON.stringify(rec.exceptions) : null,
-      timer_paused: !!rec.timerPaused,
+      choices: rec.choices === undefined ? null : JSON.stringify(rec.choices),
+      discarded: rec.discarded === undefined ? null : JSON.stringify(rec.discarded),
       value: rec.value,
       iteration: rec.iteration,
       done_at: rec.doneAt,
@@ -591,8 +551,9 @@ export class Plans implements OwnerLookup {
       version,
       updated_at: rec.updatedAt ?? nowIso(),
       checklist: rec.checklist?.length ? JSON.stringify(rec.checklist) : null,
+      metrics: rec.metrics ? JSON.stringify(rec.metrics) : null,
     };
-    const { user_id: _userId, node_uid: _nodeUid, ...set } = row;
+    const set = { checked: row.checked, phase: row.phase, choice: row.choice, choices: row.choices, discarded: row.discarded, value: row.value, iteration: row.iteration, done_at: row.done_at, failed_ack: row.failed_ack, late: row.late, version, updated_at: row.updated_at, checklist: row.checklist, metrics: row.metrics };
     const ins = trx.insertInto('node_state').values(row);
     await ins.onConflict((oc) => oc.columns(['user_id', 'node_uid']).doUpdateSet(set)).execute();
   }
@@ -746,8 +707,8 @@ export class Plans implements OwnerLookup {
     return doc;
   }
 
-  private signPreview(userId: number, digest: string, tokenHead: string): string {
-    return createHmac('sha256', this.secret).update('action-plan:preview:8\0').update(`${userId}|${digest}|${tokenHead}`).digest('base64url');
+  private sign(userId: number, rev: number, seq: number, textHash: string, at: number): string {
+    return createHmac('sha256', this.secret).update('action-plan:preview:8\0').update(`${userId}|${rev}|${seq}|${textHash}|${at}`).digest('base64url');
   }
 
   /** One hash for the files of an upload and what it does (a preview is valid only for both) */
@@ -762,57 +723,18 @@ export class Plans implements OwnerLookup {
     return `${head}.${this.signPreview(userId, digest, head)}`;
   }
 
-  private checkToken(userId: number, token: string, digest: string, rev: number, seq: number, epoch: number): void {
-    const parts = token.split('.');
-    const age = Date.now() - Number(parts[0]);
-    const ok = parts.length === 6 && age >= 0 && age < SERVER.uploadTokenTtlMs
-      && Number(parts[1]) === rev && Number(parts[2]) === seq && Number(parts[3]) === epoch
-      && parts[5] === this.signPreview(userId, digest, parts.slice(0, 5).join('.'));
-    if (!ok) throw invalidPreview();
+  private previewToken(userId: number, rev: number, seq: number, hash: string): string {
+    const at = Date.now();
+    return `${at}.${rev}.${seq}.${this.sign(userId, rev, seq, hash, at)}`;
   }
 
-  private async readPreview(q: Q, userId: number, token: string, offset: number) {
-    if (token.length > 180) throw invalidPreview();
-    const page = await q.selectFrom('upload_preview_pages').select(['digest', 'payload']).where('user_id', '=', userId)
-      .where('preview_id', '=', sha256(token)).where('page_offset', '=', offset).where('expires_at', '>', nowIso()).executeTakeFirst();
-    if (!page) throw invalidPreview();
-    const head = await q.selectFrom('plans').select(['rev', 'seq', 'epoch']).where('user_id', '=', userId).executeTakeFirst();
-    if (!head) throw invalidPreview();
-    this.checkToken(userId, token, page.digest, Number(head.rev), Number(head.seq), head.epoch);
-    return page;
-  }
-
-  async previewPage(userId: number, token: string, offset: number): Promise<UploadChangePage> {
-    return this.db.kysely.transaction().setIsolationLevel('repeatable read').execute(async (q) => {
-      const page = await this.readPreview(q, userId, token, offset);
-      return JSON.parse(page.payload) as UploadChangePage;
-    });
-  }
-
-  async prunePreviews(): Promise<void> {
-    await this.db.kysely.deleteFrom('upload_preview_pages').where('expires_at', '<=', nowIso()).execute();
-  }
-
-  private async savePreview(q: Q, userId: number, token: string, digest: string, expiresAt: string, candidate: UploadCandidate, details: Iterable<UploadChangeDetail>): Promise<number> {
-    const base = { user_id: userId, preview_id: sha256(token), digest, expires_at: expiresAt };
-    await q.insertInto('upload_preview_pages').values({ ...base, page_offset: PREVIEW_CANDIDATE, payload: JSON.stringify(candidate) }).execute();
-    let offset = 0;
-    let items: UploadChangeDetail[] = [];
-    const rows: Array<typeof base & { page_offset: number; payload: string }> = [];
-    const queue = (next: number | null) => {
-      const page: UploadChangePage = { offset, items, next, previous: offset > 0 ? offset - PREVIEW_PAGE_SIZE : null };
-      rows.push({ ...base, page_offset: offset, payload: JSON.stringify(page) });
-      offset += items.length;
-      items = [];
-    };
-    for (const detail of details) {
-      if (items.length === PREVIEW_PAGE_SIZE) queue(offset + items.length);
-      if (rows.length === PREVIEW_WRITE_BATCH) await q.insertInto('upload_preview_pages').values(rows.splice(0)).execute();
-      items.push(detail);
-    }
-    if (items.length) queue(null);
-    if (rows.length) await q.insertInto('upload_preview_pages').values(rows).execute();
-    return offset;
+  private checkToken(userId: number, token: unknown, hash: string, rev: number, seq: number): void {
+    const parts = typeof token === 'string' ? token.split('.') : [];
+    const at = Number(parts[0]);
+    const tokenRev = Number(parts[1]);
+    const age = Date.now() - at;
+    const ok = parts.length === 4 && age >= 0 && age < SERVER.uploadTokenTtlMs && tokenRev === rev && Number(parts[2]) === seq && parts[3] === this.sign(userId, rev, seq, hash, at);
+    if (!ok) throw badRequest('upload-token', 'The preview expired or the plan changed: preview the file again');
   }
 
   /** What the current plan has (a replacement of a plan with content needs both confirmations) */
@@ -864,28 +786,21 @@ export class Plans implements OwnerLookup {
 
   async preview(userId: number, up: UploadFiles, asked: UploadIntent | null): Promise<UploadPreviewResponse> {
     return this.db.kysely.transaction().setIsolationLevel('repeatable read').execute(async (q) => {
-      const { c, current, states, now, r, intent, hash } = await this.loadUpload(userId, up.files, asked, q);
+      const { c, r, intent, hash } = await this.loadUpload(userId, up.files, asked, q);
       if (!r.ok || !r.document || !r.definition) throw unprocessable('plan-invalid', 'The file has problems', { issues: r.issues, llm: llmText(r.issues, r.files) });
       await readPrivateBackup(q, userId, r.privateBackup, this.secret);
-      const retained = new Set(r.document.lines.map((line) => line.uid));
-      const removedLines = intent === 'modify' ? current.lines.filter((line) => !retained.has(line.uid)).length : 0;
-      const files = await this.attachments.orphansOf(q, userId, stepUidsOf(r.definition), retained);
+      const states = await this.states(q, userId);
+      this.ensureDecisionCardinality(c.def, r.definition, states, splitDocument(r.document, r.definition).states);
+      const files = await this.attachments.orphansOf(q, userId, stepUidsOf(r.definition), new Set(r.document.lines.map((l) => l.uid)));
       const summary = summarizeChanges(c.def, r.definition, states, files.perStep);
-      const head = await q.selectFrom('plans').select(['seq', 'epoch']).where('user_id', '=', userId).executeTakeFirstOrThrow();
-      const at = Date.now();
-      const token = this.previewToken(userId, c.rev, Number(head.seq), head.epoch, hash, at);
-      const detailCount = await this.savePreview(q, userId, token, hash, new Date(at + SERVER.uploadTokenTtlMs).toISOString(),
-        { document: r.document, intent, mode: r.mode, removedLines, privateBackup: r.privateBackup, now: now.getTime() }, compareUpload(current, r.document, states, files));
       return {
-        token,
+        token: this.previewToken(userId, c.rev, (await headOf(q, userId)).seq, hash),
         mode: r.mode,
         intent,
         files: r.files,
         bytes: up.bytes,
         issues: r.issues.filter((i) => i.severity !== 'info' || i.code === 'format-english'),
         summary,
-        detailCount,
-        removedLines,
         // Steps as written in the file (a repeated step counts once, as in the administration)
         stats: { lines: r.document.lines.length, steps: r.document.lines.reduce((n, l) => n + l.steps.length, 0), tabs: r.definition.tabs.length },
         filesLost: files.uids.length,
@@ -910,14 +825,17 @@ export class Plans implements OwnerLookup {
     const def = r.definition;
     const out = await withAccount(this.db, user.id, deadline.remaining(), async (trx) => {
       const row = await this.planRow(trx, user.id);
-      this.checkToken(user.id, token, hash, row.rev, Number(row.seq), row.epoch);
-      const privateBackup = await readPrivateBackup(trx, user.id, candidate.privateBackup, this.secret);
+      this.checkToken(user.id, token, hash, row.rev, (await headOf(trx, user.id)).seq);
+      const privateBackup = await readPrivateBackup(trx, user.id, r.privateBackup, this.secret);
       // Replacing a plan with content: both confirmations, checked here, against the plan as it is now
       if (intent === 'replace') {
         const content = await this.contentOf(trx, user.id, await this.compiled(trx, user.id));
         if (content.confirm && !REPLACE_CONFIRMATIONS.every((c) => confirmations.includes(c)))
           throw badRequest('replace-unconfirmed', 'Replacing the whole plan needs both confirmations', { params: { needed: REPLACE_CONFIRMATIONS.join(',') } });
       }
+      const previous = await this.compiled(trx, user.id);
+      const persisted = await this.states(trx, user.id);
+      this.ensureDecisionCardinality(previous.def, def, persisted, split.states);
       await this.backup(trx, user.id, 'upload');
       const newRev = row.rev + 1;
       await this.saveDocument(trx, user.id, split.document, newRev, row.epoch + 1);
@@ -930,6 +848,7 @@ export class Plans implements OwnerLookup {
       }
       const gone = await this.cascade(trx, user.id, steps, lineUids);
       await this.applyDeclared(trx, user.id, split.states, def);
+      if (r.plan) { const statesAfter = await this.states(trx, user.id); this.assertXorCapacity(r.plan, statesAfter); this.assertMoneyCapacity(r.plan, statesAfter); }
       let head = await appendChange(trx, user.id, { kind: 'plan', rev: newRev, ops: null, reason: 'upload' }, []);
       if (gone.files.uids.length) head = await this.appendFiles(trx, user.id, gone.files.uids);
       head = await this.appendTabs(trx, user.id);
@@ -983,9 +902,18 @@ export class Plans implements OwnerLookup {
     for (const [uid, d] of Object.entries(declared)) {
       const prev = states[uid];
       const checked = d.checked ?? prev?.checked ?? false;
-      const decision = applyDecisionFields(prev, d);
-      const done = checked || hasConfirmedDecision(decision);
-      const completion = sameConfirmedOptions(prev, decision) ? prev?.doneAt : now;
+      const decision = tasks.get(uid);
+      const options = decision?.options ?? [];
+      const byName = (label: string): string | null => options.find((o) => o.label === label)?.uid ?? null;
+      const choices = d.choices !== undefined ? d.choices.map(byName).filter((x): x is string => x !== null) : d.choice !== undefined ? (d.choice === null ? [] : [byName(d.choice)].filter((x): x is string => x !== null)) : (prev?.choices ?? (prev?.choice ? [byName(prev.choice)].filter((x): x is string => x !== null) : []));
+      const discarded = d.discarded !== undefined ? d.discarded.map(byName).filter((x): x is string => x !== null) : (prev?.discarded ?? []);
+      const validChoiceUids = new Set(options.map((o) => o.uid));
+      const selected = [...new Set(choices)].filter((x) => validChoiceUids.has(x));
+      const ignored = [...new Set(discarded)].filter((x) => validChoiceUids.has(x) && !selected.includes(x));
+      // The single cardinality cannot silently truncate a multiple selection.
+      if (decision?.selection === 'single' && selected.length > 1) throw unprocessable('plan-invalid', 'Resolve multiple selections before changing this decision to single-choice');
+      const choice = options.find((o) => o.uid === selected[0])?.label ?? null;
+      const done = checked || selected.length > 0;
       // A step declared done has its whole checklist done (APP_CHECKLIST: never done with items pending)
       const items = tasks.get(uid)?.checklist ?? null;
       const leaves = items ? checklistLeaves(items) : [];
@@ -993,22 +921,19 @@ export class Plans implements OwnerLookup {
       const rec: NodeRecord = {
         checked,
         ...decision,
+        choices: selected,
+        discarded: ignored,
         value: d.value !== undefined ? d.value : (prev?.value ?? null),
         iteration: prev?.iteration ?? 0,
+        ...(d.metrics !== undefined ? { metrics: d.metrics } : prev?.metrics ? { metrics: prev.metrics } : {}),
         phase: done ? null : d.phase !== undefined ? d.phase : prev?.phase ?? null,
-        exceptions: d.exceptions === undefined ? prev?.exceptions : d.exceptions ?? undefined,
-        timerPaused: !done && (d.timerPaused ?? prev?.timerPaused),
-        startedAt: d.startedAt ?? prev?.startedAt ?? (d.phase === 'doing' ? now : null),
-        doneAt: done ? (d.doneAt ?? completion ?? now) : null,
+        doneAt: done ? (d.doneAt ?? prev?.doneAt ?? now) : null,
         failedAck: prev?.failedAck ?? null,
         updatedAt: now,
         ...(list?.length ? { checklist: list.filter((x) => leaves.includes(x)) } : {}),
       };
       const sameList = JSON.stringify(prev?.checklist ?? []) === JSON.stringify(rec.checklist ?? []);
-      const sameDecision = prev?.choice === rec.choice && JSON.stringify(prev?.decision) === JSON.stringify(rec.decision);
-      if (prev && prev.checked === rec.checked && sameDecision && prev.value === rec.value && prev.doneAt === rec.doneAt &&
-        (prev.startedAt ?? null) === rec.startedAt && (prev.phase ?? null) === (rec.phase ?? null) && !!prev.timerPaused === !!rec.timerPaused &&
-        JSON.stringify(prev.exceptions) === JSON.stringify(rec.exceptions) && sameList) continue;
+      if (prev && prev.checked === rec.checked && prev.choice === rec.choice && JSON.stringify(prev.choices ?? []) === JSON.stringify(rec.choices ?? []) && JSON.stringify(prev.discarded ?? []) === JSON.stringify(rec.discarded ?? []) && prev.value === rec.value && JSON.stringify(prev.metrics ?? null) === JSON.stringify(rec.metrics ?? null) && prev.doneAt === rec.doneAt && (prev.phase ?? null) === (rec.phase ?? null) && sameList) continue;
       await this.upsertState(trx, userId, uid, rec, (prev?.version ?? 0) + 1, false);
     }
   }
@@ -1032,6 +957,7 @@ export class Plans implements OwnerLookup {
       const load = loadPlanDocument(doc, { now: new Date(), maxSteps: Number.POSITIVE_INFINITY });
       if (!load.document || !load.definition) throw unprocessable('plan-invalid', 'The previous plan cannot be read');
       const savedStates = parseJson<Record<string, Record2>>(b.states, {});
+      if (load.plan) { this.assertXorCapacity(load.plan, savedStates); this.assertMoneyCapacity(load.plan, savedStates); }
       const savedTabs = parseJson<{ tabs: TabDoc[]; lineTabs: Record<string, string[]> }>(b.tabs, { tabs: [], lineTabs: {} });
       // The plan being replaced becomes the backup (restoring twice goes back)
       await this.backup(trx, user.id, 'restore');
@@ -1064,7 +990,7 @@ export class Plans implements OwnerLookup {
   /** Returns the uid of the account: its files are deleted from the storage after the transaction */
   async deleteUserData(trx: Transaction<Database>, userId: number): Promise<string> {
     const userUid = await this.attachments.deleteUser(trx, userId);
-    for (const t of ['api_tokens', 'password_resets', 'plan_backups', 'node_state', 'line_state', 'tab_lines', 'tabs', 'changes', 'push_subscriptions', 'notifications_sent', 'ip_users', 'shares', 'notes', 'operations', 'offline_devices', 'upload_preview_pages', 'assistant_drafts'] as const)
+    for (const t of ['api_tokens', 'password_resets', 'plan_backups', 'node_state', 'line_state', 'tab_lines', 'tabs', 'changes', 'push_subscriptions', 'notifications_sent', 'ip_users', 'shares', 'notes', 'assistant_drafts', 'operations', 'offline_devices', 'upload_preview_pages', 'assistant_drafts'] as const)
       await trx.deleteFrom(t).where('user_id', '=', userId).execute();
     await trx.deleteFrom('plans').where('user_id', '=', userId).execute();
     this.cache.delete(userId);
@@ -1100,6 +1026,27 @@ export function touchedBy(ops: readonly EditOp[]): Set<string> {
         if (op.target) out.add(op.target);
         out.add('order');
         break;
+      case 'group.create':
+        if (op.uid) out.add(op.uid);
+        out.add(op.line);
+        if (op.group.parent) out.add(op.group.parent);
+        break;
+      case 'group.update':
+      case 'group.delete':
+        out.add(op.uid);
+        out.add('plan');
+        break;
+      case 'group.move':
+        out.add(op.uid);
+        out.add(op.line);
+        if (op.parent) out.add(op.parent);
+        out.add('plan');
+        break;
+      case 'group.reorder':
+        out.add(op.line);
+        if (op.parent) out.add(op.parent);
+        for (const uid of op.order) out.add(uid);
+        break;
       case 'step.create':
         if (op.uid) out.add(op.uid);
         out.add(op.line);
@@ -1115,6 +1062,7 @@ export function touchedBy(ops: readonly EditOp[]): Set<string> {
       case 'step.move':
         out.add(op.uid);
         out.add(op.line);
+        if (op.group) out.add(op.group);
         break;
     }
   }

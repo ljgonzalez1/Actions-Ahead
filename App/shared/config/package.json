@@ -4,6 +4,13 @@
   "version": "8.0.0",
   "type": "module",
   "description": "Every tunable value of Action Plan (shared by the server and the client). Change a value here and rebuild.",
+  "scripts": {
+    "test": "vitest run",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.0"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
