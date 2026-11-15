@@ -12,23 +12,33 @@ const CHMOD = ['/bin/chmod', '/usr/bin/chmod'].find((p) => existsSync(p));
 const tmp = mkdtempSync(join(tmpdir(), 'ap-ensure-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
+const realCommand = (c) => spawnSync(SH, ['-c', `command -v ${c}`], { encoding: 'utf8' }).stdout.trim();
+
 /**
  * A fake image: a PATH with the commands it has. A fake package manager records what it was asked
  * to install and «installs» the commands of those packages (so the script's final check passes).
+ *
+ * The script cleans the package caches of the image it runs in (`rm -rf /var/lib/apt/lists/*`). The
+ * fake image runs on the machine of the tests, so its `rm` never touches a path outside the folder of
+ * the tests: it records those paths instead (removing the apt lists of a CI runner fails without root,
+ * and as root it would empty the lists of the machine itself).
  */
 function image(name, { manager, commands = [], installs = {}, tools = {} }) {
   const bin = join(tmp, name);
   spawnSync('mkdir', ['-p', bin]);
   const log = join(bin, 'installed.log');
+  const removed = join(bin, 'removed.log');
   const tool = (cmd, body = 'exit 0') => {
     writeFileSync(join(bin, cmd), `#!${SH}\n${body}\n`);
     chmodSync(join(bin, cmd), 0o755);
   };
   // The basic tools the script itself uses
-  for (const c of ['printf', 'echo', 'rm', 'grep']) {
-    const real = spawnSync(SH, ['-c', `command -v ${c}`], { encoding: 'utf8' }).stdout.trim();
+  for (const c of ['printf', 'echo', 'grep']) {
+    const real = realCommand(c);
     if (real.startsWith('/')) tool(c, `exec ${real} "$@"`);
   }
+  const rm = realCommand('rm');
+  tool('rm', `for a in "$@"; do\n  case "$a" in\n    -*) ;;\n    ${tmp}/*) ${rm} -rf -- "$a" ;;\n    *) echo "$a" >> "${removed}" ;;\n  esac\ndone\nexit 0`);
   for (const c of commands) tool(c);
   for (const [c, body] of Object.entries(tools)) tool(c, body);
   if (manager) {
@@ -38,7 +48,7 @@ function image(name, { manager, commands = [], installs = {}, tools = {} }) {
     tool(manager, `echo "$*" >> "${log}"\n${make}\nexit 0`);
   }
   const run = (...caps) => spawnSync(SH, [SCRIPT, ...caps], { encoding: 'utf8', env: { PATH: bin } });
-  return { run, log: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') };
+  return { run, log: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''), removed: () => (existsSync(removed) ? readFileSync(removed, 'utf8') : '') };
 }
 
 describe('ensure-packages.sh', { skip: !SH && 'no POSIX sh on this machine' }, () => {
@@ -79,6 +89,8 @@ describe('ensure-packages.sh', { skip: !SH && 'no POSIX sh on this machine' }, (
     const r = img.run('su-exec', 'wget');
     assert.equal(r.status, 0, r.stderr);
     assert.match(img.log(), /install -y -qq --no-install-recommends gosu wget/);
+    // The lists of apt are cleaned (asked of the fake rm: the lists of the machine running the tests are never touched)
+    assert.match(img.removed(), /^\/var\/lib\/apt\/lists\//m);
   });
 
   it('uses procps-ng with dnf (Fedora, RHEL)', () => {
