@@ -43,10 +43,9 @@ own lint, type check and tests while it is built: a failing check produces no im
   an optional practice builds a small plan of two lines step by step (a step that waits for the other
   line, one that starts an hour after another and has four hours to happen, one with a week). Both can
   be repeated from Settings.
-- **Without a connection.** The whole app, a copy of the plan and the thumbnails of its files stay on
-  the device: it opens, reloads and navigates offline, installed or in the browser. Changes made
-  offline are sent when the server is back, in order. Original files are not kept on the device: they
-  open online.
+- **Without a connection.** The app and a copy of the plan stay on the device: it opens, reloads and
+  navigates offline, installed or in the browser. Changes made offline, photos and documents added to
+  steps included, are sent when the server is back, in order.
 - **Files** (photos, PDF, Markdown and text) on steps and lines, with thumbnails and safe viewers,
   kept in S3-compatible storage.
 - **Tabs, shared links and notes.** Tabs group lines by topic; read-only links show some tabs and

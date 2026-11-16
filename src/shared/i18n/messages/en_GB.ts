@@ -1011,6 +1011,8 @@ export default function messages(f: Fmt) {
       uploading: (p: { name: string }) => `Uploading ${p.name}…`,
       preparing: (p: { name: string }) => `Preparing ${p.name}…`,
       uploaded: (p: { name: string }) => `${p.name} attached`,
+      queued: (p: { name: string }) => `${p.name} is saved on this device: it will be uploaded when the connection is back`,
+      waiting: 'Waiting for the connection',
       sanitized: 'The file was cleaned before saving it (scripts, embedded files or hidden data removed).',
       tooLarge: (p: { max: number }) => `The file is too large (the most is ${f.bytes(p.max)}).`,
       quota: (p: { used: number; quota: number }) => `${f.bytes(p.used)} of ${f.bytes(p.quota)} used`,

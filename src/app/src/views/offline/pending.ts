@@ -15,10 +15,16 @@ export function stepTitle(plan: CompiledPlan | null, uid: string, m: OfflineMess
   return (key && plan?.nodes[key]?.title) || m.panel.unknownStep;
 }
 
-/** «Edit «Buy paint»», «Mark «Paint» as done»… */
+/** The name of the step or line a file goes to (or «a step that no longer exists») */
+function ownerTitle(plan: CompiledPlan | null, uid: string, m: OfflineMessages): string {
+  return plan?.lanes.find((l) => l.uid === uid)?.name || stepTitle(plan, uid, m);
+}
+
+/** «Edit «Buy paint»», «Mark «Paint» as done», «Add the file «plan.pdf» to «Paint»»… */
 export function describeEntry(e: QueueEntry, plan: CompiledPlan | null, m: OfflineMessages): string {
   const cmd = e.command;
   if (cmd.kind === 'edit') return m.panel.edit({ title: e.targets.map((u) => stepTitle(plan, u, m)).join(', ') });
+  if (cmd.kind === 'upload') return m.panel.upload({ name: cmd.name, title: ownerTitle(plan, cmd.owner, m) });
   // The intents without a sentence of their own (start, cancel, money…) are described as an edit of the step
   const sentences: Partial<Record<string, (p: { title: string }) => string>> = m.panel.intent;
   const describe = sentences[cmd.intent.type] ?? m.panel.edit;
@@ -54,5 +60,7 @@ export function queueAsText(entries: readonly QueueEntry[], plan: CompiledPlan |
 
 /** The pending changes as a JSON draft file (everything needed to apply them by hand later) */
 export function queueAsDraft(entries: readonly QueueEntry[]): string {
-  return `${JSON.stringify({ kind: 'action-plan-offline-drafts', version: 1, exportedAt: new Date().toISOString(), changes: entries.map((e) => ({ id: e.opId, order: e.order, status: e.status, createdAt: e.createdAt, baseRev: e.baseRev, command: e.command, before: e.before, conflict: e.conflict, review: e.review })) }, null, 2)}\n`;
+  // A file waiting to be uploaded is described (name, kind, size): its bytes stay on the device
+  const commandOf = (e: QueueEntry) => (e.command.kind === 'upload' ? { kind: 'upload', ownerKind: e.command.ownerKind, owner: e.command.owner, name: e.command.name, fileKind: e.command.fileKind, size: e.command.size } : e.command);
+  return `${JSON.stringify({ kind: 'action-plan-offline-drafts', version: 1, exportedAt: new Date().toISOString(), changes: entries.map((e) => ({ id: e.opId, order: e.order, status: e.status, createdAt: e.createdAt, baseRev: e.baseRev, command: commandOf(e), before: e.before, conflict: e.conflict, review: e.review })) }, null, 2)}\n`;
 }

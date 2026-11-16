@@ -209,15 +209,13 @@ export const CONFETTI = {
 /** Offline storage (IndexedDB) and caches of the service worker */
 export const OFFLINE = {
   settingsKey: 'ap:settings',
-  /** Same-origin assets the installed site does not hold, cached when first used (least recently used are evicted) */
-  runtimeCacheMaxEntries: 300,
-  /**
-   * Thumbnails and previews of the files of the steps kept on the device (least recently used are
-   * evicted). The original files are never kept: they open online, so the room goes to the site,
-   * the plan and these previews.
-   */
-  thumbCacheMaxEntries: 4000,
-  thumbCacheMaxBytes: 128 * MIB,
+  /** Same-origin assets cached on demand (code split chunks, fonts, viewers) */
+  runtimeCacheMaxEntries: 120,
+  /** Files kept on the device for quick viewing (least recently used are evicted): phones have little room */
+  attachmentCacheMaxEntries: 40,
+  attachmentCacheMaxBytes: 40 * MIB,
+  /** Thumbnails kept on the device */
+  thumbCacheMaxEntries: 400,
   /** Versioned cache names (old versions are deleted on update) */
   cachePrefix: 'action-plan',
   /** Opening a page: the network is waited for this long, then the kept copy is used (offline; 4 s × 1.3 = 5.2 s) */

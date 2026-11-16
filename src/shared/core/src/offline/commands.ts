@@ -1,3 +1,4 @@
+import type { AttachmentKind, AttachmentOwnerKind } from '@plan/config';
 import type { EditOp } from '../edit/ops.ts';
 import type { Intent } from '../engine/actions.ts';
 
@@ -7,12 +8,27 @@ import type { Intent } from '../engine/actions.ts';
  * Supported offline (the cached plan is enough to check them with the same engine as the server):
  *  · edit: changing the fields of an existing step (`step.update`, the key excepted);
  *  · progress: every intent of a step (check, uncheck, toggle, choose, value, accept a failure,
- *    tick a checklist item).
+ *    tick a checklist item);
+ *  · upload: adding a file (a photo or a document) to an existing step or line; the file waits on
+ *    the device until it is sent, and the server checks it as any upload (kind, size, room).
  * Everything else needs the server: creating, moving or deleting steps and lines, renaming keys,
- * tabs, files, YAML uploads, shared links, notes, account and administration.
+ * tabs, deleting files, YAML uploads, shared links, notes, account and administration.
  */
 
-export type OfflineCommand = { kind: 'edit'; ops: EditOp[] } | { kind: 'intent'; intent: Intent; version: number };
+/** A file added offline to a step or a line: kept on the device (the file itself) until it is sent */
+export interface OfflineUpload {
+  kind: 'upload';
+  ownerKind: AttachmentOwnerKind;
+  /** Uid of the step or line */
+  owner: string;
+  /** Name of the file as it is sent (a photo already made smaller: «.webp») */
+  name: string;
+  fileKind: AttachmentKind;
+  size: number;
+  file: Blob;
+}
+
+export type OfflineCommand = { kind: 'edit'; ops: EditOp[] } | { kind: 'intent'; intent: Intent; version: number } | OfflineUpload;
 
 /** Why a change cannot be queued offline (it needs the connection) */
 export type OfflineRefusal = 'empty' | 'operation' | 'key-rename';
@@ -31,6 +47,7 @@ export function offlineEditSupport(ops: readonly EditOp[]): { ok: true } | { ok:
 /** Uids of the steps a command changes (the local marks and the conflict checks use them) */
 export function commandTargets(cmd: OfflineCommand): string[] {
   if (cmd.kind === 'intent') return [cmd.intent.nodeId];
+  if (cmd.kind === 'upload') return [cmd.owner];
   const out: string[] = [];
   for (const op of cmd.ops) if ('uid' in op && typeof op.uid === 'string' && !out.includes(op.uid)) out.push(op.uid);
   return out;
