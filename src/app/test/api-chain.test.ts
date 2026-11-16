@@ -118,12 +118,16 @@ describe('REQ_API_CHAIN · the chain of addresses', () => {
 });
 
 describe('REQ_API_CHAIN · the session on another origin', () => {
-  it('kept from the answer of the sign-in, sent as «Authorization: Bearer», renewed by /api/auth/me and forgotten', () => {
+  it('kept from the answer of the sign-in, sent as «Authorization: Bearer», renewed by /api/auth/me and forgotten', async () => {
     setApiConfig({ addresses: ['https://b.example2.com'] });
     expect(sessionHeaders()).toEqual({ 'X-Session-Transport': 'bearer' });
     noteSessionGrant({ user: { id: 7 }, session: { token: 'tok-1', maxAgeS: 60, media: '7.1.sig', proofKey: 'pk' } });
     expect(hasApiSession()).toBe(true);
     expect(sessionHeaders()).toEqual({ 'X-Session-Transport': 'bearer', Authorization: 'Bearer tok-1' });
+    // The short key of the pictures is a credential too: added once the address passed the checks
+    expect(mediaUrl('/api/me/avatar?v=3')).toBe('https://b.example2.com/api/me/avatar?v=3');
+    network({ 'https://b.example2.com': { body: { instance: INSTANCE, version: APP_VERSION, path: '/api/', addresses: [] }, proofKey: 'pk' } });
+    await ensureApi();
     expect(mediaUrl('/api/me/avatar?v=3')).toBe('https://b.example2.com/api/me/avatar?v=3&media=7.1.sig');
     expect(mediaUrl('/api/attachments/x/thumb')).toBe('https://b.example2.com/api/attachments/x/thumb?media=7.1.sig');
     // /api/auth/me renews the keys and keeps the token

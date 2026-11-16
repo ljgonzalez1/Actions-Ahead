@@ -1,5 +1,5 @@
 import { PLATFORM } from '@plan/config';
-import { closeGoalPeriod, evaluatePlan, listDueTimers, listGoalPeriods, planTimerCompletion, type CompiledPlan, type LineState, type NodeRecord } from '@plan/core';
+import { closeGoalPeriod, computeTimerDue, evaluatePlan, listDueTimers, listGoalPeriods, planTimerCompletion, type CompiledPlan, type LineState, type NodeRecord } from '@plan/core';
 import { sql, type Transaction } from 'kysely';
 import type { Log } from '../bootstrap.ts';
 import type { Db } from '../db/connection.ts';
@@ -27,12 +27,17 @@ import { writeStateAudit } from './transitions.ts';
  *    other devices are one commit; a crash before it leaves the job pending for the next sweep.
  *  · Effective instant: the due one of the core (its time, or the moment its requirements were met when
  *    that is later), even when the job runs late (the server was down): never earlier than its requirements.
+ *  · Held timers (REQ_BLOCKING_EVAL): while an active blocking event or XOR occupant holds a timer back,
+ *    its job stays pending, due at the known release (or checked again every `heldRetryMs` when the
+ *    release depends on an event that is in progress); it completes once the block is released.
  */
 
 const GOAL_PREFIX = 'goal:';
 const SYSTEM_ACTOR = 'system';
 
 type JobStatus = 'pending' | 'done' | 'cancelled' | 'skipped';
+/** What a run did with a job: its final state, or `postponed` (held back by a block, still pending) */
+type JobOutcome = Exclude<JobStatus, 'pending'> | 'postponed';
 
 /** Plans with something the job can complete (a wait, an automatic completion or a goal) */
 const timedPlans = new WeakMap<CompiledPlan, boolean>();
@@ -67,7 +72,8 @@ export class TimerJobs {
   listJobs(plan: CompiledPlan, byKey: Record<string, NodeRecord>, lines: Record<string, LineState>, closed: ReadonlySet<string>): DueJob[] {
     const now = new Date(this.now());
     const ev = evaluatePlan(plan, byKey, now, lines);
-    const out: DueJob[] = listDueTimers(plan, ev, new Date(0), new Date(now.getTime() + PLATFORM.timers.horizonMs)).map((t) => ({ key: t.jobKey, nodeUid: t.uid, dueAt: (t.dueAt as Date).toISOString(), source: t.source ?? 'wait-time' }));
+    const heldUntil = new Date(now.getTime() + PLATFORM.timers.heldRetryMs);
+    const out: DueJob[] = listDueTimers(plan, ev, new Date(0), new Date(now.getTime() + PLATFORM.timers.horizonMs)).map((t) => ({ key: t.jobKey, nodeUid: t.uid, dueAt: (t.dueAt ?? heldUntil).toISOString(), source: t.source ?? 'wait-time' }));
     for (const n of Object.values(plan.nodes)) {
       if (!n.recurrence || !n.goal) continue;
       const periods = listGoalPeriods(n.recurrence, n.goal, new Date(now.getTime() - PLATFORM.timers.goalLookbackMs), new Date(now.getTime() + 1));
@@ -143,14 +149,15 @@ export class TimerJobs {
   }
 
   /** Due jobs of every account (oldest first); each one is claimed and applied in its own transaction */
-  async runDue(limit: number = PLATFORM.timers.batch): Promise<{ done: number; skipped: number; failed: number }> {
-    const out = { done: 0, skipped: 0, failed: 0 };
+  async runDue(limit: number = PLATFORM.timers.batch): Promise<{ done: number; skipped: number; postponed: number; failed: number }> {
+    const out = { done: 0, skipped: 0, postponed: 0, failed: 0 };
     const nowIso = new Date(this.now()).toISOString();
     const due = await this.db.kysely.selectFrom('timer_jobs').select(['user_id', 'job_key']).where('status', '=', 'pending').where('due_at', '<=', nowIso).orderBy('due_at').limit(limit).execute();
     for (const j of due) {
       try {
         const r = await this.runJob(Number(j.user_id), j.job_key);
         if (r === 'done') out.done++;
+        else if (r === 'postponed') out.postponed++;
         else if (r) out.skipped++;
       } catch (e) {
         out.failed++;
@@ -168,16 +175,21 @@ export class TimerJobs {
   }
 
   /** One job under the account's lock and its row lock: null when another replica has it or it already ended */
-  async runJob(userId: number, jobKey: string): Promise<JobStatus | null> {
+  async runJob(userId: number, jobKey: string): Promise<JobOutcome | null> {
     return withAccount(this.db, userId, null, async (trx) => {
       const job = await trx.selectFrom('timer_jobs').selectAll().where('user_id', '=', userId).where('job_key', '=', jobKey).where('status', '=', 'pending').forUpdate().skipLocked().executeTakeFirst();
       if (!job) return null;
       const nowMs = this.now();
       if (Date.parse(job.due_at) > nowMs) return null;
-      const finish = async (status: JobStatus, result: string) => {
+      const finish = async (status: Exclude<JobStatus, 'pending'>, result: string) => {
         const at = new Date(this.now()).toISOString();
         await trx.updateTable('timer_jobs').set({ status, result, updated_at: at, done_at: at, attempts: Number(job.attempts) + 1 }).where('user_id', '=', userId).where('job_key', '=', jobKey).execute();
         return status;
+      };
+      // Held back by an active block: still pending, due again at the release (REQ_BLOCKING_EVAL)
+      const postpone = async (until: Date): Promise<JobOutcome> => {
+        await trx.updateTable('timer_jobs').set({ due_at: until.toISOString(), result: 'held', updated_at: new Date(this.now()).toISOString() }).where('user_id', '=', userId).where('job_key', '=', jobKey).execute();
+        return 'postponed';
       };
       const c = await this.plans.ensureElements(trx, userId);
       if (!c.plan) return finish('skipped', 'plan-invalid');
@@ -189,8 +201,12 @@ export class TimerJobs {
       const now = new Date(nowMs);
       const ev = evaluatePlan(plan, ctx.byKey, now, ctx.linesByKey);
       const op = planTimerCompletion(plan, ev, key);
-      // Cancelled, done by hand, requirements undone: the timer keeps the result it has
-      if (!op) return finish('skipped', 'not-due');
+      if (!op) {
+        const due = computeTimerDue(plan, ev, key);
+        if (due.held) return postpone(due.dueAt ?? new Date(nowMs + PLATFORM.timers.heldRetryMs));
+        // Cancelled, done by hand, requirements undone: the timer keeps the result it has
+        return finish('skipped', 'not-due');
+      }
       // The completion instant is the due one (the core's: its time, or when its requirements were met if later)
       const effective = String(op.patch.doneAt ?? job.due_at);
       const records = await this.plans.writeRecords(trx, userId, plan, ctx.states, ctx.byKey, [op], now, null);
@@ -202,7 +218,7 @@ export class TimerJobs {
   }
 
   /** Stores the result of a goal period that ended (one row per period: a second run changes nothing) */
-  private async closeGoal(trx: Transaction<Database>, userId: number, plan: CompiledPlan, key: string, byKey: Record<string, NodeRecord>, periodKey: string): Promise<JobStatus> {
+  private async closeGoal(trx: Transaction<Database>, userId: number, plan: CompiledPlan, key: string, byKey: Record<string, NodeRecord>, periodKey: string): Promise<Exclude<JobStatus, 'pending'>> {
     const n = plan.nodes[key];
     if (!n?.recurrence || !n.goal) return 'skipped';
     const now = new Date(this.now());

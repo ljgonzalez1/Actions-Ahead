@@ -50,7 +50,7 @@ COPY src/app/package.json app/
 # BUILD_CA_FILE (.env): the certificate authority of a proxy that inspects TLS, for the downloads of npm
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
-    npm ci --no-audit --no-fund --ignore-scripts
+    npm ci --no-fund --ignore-scripts
 
 FROM deps AS test
 LABEL org.action-plan.stage="build"

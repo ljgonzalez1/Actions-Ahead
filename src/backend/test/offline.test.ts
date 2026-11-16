@@ -3,7 +3,7 @@ import type { AdminUser, EditResponse, IntentResponse, OpResponse, PlanChangeRes
 import type { EditOp } from '@plan/core/edit';
 import { touchedByEdit, type DevicePrefsResponse, type DeviceRegisterResponse, type DevicesResponse, type SyncHelloResponse } from '@plan/core/offline';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { opScope } from '../src/db/opScope.ts';
 import { withAccount } from '../src/db/util.ts';
 import { rotateSyncEpoch } from '../src/services/epoch.ts';
@@ -48,6 +48,18 @@ const register = (c: Client, uuid: string, extra: Record<string, unknown> = {}) 
 const hello = (c: Client, device: string, anchor: string | null, plan = U.plan) => c.post('/api/sync/hello', { device, plan, anchor, commandVersion: 1, formatVersion: FORMAT_VERSION, pending: 1 });
 const planOf = (c: Client) => c.ok<PlanResponse>(c.get('/api/plan'));
 const epochNow = async () => (await t.db.kysely.selectFrom('app_settings').select('value').where('key', '=', 'sync_epoch').executeTakeFirst())?.value ?? '';
+
+/**
+ * A restore (the epoch rotates) ends every session (REQ_AUTH_SESSION): once this replica sees the
+ * new generation of the data (it trusts the one it read for a moment), the sessions of before are
+ * refused, and both people sign in again
+ */
+async function signInAgainAfterRestore(): Promise<void> {
+  const old = ana;
+  await vi.waitFor(async () => expect((await old.get('/api/auth/me')).statusCode).toBe(401), { timeout: 10_000, interval: 100 });
+  ana = await t.login(ANA);
+  bea = await t.login({ username: 'bea', password: 'Bea-pass-12345' });
+}
 
 beforeAll(async () => {
   t = await startApp();
@@ -305,6 +317,7 @@ describe('REQ_OFFLINE_SYNC · the anchor and the six-hour rule (server clock)', 
     clockMs = Date.parse('2026-11-09T12:10:00Z');
     const before = await ana.ok<SyncHelloResponse>(hello(ana, device, null));
     await rotateSyncEpoch(t.db.kysely);
+    await signInAgainAfterRestore();
     const r = await ana.ok<SyncHelloResponse>(hello(ana, device, before.next.token));
     expect(r.anchor.verdict).toBe('epoch');
     expect(r.epoch).not.toBe(before.epoch);
@@ -369,6 +382,7 @@ describe('REQ_OFFLINE_SYNC · replaying commands: epoch, receipts, one applicati
     expect(await t.deps.ops.begin(userId, opId, 'POST /api/plan/edit')).toBeNull();
     // …and a restore rotated it before the handler opened its transaction
     await rotateSyncEpoch(t.db.kysely);
+    await signInAgainAfterRestore();
     let wrote = false;
     const run = opScope.run({ userId, opId, epoch: seen }, () =>
       withAccount(t.db, userId, null, async () => {

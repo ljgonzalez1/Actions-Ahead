@@ -52,6 +52,12 @@ import { REPLICATED_TABLES, repairTablesIn, schemaFingerprint } from './tables.t
  *  · keeps incidents (a stall keeps the checkpoint; retries resume from it) and the e-mail queue.
  * Everything it needs to resume lives in the two databases, so a restart (or another worker taking
  * the lease) goes on without losing or repeating anything.
+ *
+ * The lease and the heartbeat are renewed all along a pass, not only between passes: a clone, a
+ * restore or a long catch-up keeps its lease for as long as it runs (a standby never takes over a
+ * task that is alive). When a renewal finds the lease taken (or cannot be made before it expires),
+ * the work in progress stops at its next check without finishing anything: the end of a clone and
+ * the switch of a restore are fenced against the holder of the lease.
  */
 
 export interface WorkerHooks {
@@ -73,6 +79,8 @@ export interface WorkerOptions {
   /** Touched on every heartbeat for the container's health check (null: none) */
   heartbeatFile?: string | null;
   hooks?: WorkerHooks;
+  /** How often the lease and the heartbeat are renewed while a pass runs (BACKUP.heartbeatMs) */
+  renewEveryMs?: number;
 }
 
 export type TickReport =
@@ -84,6 +92,7 @@ export type TickReport =
   | { action: 'applied'; batches: number; rows: number; seq: number }
   | { action: 'aborted' }
   | { action: 'failed'; failure: FailureInfo }
+  /** skipped: this worker lost its lease meanwhile; the task is left to the worker that holds it */
   | { action: 'task'; kind: TaskRecord['kind']; status: 'done' | 'failed' | 'cancelled' | 'skipped' };
 
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -105,6 +114,10 @@ export class BackupWorker {
   private lastAlertAt = -Infinity;
   private mirrorPending: { seq: number; at: string | null; rows: number } | null = null;
   private runningTaskId: string | null = null;
+  /** The lease was found taken (or expired) while a pass ran: what runs stops without finishing */
+  private leaseLost = false;
+  private keeper: ReturnType<typeof setInterval> | null = null;
+  private renewing: Promise<void> | null = null;
   private stopping = false;
   private loop: Promise<void> | null = null;
   private wake: (() => void) | null = null;
@@ -161,10 +174,19 @@ export class BackupWorker {
     }
   }
 
-  /** One pass of the loop (the tests call it with a fake clock) */
+  /** One pass of the loop (the tests call it with a fake clock); the lease is renewed while it runs */
   async tick(): Promise<TickReport> {
     const now = this.clock();
     if (!(await this.holdLease(now))) return { action: 'not-leader' };
+    this.startKeeper();
+    try {
+      return await this.pass(now);
+    } finally {
+      await this.stopKeeper();
+    }
+  }
+
+  private async pass(now: number): Promise<TickReport> {
     const state = await readState(this.main.kysely);
     if (state.mode === 'disabled') return this.applyDisabled(now);
     this.disabledApplied = false;
@@ -189,6 +211,11 @@ export class BackupWorker {
     await ensureState(this.main.kysely, iso(now));
     this.leaseHeld = await takeLease(this.main.kysely, this.id, iso(now), iso(now + BACKUP.leaseMs));
     this.lastLeaseAt = now;
+    this.touchHeartbeat(now);
+    return this.leaseHeld;
+  }
+
+  private touchHeartbeat(now: number): void {
     const file = this.opts.heartbeatFile;
     if (file)
       try {
@@ -196,7 +223,52 @@ export class BackupWorker {
       } catch {
         /* The health check reports it */
       }
-    return this.leaseHeld;
+  }
+
+  /** Renews the lease and the heartbeat on time while a pass runs (a clone or a restore can take long) */
+  private startKeeper(): void {
+    this.leaseLost = false;
+    this.keeper = setInterval(() => {
+      this.renewing ??= this.renewLease().finally(() => {
+        this.renewing = null;
+      });
+    }, this.opts.renewEveryMs ?? BACKUP.heartbeatMs);
+    this.keeper.unref?.();
+  }
+
+  private async stopKeeper(): Promise<void> {
+    if (this.keeper) clearInterval(this.keeper);
+    this.keeper = null;
+    await this.renewing;
+  }
+
+  private async renewLease(): Promise<void> {
+    if (this.leaseLost) return;
+    const now = this.clock();
+    try {
+      if (await takeLease(this.main.kysely, this.id, iso(now), iso(now + BACKUP.leaseMs))) {
+        this.lastLeaseAt = now;
+        this.touchHeartbeat(now);
+      } else this.loseLease('another worker holds it');
+    } catch {
+      // The main database did not answer: once the lease would have expired, another worker may hold it
+      if (now - this.lastLeaseAt >= BACKUP.leaseMs) this.loseLease('it could not be renewed before it expired');
+    }
+  }
+
+  private loseLease(why: string): void {
+    this.leaseLost = true;
+    this.leaseHeld = false;
+    this.opts.log.warn(`Backup worker ${this.id} lost its lease (${why}): the work in progress stops`);
+  }
+
+  /** Fences the end of a task: this worker still holds an unexpired lease (read in the transaction that ends it) */
+  private async ownsLease(q: Parameters<typeof readState>[0], at: string): Promise<boolean> {
+    if (this.leaseLost) return false;
+    const st = await readState(q);
+    const mine = st.workerId === this.id && st.leaseUntil !== null && st.leaseUntil > at;
+    if (!mine) this.loseLease(st.workerId === this.id ? 'it expired' : 'another worker holds it');
+    return mine;
   }
 
   /* ───────── Disabled ───────── */
@@ -276,14 +348,14 @@ export class BackupWorker {
     let rows = 0;
     for (;;) {
       const cp = this.checkpoint;
-      if (!cp || cp.commitSeq >= head || this.stopping) break;
+      if (!cp || cp.commitSeq >= head || this.stopping || this.leaseLost) break;
       const plan = await planBatch(this.main.kysely, cp.commitSeq);
       if (!plan) break;
       const at = iso(this.clock());
       const outcome = await applyBatch(this.main, this.backup, BACKUP.schemas.live, { generation: cp.generation, seq: cp.commitSeq }, plan, at, {
         ...this.hooks.apply,
-        shouldStop: () => this.stopping,
-        beforeCommit: async () => (await this.stillCopying(state.generation)) && (this.hooks.apply?.beforeCommit ? await this.hooks.apply.beforeCommit() : true),
+        shouldStop: () => this.stopping || this.leaseLost,
+        beforeCommit: async () => !this.leaseLost && (await this.stillCopying(state.generation)) && (this.hooks.apply?.beforeCommit ? await this.hooks.apply.beforeCommit() : true),
       });
       if (outcome.kind === 'aborted') {
         this.checkpoint = null;
@@ -414,6 +486,11 @@ export class BackupWorker {
       return { action: 'task', kind: task.kind, status: 'done' };
     } catch (e) {
       const info = describeFailure(e);
+      // Another worker holds the lease now: the task is its own (nothing is marked here)
+      if (this.leaseLost || !(await this.ownsLease(this.main.kysely, at()).catch(() => false))) {
+        this.opts.log.warn(`Backup ${task.kind} stopped: this worker lost its lease; the worker that holds it resumes the task`);
+        return { action: 'task', kind: task.kind, status: 'skipped' };
+      }
       if (info.code === 'cancelled' || (await taskCancelled(this.main.kysely, task.id).catch(() => false))) return { action: 'task', kind: task.kind, status: 'cancelled' };
       await finishTask(this.main.kysely, task.id, 'failed', at(), { error: info }).catch(() => undefined);
       this.opts.log.warn(`Backup ${task.kind} failed: ${info.code}${info.table ? ` (${info.table})` : ''}, diagnostic ${info.diagnosticId}`);
@@ -452,8 +529,9 @@ export class BackupWorker {
         at,
         hooks: {
           ...cloneHooks,
-          cancelRequested: () => this.stopping || cancelled || (cloneHooks.cancelRequested?.() ?? false),
-          isCancelled: async () => this.stopping || (await taskCancelled(this.main.kysely, task.id)) || (cloneHooks.isCancelled ? await cloneHooks.isCancelled() : false),
+          cancelRequested: () => this.stopping || this.leaseLost || cancelled || (cloneHooks.cancelRequested?.() ?? false),
+          // Also checked right before the swap of the backup schemas: a worker that lost its lease never swaps
+          isCancelled: async () => this.stopping || !(await this.ownsLease(this.main.kysely, at())) || (await taskCancelled(this.main.kysely, task.id)) || (cloneHooks.isCancelled ? await cloneHooks.isCancelled() : false),
           onProgress: async (p) => {
             await setTaskProgress(this.main.kysely, task.id, p);
             await cloneHooks.onProgress?.(p);
@@ -466,6 +544,8 @@ export class BackupWorker {
     const done = at();
     await this.main.kysely.transaction().execute(async (trx) => {
       const st = await lockState(trx, done);
+      // Fenced: only the holder of the lease finishes the clone (a standby may have restarted it)
+      if (!(await this.ownsLease(trx, done))) throw failure('interrupted', 'failed', { detail: 'this worker lost its lease before the clone ended' });
       if (st.mode === 'disabled' || (await taskCancelled(trx, task.id))) return;
       await trx
         .updateTable('backup_state')
@@ -502,7 +582,7 @@ export class BackupWorker {
       storedKeys: store ? async () => new Set((await store.list('')).map((o) => o.key)) : null,
       hooks: {
         ...restoreHooks,
-        isCancelled: async () => this.stopping || (await taskCancelled(this.main.kysely, task.id)),
+        isCancelled: async () => this.stopping || !(await this.ownsLease(this.main.kysely, at())) || (await taskCancelled(this.main.kysely, task.id)),
         onProgress: async (p) => {
           await setTaskProgress(this.main.kysely, task.id, p);
           await restoreHooks.onProgress?.(p);
@@ -510,6 +590,8 @@ export class BackupWorker {
       },
       inSwitch: async (trx, out) => {
         const t = at();
+        // Fenced: the switch commits only for the holder of the lease (a standby may have taken the task)
+        if (!(await this.ownsLease(trx, t))) throw failure('interrupted', 'failed', { detail: 'this worker lost its lease before the switch' });
         if (!(await finishTask(trx, task.id, 'done', t, { result: { ...out } }))) throw failure('cancelled', 'failed', { detail: 'the restore was cancelled before the switch' });
         await resolveIncidents(trx, 'restored', t);
         await cancelPendingAlerts(trx, t);

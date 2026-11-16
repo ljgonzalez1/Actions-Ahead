@@ -1064,6 +1064,13 @@ export interface DraftSaveRequest {
    * the text under the new plan. Absent: the current plan (older clients).
    */
   planUid?: string | null;
+  /**
+   * The account (uid) that wrote the text. When another account is signed in now (the device changed
+   * accounts while the text waited to be sent), the save is refused with 409 «draft-account-changed»:
+   * the server compares it with the session and never uses it to choose an account. Absent: the
+   * signed-in account (older clients).
+   */
+  accountUid?: string | null;
 }
 
 /* ─────────── forced states and timer actions (REQ_FORCE_STATE, REQ_TIMERS_FORCE) ───────────── */

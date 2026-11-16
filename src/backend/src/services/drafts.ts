@@ -16,7 +16,10 @@ import type { Plans } from './plans.ts';
  * The draft is independent of generating or downloading the Word and is restored when the flow opens.
  * An «update» draft names the plan it was written for: when the account's plan was replaced since
  * (another device, an upload), the save is refused (409 draft-plan-changed) instead of filing that
- * text under the new plan.
+ * text under the new plan. Every draft may name the account that wrote it: when another account is
+ * signed in now (a device that changed accounts while the text waited), the save is refused (409
+ * draft-account-changed). The account of the session decides where a draft goes; the one named in
+ * the body is only compared with it.
  */
 
 export type DraftFlow = DraftInfo['flow'];
@@ -44,7 +47,10 @@ export class Drafts {
     return r ? info(r) : null;
   }
 
-  async save(userId: number, flow: DraftFlow, body: Record<string, unknown>): Promise<DraftInfo> {
+  async save(userId: number, flow: DraftFlow, body: Record<string, unknown>, accountUid: string | null = null): Promise<DraftInfo> {
+    const writer = body['accountUid'];
+    if (writer !== null && writer !== undefined && typeof writer !== 'string') throw invalidBody('accountUid');
+    if (typeof writer === 'string' && writer !== '' && writer !== accountUid) throw conflict('draft-account-changed', 'This draft was written by another account: it was not saved for the one signed in');
     if (typeof body['text'] !== 'string') throw invalidBody('text');
     const text = cleanNoteText(body['text']);
     if ([...text].length > PLATFORM.drafts.textMax) throw new AppError(413, 'invalid-body', 'The draft is too long', { params: { field: 'text', max: PLATFORM.drafts.textMax } });

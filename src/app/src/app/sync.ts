@@ -13,6 +13,9 @@ import { getState, update } from './store.ts';
  * setting), when the page comes back to the front, when the connection returns, and after a
  * change of its own that was not the only one in between. When the head is unknown (too old,
  * another history), it downloads everything again.
+ *
+ * An answer read for one account is never applied after another account was opened on this device
+ * meanwhile (signing out and in, a session that ended): it is dropped, and the new account reads its own.
  */
 
 const MIN_GAP_MS = 1500;
@@ -51,9 +54,16 @@ export function stopSync(): void {
   timer = null;
 }
 
+/** The account on the screen now (null: none yet, as during the start) */
+const accountOnScreen = (): string | null => getState().session?.uid ?? null;
+
 /** Everything again (another history, or after a change that collided) */
 export async function reloadSnapshot(): Promise<void> {
-  applySnapshot(await api.plan());
+  const account = accountOnScreen();
+  const plan = await api.plan();
+  // Another account was opened while it was read: that plan is not the one on the screen
+  if (account !== null && accountOnScreen() !== account) return;
+  applySnapshot(plan);
 }
 
 /** Asks for the changes since the head this client applied */
@@ -69,7 +79,10 @@ async function run(): Promise<void> {
   const s = getState();
   try {
     if (!s.session || s.session.role !== 'user' || !s.head) return;
+    const account = s.session.uid;
     const r = await api.sync(s.head.seq, s.head.hash);
+    // Read for an account that is not the one on the screen any more: dropped
+    if (accountOnScreen() !== account) return;
     // The server confirmed the state of this copy now (the age shown offline counts from here)
     update((st) => ({ conn: 'live', offline: { ...st.offline, copyAt: new Date().toISOString() } }));
     if (r.reset) {

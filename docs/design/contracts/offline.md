@@ -182,6 +182,12 @@ curl -sS -b cookies https://<host>/api/ops/6f1c…
    IndexedDB transaction** that writes the new copy. Empty queue: a new anchor.
 6. Transient failures (no network, 5xx, 429, timeouts) keep the command and retry with backoff
    (`retryMinMs` → `retryMaxMs`); 401 stops (sign in); 403 / `epoch-mismatch` → review.
+7. The scope is checked again after every wait: when the account or plan on screen changed while a
+   command was in flight (sign-out, another account), the replay stops and nothing of the answer
+   reaches the screen, the copy or the queue of the new scope. The command stays in the queue of its own
+   scope as it was saved before it left (`sending`, `uncertain`): when that scope opens again its receipt
+   is asked first, so it is never applied twice nor lost. The same holds for the snapshot a sync reads
+   and for the undo history (an undo recorded in one account or plan is never applied in another).
 
 ## 7. Local storage (IndexedDB `action-plan-offline`, version 1)
 

@@ -16,7 +16,7 @@ The checks live in three places, each with its own purpose:
 ## 💻 On your machine
 
 ```bash
-npm ci --no-audit --no-fund --ignore-scripts
+npm ci --no-fund --ignore-scripts
 npm run lint        # oxlint with --deny-warnings, then the shell scripts (POSIX sh, ShellCheck if installed)
 npm run typecheck   # TypeScript 7 (tsgo) of every workspace, tests included
 npm test            # Vitest of every workspace (2 workers), then the tests of scripts/ and qa/ (node:test)
@@ -161,4 +161,6 @@ Variables of the harnesses (never settings of an installation): `E2E_BASE_URL`, 
 
 `.github/workflows/quality.yml` runs the local checks (ShellCheck required, coverage evidence
 uploaded), then the Docker QA and the final images with their browser tests; the build-gate proof
-runs weekly and on demand.
+runs weekly and on demand. The dependency audit is shown, never blocking: `npm ci` prints its summary
+(here and in the image builds) and the checks job prints the full `npm audit` report as an
+informative step.

@@ -310,6 +310,8 @@ describe('REQ_CHANGES_EXTEND · the whole manifest of the server, read by pages'
 
 describe('REQ_DOC_SUGGESTIONS · the suggestion is only a placeholder', () => {
   it('shows a suggestion in the empty box and never sends it as the draft nor the request', async () => {
+    // A draft belongs to the account signed in: it is sent only for it
+    await act(async () => store.update({ session: { uid: 'A'.repeat(64), role: 'user', username: 'ana' } as never }));
     api.draft.mockResolvedValue({ draft: null });
     api.saveDraft.mockImplementation(async (_flow: string, body: { text: string }) => ({ draft: { flow: 'create', planUid: null, text: body.text, revision: 1, updatedAt: '2026-11-10T10:00:00Z' } }));
     api.assistantDocument.mockResolvedValue({ blob: new Blob(['x']), fileName: 'assistant-create.docx' });
@@ -331,5 +333,7 @@ describe('REQ_DOC_SUGGESTIONS · the suggestion is only a placeholder', () => {
     // Leaving the flow asks first too
     await click(dialogs()[0]?.querySelector('.modal-close'));
     expect(question()?.textContent).toContain(m().areas.flows.leave.bodyDraft);
+    expect(api.saveDraft.mock.calls.every((c) => (c[1] as { accountUid?: string }).accountUid === 'A'.repeat(64))).toBe(true);
+    await act(async () => store.update({ session: null }));
   });
 });

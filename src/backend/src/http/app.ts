@@ -118,13 +118,14 @@ function forwardedHost(req: FastifyRequest): string | undefined {
   return typeof v === 'string' ? v.split(',')[0]?.trim() : undefined;
 }
 
-/** The account of a short key «?media=» (REQ_API_CHAIN): signed by this API, not expired, of the current session version */
+/** The account of a short key «?media=» (REQ_API_CHAIN): signed by this API, not expired, of the current session version and data generation */
 async function mediaUser(deps: AppDeps, req: FastifyRequest) {
   const raw = (req.query as Record<string, unknown> | undefined)?.[API_ROUTE.mediaParam];
   const id = deps.identity.mediaAccount(raw);
   if (id === null) return null;
+  const generation = await deps.accounts.authGeneration();
   const u = await deps.accounts.byId(id);
-  if (!u || u.status !== 'active' || !deps.identity.mediaValid(String(raw), u)) return null;
+  if (!u || u.status !== 'active' || !deps.identity.mediaValid(String(raw), u, generation)) return null;
   return u;
 }
 

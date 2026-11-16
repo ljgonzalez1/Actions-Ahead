@@ -33,13 +33,3 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
-
-/Icons/***
-/Icons/**
-/Icons/*
-/Icons/
-
-/icons/***
-/icons/**
-/icons/*
-/icons/

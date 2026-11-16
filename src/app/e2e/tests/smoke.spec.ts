@@ -76,17 +76,29 @@ test('sign-in through the form, and the diagram renders the plan', async ({ page
   await expect(page.getByRole('button', { name: new RegExp(LINE_NAME) }).first()).toBeAttached();
 });
 
+/** How long the service worker may take to be ready, and to control the page */
+const SW_READY_MS = 10_000;
+const SW_CONTROL_MS = 20_000;
+
 async function goOfflineAfterConnectedLoad(page: Page, context: BrowserContext, browserName: string): Promise<void> {
   test.skip(browserName === 'webkit', 'WebKit runs with service workers blocked (see playwright.config.ts)');
   await signIn(page);
   await expect(stepOnScreen(page)).toBeVisible();
-  // The service worker must control the page before the network goes away
-  const controlled = await page.evaluate(async () => {
-    if (!('serviceWorker' in navigator)) return false;
-    await navigator.serviceWorker.ready;
-    return navigator.serviceWorker.controller !== null || (await new Promise<boolean>((r) => setTimeout(() => r(navigator.serviceWorker.controller !== null), 3000)));
-  });
-  test.skip(!controlled, `${browserName}: the service worker did not take control in this browser of the test image`);
+  // The service worker must control the page before the network goes away. A page loaded before its
+  // worker activated is controlled after a reload; a worker that never takes control is a failure
+  // (bounded wait), never a silent skip
+  const control = () =>
+    page.evaluate(async (waitMs) => {
+      if (!('serviceWorker' in navigator)) return 'unsupported';
+      const ready = await Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), waitMs))]);
+      if (!ready) return 'no-worker';
+      return navigator.serviceWorker.controller ? 'controlled' : 'not-controlled';
+    }, SW_READY_MS);
+  if ((await control()) === 'not-controlled') {
+    await page.reload();
+    await expect(stepOnScreen(page)).toBeVisible();
+  }
+  await expect.poll(control, { timeout: SW_CONTROL_MS, message: `${browserName}: the service worker controls the page` }).toBe('controlled');
   await context.setOffline(true);
   await page.reload();
 }

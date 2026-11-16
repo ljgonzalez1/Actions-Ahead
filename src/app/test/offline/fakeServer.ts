@@ -67,9 +67,33 @@ export class FakeServer {
   applied = new Map<string, number>();
 
   constructor() {
+    this.doc = FakeServer.freshDocument();
+  }
+
+  private static freshDocument(): PlanDocument {
     const r = loadPlanText(PLAN_YAML);
     if (!r.document) throw new Error(`Bad test plan: ${JSON.stringify(r.issues)}`);
-    this.doc = r.document;
+    return r.document;
+  }
+
+  /** The data of the accounts that are not signed in now (each account has its own plan, progress and log) */
+  private parked = new Map<string, { doc: PlanDocument; rev: number; nodes: Record<string, VersionedRecord>; seq: number; log: LogEntry[] }>();
+
+  /**
+   * Another account signs in on the profile: the server answers with ITS data from now on (the same
+   * plan uid as the fixture, its own content). Assigning `user` instead keeps the data (another
+   * session reading the same plan).
+   */
+  signInAs(u: typeof ACCOUNT): void {
+    if (u.uid === this.user.uid) return;
+    this.parked.set(this.user.uid, { doc: this.doc, rev: this.rev, nodes: this.nodes, seq: this.seq, log: this.log });
+    const next = this.parked.get(u.uid);
+    this.doc = next?.doc ?? FakeServer.freshDocument();
+    this.rev = next?.rev ?? 1;
+    this.nodes = next?.nodes ?? {};
+    this.seq = next?.seq ?? 0;
+    this.log = next?.log ?? [];
+    this.user = u;
   }
 
   head(): { seq: number; hash: string } {

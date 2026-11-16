@@ -10,7 +10,7 @@ import { planOf } from '../../app/plan.ts';
 import { registerSaveTarget } from '../../app/shortcuts.ts';
 import { getState, useStore } from '../../app/store.ts';
 import { openDialog } from '../../app/ui.ts';
-import { pushUndo } from '../../app/undo.ts';
+import { currentUndoScope, pushUndo } from '../../app/undo.ts';
 import { t, useI18n } from '../../i18n/index.ts';
 import { cleanLine, cleanList } from '../../lib/sanitize.ts';
 import { IssueList } from '../dialogs/IssueList.tsx';
@@ -131,6 +131,7 @@ export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; on
     }
     setError(null);
     setBusy(true);
+    const recordedIn = currentUndoScope();
     try {
       const r = await applyEdit(b.ops);
       if (!r.ok) {
@@ -147,7 +148,7 @@ export function QuickCreate({ target, onClose }: { target: QuickCreateTarget; on
         conflict: () => conflictOf(created, p, to?.uid ?? null) ?? null,
         undo: async () => (await sendEdit(undoOps(created, p, to?.uid ?? null))).ok,
         redo: null,
-      });
+      }, recordedIn);
       onClose();
       navigateToUid(created, { sheet: true });
     } finally {

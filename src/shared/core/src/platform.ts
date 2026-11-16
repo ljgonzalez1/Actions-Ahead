@@ -16,6 +16,8 @@ export const PLATFORM_ERROR_CODES = [
   'draft-conflict',
   /** The plan was replaced after this draft of a change was written: it is not filed under the new plan */
   'draft-plan-changed',
+  /** The draft was written by another account than the one signed in now: it is never filed under this one */
+  'draft-account-changed',
   /** The situation changed between the preview of a forced state and its confirmation: review it again */
   'transition-reconfirm',
   /** The state cannot be forced: resolve its origin first (requirements, route, line, exclusive group) */

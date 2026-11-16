@@ -123,17 +123,21 @@ describe('REQ_API_CHAIN · the identity of the API and its keys', () => {
     expect(await id.proofKey(8)).not.toBe(key);
   });
 
-  it('a media key is signed for its account and session version, and expires', () => {
+  it('a media key is signed for its account (id and uid), session version and data generation, and expires', () => {
     let now = 1_800_000_000_000;
     const id = identity(() => now);
-    const ana = { id: 7, token_version: 3 };
-    const key = id.mediaToken(ana);
+    const GEN = 'e'.repeat(32);
+    const ana = { id: 7, uid: 'A'.repeat(64), token_version: 3 };
+    const key = id.mediaToken(ana, GEN);
     expect(id.mediaAccount(key)).toBe(7);
-    expect(id.mediaValid(key, ana)).toBe(true);
+    expect(id.mediaValid(key, ana, GEN)).toBe(true);
     // Another session version (signed out everywhere, a new password), another account, a changed key
-    expect(id.mediaValid(key, { id: 7, token_version: 4 })).toBe(false);
-    expect(id.mediaValid(key, { id: 8, token_version: 3 })).toBe(false);
-    expect(id.mediaValid(key.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), ana)).toBe(false);
+    expect(id.mediaValid(key, { ...ana, token_version: 4 }, GEN)).toBe(false);
+    expect(id.mediaValid(key, { ...ana, id: 8 }, GEN)).toBe(false);
+    expect(id.mediaValid(key.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')), ana, GEN)).toBe(false);
+    // The same numeric id and version naming another account (after a restore), or another generation of the data
+    expect(id.mediaValid(key, { ...ana, uid: 'C'.repeat(64) }, GEN)).toBe(false);
+    expect(id.mediaValid(key, ana, 'f'.repeat(32))).toBe(false);
     expect(id.mediaAccount('7.99999999999.short')).toBeNull();
     expect(id.mediaAccount(undefined)).toBeNull();
     now += API_ROUTE.mediaTtlS * 1000 + 1;

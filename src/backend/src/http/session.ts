@@ -14,8 +14,8 @@ import type { AppDeps } from './context.ts';
 export const wantsBearer = (req: FastifyRequest): boolean => String(req.headers[API_ROUTE.transportHeader.toLowerCase()] ?? '').trim().toLowerCase() === API_ROUTE.transportBearer;
 
 /** The keys that come with every session handed in the answer (and are renewed by /api/auth/me) */
-export async function sessionKeys(deps: Pick<AppDeps, 'identity'>, u: UserRow): Promise<Pick<SessionGrant, 'media' | 'proofKey'>> {
-  return { media: deps.identity.mediaToken(u), proofKey: await deps.identity.proofKey(u.id) };
+export async function sessionKeys(deps: Pick<AppDeps, 'identity' | 'accounts'>, u: UserRow): Promise<Pick<SessionGrant, 'media' | 'proofKey'>> {
+  return { media: deps.identity.mediaToken(u, await deps.accounts.authGeneration()), proofKey: await deps.identity.proofKey(u.id) };
 }
 
 /** Starts a session for the account: the cookie, or (bearer) the grant to put in the answer */

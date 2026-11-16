@@ -3,6 +3,7 @@ import { startOfDay } from '../dates.ts';
 import type { CompiledPlan, LineStateMap, NodePatch, Op, StateMap } from '../model.ts';
 import { hashText } from '../uid.ts';
 import { applyOps } from './actions.ts';
+import { getStepWindow } from './blocking.ts';
 import { explainBlock, type BlockExplanation } from './diagnose.ts';
 import { evaluatePlan, type Evaluation, type NodeEval } from './evaluate.ts';
 import { isStateAllowed } from './states.ts';
@@ -218,18 +219,36 @@ export interface TimerDue {
   source: 'auto_complete' | 'wait-time' | null;
   /** Deterministic key of the job (one completion per timer and loop iteration) */
   jobKey: string;
+  /**
+   * An active block holds it back (REQ_BLOCKING_EVAL): it completes once released. `dueAt` is then
+   * the known release (the end of the blocking window or of the occupant's window), or null.
+   */
+  held: boolean;
+}
+
+/** When the blocks that hold a step back are known to end: the latest of them, or null when one ends with its event */
+function knownRelease(ev: Evaluation, ne: NodeEval): Date | null {
+  const ends: Array<Date | null> = ne.blockedBy.map((b) => b.until);
+  const occupant = ne.exclusive?.occupant ?? null;
+  if (occupant && occupant !== ne.id) {
+    const o = ev.nodes[occupant];
+    ends.push(o && !o.doing ? (getStepWindow(o)?.end ?? null) : null);
+  }
+  if (!ends.length || ends.some((d) => d === null)) return null;
+  return new Date(Math.max(...ends.map((d) => (d as Date).getTime())));
 }
 
 /**
  * When a timer completes by itself, deterministically: the latest of its time (auto_complete, or
  * the fixed time of a wait; a whole day counts from its start) and the moment its requirements were
- * met. A cancelled or done timer, or one whose requirements are not met, has no due instant.
+ * met. A cancelled or done timer, or one whose requirements are not met, has no due instant; a
+ * held one (an active block holds its completion back) is due when the block is known to end.
  * `jobKey` = `<uid>:<iteration>` lets a server job apply exactly one completion across replicas.
  */
 export function computeTimerDue(plan: CompiledPlan, ev: Evaluation, nodeId: string): TimerDue {
   const n = plan.nodes[nodeId];
   const ne = ev.nodes[nodeId];
-  const base: TimerDue = { nodeId, uid: n?.uid ?? '', dueAt: null, source: null, jobKey: `${n?.uid ?? nodeId}:${ne?.record.iteration ?? 0}` };
+  const base: TimerDue = { nodeId, uid: n?.uid ?? '', dueAt: null, source: null, jobKey: `${n?.uid ?? nodeId}:${ne?.record.iteration ?? 0}`, held: false };
   if (!n || !ne) return base;
   const at = ne.timing.autoAt ?? (n.kind === 'wait' && !ne.timing.scheduledEnd ? ne.timing.scheduled : null);
   if (!at) return base;
@@ -240,18 +259,24 @@ export function computeTimerDue(plan: CompiledPlan, ev: Evaluation, nodeId: stri
     const d = ev.dates.field(nodeId, 'done');
     return { ...base, source, dueAt: d ? d.date : when };
   }
-  if (!ne.ready) return { ...base, source };
+  if (ne.held) return { ...base, source, held: true, dueAt: knownRelease(ev, ne) };
+  // Blocked only by an active event or XOR occupant: still due at its time (held then if the block is still on)
+  if (!ne.readyExceptEvents) return { ...base, source };
   return { ...base, source, dueAt: when };
 }
 
-/** Timers whose completion falls in [from, to) (the server job claims them by jobKey) */
+/**
+ * Timers whose completion falls in [from, to) (the server job claims them by jobKey), and the held
+ * ones (their job waits for the release: see TimerDue.held)
+ */
 export function listDueTimers(plan: CompiledPlan, ev: Evaluation, from: Date, to: Date): TimerDue[] {
   const out: TimerDue[] = [];
   for (const id of plan.topo) {
     const n = plan.nodes[id];
     if (!n || (n.kind !== 'wait' && !n.timing.auto)) continue;
     const t = computeTimerDue(plan, ev, id);
-    if (t.dueAt && t.dueAt.getTime() >= from.getTime() && t.dueAt.getTime() < to.getTime() && !ev.nodes[id]?.record.checked) out.push(t);
+    const inRange = !!t.dueAt && t.dueAt.getTime() >= from.getTime() && t.dueAt.getTime() < to.getTime();
+    if ((t.held || inRange) && !ev.nodes[id]?.record.checked) out.push(t);
   }
   return out;
 }
@@ -263,7 +288,7 @@ export function listDueTimers(plan: CompiledPlan, ev: Evaluation, from: Date, to
 export function planTimerCompletion(plan: CompiledPlan, ev: Evaluation, nodeId: string): Op | null {
   const ne = ev.nodes[nodeId];
   const t = computeTimerDue(plan, ev, nodeId);
-  if (!ne || !t.dueAt || ne.record.checked || ne.record.phase === 'cancelled' || ev.now.getTime() < t.dueAt.getTime()) return null;
+  if (!ne || t.held || !t.dueAt || ne.record.checked || ne.record.phase === 'cancelled' || ev.now.getTime() < t.dueAt.getTime()) return null;
   return { nodeId, action: 'check', patch: { checked: true, doneAt: t.dueAt.toISOString(), phase: null } };
 }
 

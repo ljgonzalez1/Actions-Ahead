@@ -12,7 +12,7 @@ import { runIntent } from '../../app/progress.ts';
 import { getState } from '../../app/store.ts';
 import { advanceHead } from '../../app/sync.ts';
 import { setBusy, showSnack } from '../../app/ui.ts';
-import { pushUndo } from '../../app/undo.ts';
+import { currentUndoScope, pushUndo } from '../../app/undo.ts';
 import { t } from '../../i18n/index.ts';
 import { cleanLine } from '../../lib/sanitize.ts';
 import { registerNodeAction, type NodeAction } from '../diagram/nodeActions.ts';
@@ -231,6 +231,7 @@ export async function runNormalCommand(id: string, cmd: StepCommand): Promise<vo
   const s0 = getState();
   const node = planOf(s0)?.nodes[id];
   if (!node) return;
+  const recordedIn = currentUndoScope();
   const before = evaluationOf(s0)?.nodes[id]?.progress ?? 'pending';
   setNote(node.uid, null);
   await runIntent(intent, { quiet: true });
@@ -265,7 +266,7 @@ export async function runNormalCommand(id: string, cmd: StepCommand): Promise<vo
         return (evaluationOf(getState())?.nodes[id]?.progress ?? null) === after;
       },
       redoConflict: () => ((evaluationOf(getState())?.nodes[id]?.progress ?? null) === before ? null : t().areas.diagram.undo.changedSince),
-    });
+    }, recordedIn);
 }
 
 /** The version of the step's record in this copy */

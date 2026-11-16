@@ -107,6 +107,8 @@ export interface StartOptions {
   now?: () => number;
   /** The file storage (default: a fresh MemoryStore) */
   store?: MemoryStore;
+  /** The backup PostgreSQL of the tests (an embedded database; with BACKUP_DB_* in `env`) */
+  backupDb?: Db;
 }
 
 /**
@@ -138,7 +140,7 @@ export async function startApp(env: Record<string, string> = {}, routes?: (app: 
     ...env,
   } as NodeJS.ProcessEnv);
   const store = opts.store ?? new MemoryStore();
-  const deps = await createServices(cfg, db, quiet, { store, transport: opts.transport ?? nowhereTransport, ...(opts.now ? { now: opts.now } : {}) });
+  const deps = await createServices(cfg, db, quiet, { store, transport: opts.transport ?? nowhereTransport, ...(opts.now ? { now: opts.now } : {}), ...(opts.backupDb ? { backupDb: opts.backupDb } : {}) });
   await initInstance(cfg, db, quiet, deps.accounts);
   const app = buildApp(deps);
   if (routes) void app.register(async (scope) => routes(scope, deps));

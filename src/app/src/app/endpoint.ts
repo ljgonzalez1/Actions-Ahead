@@ -20,7 +20,11 @@ import { base64Url, hmacSha256 } from '../lib/hmac.ts';
  *  · the session travels as «Authorization: Bearer» (no third-party cookie): the API hands it to
  *    the app in the answer of the sign-in, kept on this device and forgotten when signing out or
  *    when the API says it ended. Pictures and files read by an address (<img>, links) carry a
- *    short key instead («?media=»), renewed with every reading of the session.
+ *    short key instead («?media=»), renewed with every reading of the session;
+ *  · nothing that carries the session (the token, a password being signed in with, the short key of
+ *    pictures) leaves the page before an address passed those checks: while none passes (also during
+ *    the pause after a walk where none did) every request is refused here with ApiUnverifiedError,
+ *    and only the questions of the walk, which carry no session, are sent.
  */
 
 export const API_META = { addresses: 'ap-api-addresses', path: 'ap-api-path', instance: 'ap-api-instance' } as const;
@@ -94,6 +98,8 @@ function readKept(): KeptSession | null {
 let config = readApiConfig();
 let origin = originOf(config.addresses[0] ?? API_ROUTE.self);
 let verified = false;
+/** The address in use passed the checks once in this page (it is this API, even while it does not answer) */
+let trusted = false;
 let walking: Promise<boolean> | null = null;
 let lastFailedWalk = 0;
 let kept: KeptSession | null = readKept();
@@ -109,11 +115,25 @@ export const bearerMode = (): boolean => config.addresses.some((a) => originOf(a
 /** The chain is used: more than one address, or one on another origin */
 export const chainActive = (): boolean => config.addresses.length > 1 || bearerMode();
 
+/** No address of the API passed the checks of the chain: the request was refused before anything was sent */
+export class ApiUnverifiedError extends Error {
+  override name = 'ApiUnverifiedError';
+  constructor() {
+    super('No address of the API could be verified as this installation: nothing was sent');
+  }
+}
+
+export const isApiUnverified = (e: unknown): e is ApiUnverifiedError => e instanceof ApiUnverifiedError;
+
+/** A request with the session may leave now: one address on the page's own origin, or an address that passed the checks */
+export const apiReady = (): boolean => !chainActive() || verified;
+
 /** Changes the configuration (tests; a page reads it once from its meta tags) */
 export function setApiConfig(next: Partial<ApiConfig>): void {
   config = { ...readApiConfig(() => ''), ...next };
   origin = originOf(config.addresses[0] ?? API_ROUTE.self);
   verified = false;
+  trusted = false;
   walking = null;
   lastFailedWalk = 0;
   kept = readKept();
@@ -142,7 +162,11 @@ export function apiInit(init: RequestInit = {}, opts: { session?: boolean } = {}
   return { ...init, headers, credentials: bearerMode() ? 'omit' : (init.credentials ?? 'include') };
 }
 
-/** A request to the API: after finding it (the chain), with the session; a network failure walks the chain again next time */
+/**
+ * A request to the API: after finding it (the chain), with the session; a network failure walks the
+ * chain again next time. Rejects with ApiUnverifiedError, before anything is sent, while no address
+ * passed the checks.
+ */
 export async function apiFetch(path: string, init: RequestInit = {}, opts: { session?: boolean } = {}): Promise<Response> {
   await ensureApi();
   try {
@@ -153,17 +177,21 @@ export async function apiFetch(path: string, init: RequestInit = {}, opts: { ses
   }
 }
 
-/** An XMLHttpRequest to the API (uploads with progress): call after ensureApi() */
+/** An XMLHttpRequest to the API (uploads with progress): call after ensureApi(); throws ApiUnverifiedError when no address passed the checks */
 export function openApiXhr(xhr: XMLHttpRequest, method: string, path: string): void {
+  if (!apiReady()) throw new ApiUnverifiedError();
   xhr.open(method, apiUrl(path));
   xhr.withCredentials = !bearerMode();
   for (const [k, v] of Object.entries(sessionHeaders())) xhr.setRequestHeader(k, v);
 }
 
-/** The address of a picture or a file of the API for <img>, links and downloads (with the short key in bearer mode) */
+/**
+ * The address of a picture or a file of the API for <img>, links and downloads (with the short key in
+ * bearer mode, and only once the address in use passed the checks: the key is a credential too)
+ */
 export function mediaUrl(path: string): string {
   const url = apiUrl(path);
-  if (!path.startsWith(API_ROUTE.internalPath) || !bearerMode() || !kept?.media) return url;
+  if (!path.startsWith(API_ROUTE.internalPath) || !bearerMode() || !kept?.media || !trusted) return url;
   return `${url}${url.includes('?') ? '&' : '?'}${API_ROUTE.mediaParam}=${encodeURIComponent(kept.media)}`;
 }
 
@@ -274,6 +302,7 @@ async function walk(fetchFn: typeof fetch = fetch): Promise<boolean> {
     if (await answers[i]) {
       origin = originOf(config.addresses[i] ?? API_ROUTE.self);
       verified = true;
+      trusted = true;
       return true;
     }
   }
@@ -281,14 +310,20 @@ async function walk(fetchFn: typeof fetch = fetch): Promise<boolean> {
   return false;
 }
 
-/** The API was found (at once with one address on the page's own origin) */
+/**
+ * The API was found (at once with one address on the page's own origin). Rejects with
+ * ApiUnverifiedError when no address passes the checks, and during the pause after such a walk
+ * (findApiAgain, the connection monitor, walks again sooner).
+ */
 export function ensureApi(): Promise<void> {
-  if (!chainActive() || verified) return Promise.resolve();
-  if (!walking && Date.now() - lastFailedWalk < RETRY_WALK_MS) return Promise.resolve();
+  if (apiReady()) return Promise.resolve();
+  if (!walking && Date.now() - lastFailedWalk < RETRY_WALK_MS) return Promise.reject(new ApiUnverifiedError());
   walking ??= walk().finally(() => {
     walking = null;
   });
-  return walking.then(() => undefined);
+  return walking.then((found) => {
+    if (!found) throw new ApiUnverifiedError();
+  });
 }
 
 /** Walks the chain again now (the connection monitor, after a ping without answer): true when an address answered */

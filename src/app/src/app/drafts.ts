@@ -11,6 +11,10 @@ import { errorInfo } from './ui.ts';
  * draft: the copy of this device first (it shows at once, also offline), then the server's. When
  * both changed since they last agreed, the person sees both and chooses (nothing is overwritten
  * silently). The suggestion shown in the empty box is never part of the draft.
+ *
+ * A draft belongs to the account that wrote it: it is sent only while that account is the one signed
+ * in (and the server checks it again, 409 «draft-account-changed»). After the device changed accounts,
+ * a text that waited to be sent stays on this device under its own account, never under the new one.
  */
 
 export type DraftFlow = DraftInfo['flow'];
@@ -51,6 +55,11 @@ export interface DraftDeps {
   now(): Date;
   debounceMs?: number;
   retryMs?: number;
+  /**
+   * The account signed in now (uid). Given, the server is asked and written only while it is the
+   * account the draft belongs to; otherwise the text stays on this device («local»).
+   */
+  signedIn?: () => string | null;
 }
 
 /** Key of the copy of this device: the account, the flow and (for an edit) the plan */
@@ -76,6 +85,9 @@ function writeLocal(storage: DraftDeps['storage'], key: string, copy: Omit<Local
   }
 }
 
+/** The server refused the text because it belongs to another account than the one signed in */
+const ACCOUNT_CHANGED = 'draft-account-changed';
+
 const isNetwork = (info: ErrorInfo, e: unknown): boolean => info.code === 'unavailable' || info.code === 'ack-timeout' || info.code === 'maintenance' || (e instanceof Error && 'network' in e && (e as { network?: boolean }).network === true);
 
 export function createDraftController(opts: { flow: DraftFlow; account: string; plan: string | null; deps: DraftDeps }) {
@@ -90,6 +102,14 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
   let disposed = false;
   /** Text typed before the saved draft was read (it wins: it is the newest) */
   let typedWhileLoading = false;
+  /** The account the draft belongs to is the one signed in (always, when the caller does not say) */
+  const ownAccount = (): boolean => !deps.signedIn || (opts.account !== '' && deps.signedIn() === opts.account);
+  /** Kept on this device for its own account (another one is signed in): nothing is sent */
+  const keepForOwner = () => {
+    stopTimer();
+    set({ status: 'local', error: null });
+    keepLocal(true);
+  };
 
   const set = (patch: Partial<DraftState>) => {
     state = { ...state, ...patch };
@@ -111,6 +131,7 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
 
   async function save(): Promise<void> {
     if (disposed || state.status === 'conflict' || state.status === 'loading') return;
+    if (!ownAccount()) return keepForOwner();
     if (inFlight) {
       // A save is on its way: another one follows when it ends (with the newest text)
       await inFlight;
@@ -122,7 +143,7 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
     inFlight = (async () => {
       try {
         // An edit's draft says which plan it was written for (the server never files it under another one)
-        const r = await deps.api.save(flow, { text: sent, baseRevision: state.revision, ...(flow === 'update' && opts.plan ? { planUid: opts.plan } : {}) });
+        const r = await deps.api.save(flow, { text: sent, baseRevision: state.revision, ...(flow === 'update' && opts.plan ? { planUid: opts.plan } : {}), ...(deps.signedIn ? { accountUid: opts.account } : {}) });
         const d = r.draft;
         const revision = d?.revision ?? state.revision;
         if (state.text === sent) {
@@ -138,6 +159,10 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
         const info = errorInfo(e);
         if ((info.code as string) === 'draft-conflict') {
           await loadConflict();
+          return;
+        }
+        if ((info.code as string) === ACCOUNT_CHANGED) {
+          keepForOwner();
           return;
         }
         if (isNetwork(info, e)) {
@@ -160,7 +185,10 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
 
   async function loadConflict(): Promise<void> {
     try {
+      if (!ownAccount()) return keepForOwner();
       const r = await deps.api.get(flow);
+      // Another account signed in meanwhile: its answer is not this draft's
+      if (!ownAccount()) return keepForOwner();
       const server = r.draft;
       if (!server || server.text === state.text) {
         set({ status: 'pending', revision: server?.revision ?? null, conflict: null });
@@ -187,9 +215,19 @@ export function createDraftController(opts: { flow: DraftFlow; account: string; 
     async open(): Promise<void> {
       const local = readLocal(deps.storage, key);
       if (local) set({ text: local.text, revision: local.base, status: local.dirty ? 'pending' : 'saved' });
+      if (!ownAccount()) {
+        // Another account is signed in: only this device's copy, never the server's (it would be the other account's)
+        set({ status: local?.text ? 'local' : 'empty' });
+        return;
+      }
       let server: DraftInfo | null;
       try {
         server = (await deps.api.get(flow)).draft;
+        // The account changed while it was read: that answer belongs to the other account
+        if (!ownAccount()) {
+          if (!disposed) set({ status: local?.text || typedWhileLoading ? 'local' : 'empty' });
+          return;
+        }
       } catch {
         if (disposed) return;
         // Offline: the copy of this device (if any) is the draft; it is sent when the connection is back

@@ -77,6 +77,9 @@ in the same transaction as the change, so a retry after a lost response gets it 
 - `PUT /api/drafts/:flow` (X-Op-Id) with `DraftSaveRequest` → `DraftResponse`; 409 `draft-conflict` with
   `params.revision` (and `updatedAt`) when the base revision is older (GET shows the stored version); the
   same text again with a stale base is accepted (a lost answer); at most 1,000,000 characters (413).
+  `accountUid` (optional) names the account the draft was written for: when it is not the account of the
+  session (another account signed in on the device meanwhile) → 409 `draft-account-changed`, nothing saved.
+  The app sends it and keeps an unsent draft only for the account that wrote it.
 
 ## Forced states and timer actions (REQ_FORCE_STATE, REQ_TIMERS_FORCE)
 

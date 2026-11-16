@@ -70,3 +70,40 @@ describe('the base images', () => {
     assert.ok(images.playwright.includes(`:v${pkg.devDependencies['@playwright/test']}-`));
   });
 });
+
+describe('the health checks of the Node services', () => {
+  /** The `test:` of the healthcheck of a service (the first one after «  <service>:») */
+  const healthOf = (text, service) => {
+    const at = text.search(new RegExp(`^  ${service}:\\s*$`, 'm'));
+    if (at < 0) return null;
+    const rest = text.slice(at);
+    const next = rest.slice(1).search(/^ {2}[a-z][\w-]*:\s*$/m);
+    const block = next < 0 ? rest : rest.slice(0, next + 1);
+    return /healthcheck:\s*\n(?:\s*#.*\n)*\s*test:\s*(.+)/.exec(block)?.[1] ?? null;
+  };
+
+  it('use the Node helper of the image (no wget nor curl: a custom runtime image may lack them)', () => {
+    const helper = '/usr/local/lib/action-plan/healthcheck.mjs';
+    for (const [file, service, url] of [
+      ['src/app/Dockerfile', null, 'http://127.0.0.1:3000/healthz'],
+      ['src/backend/Dockerfile', null, 'http://127.0.0.1:3001/api/health'],
+      ['stack.yml', 'app', 'http://127.0.0.1:3000/healthz'],
+      ['stack.yml', 'backend', 'http://127.0.0.1:3001/api/health'],
+    ]) {
+      const t = read(file);
+      const test = service ? healthOf(t, service) : /HEALTHCHECK[^\n]*\\\n\s*CMD (.+)/.exec(t)?.[1];
+      assert.ok(test, `${file} ${service ?? ''}: a health check`);
+      assert.doesNotMatch(test, /\b(wget|curl)\b/, `${file} ${service ?? ''}`);
+      assert.ok(test.includes(`"node", "${helper}", "${url}"`), `${file} ${service ?? ''}: ${test}`);
+    }
+    for (const file of ['src/app/Dockerfile', 'src/backend/Dockerfile']) assert.match(read(file), new RegExp(`COPY .*src/docker/healthcheck\\.mjs ${helper.replaceAll('.', '\\.')}`));
+  });
+
+  it('compose.yml leaves them to the images (no override that could need another tool)', () => {
+    const t = read('compose.yml');
+    for (const service of ['app', 'backend']) {
+      const test = healthOf(t, service);
+      if (test) assert.doesNotMatch(test, /\b(wget|curl)\b/, service);
+    }
+  });
+});

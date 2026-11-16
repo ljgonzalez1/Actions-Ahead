@@ -45,10 +45,10 @@ function prepare() {
   cpSync(SOURCE, WORK, { recursive: true, filter: (p) => copied(p) });
   if (process.env.QA_PREPARE === 'copy') return;
   const src = join(WORK, 'src');
-  run('npm', ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], src);
+  run('npm', ['ci', '--no-fund', '--ignore-scripts'], src);
   run('npm', ['run', 'build', '-w', 'backend'], src);
   run('npm', ['run', 'build', '-w', 'app'], src);
-  run('npm', ['ci', '--no-audit', '--no-fund', '--ignore-scripts'], join(src, 'app', 'e2e'));
+  run('npm', ['ci', '--no-fund', '--ignore-scripts'], join(src, 'app', 'e2e'));
   for (const dir of ['/run/gateway', '/run/plan-secrets']) {
     if (!existsSync(dir)) continue;
     chownSync(dir, API_USER.uid, API_USER.gid);

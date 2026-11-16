@@ -166,6 +166,29 @@ export async function syncSequence(q: Q, schema: string, def: TableDef): Promise
   await sql`select setval(pg_get_serial_sequence(${`${quoteIdent(schema)}.${quoteIdent(def.name)}`}, ${col}), coalesce((select max(${sql.id(col)}) from ${sql.id(schema, def.name)}), 0) + 1, false)`.execute(q);
 }
 
+/** The sequence of a serial column of a table (null: the column has none) */
+async function sequenceOf(q: Q, schema: string, def: TableDef, col: string): Promise<string | null> {
+  const r = await sql<{ s: string | null }>`select pg_get_serial_sequence(${`${quoteIdent(schema)}.${quoteIdent(def.name)}`}, ${col}) as s`.execute(q);
+  return r.rows[0]?.s ?? null;
+}
+
+/**
+ * After a restore, a serial column never hands out an id that was used before it: the sequence of
+ * the restored table continues above its own rows AND above the sequence of the table it replaced
+ * (moved to `previousSchema`). An id that existed only after the backup point is never given to
+ * another row (an account, a token): nothing kept elsewhere under that id (a session, a cache of
+ * another replica, a link) can ever name a different row.
+ */
+export async function keepSequenceAhead(q: Q, schema: string, def: TableDef, previousSchema: string): Promise<void> {
+  const col = serialColumn(def);
+  if (!col) return;
+  const now = await sequenceOf(q, schema, def, col);
+  if (!now) return;
+  const before = await sequenceOf(q, previousSchema, def, col);
+  const previousNext = before ? sql`(select case when is_called then last_value + 1 else last_value end from ${sql.raw(before)})` : sql`1`;
+  await sql`select setval(${now}, greatest(coalesce((select max(${sql.id(col)}) from ${sql.id(schema, def.name)}), 0) + 1, ${previousNext}), false)`.execute(q);
+}
+
 /** The next value of a serial column is above every id already used */
 export async function sequenceIsAhead(q: Q, schema: string, def: TableDef): Promise<boolean> {
   const col = serialColumn(def);

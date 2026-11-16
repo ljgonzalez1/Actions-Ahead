@@ -1,5 +1,5 @@
 import type { CompiledPlan, DateExpr, DateField, NodeRecord, PlanNode, ReqAtom, ReqExpr, Timing } from '../model.ts';
-import { atomMet, type Evaluation } from '../engine/evaluate.ts';
+import { atomMet, type Evaluation, type NodeEval } from '../engine/evaluate.ts';
 import { isoOf } from '../engine/consistency.ts';
 import { formatDateExpr } from '../expr/date.ts';
 import { formatReq, parseReqString } from '../expr/req.ts';
@@ -23,8 +23,9 @@ import type { LineDoc, PlanDocument, RequirementDoc, StepDoc, TimelineDoc } from
  * Of everything else.
  * Fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
  * Its exits and its exit condition) name outside are left out or stand in anonymously, so the
- * Viewer's copy never names them and still loads; a shared step that a blocking event outside
- * Holds now is sent as blocked (without saying by what). Only the groups (boxes) that hold shared
+ * Viewer's copy never names them and still loads; a shared step that a blocking event or the
+ * Occupant of its XOR group outside holds now is sent as blocked (without saying by what), and a
+ * Step already done keeps its state. Only the groups (boxes) that hold shared
  * Steps travel, with their parents.
  * The result is a normal plan document: the viewer compiles and evaluates it like any other.
  */
@@ -233,6 +234,11 @@ export function shareDocument(input: ShareInput): ShareOutput {
     return out;
   };
 
+  const blockedFromOutside = (ne: NodeEval): boolean => {
+    const occupant = ne.exclusive?.occupant ?? null;
+    return ne.blockedBy.some((b) => outside.has(b.controller)) || (occupant !== null && occupant !== ne.id && outside.has(occupant));
+  };
+
   const stepOut = (s: StepDoc, node: PlanNode | undefined): StepDoc => {
     const out: StepDoc = { ...s };
     delete out.state;
@@ -256,8 +262,12 @@ export function shareDocument(input: ShareInput): ShareOutput {
       if (targets.length) out.blocks = { ...s.blocks, targets };
       else delete out.blocks;
     }
-    // A blocking event outside that holds this step now: blocked for the viewer too, anonymously
-    if (s.blocked === undefined && node && (ev.nodes[node.id]?.blockedBy ?? []).some((b) => outside.has(b.controller))) out.blocked = true;
+    // A block from outside that holds this step now (an active blocking event, or the occupant of its
+    // XOR group): blocked for the viewer too, anonymously. A step that is not blocked now (done, failed,
+    // excluded) keeps its state: a block never changes the history, and in the copy a manual block on a
+    // checked step would undo it.
+    const ne = node ? ev.nodes[node.id] : undefined;
+    if (s.blocked === undefined && ne?.status === 'blocked' && blockedFromOutside(ne)) out.blocked = true;
     // A retry loop keeps its exits inside, and its exit condition counts on anonymous steps
     if (s.retry) {
       const r = s.retry;
