@@ -100,7 +100,7 @@ export function AttachmentList({ owner, ownerKind, title }: { owner: string; own
               <button type="button" className="file-thumb-btn" onClick={() => openDialog({ kind: 'viewer', uid: a.uid, list: order })} aria-label={`${m.attachments.view}: ${a.name}`}>
                 {a.thumb ? <ThumbImg src={api.thumbUrl(a.uid)} width={a.thumb.w} height={a.thumb.h} icon="image" iconSize="2rem" /> : <Icon name="image" size="2rem" />}
               </button>
-              <FileAvailability uid={a.uid} />
+              <FileAvailability />
               <div className="file-tile-actions">
                 <IconButton icon="download" label={`${m.attachments.download}: ${a.storedName}`} onClick={() => void downloadFile(a.uid)} />
                 <IconButton icon="del" label={`${m.common.delete}: ${a.name}`} onClick={() => askDelete(a)} />
@@ -123,7 +123,7 @@ export function AttachmentList({ owner, ownerKind, title }: { owner: string; own
                     {m.attachments.kinds[a.kind]} · {m.attachments.size({ bytes: a.size })}
                     {a.pages ? ` · ${m.attachments.pages({ n: a.pages })}` : ''}
                   </span>
-                  <FileAvailability uid={a.uid} />
+                  <FileAvailability />
                 </span>
               </button>
               <IconButton icon="download" label={`${m.attachments.download}: ${a.storedName}`} onClick={() => void downloadFile(a.uid)} />

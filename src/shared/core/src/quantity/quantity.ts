@@ -298,32 +298,6 @@ export function evaluateQuantity(spec: QuantitySpec, contributions: readonly Con
   };
 }
 
-/**
- * When the whole quantity was reached: replaying the contributions in time order, the moment of the
- * one that completed it (ms; REQ_BLOCKING_EVAL holds back a completion that happens while its step
- * is blocked). Null when it is not complete; -Infinity when a contribution has no known time.
- */
-export function findQuantityCompletedAt(spec: QuantitySpec, contributions: readonly Contribution[], timeOf: (at: string) => number | null): number | null {
-  const seen = new Set<string>();
-  const unique = contributions.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
-  const requiredS = scaledOf(spec.required) ?? 0n;
-  if (requiredS <= 0n || sumScaled(unique) < requiredS) return null;
-  const timed: Array<{ t: number; amount: bigint }> = [];
-  for (const c of unique) {
-    const t = c.at ? timeOf(c.at) : null;
-    if (t === null) return Number.NEGATIVE_INFINITY;
-    timed.push({ t, amount: scaledOf(c.amount) ?? 0n });
-  }
-  // Amounts are never negative: the running total only grows, so the first crossing is the moment
-  timed.sort((a, b) => a.t - b.t);
-  let total = 0n;
-  for (const x of timed) {
-    total += x.amount;
-    if (total >= requiredS) return x.t;
-  }
-  return Number.NEGATIVE_INFINITY;
-}
-
 const PERCENT_FACTOR = 100n * TEN ** BigInt(SCALE);
 
 /**

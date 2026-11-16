@@ -113,8 +113,7 @@ const en_US = (f: Fmt) => ({
     retry: 'Try again',
   },
   notesOffline: 'Offline: these are the notes saved on this device (read only).',
-  fileKept: 'Kept on this device',
-  fileNotKept: 'Not downloaded: it opens when the connection is back',
+  fileOnline: 'Opens online: files are not kept on this device',
 });
 
 type Shape = ReturnType<typeof en_US>;
@@ -235,8 +234,7 @@ const es_CL = (f: Fmt): Shape => ({
     retry: 'Volver a intentar',
   },
   notesOffline: 'Sin conexión: estas son las notas guardadas en este dispositivo (solo lectura).',
-  fileKept: 'Guardado en este dispositivo',
-  fileNotKept: 'No descargado: se abre cuando vuelva la conexión',
+  fileOnline: 'Se abre con conexión: los archivos no se guardan en este dispositivo',
 });
 
 const fr_CA = (f: Fmt): Shape => ({
@@ -350,8 +348,7 @@ const fr_CA = (f: Fmt): Shape => ({
     retry: 'Réessayer',
   },
   notesOffline: 'Hors ligne : voici les notes enregistrées sur cet appareil (lecture seule).',
-  fileKept: 'Gardé sur cet appareil',
-  fileNotKept: 'Non téléchargé : il s’ouvre au retour de la connexion',
+  fileOnline: 'S’ouvre en ligne : les fichiers ne sont pas gardés sur cet appareil',
 });
 
 const pt_BR = (f: Fmt): Shape => ({
@@ -461,8 +458,7 @@ const pt_BR = (f: Fmt): Shape => ({
     retry: 'Tentar de novo',
   },
   notesOffline: 'Sem conexão: estas são as notas salvas neste dispositivo (somente leitura).',
-  fileKept: 'Salvo neste dispositivo',
-  fileNotKept: 'Não baixado: abre quando a conexão voltar',
+  fileOnline: 'Abre com conexão: os arquivos não ficam salvos neste dispositivo',
 });
 
 export const offline: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = { en_US, en_GB, es_CL, fr_CA, pt_BR };

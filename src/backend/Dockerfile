@@ -50,7 +50,7 @@ COPY src/app/package.json app/
 # BUILD_CA_FILE (.env): the certificate authority of a proxy that inspects TLS, for the downloads of npm
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
-    npm ci --no-fund --ignore-scripts
+    npm ci --no-audit --no-fund --ignore-scripts
 
 FROM deps AS test
 LABEL org.action-plan.stage="build"
@@ -90,7 +90,7 @@ WORKDIR /deps
 COPY --from=build /repo/src/backend/dist/package.json ./
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
-    npm install --omit=dev --no-fund --ignore-scripts --no-package-lock
+    npm install --omit=dev --no-audit --no-fund --ignore-scripts --no-package-lock
 
 FROM ${NODE_RUNTIME_IMAGE} AS backend
 RUN --mount=type=bind,source=src/docker/ensure-packages.sh,target=/tmp/ensure-packages.sh \

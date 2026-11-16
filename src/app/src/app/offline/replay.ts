@@ -35,18 +35,10 @@ import { scopeKey, vault, type ConflictInfo, type QueueEntry, type ReviewReason 
  *     the new confirmed copy. Once the queue is empty, a new confirmed point is kept.
  * A command never skips a check because it was written earlier, the network came back or it is
  * within the six hours.
- *
- * Every wait (a receipt, writing the queue, the request itself) can end after another account or
- * plan was opened on this device. The scope the run started in is checked again after each one:
- * when it changed, the answer is never merged into the plan on the screen, its copy or its queue.
- * The command keeps the state it was written with before its request left («sending», uncertain)
- * in its own scope, and its receipt settles it when that account opens its queue again (it is never
- * sent twice).
  */
 
 export type ReplayResult = 'empty' | 'done' | 'conflict' | 'review' | 'waiting' | 'elsewhere' | 'offline' | 'auth';
-/** `left`: another scope opened while the command was on its way (it is settled later, in its own scope) */
-type Sent = 'applied' | 'conflict' | 'review' | 'transient' | 'auth' | 'left';
+type Sent = 'applied' | 'conflict' | 'review' | 'transient' | 'auth';
 
 let running: Promise<ReplayResult> | null = null;
 let own: OwnChanges = noOwnChanges();
@@ -206,8 +198,7 @@ async function replayLocked(sc: QueueScope): Promise<ReplayResult> {
     if (!sameScope(sc)) return 'offline';
     const head = queueEntries()[0];
     if (!head || head.opId !== e.opId || head.status !== e.status || head.approved !== e.approved) continue;
-    const r = await sendEntry(head, h.epoch, sc);
-    if (r === 'left') return 'offline';
+    const r = await sendEntry(head, h.epoch);
     seen = settledChanges();
     if (r === 'applied') {
       backoffMs = OFFLINE_SYNC.retryMinMs;
@@ -291,68 +282,52 @@ async function requestOf(e: QueueEntry): Promise<{ path: string; body: unknown }
   return { path: '/api/state/intent', body: { version: intentVersion(cmd.intent.nodeId, cmd.version, own), intent: cmd.intent } };
 }
 
-/**
- * A new identifier for a command the server gave up (it was never applied: safe to send again). The
- * entry is rewritten in its own scope (by its identifier); the queue on the screen is read again only
- * while that scope is still the open one.
- */
-async function renewId(e: QueueEntry, sc: QueueScope): Promise<QueueEntry> {
+/** A new identifier for a command the server gave up (it was never applied: safe to send again) */
+async function renewId(e: QueueEntry): Promise<QueueEntry> {
   const next: QueueEntry = { ...e, opId: newOpId(), previousOpIds: [...e.previousOpIds, e.opId], uncertain: false, status: 'pending' };
   await (await vault()).commit({ remove: [e.opId], put: [next] });
-  if (sameScope(sc)) await reloadQueue();
+  await reloadQueue();
   return next;
 }
 
-async function sendEntry(entry: QueueEntry, epoch: string, sc: QueueScope): Promise<Sent> {
+async function sendEntry(entry: QueueEntry, epoch: string): Promise<Sent> {
   let e = entry;
   // An answer may have been lost: what the server knows of it first (never applied twice)
   if (e.uncertain) {
     const rc = await readReceipt(e.opId);
-    if (!sameScope(sc)) return 'left';
     if (rc.kind === 'lost') return 'transient';
     if (rc.kind === 'op') {
       const op = rc.op;
-      if (op.status === 'done') return op.httpStatus !== null && op.httpStatus < 300 ? applied(e, op.result, sc) : failed(e, errorOf(op.httpStatus ?? 500, op.result), sc);
-      if (op.status === 'applied') return applied(e, null, sc);
-      if (op.status === 'failed') return failed(e, errorOf(op.httpStatus ?? 500, op.result), sc);
+      if (op.status === 'done') return op.httpStatus !== null && op.httpStatus < 300 ? applied(e, op.result) : failed(e, errorOf(op.httpStatus ?? 500, op.result));
+      if (op.status === 'applied') return applied(e, null);
+      if (op.status === 'failed') return failed(e, errorOf(op.httpStatus ?? 500, op.result));
       if (op.status === 'running') return 'transient';
-      e = await renewId(e, sc);
-      if (!sameScope(sc)) return 'left';
+      e = await renewId(e);
     }
   }
   const sending: QueueEntry = { ...e, status: 'sending', attempts: e.attempts + 1, uncertain: true };
-  // Written before the request leaves: a reload (or another account opened) in between asks for its receipt first
+  // Written before the request leaves: a reload in between asks for its receipt first
   await saveEntries([sending]);
-  if (!sameScope(sc)) return 'left';
   const req = await requestOf(sending);
-  if (!sameScope(sc)) return 'left';
   try {
     const body = await sendCommand<unknown>('POST', req.path, req.body, { opId: sending.opId, size: 'minor', device: sending.deviceUuid, epoch: sending.baseEpoch ?? epoch, failFast: true });
-    // The answer arrived after another account or plan opened: kept for the receipt of its own scope
-    if (!sameScope(sc)) return 'left';
-    return await applied(sending, body, sc);
+    return await applied(sending, body);
   } catch (err) {
-    if (!sameScope(sc)) return 'left';
     if (isConnectionCut(err) || (err instanceof ApiError && err.code === 'ack-timeout')) return 'transient';
-    if (err instanceof ApiError && err.code === 'op-applied') return applied(sending, null, sc);
+    if (err instanceof ApiError && err.code === 'op-applied') return applied(sending, null);
     if (err instanceof ApiError && err.code === 'op-abandoned') {
-      await renewId(sending, sc);
+      await renewId(sending);
       return 'transient';
     }
-    return failed(sending, err, sc);
+    return failed(sending, err);
   }
 }
 
 const isIntentResponse = (v: unknown): v is IntentResponse => typeof v === 'object' && v !== null && 'records' in v;
 const isEditResponse = (v: unknown): v is EditResponse => typeof v === 'object' && v !== null && 'rev' in v && 'uidMap' in v;
 
-/**
- * Confirmed: the copy takes the server's result; the command leaves the queue with it, atomically.
- * Only while the scope of the run is the open one: the plan on the screen, its copy and its queue are
- * that scope's (after a wait that let another scope in, nothing is touched: `left`).
- */
-async function applied(e: QueueEntry, body: unknown, sc: QueueScope): Promise<Sent> {
-  if (!sameScope(sc)) return 'left';
+/** Confirmed: the copy takes the server's result; the command leaves the queue with it, atomically */
+async function applied(e: QueueEntry, body: unknown): Promise<Sent> {
   const cmd = e.command;
   if (cmd.kind === 'edit') {
     const c = confirmedPlan();
@@ -361,32 +336,28 @@ async function applied(e: QueueEntry, body: unknown, sc: QueueScope): Promise<Se
       if (local.ok && local.load?.document) applyDocument(local.load.document, body.rev);
       else await reloadSnapshot();
     } else await reloadSnapshot();
-    if (!sameScope(sc)) return 'left';
     if (isEditResponse(body)) {
       own.revs.push(body.rev);
       advanceHead(body);
     } else await checkNow().catch(() => undefined);
   } else if (isIntentResponse(body)) {
     // The server's rules said no (late, an input needed, not available any more): not applied
-    if (body.needsLateConfirm || body.needsInput || !Object.keys(body.records).length) return conflictOf(e, body.needsLateConfirm ? 'needs-late-confirm' : body.needsInput ? 'needs-input' : (body.msg?.code ?? 'rejected'), sc);
+    if (body.needsLateConfirm || body.needsInput || !Object.keys(body.records).length) return conflictOf(e, body.needsLateConfirm ? 'needs-late-confirm' : body.needsInput ? 'needs-input' : (body.msg?.code ?? 'rejected'));
     const before = confirmedPlan()?.response.nodes ?? {};
     for (const [uid, rec] of Object.entries(body.records)) (own.versions[uid] ??= []).push([before[uid]?.version ?? 0, (rec as VersionedRecord).version]);
     mergeRecords(body.records);
     advanceHead(body);
   } else await checkNow().catch(() => undefined);
-  if (!sameScope(sc)) return 'left';
   const snapshot = buildSnapshot();
   await (await vault()).commit({ remove: [e.opId], ...(snapshot ? { snapshot } : {}) });
-  if (sameScope(sc)) dropFromMirror([e.opId]);
+  dropFromMirror([e.opId]);
   return 'applied';
 }
 
 const CONFLICT_CODES = new Set(['plan-conflict', 'state-conflict', 'step-not-found', 'line-not-found', 'plan-invalid', 'not-found', 'checklist-pending', 'checklist-invalid', 'invalid-body']);
 
-/** The server answered with an error: what it means for the queue (only while the run's scope is the open one) */
-async function failed(e: QueueEntry, err: unknown, sc: QueueScope): Promise<Sent> {
-  if (!sameScope(sc)) return 'left';
-  if (!(err instanceof ApiError)) return conflictOf(e, 'unknown', sc);
+async function failed(e: QueueEntry, err: unknown): Promise<Sent> {
+  if (!(err instanceof ApiError)) return conflictOf(e, 'unknown');
   // The server answered with an error of its own: the command was not applied
   const notApplied: QueueEntry = { ...e, status: 'pending', uncertain: false };
   if (err.status === 401) {
@@ -395,24 +366,20 @@ async function failed(e: QueueEntry, err: unknown, sc: QueueScope): Promise<Sent
   }
   if (err.code === 'epoch-mismatch') {
     await markReview('epoch');
-    if (!sameScope(sc)) return 'left';
     update((s) => ({ offline: { ...s.offline, queue: 'review', review: 'epoch', reviewElapsedMs: null } }));
     return 'review';
   }
   if (err.code === 'device-forbidden' || err.code === 'forbidden' || err.status === 403) {
     await markReview('permission');
-    if (!sameScope(sc)) return 'left';
     update((s) => ({ offline: { ...s.offline, queue: 'review', review: 'permission', reviewElapsedMs: null } }));
     return 'review';
   }
   if (err.code === 'device-unknown') {
     await saveEntries([notApplied]);
-    // The device is registered with the session of its own account only
-    if (!sameScope(sc)) return 'left';
     await registerDevice(e.accountUid).catch(() => undefined);
     return 'transient';
   }
-  if (CONFLICT_CODES.has(err.code) || (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429)) return conflictOf(e, err.code, sc);
+  if (CONFLICT_CODES.has(err.code) || (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429)) return conflictOf(e, err.code);
   await saveEntries([notApplied]);
   return 'transient';
 }
@@ -453,10 +420,9 @@ function localValues(e: QueueEntry): Record<string, unknown> {
 }
 
 /** The first conflict: it keeps its place (and the ones after it); the person decides */
-async function conflictOf(e: QueueEntry, code: string, sc: QueueScope): Promise<Sent> {
+async function conflictOf(e: QueueEntry, code: string): Promise<Sent> {
   // The server's current values, to compare (the plan is read again first)
   await checkNow().catch(() => undefined);
-  if (!sameScope(sc)) return 'left';
   const conflict: ConflictInfo = { code, base: e.before, local: localValues(e), server: serverValues(e), at: new Date().toISOString() };
   await saveEntries([{ ...e, status: 'conflict', uncertain: false, conflict }]);
   update((s) => ({ offline: { ...s.offline, queue: 'conflict' } }));

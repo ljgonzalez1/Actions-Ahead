@@ -2,7 +2,7 @@ import { DOCX_GENERATION, UI_TIMING, type LocaleCode } from '@plan/config';
 import type { DraftInfo, DraftResponse, DraftSaveRequest, NoteResponse, NotesResponse, PlanChangeResponse, ShareInfo, SharesResponse, UploadIntent, UploadPreviewResponse } from '@plan/core';
 import type { DeletionReport } from '@plan/core/file';
 import { fileNameFrom } from '../lib/files.ts';
-import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, isApiUnverified, noteContact, offlineError, openApiXhr, unverifiedError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, offlineError, openApiXhr, type AckSize } from './http.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 /**
@@ -98,13 +98,10 @@ function fetchAttempt(method: string, path: string, headers: Record<string, stri
   const ctrl = new AbortController();
   const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
-    (e: unknown): Outcome => notSentOr(e, { kind: 'lost', network: true }),
+    (): Outcome => ({ kind: 'lost', network: true }),
   );
   return { outcome, sent: Promise.resolve(Date.now()), abort: () => ctrl.abort() };
 }
-
-/** A request the chain refused never left (it was not made); any other failure is what the caller says */
-const notSentOr = (e: unknown, otherwise: Outcome): Outcome => (isApiUnverified(e) ? { kind: 'error', error: unverifiedError() } : otherwise);
 
 /** A change with a JSON body (X-Op-Id, sent again with the same id when the API never got it) */
 function change<T>(method: string, path: string, body: unknown, size: AckSize): Promise<T> {
@@ -147,7 +144,7 @@ function formAttempt(path: string, headers: Record<string, string>, form: FormDa
     xhr.onerror = () => resolve({ kind: 'lost', network: true });
     xhr.onabort = () => resolve({ kind: 'lost' });
     xhr.send(form);
-  })).catch((e: unknown): Outcome => notSentOr(e, { kind: 'lost' }));
+  }));
   return {
     outcome,
     sent,

@@ -182,12 +182,6 @@ curl -sS -b cookies https://<host>/api/ops/6f1c…
    IndexedDB transaction** that writes the new copy. Empty queue: a new anchor.
 6. Transient failures (no network, 5xx, 429, timeouts) keep the command and retry with backoff
    (`retryMinMs` → `retryMaxMs`); 401 stops (sign in); 403 / `epoch-mismatch` → review.
-7. The scope is checked again after every wait: when the account or plan on screen changed while a
-   command was in flight (sign-out, another account), the replay stops and nothing of the answer
-   reaches the screen, the copy or the queue of the new scope. The command stays in the queue of its own
-   scope as it was saved before it left (`sending`, `uncertain`): when that scope opens again its receipt
-   is asked first, so it is never applied twice nor lost. The same holds for the snapshot a sync reads
-   and for the undo history (an undo recorded in one account or plan is never applied in another).
 
 ## 7. Local storage (IndexedDB `action-plan-offline`, version 1)
 
@@ -202,7 +196,7 @@ curl -sS -b cookies https://<host>/api/ops/6f1c…
 
 Every write is one transaction (a failed write keeps the previous copy). Quota errors are told apart
 (`VaultError.kind = 'quota'`): the snapshot keeps the previous copy and the app offers «Liberar
-espacio» (erases cached files, thumbnails and on-demand code, then writes again); a command that cannot
+espacio» (erases the kept thumbnails and the code cached when first used, then writes again); a command that cannot
 be queued keeps the form open as a draft. Without IndexedDB the app works in memory and says that
 nothing survives a reload (and warns before leaving with pending changes). A newer `snapshot.format` is
 kept and not read («incompatible»); an upgrade of the database adds stores, never drops data.
@@ -226,10 +220,14 @@ and the device identity and erases the copies.
   with a missing file never replaces a working one), **waits** until the page posts `SKIP_WAITING`
   (never during a change, an editor, the queue being sent, or offline), keeps the previous version's
   files (`KEEP_VERSIONS = 2`), serves every navigation (`/`, `/?view=…`, `/shr/…`) from the installed
-  interface of its version, installs the calendar, the editors and every language with the core (not
-  the PDF viewer, the image encoder, the animation binary, the administration or the share viewer), and
-  keeps step files (LRU 40 / 40 MiB) and thumbnails (LRU 400), erased on sign-out. Manifest: `id`,
-  `start_url` and `scope` are `/` (unchanged).
+  interface of its version and installs the **whole site** of the version (every script, style, font,
+  picture and icon of the build and of `public/`: the viewers, the image encoder, the animations, the
+  administration and the share viewer included; compressed copies and maps are not). The room of the
+  device goes to the site, the copy of the plan and the **thumbnails** of the files (LRU
+  `OFFLINE.thumbCacheMaxEntries` / `thumbCacheMaxBytes`, erased on sign-out); the **original files are
+  never kept**: they always come from the network (offline, each file says it opens online). After
+  signing in the app asks the browser to keep this storage (`navigator.storage.persist()`, once a
+  session). Manifest: `id`, `start_url` and `scope` are `/` (unchanged).
 
 ## 9. Browser tests (Playwright) — for the infra engineer
 

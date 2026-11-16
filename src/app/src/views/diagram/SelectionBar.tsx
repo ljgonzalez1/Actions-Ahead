@@ -6,7 +6,7 @@ import { clearMultiSelection, completeInOrder, setSelection, useMultiSelection, 
 import { registerCommand } from '../../app/shortcuts.ts';
 import { getState } from '../../app/store.ts';
 import { showSnack } from '../../app/ui.ts';
-import { currentUndoScope, pushUndo } from '../../app/undo.ts';
+import { pushUndo } from '../../app/undo.ts';
 import { t, useI18n } from '../../i18n/index.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
@@ -47,7 +47,6 @@ let running = false;
 export async function completeSelected(ids: Iterable<string>, onReport: (r: BulkReport) => void): Promise<void> {
   if (running) return;
   running = true;
-  const recordedIn = currentUndoScope();
   try {
     const report = await completeInOrder(ids, {
       current: () => {
@@ -70,7 +69,7 @@ export async function completeSelected(ids: Iterable<string>, onReport: (r: Bulk
           return done.every((id) => !evaluationOf(getState())?.nodes[id]?.record.checked);
         },
         redo: null,
-      }, recordedIn);
+      });
     }
     if (!report.problems.length) {
       clearMultiSelection();

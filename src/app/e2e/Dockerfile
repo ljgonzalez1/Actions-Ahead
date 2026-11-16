@@ -15,7 +15,7 @@ WORKDIR /e2e
 COPY src/app/e2e/package.json src/app/e2e/package-lock.json ./
 RUN --mount=type=secret,id=build_ca \
     if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
-    npm ci --no-fund --ignore-scripts
+    npm ci --no-audit --no-fund --ignore-scripts
 COPY src/app/e2e/playwright.config.ts ./
 COPY src/app/e2e/tests ./tests
 # The English example plans the tests load through the upload route

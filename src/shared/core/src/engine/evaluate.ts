@@ -1,15 +1,15 @@
 import { DEFAULT_PRIORITY, FAIL_GRACE_HOURS, HOUR_MS, UPCOMING_HOURS, type DecisionSelection, type Priority, type ProgressStatus } from '@plan/config';
-import { addDuration, createDateResolver, daysUntil, endOfDay, hasArrived, isPast, parseLocal, startOfDay, type DateResolver, type ResolvedDate } from '../dates.ts';
+import { addDuration, createDateResolver, daysUntil, endOfDay, hasArrived, isPast, startOfDay, type DateResolver, type ResolvedDate } from '../dates.ts';
 import { EMPTY_RECORD, START_LANE, type ChecklistItem, type CompiledPlan, type LineStateMap, type NodeRecord, type ReqAtom, type ReqExpr, type StateMap } from '../model.ts';
 import { checklistLeaves } from '../checklist.ts';
 import { getCurrencyMinorDigits } from '../quantity/currencies.ts';
-import { evaluateMoney, findMoneySatisfiedSince, type MoneyEvaluation } from '../quantity/money.ts';
-import { evaluateQuantity, findQuantityCompletedAt, meetsQuantityThreshold, type QuantityEvaluation } from '../quantity/quantity.ts';
+import { evaluateMoney, type MoneyEvaluation } from '../quantity/money.ts';
+import { evaluateQuantity, meetsQuantityThreshold, type QuantityEvaluation } from '../quantity/quantity.ts';
 import { evaluateGoalPeriod, findGoalPeriod, getSeriesGoalPeriod, type GoalPeriodEvaluation } from '../recurrence/goals.ts';
 import { summarizeOccurrences, type OccurrenceSummary } from '../recurrence/results.ts';
 import { getSeriesEnd } from '../recurrence/series.ts';
 import { analyzeSchedule, type ImpossibleInfo, type RiskInfo } from './analysis.ts';
-import { applyEventBlocks, getStepWindow, type BlockSource, type ExclusiveState } from './blocking.ts';
+import { applyEventBlocks, type BlockSource, type ExclusiveState } from './blocking.ts';
 
 export { FAIL_GRACE_HOURS, UPCOMING_HOURS };
 
@@ -108,8 +108,6 @@ export interface NodeEval {
   status: NodeStatus;
   done: boolean;
   ready: boolean;
-  /** Its requirements are met and no manual block nor «blocked_if» holds it: ready apart from the active blocking events and XOR groups */
-  readyExceptEvents: boolean;
   record: NodeRecord;
   choice: string | null;
   /** Requirements not met yet (keys) */
@@ -157,12 +155,6 @@ export interface NodeEval {
   exclusive: { group: string; occupant: string | null; conflict: string[] } | null;
   /** Rules broken with a confirmed exception (REQ_FORCE_STATE) */
   exception: string[] | null;
-  /**
-   * An automatic completion that an active blocking event or XOR occupant holds back
-   * (REQ_BLOCKING_EVAL): it would be done by itself, but that happened while the block was on, so
-   * it waits (blocked, not done) and completes once the block is released.
-   */
-  held: boolean;
 }
 
 export interface OptionEval {
@@ -230,9 +222,6 @@ export interface ReqEval {
 }
 
 const NOT_DEAD = { dead: false, deadBy: [] as DeadReason[], failRoots: [] as string[] };
-const NOTHING_HELD: ReadonlySet<string> = new Set();
-/** Passes over a plan whose held completions keep changing before the cycle rule settles them */
-const MAX_HOLD_PASSES = 8;
 const URGENT_FAR = Number.MAX_SAFE_INTEGER;
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 
@@ -249,14 +238,11 @@ const endMs = (d: ResolvedDate): number => (d.dateOnly ? endOfDay(d.date) : d.da
 
 export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lineStates: LineStateMap = {}): Evaluation {
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
-  // The state of one pass over the plan (a new pass starts them again: see «Held completions» below)
-  let nodes: Record<string, NodeEval> = {};
+  const nodes: Record<string, NodeEval> = {};
   /** Effective chosen options of every decision (a set; single decisions have at most one) */
   const effChosen = new Map<string, string[]>();
-  let decisionsEval: Record<string, DecisionEval> = {};
-  let dates: DateResolver = createDateResolver(plan, state, now, { evaluated: true });
-  /** Automatic completions of the pass (derived, without a record of the person): when each happened, computed on demand */
-  let completions = new Map<string, () => number>();
+  const decisionsEval: Record<string, DecisionEval> = {};
+  const dates = createDateResolver(plan, state, now, { evaluated: true });
   const laneByKey = new Map(plan.lanes.map((l) => [l.id, l]));
   const lineOf = (laneId: string): { collapsed: boolean; archived: boolean; cancelled: boolean } => {
     const l = laneByKey.get(laneId);
@@ -445,379 +431,249 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     return at === startMsOf(from) ? from : { date: new Date(at), dateOnly: false };
   };
 
-  /** Moment of a recorded time («YYYY-MM-DD[ HH:mm]» or an instant; a whole day counts from its start), or null */
-  const timeOf = (at: string): number | null => {
-    const d = parseLocal(at);
-    return d ? (d.dateOnly ? startOfDay(d.date) : d.date).getTime() : null;
-  };
-  /** The latest of several moments (-Infinity: unknown) */
-  const latest = (...xs: Array<number | null>): number => Math.max(Number.NEGATIVE_INFINITY, ...xs.map((x) => x ?? Number.NEGATIVE_INFINITY));
-
+  /* ── Forward pass ── */
   const laneOfKey = new Map(plan.lanes.map((l) => [l.id, l]));
+  for (const id of plan.topo) {
+    const n = plan.nodes[id];
+    if (!n) continue;
+    const r = rec(id);
+    const actionable = n.checkable || n.kind === 'decision';
+    const phase = r.phase ?? null;
+    const doingRec = phase === 'doing' && !r.checked;
+    // A step in «doing» does not fail for lack of marks (it is being done); its hard deadline still applies
+    const timing = timingOf(id, r, actionable && !doingRec && !n.recurrence);
+    const req = evalReq(n.req);
+    const line = n.lane === START_LANE ? null : lineOf(n.lane);
+    const manual = n.block !== null;
+    const cond = n.blockIf ? evalReq(n.blockIf).sat : false;
+    const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : null;
+    const ready = !req.dead && req.sat && !blockReason;
+    /** A confirmed exception (REQ_FORCE_STATE) keeps a forced «done» even when its rules are not met */
+    const exception = r.exception?.rules.length ? [...r.exception.rules] : null;
 
-  /**
-   * One pass over the plan: forward (topological), backward (pruning), notes, then the blocking
-   * events and XOR groups. The automatic completions in `held` are held back: they are not done.
-   */
-  const runPass = (held: ReadonlySet<string>, fresh: boolean): Record<string, ExclusiveState> => {
-    if (!fresh) {
-      nodes = {};
-      effChosen.clear();
-      decisionsEval = {};
-      dates = createDateResolver(plan, state, now, { evaluated: true });
-      completions = new Map();
-    }
-    /* ── Forward pass ── */
-    for (const id of plan.topo) {
-      const n = plan.nodes[id];
-      if (!n) continue;
-      const r = rec(id);
-      const actionable = n.checkable || n.kind === 'decision';
-      const phase = r.phase ?? null;
-      const doingRec = phase === 'doing' && !r.checked;
-      // A step in «doing» does not fail for lack of marks (it is being done); its hard deadline still applies
-      const timing = timingOf(id, r, actionable && !doingRec && !n.recurrence);
-      const req = evalReq(n.req);
-      const line = n.lane === START_LANE ? null : lineOf(n.lane);
-      const manual = n.block !== null;
-      const cond = n.blockIf ? evalReq(n.blockIf).sat : false;
-      const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : null;
-      const ready = !req.dead && req.sat && !blockReason;
-      /** A confirmed exception (REQ_FORCE_STATE) keeps a forced «done» even when its rules are not met */
-      const exception = r.exception?.rules.length ? [...r.exception.rules] : null;
-
-      // Measures of the step (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL)
-      const quantity = n.quantity ? evaluateQuantity(n.quantity, r.contributions ?? []) : null;
-      const money = n.money ? evaluateMoney(n.money, r.money ?? []) : null;
-      // Recurrence (REQ_RECURRENCE_MODEL, REQ_MATH_ACCOUNTS)
-      let series: SeriesEval | null = null;
-      if (n.recurrence) {
-        const rule = n.recurrence;
-        const summary = summarizeOccurrences(rule, r.occurrences ?? {}, now);
-        const end = getSeriesEnd(rule);
-        const ended = !!end && end.getTime() <= now.getTime() && !summary.next;
-        let goal: GoalPeriodEvaluation | null = null;
-        if (n.goal) {
-          const period = n.goal.period ? findGoalPeriod(rule, n.goal, now) : getSeriesGoalPeriod(rule);
-          goal = period ? evaluateGoalPeriod(rule, n.goal, r.occurrences ?? {}, period, now) : null;
-        }
-        series = { summary, goal, ended };
+    // Measures of the step (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL)
+    const quantity = n.quantity ? evaluateQuantity(n.quantity, r.contributions ?? []) : null;
+    const money = n.money ? evaluateMoney(n.money, r.money ?? []) : null;
+    // Recurrence (REQ_RECURRENCE_MODEL, REQ_MATH_ACCOUNTS)
+    let series: SeriesEval | null = null;
+    if (n.recurrence) {
+      const rule = n.recurrence;
+      const summary = summarizeOccurrences(rule, r.occurrences ?? {}, now);
+      const end = getSeriesEnd(rule);
+      const ended = !!end && end.getTime() <= now.getTime() && !summary.next;
+      let goal: GoalPeriodEvaluation | null = null;
+      if (n.goal) {
+        const period = n.goal.period ? findGoalPeriod(rule, n.goal, now) : getSeriesGoalPeriod(rule);
+        goal = period ? evaluateGoalPeriod(rule, n.goal, r.occurrences ?? {}, period, now) : null;
       }
-      // Retry loop (REQ_LOOP_EXIT)
-      let retry: RetryEval | null = null;
-      if (n.retry) {
-        const failures = (r.attempts ?? []).filter((a) => a.outcome === 'failed').length;
-        retry = { attempt: failures + 1, failures, max: n.retry.maxAttempts, exhausted: failures >= n.retry.maxAttempts };
-      }
-
-      const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
-      let chosen: string[] = [];
-      let done = false;
-      /** An automatic completion: when it happened (on demand) and the done date it gives the step, when it has one */
-      let completion: { moment: () => number; doneDate: ResolvedDate | null } | null = null;
-      switch (n.kind) {
-        case 'start':
-          done = true;
-          break;
-        case 'note':
-          break;
-        case 'decision': {
-          // REQ_DECISION_ROUTES_MODEL / REQ_DECISION_DISCARD_MODEL: chosen, discarded and pending options
-          const labels = (plan.decisions[id] ?? []).map((o) => o.label);
-          const selection: DecisionSelection = n.selection ?? 'single';
-          const picked = uniq([...(r.chosen ?? []), ...(r.choice ? [r.choice] : [])]).filter((x) => labels.includes(x));
-          const discarded = uniq(r.discarded ?? []).filter((x) => labels.includes(x) && !picked.includes(x));
-          // Single decisions with several chosen options (a change of cardinality): none counts until resolved
-          const valid = selection === 'single' ? (picked.length === 1 ? picked : []) : picked;
-          chosen = ready ? valid : [];
-          const closed = selection === 'single' ? chosen.length === 1 : !!r.closed && chosen.length > 0;
-          decisionsEval[id] = { selection, chosen: valid, discarded, pending: labels.filter((x) => !valid.includes(x) && !discarded.includes(x)), closed: selection === 'single' ? valid.length === 1 : !!r.closed && valid.length > 0 };
-          done = closed || (r.checked && !!exception);
-          break;
-        }
-        default: {
-          const forced = r.checked && !!exception;
-          if (n.recurrence) {
-            // A recurring step: done when its goal is achieved, or when its finite series ended with every occurrence settled
-            const g = series?.goal;
-            const settled = !!series && series.ended && series.summary.pending === 0 && series.summary.doing === 0;
-            const rule = n.recurrence;
-            done = ready && ((!!g && !n.goal?.period && g.status === 'achieved') || (!!n.goal?.period && !!series?.ended) || (!n.goal && settled));
-            if (forced) done = true;
-            else if (done) completion = { moment: () => latest(metAt(n.req), series?.ended ? (getSeriesEnd(rule)?.getTime() ?? null) : null), doneDate: null };
-          } else if (quantity) {
-            const spec = n.quantity;
-            done = (ready && quantity.complete) || forced;
-            if (done && !forced && spec) completion = { moment: () => latest(metAt(n.req), findQuantityCompletedAt(spec, r.contributions ?? [], timeOf)), doneDate: null };
-          } else if (money) {
-            const spec = n.money;
-            done = (ready && money.satisfied) || forced;
-            if (done && !forced && spec) completion = { moment: () => latest(metAt(n.req), findMoneySatisfiedSince(spec, r.money ?? [], timeOf)), doneDate: null };
-          } else if (n.auto) {
-            done = ready || forced;
-            // REQ_DATES_BUSINESS_DAYS: a milestone or junction is done at the instant its requirements were
-            // met («all»: the last of them; «any»: the route that met it first), so «M.done + 5 bd» counts from there
-            if (done) {
-              const met = metAt(n.req);
-              const doneDate: ResolvedDate | null = !r.doneAt && met !== null && Number.isFinite(met) ? { date: new Date(met), dateOnly: false } : null;
-              if (!r.checked) completion = { moment: () => met ?? Number.NEGATIVE_INFINITY, doneDate };
-              else if (doneDate) dates.setDone(id, doneDate);
-            }
-          }
-          else if (r.checked) done = ready || !!exception;
-          else if (n.retry?.until && ready && evalReq(n.retry.until).sat) {
-            // Exit by condition of a retry loop: completes when its condition holds
-            done = true;
-            const met = metAt(n.retry.until);
-            completion = { moment: () => latest(metAt(n.req), met), doneDate: met !== null && Number.isFinite(met) ? { date: new Date(met), dateOnly: false } : null };
-          } else if (phase !== 'cancelled' && phase !== 'failed') {
-            // Completes by itself (REQ_WAITS_AUTO): «auto_complete», or a wait with a fixed time.
-            // A cancelled timer keeps its result when its time comes (REQ_TIMERS_FORCE)
-            const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
-            done = at !== null;
-            if (at) completion = { moment: () => (at.dateOnly ? startOfDay(at.date) : at.date).getTime(), doneDate: at };
-          }
-        }
-      }
-      // Held completions (REQ_BLOCKING_EVAL): an automatic completion that an active block holds back is not done
-      const heldNow = completion !== null && held.has(id);
-      if (completion) {
-        completions.set(id, completion.moment);
-        if (heldNow) done = false;
-        else if (completion.doneDate) dates.setDone(id, completion.doneDate);
-      }
-      effChosen.set(id, chosen);
-
-      let status: NodeStatus;
-      let excludedBy: NodeEval['excludedBy'] = null;
-      let failedBy: NodeEval['failedBy'] = null;
-      let failRoots: string[] = [];
-      let cancelledBy: NodeEval['cancelledBy'] = null;
-      if (n.kind === 'note') status = 'info';
-      else if (done) status = 'done';
-      else if (phase === 'cancelled') {
-        // REQ_CANCEL_NODE: cancelled by the person (different from failed and from done)
-        status = 'cancelled';
-        excludedBy = 'cancel';
-        cancelledBy = 'user';
-      } else if (phase === 'failed') {
-        status = 'failed';
-        failedBy = 'forced';
-        failRoots = [id];
-      } else if (line?.cancelled) {
-        status = 'cancelled';
-        excludedBy = 'cancel';
-        cancelledBy = 'line';
-      } else if (req.dead && req.deadBy.includes('fail')) {
-        status = 'failed';
-        failedBy = 'upstream';
-        failRoots = req.failRoots;
-      } else if (req.dead) {
-        status = 'excluded';
-        excludedBy = req.deadBy.includes('cancel') ? 'cancel' : req.deadBy.every((d) => d === 'discard') ? 'discard' : 'route';
-      } else if (retry?.exhausted) {
-        status = 'failed';
-        failedBy = 'attempts';
-        failRoots = [id];
-      } else if (series?.goal && !n.goal?.period && series.goal.status === 'impossible') {
-        status = 'failed';
-        failedBy = 'goal';
-        failRoots = [id];
-      } else if (!heldNow && timing.failAt && now.getTime() > timing.failAt.getTime()) {
-        // (a held completion happened in time: only its block keeps it waiting)
-        status = 'failed';
-        failedBy = timing.hard && endMs(timing.hard) === timing.failAt.getTime() ? 'deadline' : 'late';
-        failRoots = [id];
-      } else if (blockReason) status = 'blocked';
-      else if (ready) status = 'available';
-      else status = 'locked';
-
-      if (status === 'cancelled') effChosen.set(id, []);
-      const failAcknowledged = failRoots.length > 0 && failRoots.every((root) => !!rec(root).failedAck);
-      const doing = doingRec && !done && (status === 'available' || status === 'locked' || status === 'blocked');
-      const own = n.priority ?? null;
-      const lanePriority = laneOfKey.get(n.lane)?.priority ?? DEFAULT_PRIORITY;
-      const progress: ProgressStatus = done ? 'done' : phase === 'cancelled' ? 'cancelled' : phase === 'failed' ? 'failed' : doingRec ? 'doing' : 'pending';
-      const firstChosen = status === 'cancelled' ? null : (chosen[0] ?? null);
-
-      nodes[id] = {
-        id,
-        status,
-        done,
-        ready,
-        readyExceptEvents: ready,
-        record: r,
-        choice: firstChosen,
-        waitingOn: req.dead ? [] : uniq(req.waiting),
-        softWaitingOn,
-        blockReason,
-        excludedBy,
-        failedBy,
-        failRoots,
-        failAcknowledged,
-        roadblock: status === 'failed' && !failAcknowledged,
-        stale: !done && (r.checked || ((!!r.choice || !!r.chosen?.length) && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
-        needsInput: !!n.input?.required && !r.value,
-        checklist: checklistProgress(n.checklist, r),
-        timing: { ...timing, overdue: timing.overdue && !done, late: timing.late && !done, upcoming: timing.upcoming && !done && (status === 'available' || status === 'locked' || status === 'blocked') },
-        risk: null,
-        atRiskBy: [],
-        impossible: null,
-        progress,
-        doing,
-        startedAt: r.startedAt ?? null,
-        cancelledBy,
-        priority: own ?? lanePriority,
-        priorityInherited: own === null,
-        quantity,
-        money,
-        series,
-        retry,
-        blockedBy: [],
-        exclusive: null,
-        exception,
-        held: heldNow,
-      };
+      series = { summary, goal, ended };
+    }
+    // Retry loop (REQ_LOOP_EXIT)
+    let retry: RetryEval | null = null;
+    if (n.retry) {
+      const failures = (r.attempts ?? []).filter((a) => a.outcome === 'failed').length;
+      retry = { attempt: failures + 1, failures, max: n.retry.maxAttempts, exhausted: failures >= n.retry.maxAttempts };
     }
 
-    /* ── Backward pass: what no longer leads to anything alive ── */
-    const succs = (id: string): string[] =>
-      (plan.out[id] ?? [])
-        .map((ei) => plan.edges[ei])
-        .filter((e) => !!e && !e.implicit && !e.back)
-        .map((e) => e!.to);
-    // A pending step (available or locked) with successors is pruned when none of them is alive. One
-    // pass in reverse topological order (every successor is decided before its requirements), the
-    // same result as iterating to a fixed point but linear in the edges (REQ_SCALE_DATA).
-    const pruned = new Set<string>();
-    const alive = new Map<string, boolean>();
-    for (let i = plan.topo.length - 1; i >= 0; i--) {
-      const id = plan.topo[i] as string;
-      const s = nodes[id]?.status;
-      if (s === 'done' || s === 'blocked') alive.set(id, true);
-      else if (s === 'available' || s === 'locked') {
-        const next = succs(id);
-        const ok = next.length === 0 || next.some((x) => alive.get(x) === true);
-        alive.set(id, ok);
-        if (!ok) pruned.add(id);
-      } else alive.set(id, false);
-    }
-    for (const id of [...plan.topo].reverse()) {
-      if (!pruned.has(id)) continue;
-      const ne = nodes[id];
-      if (!ne) continue;
-      const decided = succs(id)
-        .map((s) => nodes[s])
-        .filter((s): s is NodeEval => !!s);
-      if (decided.length > 0 && decided.every((s) => s.status === 'excluded' || s.status === 'cancelled')) {
-        ne.status = 'excluded';
-        ne.excludedBy = decided.every((s) => s.excludedBy === 'cancel') ? 'cancel' : 'prune';
-      } else {
-        ne.status = 'failed';
-        ne.failedBy = 'downstream';
-        ne.failRoots = uniq(decided.flatMap((s) => s.failRoots));
-        ne.failAcknowledged = ne.failRoots.length > 0 && ne.failRoots.every((root) => !!rec(root).failedAck);
-        ne.roadblock = !ne.failAcknowledged;
-      }
-      ne.waitingOn = [];
-      ne.timing.upcoming = false;
-    }
-    for (const id of plan.topo) {
-      const n = plan.nodes[id];
-      const ne = nodes[id];
-      if (n?.kind === 'note' && ne && n.annotates) {
-        const host = nodes[n.annotates];
-        if (host?.status === 'excluded' || host?.status === 'cancelled') ne.status = 'excluded';
-      }
-    }
-
-    /* ── blocking events and XOR groups (REQ_BLOCKING_EVAL) ── */
-    return applyEventBlocks(plan, nodes, now);
-  };
-
-  /* ── Held completions (REQ_BLOCKING_EVAL) ──
-   * A step completes by itself (a milestone, a wait, «auto_complete», the exit of a retry loop, a
-   * quantity or money that is reached, a series that ends) only while nothing blocks it. The blocks
-   * are known after a pass, so a pass is followed by a check: an automatic completion that happened
-   * at or after the start of the block that is active on its step now is held back, and the plan is
-   * evaluated again without it (its successors wait too). One that happened before the block began
-   * is history and stays. Without blocks there is a single pass. */
-  const doingSince = (ne: NodeEval): number => {
-    for (const raw of [ne.startedAt, ne.record.updatedAt]) {
-      const t = raw ? Date.parse(raw) : Number.NaN;
-      if (Number.isFinite(t)) return t;
-    }
-    return now.getTime();
-  };
-  /** When a step became able to act on its own: just after its requirements were met (what met them happened first) */
-  const readySince = (id: string): number => {
-    const met = metAt(plan.nodes[id]?.req ?? null);
-    return met === null ? Number.POSITIVE_INFINITY : met + 1;
-  };
-  /** When an active blocking event began: entering doing, or its window once it could act (doing or ready) */
-  const activeSince = (controller: string): number => {
-    const ne = nodes[controller];
-    const rule = plan.nodes[controller]?.blocks;
-    if (!ne || !rule) return now.getTime();
-    if (rule.activation === 'doing') return doingSince(ne);
-    const eligible = Math.min(ne.doing ? doingSince(ne) : Number.POSITIVE_INFINITY, readySince(controller));
-    const w = getStepWindow(ne);
-    return Math.max(w ? w.start.getTime() : Number.NEGATIVE_INFINITY, eligible === Number.POSITIVE_INFINITY ? now.getTime() : eligible);
-  };
-  /** When the occupant of an XOR group took it: entering doing, or its window (once ready, when that was later) */
-  const occupiedSince = (occupant: string): number => {
-    const ne = nodes[occupant];
-    if (!ne) return now.getTime();
-    if (ne.doing) return doingSince(ne);
-    const w = getStepWindow(ne);
-    const ready = readySince(occupant);
-    return Math.max(w ? w.start.getTime() : Number.NEGATIVE_INFINITY, Number.isFinite(ready) ? ready : Number.NEGATIVE_INFINITY);
-  };
-  /** When the blocks active on a step now began (the earliest of them), or null when nothing blocks it */
-  const blockStart = (id: string): number | null => {
-    const ne = nodes[id];
-    if (!ne) return null;
-    const starts = ne.blockedBy.map((b) => activeSince(b.controller));
-    const occupant = ne.exclusive?.occupant ?? null;
-    if (occupant && occupant !== id) starts.push(occupiedSince(occupant));
-    return starts.length ? Math.min(...starts) : null;
-  };
-  /** The automatic completions of the last pass that happened while a block active now was on */
-  const findHeld = (): Set<string> => {
-    const out = new Set<string>();
-    for (const [id, momentOf] of completions) {
-      const since = blockStart(id);
-      if (since === null) continue;
-      const at = momentOf();
-      if (Number.isFinite(at) && at >= since) out.add(id);
-    }
-    return out;
-  };
-  const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x));
-
-  let exclusives = runPass(NOTHING_HELD, true);
-  let held = findHeld();
-  if (held.size) {
-    // Holding a completion can release or add blocks downstream, so it is repeated until it settles. A
-    // completion that is held only while it counts as done (its own block came from it) happened
-    // before that block: when the passes go round in a cycle, only what every set of the cycle
-    // holds stays held.
-    const seen: Array<Set<string>> = [new Set(), held];
-    for (;;) {
-      exclusives = runPass(held, false);
-      const next = findHeld();
-      if (sameSet(next, held)) break;
-      const again = seen.findIndex((x) => sameSet(x, next));
-      if (again >= 0 || seen.length > MAX_HOLD_PASSES) {
-        const cycle = again >= 0 ? seen.slice(again) : [next];
-        held = new Set([...held].filter((id) => cycle.every((x) => x.has(id))));
-        exclusives = runPass(held, false);
+    const softWaitingOn = n.soft.filter((s) => !nodes[s]?.done);
+    let chosen: string[] = [];
+    let done = false;
+    switch (n.kind) {
+      case 'start':
+        done = true;
+        break;
+      case 'note':
+        break;
+      case 'decision': {
+        // REQ_DECISION_ROUTES_MODEL / REQ_DECISION_DISCARD_MODEL: chosen, discarded and pending options
+        const labels = (plan.decisions[id] ?? []).map((o) => o.label);
+        const selection: DecisionSelection = n.selection ?? 'single';
+        const picked = uniq([...(r.chosen ?? []), ...(r.choice ? [r.choice] : [])]).filter((x) => labels.includes(x));
+        const discarded = uniq(r.discarded ?? []).filter((x) => labels.includes(x) && !picked.includes(x));
+        // Single decisions with several chosen options (a change of cardinality): none counts until resolved
+        const valid = selection === 'single' ? (picked.length === 1 ? picked : []) : picked;
+        chosen = ready ? valid : [];
+        const closed = selection === 'single' ? chosen.length === 1 : !!r.closed && chosen.length > 0;
+        decisionsEval[id] = { selection, chosen: valid, discarded, pending: labels.filter((x) => !valid.includes(x) && !discarded.includes(x)), closed: selection === 'single' ? valid.length === 1 : !!r.closed && valid.length > 0 };
+        done = closed || (r.checked && !!exception);
         break;
       }
-      seen.push(next);
-      held = next;
+      default:
+        if (n.recurrence) {
+          // A recurring step: done when its goal is achieved, or when its finite series ended with every occurrence settled
+          const g = series?.goal;
+          const settled = !!series && series.ended && series.summary.pending === 0 && series.summary.doing === 0;
+          done = ready && ((!!g && !n.goal?.period && g.status === 'achieved') || (!!n.goal?.period && !!series?.ended) || (!n.goal && settled));
+          if (r.checked && exception) done = true;
+        } else if (quantity) done = (ready && quantity.complete) || (r.checked && !!exception);
+        else if (money) done = (ready && money.satisfied) || (r.checked && !!exception);
+        else if (n.auto) {
+          done = ready || (r.checked && !!exception);
+          // REQ_DATES_BUSINESS_DAYS: a milestone or junction is done at the instant its requirements were
+          // met («all»: the last of them; «any»: the route that met it first), so «M.done + 5 bd» counts from there
+          if (done && !r.doneAt) {
+            const met = metAt(n.req);
+            if (met !== null && Number.isFinite(met)) dates.setDone(id, { date: new Date(met), dateOnly: false });
+          }
+        }
+        else if (r.checked) done = ready || !!exception;
+        else if (n.retry?.until && ready && evalReq(n.retry.until).sat) {
+          // Exit by condition of a retry loop: completes when its condition holds
+          done = true;
+          const met = metAt(n.retry.until);
+          if (met !== null && Number.isFinite(met)) dates.setDone(id, { date: new Date(met), dateOnly: false });
+        } else if (phase !== 'cancelled' && phase !== 'failed') {
+          // Completes by itself (REQ_WAITS_AUTO): «auto_complete», or a wait with a fixed time.
+          // A cancelled timer keeps its result when its time comes (REQ_TIMERS_FORCE)
+          const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
+          done = at !== null;
+          if (at) dates.setDone(id, at);
+        }
+    }
+    effChosen.set(id, chosen);
+
+    let status: NodeStatus;
+    let excludedBy: NodeEval['excludedBy'] = null;
+    let failedBy: NodeEval['failedBy'] = null;
+    let failRoots: string[] = [];
+    let cancelledBy: NodeEval['cancelledBy'] = null;
+    if (n.kind === 'note') status = 'info';
+    else if (done) status = 'done';
+    else if (phase === 'cancelled') {
+      // REQ_CANCEL_NODE: cancelled by the person (different from failed and from done)
+      status = 'cancelled';
+      excludedBy = 'cancel';
+      cancelledBy = 'user';
+    } else if (phase === 'failed') {
+      status = 'failed';
+      failedBy = 'forced';
+      failRoots = [id];
+    } else if (line?.cancelled) {
+      status = 'cancelled';
+      excludedBy = 'cancel';
+      cancelledBy = 'line';
+    } else if (req.dead && req.deadBy.includes('fail')) {
+      status = 'failed';
+      failedBy = 'upstream';
+      failRoots = req.failRoots;
+    } else if (req.dead) {
+      status = 'excluded';
+      excludedBy = req.deadBy.includes('cancel') ? 'cancel' : req.deadBy.every((d) => d === 'discard') ? 'discard' : 'route';
+    } else if (retry?.exhausted) {
+      status = 'failed';
+      failedBy = 'attempts';
+      failRoots = [id];
+    } else if (series?.goal && !n.goal?.period && series.goal.status === 'impossible') {
+      status = 'failed';
+      failedBy = 'goal';
+      failRoots = [id];
+    } else if (timing.failAt && now.getTime() > timing.failAt.getTime()) {
+      status = 'failed';
+      failedBy = timing.hard && endMs(timing.hard) === timing.failAt.getTime() ? 'deadline' : 'late';
+      failRoots = [id];
+    } else if (blockReason) status = 'blocked';
+    else if (ready) status = 'available';
+    else status = 'locked';
+
+    if (status === 'cancelled') effChosen.set(id, []);
+    const failAcknowledged = failRoots.length > 0 && failRoots.every((root) => !!rec(root).failedAck);
+    const doing = doingRec && !done && (status === 'available' || status === 'locked' || status === 'blocked');
+    const own = n.priority ?? null;
+    const lanePriority = laneOfKey.get(n.lane)?.priority ?? DEFAULT_PRIORITY;
+    const progress: ProgressStatus = done ? 'done' : phase === 'cancelled' ? 'cancelled' : phase === 'failed' ? 'failed' : doingRec ? 'doing' : 'pending';
+    const firstChosen = status === 'cancelled' ? null : (chosen[0] ?? null);
+
+    nodes[id] = {
+      id,
+      status,
+      done,
+      ready,
+      record: r,
+      choice: firstChosen,
+      waitingOn: req.dead ? [] : uniq(req.waiting),
+      softWaitingOn,
+      blockReason,
+      excludedBy,
+      failedBy,
+      failRoots,
+      failAcknowledged,
+      roadblock: status === 'failed' && !failAcknowledged,
+      stale: !done && (r.checked || ((!!r.choice || !!r.chosen?.length) && n.kind === 'decision')) && status !== 'excluded' && status !== 'cancelled',
+      needsInput: !!n.input?.required && !r.value,
+      checklist: checklistProgress(n.checklist, r),
+      timing: { ...timing, overdue: timing.overdue && !done, late: timing.late && !done, upcoming: timing.upcoming && !done && (status === 'available' || status === 'locked' || status === 'blocked') },
+      risk: null,
+      atRiskBy: [],
+      impossible: null,
+      progress,
+      doing,
+      startedAt: r.startedAt ?? null,
+      cancelledBy,
+      priority: own ?? lanePriority,
+      priorityInherited: own === null,
+      quantity,
+      money,
+      series,
+      retry,
+      blockedBy: [],
+      exclusive: null,
+      exception,
+    };
+  }
+
+  /* ── Backward pass: what no longer leads to anything alive ── */
+  const succs = (id: string): string[] =>
+    (plan.out[id] ?? [])
+      .map((ei) => plan.edges[ei])
+      .filter((e) => !!e && !e.implicit && !e.back)
+      .map((e) => e!.to);
+  // A pending step (available or locked) with successors is pruned when none of them is alive. One
+  // pass in reverse topological order (every successor is decided before its requirements), the
+  // same result as iterating to a fixed point but linear in the edges (REQ_SCALE_DATA).
+  const pruned = new Set<string>();
+  const alive = new Map<string, boolean>();
+  for (let i = plan.topo.length - 1; i >= 0; i--) {
+    const id = plan.topo[i] as string;
+    const s = nodes[id]?.status;
+    if (s === 'done' || s === 'blocked') alive.set(id, true);
+    else if (s === 'available' || s === 'locked') {
+      const next = succs(id);
+      const ok = next.length === 0 || next.some((x) => alive.get(x) === true);
+      alive.set(id, ok);
+      if (!ok) pruned.add(id);
+    } else alive.set(id, false);
+  }
+  for (const id of [...plan.topo].reverse()) {
+    if (!pruned.has(id)) continue;
+    const ne = nodes[id];
+    if (!ne) continue;
+    const decided = succs(id)
+      .map((s) => nodes[s])
+      .filter((s): s is NodeEval => !!s);
+    if (decided.length > 0 && decided.every((s) => s.status === 'excluded' || s.status === 'cancelled')) {
+      ne.status = 'excluded';
+      ne.excludedBy = decided.every((s) => s.excludedBy === 'cancel') ? 'cancel' : 'prune';
+    } else {
+      ne.status = 'failed';
+      ne.failedBy = 'downstream';
+      ne.failRoots = uniq(decided.flatMap((s) => s.failRoots));
+      ne.failAcknowledged = ne.failRoots.length > 0 && ne.failRoots.every((root) => !!rec(root).failedAck);
+      ne.roadblock = !ne.failAcknowledged;
+    }
+    ne.waitingOn = [];
+    ne.timing.upcoming = false;
+  }
+  for (const id of plan.topo) {
+    const n = plan.nodes[id];
+    const ne = nodes[id];
+    if (n?.kind === 'note' && ne && n.annotates) {
+      const host = nodes[n.annotates];
+      if (host?.status === 'excluded' || host?.status === 'cancelled') ne.status = 'excluded';
     }
   }
+
+  /* ── blocking events and XOR groups (REQ_BLOCKING_EVAL) ── */
+  const exclusives = applyEventBlocks(plan, nodes, now);
 
   /* ── Risk (uncertain windows) and impossible steps (dates that do not fit) ── */
   const analysis = analyzeSchedule(plan, nodes, dates, now);

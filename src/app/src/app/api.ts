@@ -38,7 +38,7 @@ import type {
   UserPrefs,
 } from '@plan/core';
 import { fileNameFrom } from '../lib/files.ts';
-import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, isApiUnverified, mediaUrl, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, unverifiedError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, mediaUrl, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts';
 
 export { ApiError, setAckTimes, setUnauthorizedHandler, type AckSize } from './http.ts';
@@ -114,13 +114,10 @@ function fetchAttempt(method: string, path: string, headers: Record<string, stri
   const ctrl = new AbortController();
   const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
-    (e: unknown): Outcome => notSentOr(e, { kind: 'lost' }),
+    (): Outcome => ({ kind: 'lost' }),
   );
   return { outcome, sent: Promise.resolve(Date.now()), abort: () => ctrl.abort() };
 }
-
-/** A request the chain refused never left (it was not made); any other failure is what the caller says */
-const notSentOr = (e: unknown, otherwise: Outcome): Outcome => (isApiUnverified(e) ? { kind: 'error', error: unverifiedError() } : otherwise);
 
 /**
  * One try of a change with a large body (files, whole plans): with progress, and its confirmation
@@ -154,7 +151,7 @@ function xhrAttempt(path: string, headers: Record<string, string>, body: Blob | 
     xhr.onerror = () => resolve({ kind: 'lost' });
     xhr.onabort = () => resolve({ kind: 'lost' });
     xhr.send(body);
-  })).catch((e: unknown): Outcome => notSentOr(e, { kind: 'lost' }));
+  }));
   return {
     outcome,
     sent,

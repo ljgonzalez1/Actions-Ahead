@@ -22,6 +22,6 @@ export function draftRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.put<{ Params: { flow: string } }>('/api/drafts/:flow', OP, async (req) => {
     const me = userOf(req);
     saves.take(String(me.id));
-    return { draft: await deps.drafts.save(me.id, flowOf(req.params.flow), objectBody(req.body), me.uid) } satisfies DraftResponse;
+    return { draft: await deps.drafts.save(me.id, flowOf(req.params.flow), objectBody(req.body)) } satisfies DraftResponse;
   });
 }

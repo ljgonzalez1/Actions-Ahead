@@ -2,7 +2,7 @@ import { APP_VERSION, ERRORS } from '@plan/config';
 import { BUILD_ID } from '../config.ts';
 import { t } from '../i18n/index.ts';
 import { copyText } from '../lib/files.ts';
-import { apiInit, apiUrl, ensureApi } from './endpoint.ts';
+import { apiInit, apiUrl } from './endpoint.ts';
 import { openDialog, showSnack } from './ui.ts';
 
 /**
@@ -139,8 +139,6 @@ async function sendReport(r: ErrorRecord): Promise<void> {
       /* no page */
     }
     const body = JSON.stringify({ name: r.name, message: r.message, stack: r.stack, scope: r.scope, where: r.where, page, build: BUILD_ID, version: APP_VERSION });
-    // The report carries the session: only to an address of the API that passed its checks (REQ_API_CHAIN)
-    await ensureApi();
     const res = await fetch(apiUrl('/api/client-errors'), apiInit({ method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }));
     if (res.ok) r.ref = ((await res.json()) as { ref?: string }).ref ?? null;
   } catch {

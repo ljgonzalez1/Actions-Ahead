@@ -81,8 +81,6 @@ export type PlanWriteHook = (ctx: PlanWriteContext) => Promise<void>;
 
 interface Compiled {
   rev: number;
-  /** The hash of the stored document: a revision number alone may repeat after a restore */
-  hash: string;
   doc: PlanDocument;
   load: LoadResult;
   plan: CompiledPlan | null;
@@ -90,11 +88,7 @@ interface Compiled {
   steps: Set<string>;
 }
 
-/**
- * Compiled plans kept in memory per instance, by account, revision AND the hash of the stored
- * document: a restore rewinds the revisions, so the same number may name another document later
- * (an edit on another replica after the restore). A hit needs both to match.
- */
+/** Compiled plans kept in memory per instance (by account and revision) */
 const CACHE_MAX = 50;
 
 const conflictError = (rev: number, base?: number) => conflict('plan-conflict', 'The plan changed on another device: reload it', { params: { rev, ...(base !== undefined ? { base } : {}) } });
@@ -140,11 +134,11 @@ export class Plans implements OwnerLookup {
   async compiled(q: Q, userId: number): Promise<Compiled> {
     const row = await this.planRow(q, userId);
     const hit = this.cache.get(userId);
-    if (hit && hit.rev === row.rev && hit.hash === row.hash) return hit;
+    if (hit && hit.rev === row.rev) return hit;
     // A stored plan is always read (even if PLAN_STEPS_MAX was lowered later): only new changes are limited
     const load = loadPlanDocument(row.doc ?? {}, { now: new Date(), maxSteps: Number.POSITIVE_INFINITY });
     const doc = (load.document ?? row.doc) as PlanDocument;
-    const c: Compiled = { rev: row.rev, hash: row.hash, doc, load, plan: load.plan, def: load.definition, steps: load.definition ? stepUidsOf(load.definition) : new Set() };
+    const c: Compiled = { rev: row.rev, doc, load, plan: load.plan, def: load.definition, steps: load.definition ? stepUidsOf(load.definition) : new Set() };
     this.cache.set(userId, c);
     if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value as number);
     return c;

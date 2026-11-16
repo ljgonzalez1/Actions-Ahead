@@ -469,9 +469,7 @@ export class StorageCatalog {
       const f = check.finish;
       return this.finishDeletion(id, f.status, f.detail, 'state' in f && f.state ? f.state : f.status === 'deleted' ? 'remove' : null);
     }
-    // 2. Retention: a restorable backup that still needs it protects it (it goes back to review). The
-    //    backup refuses while a clone runs: nothing references the key here any more (checked above,
-    //    under the lock), so no snapshot taken after this point can reference it either.
+    // 2. Retention: a restorable backup that still needs it protects it (it goes back to review)
     if ((await this.retainedKeys([check.key])).has(check.key)) return this.finishDeletion(id, 'skipped', 'retained by a backup', 'review');
     // 3. The store (conditional on the etag where supported)
     try {

@@ -28,9 +28,7 @@ const MEDIA_PATTERN = /^(\d{1,15})\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/;
  *    answer a fresh challenge, and the challenge travels without the session.
  *  · media keys: short-lived signed keys for the addresses of pictures and files (<img>, links)
  *    when the API is on another origin and no cookie travels («?media=»). They end with the
- *    session's version (signing out everywhere, a new password), after API_ROUTE.mediaTtlS, and
- *    with the generation of the data (a restore): they name the account by its stable uid too, so
- *    a numeric id is never enough to read another account's files.
+ *    session's version (signing out everywhere, a new password) and after API_ROUTE.mediaTtlS.
  */
 export class ApiIdentity {
   private id: string | null = null;
@@ -57,9 +55,9 @@ export class ApiIdentity {
     return hmac(await this.proofKey(userId), `proof:${nonce}`);
   }
 
-  mediaToken(u: MediaAccount, generation: string): string {
+  mediaToken(u: { id: number; token_version: number }): string {
     const exp = Math.floor(this.now() / 1000) + API_ROUTE.mediaTtlS;
-    return `${u.id}.${exp}.${this.mediaSignature(u, generation, exp)}`;
+    return `${u.id}.${exp}.${this.mediaSignature(u.id, u.token_version, exp)}`;
   }
 
   /** The account of a media key that has not expired (its signature is checked by mediaValid) */
@@ -72,21 +70,14 @@ export class ApiIdentity {
     return id;
   }
 
-  /** The key was made by this API for this account (its uid) at its current session version and data generation */
-  mediaValid(raw: string, u: MediaAccount, generation: string): boolean {
+  /** The key was made by this API for this account at its current session version */
+  mediaValid(raw: string, u: { id: number; token_version: number }): boolean {
     const m = MEDIA_PATTERN.exec(raw);
     if (!m || Number(m[1]) !== u.id) return false;
-    return same(m[3] ?? '', this.mediaSignature(u, generation, Number(m[2])));
+    return same(m[3] ?? '', this.mediaSignature(u.id, u.token_version, Number(m[2])));
   }
 
-  private mediaSignature(u: MediaAccount, generation: string, exp: number): string {
-    return hmac(this.secret, `media:${u.id}:${u.uid}:${u.token_version}:${generation}:${exp}`);
+  private mediaSignature(userId: number, tokenVersion: number, exp: number): string {
+    return hmac(this.secret, `media:${userId}:${tokenVersion}:${exp}`);
   }
-}
-
-/** What a media key is bound to: the account (numeric id and stable uid) and its session version */
-export interface MediaAccount {
-  id: number;
-  uid: string;
-  token_version: number;
 }

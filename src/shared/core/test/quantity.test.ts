@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   combineThresholds,
   evaluateQuantity,
-  findQuantityCompletedAt,
   meetsQuantityThreshold,
   readContributions,
   readDecimal,
@@ -130,25 +129,5 @@ describe('REQ_PARTIAL_MODEL · evaluation and thresholds', () => {
     expect(combineThresholds('any', [lower, higher])).toBe(true);
     expect(combineThresholds('all', [])).toBe(true);
     expect(combineThresholds('any', [])).toBe(false);
-  });
-});
-
-describe('REQ_BLOCKING_EVAL · when a quantity was completed (replaying its contributions)', () => {
-  const t = (s: string): number | null => (s === 'bad' ? null : Date.parse(s));
-  const timed = (id: string, amount: number, at: string | null): Contribution => ({ id, amount, at });
-
-  it('the moment of the contribution that reached the whole amount, in time order (exact decimals)', () => {
-    const list = [timed('b', 70, '2026-11-10T10:00:00Z'), timed('a', 30, '2026-11-10T09:00:00Z'), timed('c', 5, '2026-11-10T11:00:00Z')];
-    expect(findQuantityCompletedAt(KM, list, t)).toBe(Date.parse('2026-11-10T10:00:00Z'));
-    const tenths: QuantitySpec = { unit: 'l', required: 0.3 };
-    expect(findQuantityCompletedAt(tenths, [timed('a', 0.1, '2026-11-10T09:00:00Z'), timed('b', 0.2, '2026-11-10T09:30:00Z')], t)).toBe(Date.parse('2026-11-10T09:30:00Z'));
-  });
-
-  it('null while it is not complete; unknown (-Infinity) when a contribution has no time; a duplicated id counts once', () => {
-    expect(findQuantityCompletedAt(KM, [timed('a', 99, '2026-11-10T09:00:00Z')], t)).toBeNull();
-    expect(findQuantityCompletedAt(KM, [timed('a', 100, null)], t)).toBe(Number.NEGATIVE_INFINITY);
-    expect(findQuantityCompletedAt(KM, [timed('a', 100, 'bad')], t)).toBe(Number.NEGATIVE_INFINITY);
-    expect(findQuantityCompletedAt(KM, [timed('a', 60, '2026-11-10T09:00:00Z'), timed('a', 60, '2026-11-10T10:00:00Z')], t)).toBeNull();
-    expect(findQuantityCompletedAt({ unit: 'km', required: 0 }, [], t)).toBeNull();
   });
 });
