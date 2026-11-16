@@ -29,7 +29,7 @@ function syncHeaders(device?: string | null, epoch?: string | null): Record<stri
   return h;
 }
 
-function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | Blob | undefined): Attempt {
+function fetchAttempt(method: string, path: string, headers: Record<string, string>, payload: string | undefined): Attempt {
   const ctrl = new AbortController();
   const outcome = apiFetch(path, { method, headers, body: payload, cache: 'no-store', signal: ctrl.signal }).then(
     (res) => outcomeOf(res, path),
@@ -45,23 +45,6 @@ export function sendCommand<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const payload = body !== undefined ? JSON.stringify(body) : undefined;
   return runOp<T>(ctx.opId, ctx.size, () => fetchAttempt(method, path, headers, payload), true, { failFast: ctx.failFast ?? false });
-}
-
-/**
- * Sends a file of a step or a line kept by the queue: the raw file with its name in «X-File-Name», with
- * its own identifier (a retry with the same one is never applied twice: the server knows it by its bytes)
- */
-export function sendFile<T>(path: string, file: Blob, name: string, ctx: CommandContext): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(offlineError());
-  const headers: Record<string, string> = {
-    'X-Requested-With': 'plan',
-    'X-Ack-Timeout': String(ackTime(ctx.size)),
-    'X-Op-Id': ctx.opId,
-    'X-File-Name': encodeURIComponent(name),
-    'Content-Type': file.type || 'application/octet-stream',
-    ...syncHeaders(ctx.device, ctx.epoch),
-  };
-  return runOp<T>(ctx.opId, ctx.size, () => fetchAttempt('POST', path, headers, file), true, { failFast: ctx.failFast ?? false });
 }
 
 export type Receipt = { kind: 'op'; op: OpInfo } | { kind: 'unknown' } | { kind: 'lost' };

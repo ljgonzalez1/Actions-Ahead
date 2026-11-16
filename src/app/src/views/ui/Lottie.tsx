@@ -14,7 +14,9 @@ interface Props {
 
 /**
  * A Lottie animation drawn in a worker thread (so it never competes with the page for the main
- * thread) on a canvas. With «reduce motion» the last frame is shown still.
+ * thread) on a canvas. With «reduce motion» the last frame is shown still. The animation is
+ * decorative: where the player cannot run (no Worker or OffscreenCanvas, its files not loaded while
+ * offline), the canvas stays empty and `onComplete` still runs, so nothing waits for it forever.
  */
 export function Lottie({ name, size = 6, loop = false, className = '', label, onComplete }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -26,17 +28,23 @@ export function Lottie({ name, size = 6, loop = false, className = '', label, on
     if (!canvas) return;
     let alive = true;
     let destroy: (() => void) | null = null;
+    const finish = () => setTimeout(() => alive && done.current?.(), 0);
     void (async () => {
-      const [Player, data] = await Promise.all([lottiePlayer(), lottieData(name)]);
-      if (!alive) return;
-      const still = reducedMotion();
-      const p = new Player({ canvas, data, autoplay: !still, loop: loop && !still, workerId: 'ui', renderConfig: { autoResize: true, freezeOnOffscreen: true } });
-      p.addEventListener('load', () => {
-        if (still) void p.setFrame(Math.max(0, p.totalFrames - 1));
-      });
-      p.addEventListener('complete', () => done.current?.());
-      destroy = () => void p.destroy();
-      if (still) setTimeout(() => done.current?.(), 0);
+      try {
+        const [Player, data] = await Promise.all([lottiePlayer(), lottieData(name)]);
+        if (!alive) return;
+        const still = reducedMotion();
+        const p = new Player({ canvas, data, autoplay: !still, loop: loop && !still, workerId: 'ui', renderConfig: { autoResize: true, freezeOnOffscreen: true } });
+        p.addEventListener('load', () => {
+          if (still) void p.setFrame(Math.max(0, p.totalFrames - 1));
+        });
+        p.addEventListener('complete', () => done.current?.());
+        destroy = () => void p.destroy();
+        if (still) finish();
+      } catch {
+        // The player cannot run here: the page goes on without the animation
+        if (alive) finish();
+      }
     })();
     return () => {
       alive = false;

@@ -5,10 +5,7 @@ import { t } from '../i18n/index.ts';
 import { saveBlob } from '../lib/files.ts';
 import { ImageError, toWebp } from '../lib/image.ts';
 import { api, ApiError } from './api.ts';
-import { currentDevice } from './device.ts';
 import { flowsApi } from './flowsApi.ts';
-import { knownOffline } from './offline/commands.ts';
-import { activeScope, enqueue, pendingUploads, QueueError } from './offline/queue.ts';
 import { getState, update } from './store.ts';
 import { advanceHead, reloadSnapshot } from './sync.ts';
 import { changeFailed, openDialog, setBusy, showError, showSnack, working } from './ui.ts';
@@ -27,28 +24,9 @@ export const filesOf = (owner: string): AttachmentMeta[] =>
     .attachments.filter((a) => a.owner === owner)
     .sort((a, b) => a.position - b.position);
 
-/** Files of a kind a step or a line can still take (the ones waiting on this device to be uploaded count too) */
+/** Files of a kind a step or a line can still take */
 export function roomFor(owner: string, kind: AttachmentKind): number {
-  return ATTACHMENT_KINDS[kind].maxPerOwner - filesOf(owner).filter((a) => a.kind === kind).length - pendingUploads(owner).filter((u) => u.fileKind === kind).length;
-}
-
-/**
- * Offline (REQ_OFFLINE_QUEUE): the file is kept on this device and uploaded in order with the other
- * changes when the connection is back (the server checks it then as any upload). False when there is
- * no copy of the plan to queue it on: it needs the connection.
- */
-async function queueUpload(owner: string, ownerKind: AttachmentOwnerKind, fileKind: AttachmentKind, file: Blob, name: string): Promise<boolean> {
-  if (!activeScope() || !getState().data) return false;
-  try {
-    await enqueue({ kind: 'upload', ownerKind, owner, name, fileKind, size: file.size, file }, { epoch: currentDevice()?.epoch ?? null });
-  } catch (e) {
-    if (!(e instanceof QueueError)) throw e;
-    const o = t().areas.offline;
-    showSnack(e.reason === 'quota' || e.reason === 'full' || e.reason === 'storage' ? o.queueFull : o.needsConnection, undefined, 'error');
-    return true;
-  }
-  showSnack(t().attachments.queued({ name }));
-  return true;
+  return ATTACHMENT_KINDS[kind].maxPerOwner - filesOf(owner).filter((a) => a.kind === kind).length;
 }
 
 export function storageFull(): boolean {
@@ -102,12 +80,6 @@ export async function addFiles(owner: string, ownerKind: AttachmentOwnerKind, fi
       }
     } else if (file.size > ATTACHMENT_KINDS[kind].maxBytes) {
       showSnack(t().errors['attachment-too-large']({ max: ATTACHMENT_KINDS[kind].maxBytes }), undefined, 'error');
-      continue;
-    }
-    if (knownOffline()) {
-      setProgress(owner, null);
-      if (await queueUpload(owner, ownerKind, kind, blob, name)) continue;
-      showSnack(t().areas.offline.needsConnection, undefined, 'warn');
       continue;
     }
     setBusy(owner, 'upload');

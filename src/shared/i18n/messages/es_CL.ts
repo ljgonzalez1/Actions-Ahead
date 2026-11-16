@@ -1024,8 +1024,6 @@ export default function messages(f: Fmt): Messages {
       uploading: (p: { name: string }) => `Subiendo ${p.name}…`,
       preparing: (p: { name: string }) => `Preparando ${p.name}…`,
       uploaded: (p: { name: string }) => `${p.name} adjuntado`,
-      queued: (p: { name: string }) => `${p.name} quedó guardado en este dispositivo: se sube cuando vuelva la conexión`,
-      waiting: 'Esperando la conexión',
       sanitized: 'El archivo se limpió antes de guardarlo (se quitaron scripts, archivos incrustados o datos ocultos).',
       tooLarge: (p: { max: number }) => `El archivo es demasiado grande (el máximo es ${f.bytes(p.max)}).`,
       quota: (p: { used: number; quota: number }) => `${f.bytes(p.used)} de ${f.bytes(p.quota)} usados`,

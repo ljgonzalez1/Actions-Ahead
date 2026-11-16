@@ -78,15 +78,10 @@ restore `camera`, the board on phones may restore `lane`.
 Supported (checked with the cached plan by the same engine as the server, queued, drawn as local):
 
 - editing the fields of an existing step (`step.update`, except the key `id`);
-- every progress intent of a step: toggle, check (with a value), uncheck, choose, value, accept a failure, tick a checklist item;
-- adding a file (a photo, already made smaller, or a document) to an existing step or line: the
-  command keeps the file itself (a `Blob` in IndexedDB) until it is uploaded; the files waiting count
-  toward the room of their step for their kind and show in its list as «waiting for the connection».
-  On replay it goes to the ordinary upload route with its `X-Op-Id` (never uploaded twice); a step or
-  line deleted meanwhile, no room left on the server or a file it refuses is a conflict.
+- every progress intent of a step: toggle, check (with a value), uncheck, choose, value, accept a failure, tick a checklist item.
 
 Needs the connection (refused offline with `needsConnection()`; the form keeps what was typed):
-creating, moving or deleting steps and lines, renaming keys, line fields, tabs, deleting files, YAML
+creating, moving or deleting steps and lines, renaming keys, line fields, tabs, files, YAML
 upload/download, the document for an assistant, shared links, notes (they are shown read-only from
 the copy), account and administration.
 

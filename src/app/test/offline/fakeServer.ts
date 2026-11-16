@@ -1,5 +1,5 @@
 import { AUTO_REPLAY_MAX_S, FORMAT_VERSION, SECOND_MS } from '@plan/config';
-import { applyOps, evaluatePlan, planIntent, type AttachmentMeta, type Change, type Intent, type NodeRecord, type OpInfo, type PlanResponse, type VersionedRecord } from '@plan/core';
+import { applyOps, evaluatePlan, planIntent, type Change, type Intent, type NodeRecord, type OpInfo, type PlanResponse, type VersionedRecord } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { loadPlanDocument, loadPlanText, type PlanDocument } from '@plan/core/file';
 import { touchedByEdit, type AnchorVerdict, type DevicePrefsRecord, type SyncHelloResponse } from '@plan/core/offline';
@@ -55,11 +55,6 @@ export class FakeServer {
   seq = 0;
   log: LogEntry[] = [];
   ops = new Map<string, OpRow>();
-  /** Files of the steps and lines (uploads), and the bytes each upload carried */
-  files: AttachmentMeta[] = [];
-  uploads: Array<{ opId: string | undefined; name: string; bytes: number }> = [];
-  /** Room for files on the server: an upload past it is refused (attachment-quota) */
-  quota = 50_000_000;
   devices = new Map<string, string>();
   prefs = new Map<string, DevicePrefsRecord>();
   /** Every request rejects as if there were no network */
@@ -256,36 +251,6 @@ export class FakeServer {
         return json(200, { op: row.info });
       }
       return row ? json(200, { op: row.info }) : error(404, 'op-unknown');
-    }
-    const uploadPath = /^\/api\/(steps|lines)\/([^/]+)\/attachments$/.exec(path);
-    if (uploadPath && method === 'POST') {
-      const opId = headers['X-Op-Id'];
-      const epoch = headers['x-sync-epoch'];
-      if (epoch !== undefined && epoch !== this.epoch) return error(409, 'epoch-mismatch');
-      if (opId) {
-        const known = this.ops.get(opId);
-        if (known?.info.status === 'done' || known?.info.status === 'failed') return json(known.info.httpStatus ?? 200, known.info.result);
-      }
-      const [, ownerKind, owner] = uploadPath as unknown as [string, 'steps' | 'lines', string];
-      // A Blob of the browser or of Node (the tests keep files as Node's): what matters is its size
-      const file = init.body && typeof init.body === 'object' && 'size' in init.body && 'arrayBuffer' in init.body ? (init.body as Blob) : null;
-      const name = decodeURIComponent(headers['X-File-Name'] ?? '');
-      const exists = ownerKind === 'lines' ? this.doc.lines.some((l) => l.uid === owner) : this.doc.lines.some((l) => l.steps.some((st) => st.uid === owner));
-      const used = this.files.reduce((n, f) => n + f.size, 0);
-      let out: { status: number; body: unknown };
-      if (!file) out = { status: 400, body: { error: { code: 'invalid-body', message: 'body' } } };
-      else if (!exists) out = { status: 404, body: { error: { code: ownerKind === 'lines' ? 'line-not-found' : 'step-not-found', message: 'gone' } } };
-      else if (used + file.size > this.quota) out = { status: 409, body: { error: { code: 'attachment-quota', message: 'full' } } };
-      else {
-        const meta: AttachmentMeta = { uid: `f${String(this.files.length + 1).padStart(63, '0')}`, owner, ownerKind: ownerKind === 'lines' ? 'line' : 'step', kind: 'pdf', mime: file.type, name, storedName: name, size: file.size, width: null, height: null, pages: 1, position: this.files.length, createdAt: new Date(this.now).toISOString(), thumb: null };
-        this.files.push(meta);
-        this.uploads.push({ opId, name, bytes: file.size });
-        const storage = { used: used + file.size, quota: this.quota, warn: this.quota };
-        this.push({ seq: 0, kind: 'files', added: [meta], removed: [], storage });
-        out = { status: 200, body: { attachment: meta, storage, ...this.head() } };
-      }
-      if (opId) this.ops.set(opId, { info: { id: opId, status: out.status < 300 ? 'done' : 'failed', httpStatus: out.status, result: out.body }, route: path });
-      return json(out.status, out.body);
     }
     if ((path === '/api/plan/edit' || path === '/api/state/intent') && method === 'POST') {
       const opId = headers['X-Op-Id'];

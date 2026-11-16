@@ -197,13 +197,3 @@
 .file-availability.is-missing {
   color: var(--st-on-warn-container);
 }
-
-/* A file waiting on this device to be uploaded (REQ_OFFLINE_QUEUE): dashed, like a local change */
-.files-pending .file-row.is-pending {
-  border: 1px dashed var(--md-outline);
-  border-radius: 0.5rem;
-  opacity: 0.85;
-}
-.files-pending .file-row-main {
-  cursor: default;
-}

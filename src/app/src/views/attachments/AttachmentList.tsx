@@ -4,7 +4,6 @@ import { shortName, splitName } from '@plan/core/sanitize/text';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { api } from '../../app/api.ts';
 import { addFiles, downloadFile, onUploadProgress, removeFile, storageFull, uploadProgress } from '../../app/files.ts';
-import { onQueueChange, pendingUploads } from '../../app/offline/queue.ts';
 import { useStore } from '../../app/store.ts';
 import { confirmAction, openDialog } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
@@ -35,44 +34,6 @@ function FileName({ name }: { name: string }) {
 
 function useProgress(owner: string): number | null {
   return useSyncExternalStore(onUploadProgress, () => uploadProgress(owner));
-}
-
-/** The files waiting on this device to be uploaded to a step or a line (REQ_OFFLINE_QUEUE) */
-function usePendingUploads(owner: string): ReturnType<typeof pendingUploads> {
-  const [list, setList] = useState(() => pendingUploads(owner));
-  useEffect(() => {
-    setList(pendingUploads(owner));
-    return onQueueChange(() => setList(pendingUploads(owner)));
-  }, [owner]);
-  return list;
-}
-
-/** A file kept on this device until the connection is back: its name, its kind and that it waits */
-function PendingUploads({ owner }: { owner: string }) {
-  const { m } = useI18n();
-  const waiting = usePendingUploads(owner);
-  if (!waiting.length) return null;
-  const status = m.areas.offline.panel.status;
-  return (
-    <ul className="files-docs files-pending" aria-label={m.areas.offline.panel.title}>
-      {waiting.map((u) => (
-        <li key={u.opId} className={`file-row kind-${u.fileKind} is-pending`}>
-          <span className="file-row-main">
-            <span className="file-row-thumb" aria-hidden="true">
-              <Icon name={kindIcon(u.fileKind)} />
-            </span>
-            <span className="file-row-text">
-              <FileName name={u.name} />
-              <span className="muted small">
-                {m.attachments.kinds[u.fileKind]} · {m.attachments.size({ bytes: u.size })}
-              </span>
-              <span className="file-availability is-missing">{u.status === 'pending' || u.status === 'sending' ? m.attachments.waiting : status[u.status]}</span>
-            </span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /**
@@ -171,8 +132,7 @@ export function AttachmentList({ owner, ownerKind, title }: { owner: string; own
           ))}
         </ul>
       )}
-      <PendingUploads owner={owner} />
-      {!files.length && !busy && !pendingUploads(owner).length && <p className="muted small files-empty">{m.attachments.empty}</p>}
+      {!files.length && !busy && <p className="muted small files-empty">{m.attachments.empty}</p>}
       {busy && (
         <div className="upload-progress" role="status">
           <Busy />

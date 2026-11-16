@@ -1,7 +1,7 @@
-import { ATTACHMENT_KINDS, OFFLINE_SYNC } from '@plan/config';
+import { OFFLINE_SYNC } from '@plan/config';
 import { applyOps, evaluatePlan, planIntent, type Intent, type NodeRecord, type VersionedRecord } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
-import { commandTargets, offlineEditSupport, type OfflineCommand, type OfflineUpload } from '@plan/core/offline';
+import { commandTargets, offlineEditSupport, type OfflineCommand } from '@plan/core/offline';
 import { newOpId } from '../ops.ts';
 import { compile, linesByKey, reproject, setProjector, type ConfirmedPlan, type Projector } from '../plan.ts';
 import { getState, update } from '../store.ts';
@@ -137,21 +137,8 @@ function checkLocally(cmd: OfflineCommand): void {
     return;
   }
   const plan = s.data.plan;
-  if (cmd.kind === 'upload') {
-    // The step or line exists in the copy, and the file still fits next to the ones it has and the ones waiting
-    const exists = cmd.ownerKind === 'line' ? plan.lanes.some((l) => l.uid === cmd.owner) : !!plan.uidToId[cmd.owner];
-    if (!exists) throw new QueueError('invalid', 'The step or line does not exist');
-    const have = s.attachments.filter((a) => a.owner === cmd.owner && a.kind === cmd.fileKind).length + pendingUploads(cmd.owner).filter((u) => u.fileKind === cmd.fileKind).length;
-    if (have >= ATTACHMENT_KINDS[cmd.fileKind].maxPerOwner) throw new QueueError('invalid', 'No room for another file of this kind');
-    return;
-  }
   const key = plan.uidToId[cmd.intent.nodeId];
   if (!key) throw new QueueError('invalid', 'The step does not exist');
-}
-
-/** What is known before an upload: how many files of its kind the step or line had */
-function filesBefore(cmd: OfflineUpload): Record<string, unknown> {
-  return { [`${cmd.owner}.files`]: getState().attachments.filter((a) => a.owner === cmd.owner && a.kind === cmd.fileKind).length };
 }
 
 /**
@@ -163,7 +150,7 @@ export async function enqueue(cmd: OfflineCommand, opts: { opId?: string; uncert
   const s = getState();
   if (!sc || !s.meta || !s.data) throw new QueueError('no-copy', 'There is no copy of the plan on this device');
   checkLocally(cmd);
-  const before = cmd.kind === 'edit' ? fieldsBefore(s.data, cmd.ops) : cmd.kind === 'upload' ? filesBefore(cmd) : recordBefore(s.nodes, cmd.intent.nodeId);
+  const before = cmd.kind === 'edit' ? fieldsBefore(s.data, cmd.ops) : recordBefore(s.nodes, cmd.intent.nodeId);
   const entry: QueueEntry = {
     opId: opts.opId ?? newOpId(),
     scope: scopeKey(sc.accountUid, sc.planUid),
@@ -231,11 +218,6 @@ export async function markReview(reason: ReviewReason): Promise<void> {
   await saveEntries(entries.filter((e) => e.status !== 'review' || e.review !== reason).map((e) => ({ ...e, status: 'review' as const, review: reason })));
 }
 
-/** The files waiting on this device to be uploaded to a step or a line, in their order */
-export function pendingUploads(owner: string): Array<OfflineUpload & { opId: string; status: QueueEntry['status'] }> {
-  return entries.flatMap((e) => (e.command.kind === 'upload' && e.command.owner === owner ? [{ ...e.command, opId: e.opId, status: e.status }] : []));
-}
-
 /* ───────────── The projection: confirmed copy + pending changes ───────────── */
 
 function intentNodeKey(data: PlanData, intent: Intent): string | null {
@@ -262,7 +244,7 @@ export const projectPending: Projector = (c: ConfirmedPlan, nowMs: number) => {
       const next = compile(r.load.document, data.issues);
       if (!next) continue;
       data = next;
-    } else if (cmd.kind === 'intent') {
+    } else {
       const key = intentNodeKey(data, cmd.intent);
       if (!key) continue;
       const byKey: Record<string, NodeRecord> = {};
