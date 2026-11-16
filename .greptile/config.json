@@ -1,0 +1,242 @@
+{
+  "strictness": 2,
+  "effort": "base",
+  "commentTypes": [
+    "logic",
+    "syntax"
+  ],
+  "autoReview": [
+    "open"
+  ],
+  "fixWithAI": true,
+  "shouldUpdateDescription": false,
+  "updateSummaryOnly": false,
+  "autoApprove": {
+    "enabled": false
+  },
+  "summarySection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "issuesTableSection": {
+    "included": true,
+    "collapsible": true,
+    "defaultOpen": true
+  },
+  "confidenceScoreSection": {
+    "included": true
+  },
+  "sequenceDiagramSection": {
+    "included": false
+  },
+  "instructions": "Review Action Plan as a security-sensitive, self-hosted TypeScript monorepo with a React PWA, Fastify backend, shared engine, PostgreSQL, S3-compatible storage, and Docker deployments. Discover paths and APIs from the current PR; src modules may change before merge. The canonical version is src/package.json and generated format/schema/docs/examples must stay consistent. Review the PR plus relevant unchanged callers, contracts, persistence, concurrency, and authorization boundaries. Use docs/design/contracts/, docs/format.md, schema/tasks.schema.json, docs/testing.md, and current code as context, not unverified proof of implementation. Prioritize substantiated P0/P1 defects, practical P2 defects, data preservation, offline synchronization, build/QA integrity, and security of error reporting. Never intentionally omit an identified critical vulnerability or serious bug to reduce comment count. For each material finding provide exact location, root cause, trigger, impact, ordered LLM-ready minimal correction, regression tests, and acceptance criteria. Follow .greptile/rules.md. Avoid speculative, duplicate, cosmetic, or unnecessary-refactoring findings. Automatic review is on PR opening only, not subsequent pushes.",
+  "rules": [
+    {
+      "id": "security-boundaries",
+      "rule": "Review authentication, authorization, user isolation, administrative privileges, sessions, API identity, request validation, secret handling, and sensitive data exposure. Investigate realistic cross-account attacks and check existing safeguards.",
+      "scope": [
+        "src/backend/**",
+        "src/app/**",
+        "src/gateway/**",
+        "src/shared/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "business-logic-invariants",
+      "rule": "Verify plan semantics, dependencies, blocking rules, state transitions, decisions, recurrence, business days, quantities, deadlines, forced overrides, and server-side enforcement. Check consistency between the shared engine, backend, and user interfaces.",
+      "scope": [
+        "src/shared/**",
+        "src/backend/**",
+        "src/app/**",
+        "schema/**",
+        "examples/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "database-and-persistence",
+      "rule": "Identify transaction failures, data corruption, lost writes, unsafe deletion, schema inconsistencies, invalid migrations, and violations of persistence guarantees. Investigate behavior across PostgreSQL, service operations, and related storage.",
+      "scope": [
+        "src/backend/**",
+        "src/shared/**",
+        "compose.yml",
+        "stack.yml",
+        "schema/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "operations-and-idempotency",
+      "rule": "Verify mutation idempotency, operation identifiers, revision checks, acknowledgments, retries, concurrent requests, and recovery after uncertain outcomes. Check that actions are not silently duplicated, lost, or incorrectly acknowledged.",
+      "scope": [
+        "src/app/**",
+        "src/backend/**",
+        "src/shared/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "offline-reconciliation",
+      "rule": "Investigate offline queues, replay ordering, snapshots, device identity, synchronization, session expiration, conflicts, server-clock validation, and reconnect behavior. Prevent silent data loss, duplicate operations, and unsafe acceptance of stale mutations.",
+      "scope": [
+        "src/app/**",
+        "src/backend/**",
+        "src/shared/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "backup-and-restore",
+      "rule": "Review backup consistency, committed transaction replication, backup activation and deactivation, retention, recovery, restoration, and coordination with S3. Identify realistic risks of incomplete backups, unsafe restoration, or permanent data loss.",
+      "scope": [
+        "src/backend/**",
+        "src/s3/**",
+        "compose.yml",
+        "stack.yml"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "file-and-document-security",
+      "rule": "Review YAML normalization, schema and format validation, multi-part imports, update-without-deleting behavior, DOCX generation and prompt-injection boundaries, uploads, attachments, image processing, S3 ownership, path handling and resource limits. Cross-check docs/format.md, schema/tasks.schema.json and examples/; untrusted documents must never override privileged instructions or silently delete existing data.",
+      "scope": [
+        "src/shared/**",
+        "src/backend/**",
+        "src/app/**",
+        "src/s3/**",
+        "schema/**",
+        "examples/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "sharing-and-private-data",
+      "rule": "Verify read-only sharing, token validation, link expiration and revocation, selected-tab visibility, private data filtering, attachment permissions, and account separation. Investigate unauthorized information disclosure across all relevant services.",
+      "scope": [
+        "src/backend/**",
+        "src/app/**",
+        "src/shared/**",
+        "src/gateway/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "deployment-and-network",
+      "rule": "Review gateway routing, reverse-proxy behavior, API path rewriting, CORS, trusted hosts, authentication boundaries, exposed ports, service isolation, environment variables, health checks, and Compose/Swarm behavior. Check effective configurations and realistic deployment scenarios. Examine container build context, non-root execution, image base selection, and release/QA boundary assumptions.",
+      "scope": [
+        "compose.yml",
+        "stack.yml",
+        "example.env",
+        "src/gateway/**",
+        "src/backend/**",
+        "src/app/**",
+        "src/s3/**",
+        ".dockerignore",
+        "src/docker/**",
+        "src/qa/**",
+        ".github/workflows/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "api-contract-consistency",
+      "rule": "Compare relevant API implementations, OpenAPI definitions, shared types, frontend callers, validation rules, error contracts, and operation semantics. Report meaningful inconsistencies affecting security, functionality, or compatibility.",
+      "scope": [
+        "src/backend/**",
+        "src/app/**",
+        "src/shared/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "frontend-and-pwa-reliability",
+      "rule": "Investigate significant frontend state errors, stale rendering, unsafe asynchronous actions, PWA caching, service-worker behavior, offline data protection, interaction correctness, accessibility, localization, and browser compatibility. Prioritize reproducible failures.",
+      "scope": [
+        "src/app/**",
+        "src/shared/**"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "large-input-performance",
+      "rule": "Identify significant performance or memory problems involving large plans, graph evaluation, YAML processing, rendering, indexing, searches, uploads, or excessive resource usage. Prefer evidence-based complexity analysis over speculative optimization. Evaluate the supported format limits and real-world workloads; do not lower valid limits without evidence.",
+      "scope": [
+        "src/app/**",
+        "src/backend/**",
+        "src/shared/**",
+        "schema/**",
+        "examples/**"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "meaningful-test-coverage",
+      "rule": "Identify missing or ineffective regression tests for important behavior, security boundaries, concurrency, recovery, malformed inputs, and changed contracts. Recommend executable tests without treating coverage percentages as proof of correctness. Check current CI and QA scripts when relevant, including build gates, coverage floors, Docker integration, and browser E2E.",
+      "scope": [
+        "src/**",
+        ".github/workflows/**"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "llm-ready-remediation",
+      "rule": "Every material finding must contain precise root-cause analysis, affected code locations, triggering conditions, expected and actual behavior, practical impact, detailed ordered correction instructions for a coding LLM, regression tests, and verifiable acceptance criteria.",
+      "severity": "high"
+    },
+    {
+      "id": "version-and-contract-consistency",
+      "rule": "Verify that src/package.json is the single version source and that generated schema, examples, OpenAPI, DOCX templates, image tags, manifests and format references remain consistent after changes. Check src/scripts/version.mjs and docs/format.md before calling a discrepancy; report actual broken contracts or failed version checks.",
+      "scope": [
+        "src/**",
+        "schema/**",
+        "examples/**",
+        "docs/format.md",
+        "compose.yml",
+        "stack.yml",
+        ".github/workflows/**"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "ci-qa-build-gate-integrity",
+      "rule": "Investigate changed CI, lint, tests, coverage floors, build gates, container helpers and browser harnesses for bypasses, false-pass conditions, incorrect exit status, unsafe environment assumptions, supply-chain exposure, or divergence between tested and shipped artifacts. Require evidence before claiming the pipeline ran; do not suggest disabling checks.",
+      "scope": [
+        ".github/workflows/**",
+        "src/qa/**",
+        "src/scripts/**",
+        "src/docker/**",
+        "src/.oxlintrc.json",
+        "src/app/e2e/**",
+        "src/app/Dockerfile",
+        "src/backend/Dockerfile",
+        "src/gateway/**",
+        "src/s3/**",
+        "compose.yml",
+        "stack.yml"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "error-reporting-privacy-and-abuse",
+      "rule": "Review client/server error reporting, crash/HTTP error reference generation, severity classification, rate limits, deduplication, safe log and stack presentation, sensitive-data redaction, admin-only access and alert email behavior. Check multiple backend replicas, mail outages and retries; avoid exposing tokens, passwords or private payloads through reports.",
+      "scope": [
+        "src/backend/**",
+        "src/app/**",
+        "src/shared/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "tutorial-practice-isolation",
+      "rule": "Review onboarding, feature tour and optional practice against real application state, account boundaries, localization, persistence, rollback, and destructive effects. Check that demonstration interactions cannot unintentionally alter or leak real user data, and that practice completion rules match the shared engine. Report concrete UX or correctness defects, not cosmetic differences.",
+      "scope": [
+        "src/app/**",
+        "src/shared/**",
+        "examples/**"
+      ],
+      "severity": "medium"
+    }
+  ]
+}
