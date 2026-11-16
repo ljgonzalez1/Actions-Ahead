@@ -17,8 +17,6 @@ export const PLATFORM = {
     goalLookbackMs: 35 * DAY_MS,
     /** Finished jobs are kept as history this long */
     keepMs: 30 * DAY_MS,
-    /** A timer held back by a block whose end is not known (an event in progress) is checked again this often (REQ_BLOCKING_EVAL) */
-    heldRetryMs: 5 * MINUTE_MS,
   },
   reminders: {
     /** Every replica looks for due reminders this often (REQ_RECURRENCE_NOTIFY) */

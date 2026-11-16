@@ -8,7 +8,7 @@ import { evaluationOf, linesByKey, planOf, stateByKey } from '../../app/plan.ts'
 import { runIntent } from '../../app/progress.ts';
 import { getState } from '../../app/store.ts';
 import { openDialog, openEditor, openNode, showSnack } from '../../app/ui.ts';
-import { canUndoStep, currentUndoScope, pushUndo, undoLast } from '../../app/undo.ts';
+import { canUndoStep, pushUndo, undoLast } from '../../app/undo.ts';
 import { t } from '../../i18n/index.ts';
 import { copyText } from '../../lib/files.ts';
 import type { IconName } from '../../lib/icons.ts';
@@ -72,7 +72,6 @@ export function previewComplete(plan: CompiledPlan, ev: Evaluation, id: string):
  * once the server confirmed it, keeps how to undo it (REQ_TOOLS)
  */
 export async function toggleWithUndo(id: string): Promise<void> {
-  const recordedIn = currentUndoScope();
   const before = evaluationOf(getState())?.nodes[id]?.record.checked ?? false;
   await runIntent({ type: 'toggle', nodeId: id });
   const s = getState();
@@ -87,7 +86,7 @@ export async function toggleWithUndo(id: string): Promise<void> {
     undo: () => setChecked(id, before),
     redo: () => setChecked(id, after),
     redoConflict: () => ((evaluationOf(getState())?.nodes[id]?.record.checked ?? false) === before ? null : m.changedSince),
-  }, recordedIn);
+  });
 }
 
 /** Sets a step checked or not (quietly: the undo notice is the one shown); true when confirmed */
@@ -116,7 +115,6 @@ export async function duplicateStep(id: string): Promise<boolean> {
   const found = findStep(doc, node.uid);
   if (!found) return false;
   const m = t().areas.diagram;
-  const recordedIn = currentUndoScope();
   const uid = newUid();
   const ops: EditOp[] = [{ op: 'step.create', uid, line: found.line.uid, step: duplicateFields(found.step, m.node.copyTitle({ title: node.title })) }];
   const r = await applyEdit(ops);
@@ -131,7 +129,7 @@ export async function duplicateStep(id: string): Promise<boolean> {
     conflict: () => (planOf(getState())?.uidToId[created] ? null : m.undo.changedSince),
     undo: async () => (await sendEdit([{ op: 'step.delete', uid: created, detach: true }])).ok,
     redo: null,
-  }, recordedIn);
+  });
   navigateToUid(created, { sheet: true });
   return true;
 }

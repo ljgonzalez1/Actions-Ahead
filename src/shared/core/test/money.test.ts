@@ -1,6 +1,6 @@
 import { MONEY_LIMITS } from '@plan/config';
 import { describe, expect, it } from 'vitest';
-import { convertMoney, evaluateMoney, findMoneySatisfiedSince, formatMoney, getCurrencyMinorDigits, parseMoneyAmount, readMoneyEntries, readMoneySpec, releaseReservation, reserveFunds, type MoneyEntry, type MoneySpec } from '../src/quantity/index.ts';
+import { convertMoney, evaluateMoney, formatMoney, getCurrencyMinorDigits, parseMoneyAmount, readMoneyEntries, readMoneySpec, releaseReservation, reserveFunds, type MoneyEntry, type MoneySpec } from '../src/quantity/index.ts';
 
 /** REQ_MONEY_MODEL: money required, available, reserved and paid */
 
@@ -143,33 +143,5 @@ describe('REQ_MONEY_MODEL · reservations of a shared balance', () => {
     expect(reserveFunds(pool, first.reservations, { id: 'viaje', amountMinor: 100_000 })).toEqual({ ok: false, code: 'money-insufficient', freeMinor: 50_000 });
     expect(reserveFunds(pool, first.reservations, { id: 'viaje', amountMinor: 50_000 })).toMatchObject({ ok: true, freeAfterMinor: 0 });
     expect(reserveFunds(pool, [], { id: 'x', amountMinor: -1 })).toMatchObject({ ok: false, code: 'money-amount-invalid' });
-  });
-});
-
-describe('REQ_BLOCKING_EVAL · since when the money is satisfied (replaying the ledger)', () => {
-  const t = (s: string): number | null => (s === 'bad' ? null : Date.parse(s));
-  const at = (e: MoneyEntry, when: string | null): MoneyEntry => ({ ...e, at: when });
-  const FUNDS: MoneySpec = { currency: 'CLP', requiredMinor: 100, mode: 'funds' };
-
-  it('a payment: the moment of the entry that paid it in full; null while it is not paid', () => {
-    expect(findMoneySatisfiedSince(RENT, [at(entry('a', 'paid', 100_000), '2026-11-10T09:00:00Z'), at(entry('b', 'paid', 50_000), '2026-11-10T10:00:00Z')], t)).toBe(Date.parse('2026-11-10T10:00:00Z'));
-    expect(findMoneySatisfiedSince(RENT, [at(entry('a', 'paid', 100_000), '2026-11-10T09:00:00Z')], t)).toBeNull();
-    // In time order, whatever the order of the ledger
-    expect(findMoneySatisfiedSince(RENT, [at(entry('b', 'paid', 50_000), '2026-11-10T10:00:00Z'), at(entry('a', 'paid', 100_000), '2026-11-10T09:00:00Z')], t)).toBe(Date.parse('2026-11-10T10:00:00Z'));
-  });
-
-  it('funds: a reservation that lowered the free balance moves the moment to the latest crossing', () => {
-    const ledger = [at(entry('a', 'available', 100), '2026-11-10T08:00:00Z'), at(entry('r', 'reserved', 50), '2026-11-10T09:00:00Z'), at(entry('b', 'available', 60), '2026-11-10T10:00:00Z')];
-    expect(findMoneySatisfiedSince(FUNDS, ledger, t)).toBe(Date.parse('2026-11-10T10:00:00Z'));
-  });
-
-  it('unknown when an entry that counts has no time; entries of another currency or duplicated do not count', () => {
-    expect(findMoneySatisfiedSince(RENT, [at(entry('a', 'paid', 150_000), null)], t)).toBe(Number.NEGATIVE_INFINITY);
-    expect(findMoneySatisfiedSince(RENT, [at(entry('a', 'paid', 150_000), 'bad')], t)).toBe(Number.NEGATIVE_INFINITY);
-    const other = { ...at(entry('x', 'paid', 1), null), currency: 'USD' };
-    const dup = at(entry('a', 'paid', 7), null);
-    expect(findMoneySatisfiedSince(RENT, [at(entry('a', 'paid', 150_000), '2026-11-10T09:00:00Z'), other, dup], t)).toBe(Date.parse('2026-11-10T09:00:00Z'));
-    // Nothing required: satisfied since always
-    expect(findMoneySatisfiedSince({ ...FUNDS, requiredMinor: 0 }, [], t)).toBe(Number.NEGATIVE_INFINITY);
   });
 });

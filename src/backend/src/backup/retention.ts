@@ -64,41 +64,19 @@ export class BackupRetention {
   /**
    * Keys of S3 objects the backup still needs: the live copy (and a staging copy being built) while
    * the backup is enabled, and the return point of the last restore in the main database.
-   *
-   * Fails closed while a clone (turning the backup on, a rebuild) or a restore is pending or running,
-   * from the moment it is asked for: a clone reads a snapshot of the main database and fills the
-   * staging copy table by table, so a file deleted in the main database after that snapshot may be
-   * referenced by rows not copied yet. The situation is read before and after the keys: a task that
-   * started (or a new generation) in between makes the answer unsafe, and it fails closed too.
-   *
-   * Why a deletion already past this check cannot cross a later snapshot: the deletion of the
-   * catalog (StorageCatalog.runDeletion) first checks, under the lock of the object, that nothing in
-   * the main database references it, and no new reference can appear after that. A clone whose
-   * snapshot starts later sees no row naming the key; one that started earlier is running, and this
-   * check refuses.
    */
   async listObjectKeysNeededByBackup(columns: readonly S3KeyColumn[] = S3_KEY_COLUMNS): Promise<Set<string>> {
-    const before = await this.situation();
     const keys = await keysInSchema(this.main.kysely, BACKUP.schemas.returnPoint, columns);
-    const backup = this.backup();
-    if (backup && before.mode !== 'disabled') {
-      try {
-        for (const schema of [BACKUP.schemas.live, BACKUP.schemas.staging]) for (const k of await keysInSchema(backup.kysely, schema, columns)) keys.add(k);
-      } catch (e) {
-        throw new BackupRetentionError('unreachable', `The backup database cannot be read (${e instanceof Error ? e.name : 'error'}): nothing may be purged until it answers`);
-      }
-    }
-    const after = await this.situation();
-    if (after.mode !== before.mode || after.generation !== before.generation) throw new BackupRetentionError('busy', 'The backup changed while its files were listed: try the purge again');
-    return keys;
-  }
-
-  /** The mode and generation of the backup; throws «busy» while a clone or a restore is pending or running */
-  private async situation(): Promise<{ mode: string; generation: number }> {
     const state = await readState(this.main.kysely);
     const task = await activeTask(this.main.kysely);
     if (task?.kind === 'restore') throw new BackupRetentionError('busy', 'A restore is running: try the purge again when it ends');
-    if (task || state.mode === 'rebuilding') throw new BackupRetentionError('busy', 'The backup is being cloned: try the purge again when the clone ends');
-    return { mode: state.mode, generation: state.generation };
+    const backup = this.backup();
+    if (!backup || state.mode === 'disabled') return keys;
+    try {
+      for (const schema of [BACKUP.schemas.live, BACKUP.schemas.staging]) for (const k of await keysInSchema(backup.kysely, schema, columns)) keys.add(k);
+    } catch (e) {
+      throw new BackupRetentionError('unreachable', `The backup database cannot be read (${e instanceof Error ? e.name : 'error'}): nothing may be purged until it answers`);
+    }
+    return keys;
   }
 }

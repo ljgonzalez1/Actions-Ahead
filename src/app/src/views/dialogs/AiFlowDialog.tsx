@@ -51,7 +51,7 @@ function useDrafts(): (flow: DraftFlow) => DraftController {
     window.addEventListener('online', retry);
     return () => {
       window.removeEventListener('online', retry);
-      // What was typed and not sent yet goes now, for its own account only (the copy of this device keeps it anyway)
+      // What was typed and not sent yet goes now (the copy of this device keeps it anyway)
       for (const d of drafts.values()) void d.flush().finally(() => d.dispose());
       drafts.clear();
     };
@@ -69,8 +69,6 @@ function useDrafts(): (flow: DraftFlow) => DraftController {
           setTimer: (fn, ms) => window.setTimeout(fn, ms),
           clearTimer: (id) => window.clearTimeout(id as number),
           now: () => new Date(),
-          // Bound to the account that opened the dialog: never sent while another one is signed in
-          signedIn: () => getState().session?.uid ?? null,
         },
       });
       map.current.set(flow, d);

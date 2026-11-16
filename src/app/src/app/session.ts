@@ -22,7 +22,7 @@ import { warnStorage } from './files.ts';
 import { applySnapshot, forgetPlan, planOf } from './plan.ts';
 import { applyTextSize, applyTheme, watchSystemTheme, watchTextSize } from './prefs.ts';
 import { refreshPushState, startLocalReminders } from './push.ts';
-import { checkSiteVersion, freeOfflineSpace, initPwa, purgeUserCaches } from './pwa.ts';
+import { checkSiteVersion, freeOfflineSpace, initPwa, keepStoragePersistent, purgeUserCaches } from './pwa.ts';
 import { getState, initialOffline, initialState, update } from './store.ts';
 import { checkNow, reloadSnapshot, startSync, stopSync } from './sync.ts';
 import type { View } from './types.ts';
@@ -294,6 +294,8 @@ export async function boot(): Promise<void> {
   }
   void refreshPushState().catch(() => undefined);
   void checkSiteVersion();
+  // The site, the copy of the plan and the thumbnails are worth keeping for a signed-in person
+  if (getState().session) void keepStoragePersistent();
 }
 
 /** «/?step=<uid>» (from a notification) or «/?view=calendar» (shortcut of the app; any view: kanban, board…) */
@@ -314,6 +316,7 @@ export async function login(username: string, password: string): Promise<void> {
   update({ snack: null });
   await startSession(r.user);
   void refreshPushState();
+  void keepStoragePersistent();
 }
 
 /** A request for an account: the administrator approves it from the administration */

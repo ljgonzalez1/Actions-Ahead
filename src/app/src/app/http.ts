@@ -1,6 +1,6 @@
 import { ACK, OPS } from '@plan/config';
 import type { ApiErrorBody, ApiErrorCode, Issue, IssueParams } from '@plan/core';
-import { forgetApiSession, isApiUnverified } from './endpoint.ts';
+import { forgetApiSession } from './endpoint.ts';
 
 /** What every request of the API shares: errors, confirmation times and the contact with the server */
 
@@ -11,7 +11,7 @@ export type AckSize = 'minor' | 'major';
  * the app goes through apiFetch (or openApiXhr for uploads with progress), and every address of a
  * picture or a file through mediaUrl.
  */
-export { apiFetch, apiInit, apiReady, apiUrl, ensureApi, forgetApiSession, isApiUnverified, mediaUrl, noteSessionGrant, openApiXhr } from './endpoint.ts';
+export { apiFetch, apiInit, apiUrl, ensureApi, forgetApiSession, mediaUrl, noteSessionGrant, openApiXhr } from './endpoint.ts';
 
 export class ApiError extends Error {
   override name = 'ApiError';
@@ -58,13 +58,6 @@ export const noteContact = (): void => onContact();
 export const GATEWAY_ERRORS = [502, 503, 504];
 
 export const offlineError = () => new ApiError(0, 'unavailable', 'There is no connection: the change was not made', {}, true);
-
-const UNVERIFIED = 'api-unverified';
-/** No address of the API passed the checks of the chain (REQ_API_CHAIN): the request was never sent */
-export const unverifiedError = () => new ApiError(0, 'unavailable', 'The server cannot be reached safely: nothing was sent', { detail: UNVERIFIED }, true);
-export const isUnverifiedError = (e: unknown): boolean => e instanceof ApiError && e.extra.detail === UNVERIFIED;
-/** The refusal of the chain as the error every caller of the API knows (anything else as it is) */
-export const asApiError = (e: unknown): unknown => (isApiUnverified(e) ? unverifiedError() : e);
 export const timeoutError = () => new ApiError(504, 'ack-timeout', 'The change was not confirmed in time, so it was not made', {}, true);
 
 export function isErrorBody(v: unknown): v is ApiErrorBody {

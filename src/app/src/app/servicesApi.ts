@@ -26,7 +26,7 @@ import type {
   NetworkSettingsSaveRequest,
   NetworkSettingsView,
 } from '@plan/core';
-import { ackTime, ApiError, apiFetch, asApiError, ensureApi, errorFrom, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
+import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 
 /**
  * HTTP client of the services (kept apart from api.ts so the areas do not collide): avatars,
@@ -123,9 +123,7 @@ function uploadPicture<T>(method: 'PUT' | 'POST', path: string, file: Blob, onPr
     };
     xhr.onabort = () => reject(timeoutError());
     xhr.send(file);
-  })).catch((e: unknown) => {
-    throw asApiError(e);
-  });
+  }));
 }
 
 const enc = encodeURIComponent;

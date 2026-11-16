@@ -1,4 +1,4 @@
-import { ACCOUNT_STATUSES, type AccountStatus, API_TOKENS, BACKUP, type LocaleCode, LOCALES, MAIL_SETTINGS, PROFILE_POLICY, RATE_LIMITS, REGISTRATION, type Role, SERVER, SESSION_COOKIE } from '@plan/config';
+import { ACCOUNT_STATUSES, type AccountStatus, API_TOKENS, type LocaleCode, LOCALES, MAIL_SETTINGS, PROFILE_POLICY, RATE_LIMITS, REGISTRATION, type Role, SERVER, SESSION_COOKIE } from '@plan/config';
 import type { AdminUser, AvatarInfo, Profile, SessionUser, TokenCreated, TokenInfo, UserPrefs } from '@plan/core';
 import { minimalDocument } from '@plan/core/file';
 import {
@@ -29,7 +29,6 @@ import { getSetting, nowIso, parseJson, randomToken, sha256, toBool, type Q } fr
 import { sql } from 'kysely';
 import { RateLimiter } from '../http/input.ts';
 import type { Audit } from './audit.ts';
-import { readSyncEpoch } from './epoch.ts';
 import { AppError, badRequest, conflict, forbidden, notFound, tooMany, unprocessable } from './errors.ts';
 
 /** A new account starts its first steps: language (when it has none), sizes, tutorial (SETUP_STEPS) */
@@ -51,11 +50,6 @@ const FIRST_STEPS: UserPrefs = { setup: 'sizes' };
 export const SETTING_JWT = 'jwt_secret';
 /** Accounts are re-read from the database after this long (sessions of frozen accounts end then) */
 const USER_CACHE_MS = 10_000;
-/**
- * How long a replica trusts the generation of the data it read (the sync epoch). A restore starts a
- * new one: every session and media key of the previous one ends on every replica within this time.
- */
-const GENERATION_CACHE_MS = BACKUP.barrierCacheMs;
 /** «last seen» is written at most this often per account */
 const SEEN_EVERY_MS = 60_000;
 const JWT_ALG = 'HS256';
@@ -190,7 +184,6 @@ export class Accounts {
   private secret: Uint8Array | null = null;
   private cache = new Map<number, { row: UserRow; at: number }>();
   private tokenCache = new Map<string, { userId: number; tokenId: number; at: number }>();
-  private generation: { value: string; at: number } | null = null;
   private seen = new Map<number, number>();
   private loginByIp = new RateLimiter(RATE_LIMITS.loginFailures.windowMs, RATE_LIMITS.loginFailures.max);
   private loginByName = new RateLimiter(RATE_LIMITS.loginFailures.windowMs, RATE_LIMITS.loginFailures.max);
@@ -218,7 +211,6 @@ export class Accounts {
     private readonly db: Db,
     private readonly log: Log,
     private readonly audit: Audit,
-    private readonly opts: { generationCacheMs?: number } = {},
   ) {}
 
   /* ───────── secrets and the accounts from .env ───────── */
@@ -266,32 +258,9 @@ export class Accounts {
 
   /* ───────── sessions ───────── */
 
-  /**
-   * The generation of the data: the sync epoch, which every restore rotates. Sessions and media keys
-   * carry it, so after a restore every one issued before ends (also for an account whose numeric id
-   * and session version the restored rows repeat). A new generation also empties the caches of
-   * accounts and tokens of this replica: they describe the data before the restore.
-   */
-  async authGeneration(): Promise<string> {
-    const g = this.generation;
-    if (g && Date.now() - g.at < (this.opts.generationCacheMs ?? GENERATION_CACHE_MS)) return g.value;
-    const value = await readSyncEpoch(this.db.kysely);
-    if (g && g.value !== value) {
-      this.cache.clear();
-      this.tokenCache.clear();
-    }
-    this.generation = { value, at: Date.now() };
-    return value;
-  }
-
-  /**
-   * A session for the account: signed with the session secret; names the account by its numeric id
-   * AND its stable uid, its session version and the generation of the data (REQ_AUTH_SESSION). A
-   * numeric id alone never authenticates: a restore can make the same id name another account.
-   */
   async issueSession(u: UserRow): Promise<{ token: string; maxAgeS: number }> {
     const maxAgeS = this.cfg.sessionDays * DAY_S;
-    const token = await new SignJWT({ tv: u.token_version, role: u.role, uid: u.uid, gen: await this.authGeneration() })
+    const token = await new SignJWT({ tv: u.token_version, role: u.role })
       .setProtectedHeader({ alg: JWT_ALG })
       .setSubject(String(u.id))
       .setIssuer(SERVER.jwtIssuer)
@@ -309,10 +278,8 @@ export class Accounts {
       const { payload } = await jwtVerify(token, await this.key(), { issuer: SERVER.jwtIssuer, algorithms: [JWT_ALG] });
       const id = Number(payload.sub);
       if (!Number.isInteger(id)) return null;
-      // Issued in another generation of the data (before a restore): ended
-      if (payload['gen'] !== (await this.authGeneration())) return null;
       const u = await this.byId(id);
-      if (!u || u.status !== 'active' || u.uid !== payload['uid'] || u.token_version !== Number(payload['tv'])) return null;
+      if (!u || u.status !== 'active' || u.token_version !== Number(payload['tv'])) return null;
       this.touch(u.id);
       return u;
     } catch {

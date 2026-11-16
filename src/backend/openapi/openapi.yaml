@@ -499,7 +499,6 @@ components:
         text: { type: string, maxLength: 1000000 }
         baseRevision: { type: [integer, 'null'] }
         planUid: { type: [string, 'null'], description: 'update drafts: the plan the text was written for (another plan now → 409 draft-plan-changed)' }
-        accountUid: { type: [string, 'null'], description: 'the account (uid) that wrote the text; another account signed in now → 409 draft-account-changed (compared with the session, never used to choose an account)' }
 
     ApiInstance:
       type: object
@@ -942,7 +941,7 @@ paths:
         '200': { description: 'The draft or null', content: { application/json: { schema: { $ref: '#/components/schemas/DraftResponse' } } } }
     put:
       tags: [drafts]
-      summary: Save the draft on a base revision (an older base → 409 draft-conflict; an update draft of a replaced plan → 409 draft-plan-changed; a draft of another account → 409 draft-account-changed)
+      summary: Save the draft on a base revision (an older base → 409 draft-conflict; an update draft of a replaced plan → 409 draft-plan-changed)
       parameters: [{ name: flow, in: path, required: true, schema: { type: string, enum: [create, update] } }, { $ref: '#/components/parameters/OpId' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftSaveRequest' } } } }
       responses:

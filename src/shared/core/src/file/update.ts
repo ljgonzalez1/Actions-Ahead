@@ -92,41 +92,14 @@ export function mergeUpdate(current: PlanDocument, upload: Obj, ctx: Ctx): Updat
   const removed: string[] = [];
   const upLines = Array.isArray(upload['lines']) ? upload['lines'] : [];
 
-  // Where every step is, by uid and by key: ordered positions (line, then place), so matching stays
-  // linear in the size of the plan and of the file (REQ_SCALE_DATA). A step that moves to another line
-  // leaves a hole that is removed at the end, so the positions never shift while the file is merged.
-  type Pos = { li: number; si: number };
-  const HOLE: Obj = Object.freeze({}) as Obj;
-  const byUid = new Map<string, Pos[]>();
-  const byKey = new Map<string, Pos[]>();
-  const before = (a: Pos, b: Pos): boolean => a.li < b.li || (a.li === b.li && a.si < b.si);
-  const place = (index: Map<string, Pos[]>, k: string, p: Pos): void => {
-    if (!k) return;
-    const list = index.get(k);
-    if (!list) {
-      index.set(k, [p]);
-      return;
+  // Where every current step is (uid → line index), to detect moves
+  const locate = (uid: string): { li: number; si: number } | null => {
+    for (let li = 0; li < lines.length; li++) {
+      const si = (lines[li] as Obj & { steps: Obj[] }).steps.findIndex((s) => text(s['uid']) === uid);
+      if (si >= 0) return { li, si };
     }
-    let i = list.length;
-    while (i > 0 && before(p, list[i - 1] as Pos)) i--;
-    list.splice(i, 0, p);
+    return null;
   };
-  const unplace = (index: Map<string, Pos[]>, k: string, p: Pos): void => {
-    const list = k ? index.get(k) : undefined;
-    if (!list) return;
-    const i = list.findIndex((x) => x.li === p.li && x.si === p.si);
-    if (i >= 0) list.splice(i, 1);
-    if (!list.length) index.delete(k);
-  };
-  const track = (step: Obj, p: Pos): void => {
-    place(byUid, text(step['uid']), p);
-    place(byKey, text(step['id']), p);
-  };
-  const untrack = (step: Obj, p: Pos): void => {
-    unplace(byUid, text(step['uid']), p);
-    unplace(byKey, text(step['id']), p);
-  };
-  lines.forEach((l, li) => l.steps.forEach((s, si) => track(s, { li, si })));
 
   upLines.forEach((ul) => {
     if (!isPlainObject(ul)) return;
@@ -149,37 +122,35 @@ export function mergeUpdate(current: PlanDocument, upload: Obj, ctx: Ctx): Updat
     steps.forEach((st) => {
       if (!isPlainObject(st)) return;
       const uid = text(st['uid']);
-      const key = text(st['id']);
       // The same step written in another line of the current plan: a move (the uid is kept)
-      let at: Pos | null = uid ? (byUid.get(uid)?.[0] ?? null) : null;
-      if (!at && key) {
-        // By key in this line, else (a step without uid) by key anywhere in the plan
-        const found = byKey.get(key);
-        at = found?.find((p) => p.li === li) ?? (!uid ? (found?.[0] ?? null) : null);
+      let at = uid ? locate(uid) : null;
+      if (!at) {
+        const byKey = line.steps.findIndex((x) => text(x['id']) === text(st['id']) && !!text(st['id']));
+        if (byKey >= 0) at = { li, si: byKey };
+        else if (!uid && text(st['id'])) {
+          // A step without uid matched by key anywhere in the plan
+          for (let l2 = 0; l2 < lines.length && !at; l2++) {
+            const s2 = (lines[l2] as Obj & { steps: Obj[] }).steps.findIndex((x) => text(x['id']) === text(st['id']));
+            if (s2 >= 0) at = { li: l2, si: s2 };
+          }
+        }
       }
       if (!at) {
         line.steps.push({ ...st });
-        track(st, { li, si: line.steps.length - 1 });
-        report.created.push({ kind: 'step', uid, id: key });
+        report.created.push({ kind: 'step', uid, id: text(st['id']) });
         return;
       }
       const owner = lines[at.li] as Obj & { steps: Obj[] };
       const prev = owner.steps[at.si] as Obj;
       const merged = mergeFields(prev, st);
-      untrack(prev, at);
       if (at.li !== li) {
-        owner.steps[at.si] = HOLE;
+        owner.steps.splice(at.si, 1);
         line.steps.push(merged);
-        track(merged, { li, si: line.steps.length - 1 });
         report.moved.push({ uid: text(merged['uid']), id: text(merged['id']), from: text(owner['id']), to: text(line['id']) });
-      } else {
-        owner.steps[at.si] = merged;
-        track(merged, at);
-      }
+      } else owner.steps[at.si] = merged;
       report.changed.push({ kind: 'step', uid: text(merged['uid']), id: text(merged['id']) });
     });
   });
-  for (const l of lines) if (l.steps.includes(HOLE)) l.steps = l.steps.filter((s) => s !== HOLE);
 
   // Tabs and groups: added or changed field by field; never removed by absence
   const upsertList = (key: 'tabs' | 'groups', kind: DeleteKind): Obj[] => {

@@ -256,22 +256,6 @@ describe('REQ_DOC_DRAFTS · drafts per account, flow and plan, never overwritten
     expect(codeOf(await ana.put('/api/drafts/create', { text: 5, baseRevision: 2 }))).toBe('invalid-body');
     expect((await ana.put('/api/drafts/create', { text: 'x'.repeat(PLATFORM.drafts.textMax + 1), baseRevision: 2 })).statusCode).toBe(413);
   });
-
-  it('a draft written by another account is refused, never filed under the account signed in', async () => {
-    const anaUid = (await ana.ok<{ user: { uid: string } }>(ana.get('/api/auth/me'))).user.uid;
-    const beaUid = (await bea.ok<{ user: { uid: string } }>(bea.get('/api/auth/me'))).user.uid;
-    const before = (await bea.ok<DraftResponse>(bea.get('/api/drafts/create'))).draft;
-    // A device that switched from Ana to Bea sends a text Ana wrote: Bea's session refuses it
-    const crossed = await bea.put('/api/drafts/create', { text: 'Private text of Ana', baseRevision: before?.revision ?? null, accountUid: anaUid });
-    expect(crossed.statusCode).toBe(409);
-    expect(codeOf(crossed)).toBe('draft-account-changed');
-    expect((await bea.ok<DraftResponse>(bea.get('/api/drafts/create'))).draft?.text ?? null).toBe(before?.text ?? null);
-    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/create'))).draft?.text).not.toBe('Private text of Ana');
-    // The account that wrote it is the one signed in: saved as always (the field never chooses another account)
-    const own = await bea.ok<DraftResponse>(bea.put('/api/drafts/create', { text: 'Text of Bea', baseRevision: before?.revision ?? null, accountUid: beaUid }));
-    expect(own.draft?.text).toBe('Text of Bea');
-    expect(codeOf(await bea.put('/api/drafts/create', { text: 'x', baseRevision: own.draft?.revision ?? null, accountUid: 7 }))).toBe('invalid-body');
-  });
 });
 
 describe('REQ_UPDATE_NO_DELETE · deletions are confirmed one by one', () => {

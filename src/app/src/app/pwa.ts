@@ -266,26 +266,54 @@ function waitForWaiting(reg: ServiceWorkerRegistration, ms: number): Promise<Ser
   });
 }
 
-/** Signing out (or another account): the files and thumbnails kept for viewing offline are erased */
+/** Signing out (or another account): the thumbnails kept for viewing offline are erased */
 export async function purgeUserCaches(): Promise<void> {
   try {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k.startsWith(`${OFFLINE.cachePrefix}-files`) || k.startsWith(`${OFFLINE.cachePrefix}-thumbs`)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith(`${OFFLINE.cachePrefix}-thumbs`)).map((k) => caches.delete(k)));
   } catch {
     /* no Cache API */
   }
   navigator.serviceWorker?.controller?.postMessage('PURGE_USER');
 }
 
+let persistenceAsked = false;
+
 /**
- * The device is full and the copy of the plan could not be written: the files kept for quick
- * viewing and the code loaded on demand are erased (they come back from the server when needed),
- * then the copy is written again. The plan, its pending changes and the interface stay.
+ * Asks the browser to keep what this site stores (the installed site, the copy of the plan with its
+ * pending changes, the thumbnails) instead of erasing it when the device runs short of space. Asked
+ * once a session, for a signed-in person; the browser decides (Chromium grants it to installed and
+ * often used sites, Firefox asks the person, Safari grants it to apps on the home screen). True when
+ * the storage is persistent, false when the browser said no, null when it cannot tell.
+ */
+export async function keepStoragePersistent(): Promise<boolean | null> {
+  if (persistenceAsked) return null;
+  persistenceAsked = true;
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+  if (!storage || typeof storage.persist !== 'function') return null;
+  try {
+    if (typeof storage.persisted === 'function' && (await storage.persisted())) return true;
+    return await storage.persist();
+  } catch {
+    return null;
+  }
+}
+
+/** Tests: the next call asks again */
+export function resetStoragePersistenceForTests(): void {
+  persistenceAsked = false;
+}
+
+/**
+ * The device is full and the copy of the plan could not be written: the thumbnails kept for
+ * viewing offline and the code cached when first used are erased (they come back from the server
+ * when needed), then the copy is written again. The plan, its pending changes and the installed
+ * site stay.
  */
 export async function freeOfflineSpace(): Promise<void> {
   try {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k.startsWith(`${OFFLINE.cachePrefix}-files`) || k.startsWith(`${OFFLINE.cachePrefix}-thumbs`) || k.startsWith(`${OFFLINE.cachePrefix}-runtime`)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith(`${OFFLINE.cachePrefix}-thumbs`) || k.startsWith(`${OFFLINE.cachePrefix}-runtime`)).map((k) => caches.delete(k)));
   } catch {
     /* no Cache API */
   }

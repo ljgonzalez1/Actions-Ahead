@@ -9,7 +9,7 @@ import { createTriggers, CAPTURE_TRIGGER, TRUNCATE_TRIGGER } from './capture.ts'
 import { readCheckpoint } from './checkpoint.ts';
 import { failure } from './failure.ts';
 import { keysInSchema, S3_KEY_COLUMNS } from './retention.ts';
-import { checksumTable, chunkRows, createTableIn, currentSchema, insertJsonRows, keepSequenceAhead, missingInSchema, REPLICATED_TABLES, sequenceIsAhead, syncSequence, type TableSum, uidColumns } from './tables.ts';
+import { checksumTable, chunkRows, createTableIn, currentSchema, insertJsonRows, missingInSchema, REPLICATED_TABLES, sequenceIsAhead, syncSequence, uidColumns, type TableSum } from './tables.ts';
 
 /**
  * Restore of the main database from the verified backup (REQ_BACKUP_RESTORE):
@@ -189,8 +189,6 @@ export async function restoreFromBackup(main: Db, backup: Db, opts: RestoreOptio
               await sql`alter table ${sql.id(candidate, t.name)} set schema ${sql.id(cur)}`.execute(trx);
             }
             await sql`drop schema ${sql.id(candidate)}`.execute(trx);
-            // An id used after the point (an account created since, its tokens) is never handed out again
-            for (const t of tables) await keepSequenceAhead(trx, cur, t, returnPoint);
             await createTriggers(trx, cur, tables);
             await stage(hooks, 'verify-switch');
             for (const t of tables) {

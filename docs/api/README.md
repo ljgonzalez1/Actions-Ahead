@@ -37,9 +37,6 @@ token (§2) and ignore cookies.
   (shown once; the administrator must have granted API access, else 403 `api-access`). Send
   `Authorization: Bearer <token>`. Renewal = ask for a new token before `info.expiresAt`; revoke old ones
   with `DELETE /api/me/tokens/:id`. A revoked or expired token → 401.
-- **After a restore of a backup:** every session ends (a session belongs to the account's identity and to
-  the generation of the data), so everyone signs in again: 401. API tokens are part of the data: the ones
-  of the restored point keep working, later ones are gone.
 - **Roles:** user routes refuse the administrator and the other way round (403 `forbidden`). Every user
   route acts only on the signed-in account (another account's uid is simply «not found»).
 - **Rate limits:** 429 `rate-limited` with `Retry-After` (seconds) and `params.retryMs`.

@@ -356,45 +356,6 @@ export function evaluateMoney(spec: MoneySpec, entries: readonly MoneyEntry[]): 
   };
 }
 
-/**
- * Since when the money of a step is satisfied: replaying its ledger in time order, the moment it
- * last became satisfied (ms; REQ_BLOCKING_EVAL holds back a completion that happens while its step
- * is blocked). Reservations can lower the free balance, so the latest crossing counts. Null when it
- * is not satisfied; -Infinity when an entry that counts has no known time.
- */
-export function findMoneySatisfiedSince(spec: MoneySpec, entries: readonly MoneyEntry[], timeOf: (at: string) => number | null): number | null {
-  if (!evaluateMoney(spec, entries).satisfied) return null;
-  const seen = new Set<string>();
-  const counted: Array<{ t: number; kind: MoneyEntryKind; amount: bigint }> = [];
-  for (const e of entries) {
-    if (seen.has(e.id)) continue;
-    seen.add(e.id);
-    if (e.currency !== spec.currency || !Number.isSafeInteger(e.amountMinor) || e.amountMinor < 0) continue;
-    const t = e.at ? timeOf(e.at) : null;
-    if (t === null) return Number.NEGATIVE_INFINITY;
-    counted.push({ t, kind: e.kind, amount: BigInt(e.amountMinor) });
-  }
-  counted.sort((a, b) => a.t - b.t);
-  const required = BigInt(spec.requiredMinor);
-  const totals: Record<MoneyEntryKind, bigint> = { available: 0n, reserved: 0n, paid: 0n, expected: 0n };
-  const capped = (v: bigint): bigint => (v > MAX_MINOR ? MAX_MINOR : v);
-  const satisfied = (): boolean => {
-    if (spec.mode === 'payment') return capped(totals.paid) >= required;
-    const available = capped(totals.available);
-    const reserved = capped(totals.reserved);
-    return (available > reserved ? available - reserved : 0n) >= required;
-  };
-  let since = Number.NEGATIVE_INFINITY;
-  let was = satisfied();
-  for (const x of counted) {
-    totals[x.kind] += x.amount;
-    const is = satisfied();
-    if (is && !was) since = x.t;
-    was = is;
-  }
-  return since;
-}
-
 /* ───────────── Shared balances ───────────── */
 
 export interface Reservation {

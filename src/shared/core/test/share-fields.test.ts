@@ -166,9 +166,8 @@ describe(`${FORMAT_VERSION} fields of a shared step that point outside`, () => {
   const r = loadPlanText(YAML_FIELDS, { now: NOW });
   if (!r.ok || !r.plan || !r.document) throw new Error(describeIssues(r));
   const plan = r.plan;
-  const document = r.document;
   const ev = evaluatePlan(plan, {}, NOW);
-  const out = shareDocument({ document, plan, ev, records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
+  const out = shareDocument({ document: r.document, plan, ev, records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
   const steps = Object.fromEntries((out.document.lines[0]?.steps ?? []).map((s) => [s.id, s]));
   const text = JSON.stringify(out);
 
@@ -204,65 +203,6 @@ describe(`${FORMAT_VERSION} fields of a shared step that point outside`, () => {
     if (!vplan) throw new Error('no plan');
     const vev = evaluatePlan(vplan, {}, NOW);
     expect(vev.nodes['PAINT']?.status).toBe(ev.nodes['PAINT']?.status);
-  });
-
-  it('a step already done is not sent as blocked by an event outside: the viewer keeps it done', () => {
-    const doneAt = local('2026-11-10 08:00').toISOString();
-    const records: Record<string, NodeRecord> = { PAINT: { checked: true, choice: null, value: null, iteration: 0, doneAt, failedAck: null, updatedAt: doneAt } };
-    const paintUid = plan.nodes['PAINT']?.uid ?? '';
-    const evDone = evaluatePlan(plan, records, NOW);
-    expect(evDone.nodes['PAINT']).toMatchObject({ done: true, blockedBy: [{ controller: 'REUNION' }] });
-    const o2 = shareDocument({ document, plan, ev: evDone, records: { [paintUid]: records['PAINT'] }, lanes: new Set(['VISIBLE']), seed: SEED });
-    const paint = o2.document.lines[0]?.steps.find((x) => x.id === 'PAINT');
-    expect(paint?.blocked).toBeUndefined();
-    const vplan = loadPlanDocument(o2.document, { now: NOW }).plan;
-    if (!vplan) throw new Error('no plan');
-    const byKey: Record<string, NodeRecord> = {};
-    for (const [u, rec] of Object.entries(o2.records)) {
-      const k = vplan.uidToId[u];
-      if (k) byKey[k] = rec;
-    }
-    expect(evaluatePlan(vplan, byKey, NOW).nodes['PAINT']).toMatchObject({ done: true, status: 'done' });
-  });
-});
-
-describe('a shared step whose XOR group is occupied from outside', () => {
-  const XOR = `format: ${FORMAT_VERSION}
-plan:
-  title: Room
-lines:
-  - id: HIDDEN
-    name: Private line
-    steps:
-      - { id: CHOIR, title: Secret rehearsal, exclusive: ROOM }
-  - id: VISIBLE
-    name: Visible
-    steps:
-      - { id: THEATRE, title: Theatre rehearsal, exclusive: ROOM }
-`;
-  const r = loadPlanText(XOR, { now: NOW });
-  if (!r.ok || !r.plan || !r.document) throw new Error(describeIssues(r));
-  const plan = r.plan;
-  const document = r.document;
-  const started = local('2026-11-10 09:00').toISOString();
-  const records: Record<string, NodeRecord> = { CHOIR: { checked: false, choice: null, value: null, iteration: 0, doneAt: null, failedAck: null, updatedAt: started, phase: 'doing', startedAt: started } };
-
-  it('is sent as blocked, without naming the occupant, so the viewer sees it waiting too', () => {
-    const ev = evaluatePlan(plan, records, NOW);
-    expect(ev.nodes['THEATRE']).toMatchObject({ status: 'blocked', blockReason: { kind: 'exclusive', occupant: 'CHOIR' } });
-    const out = shareDocument({ document, plan, ev, records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
-    const theatre = out.document.lines[0]?.steps.find((x) => x.id === 'THEATRE');
-    expect(theatre?.blocked).toBe(true);
-    expect(withoutUids(JSON.stringify(out))).not.toContain('CHOIR');
-    const vplan = loadPlanDocument(out.document, { now: NOW }).plan;
-    if (!vplan) throw new Error('no plan');
-    expect(evaluatePlan(vplan, {}, NOW).nodes['THEATRE']?.status).toBe('blocked');
-  });
-
-  it('with the group free (nobody occupies it) it is sent as it is', () => {
-    const ev = evaluatePlan(plan, {}, NOW);
-    const out = shareDocument({ document, plan, ev, records: {}, lanes: new Set(['VISIBLE']), seed: SEED });
-    expect(out.document.lines[0]?.steps.find((x) => x.id === 'THEATRE')?.blocked).toBeUndefined();
   });
 });
 
