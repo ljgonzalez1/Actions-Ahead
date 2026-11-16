@@ -38,3 +38,8 @@ Thumbs.db
 /Icons/**
 /Icons/*
 /Icons/
+
+/icons/***
+/icons/**
+/icons/*
+/icons/
