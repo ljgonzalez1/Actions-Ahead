@@ -78,10 +78,15 @@ restore `camera`, the board on phones may restore `lane`.
 Supported (checked with the cached plan by the same engine as the server, queued, drawn as local):
 
 - editing the fields of an existing step (`step.update`, except the key `id`);
-- every progress intent of a step: toggle, check (with a value), uncheck, choose, value, accept a failure, tick a checklist item.
+- every progress intent of a step: toggle, check (with a value), uncheck, choose, value, accept a failure, tick a checklist item;
+- adding a file (a photo, already made smaller, or a document) to an existing step or line: the
+  command keeps the file itself (a `Blob` in IndexedDB) until it is uploaded; the files waiting count
+  toward the room of their step for their kind and show in its list as «waiting for the connection».
+  On replay it goes to the ordinary upload route with its `X-Op-Id` (never uploaded twice); a step or
+  line deleted meanwhile, no room left on the server or a file it refuses is a conflict.
 
 Needs the connection (refused offline with `needsConnection()`; the form keeps what was typed):
-creating, moving or deleting steps and lines, renaming keys, line fields, tabs, files, YAML
+creating, moving or deleting steps and lines, renaming keys, line fields, tabs, deleting files, YAML
 upload/download, the document for an assistant, shared links, notes (they are shown read-only from
 the copy), account and administration.
 
@@ -196,7 +201,7 @@ curl -sS -b cookies https://<host>/api/ops/6f1c…
 
 Every write is one transaction (a failed write keeps the previous copy). Quota errors are told apart
 (`VaultError.kind = 'quota'`): the snapshot keeps the previous copy and the app offers «Liberar
-espacio» (erases the kept thumbnails and the code cached when first used, then writes again); a command that cannot
+espacio» (erases cached files, thumbnails and on-demand code, then writes again); a command that cannot
 be queued keeps the form open as a draft. Without IndexedDB the app works in memory and says that
 nothing survives a reload (and warns before leaving with pending changes). A newer `snapshot.format` is
 kept and not read («incompatible»); an upgrade of the database adds stores, never drops data.
@@ -220,14 +225,10 @@ and the device identity and erases the copies.
   with a missing file never replaces a working one), **waits** until the page posts `SKIP_WAITING`
   (never during a change, an editor, the queue being sent, or offline), keeps the previous version's
   files (`KEEP_VERSIONS = 2`), serves every navigation (`/`, `/?view=…`, `/shr/…`) from the installed
-  interface of its version and installs the **whole site** of the version (every script, style, font,
-  picture and icon of the build and of `public/`: the viewers, the image encoder, the animations, the
-  administration and the share viewer included; compressed copies and maps are not). The room of the
-  device goes to the site, the copy of the plan and the **thumbnails** of the files (LRU
-  `OFFLINE.thumbCacheMaxEntries` / `thumbCacheMaxBytes`, erased on sign-out); the **original files are
-  never kept**: they always come from the network (offline, each file says it opens online). After
-  signing in the app asks the browser to keep this storage (`navigator.storage.persist()`, once a
-  session). Manifest: `id`, `start_url` and `scope` are `/` (unchanged).
+  interface of its version, installs the calendar, the editors and every language with the core (not
+  the PDF viewer, the image encoder, the animation binary, the administration or the share viewer), and
+  keeps step files (LRU 40 / 40 MiB) and thumbnails (LRU 400), erased on sign-out. Manifest: `id`,
+  `start_url` and `scope` are `/` (unchanged).
 
 ## 9. Browser tests (Playwright) — for the infra engineer
 

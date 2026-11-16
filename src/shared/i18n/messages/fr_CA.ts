@@ -1024,6 +1024,8 @@ export default function messages(f: Fmt): Messages {
       uploading: (p: { name: string }) => `Téléversement de ${p.name}…`,
       preparing: (p: { name: string }) => `Préparation de ${p.name}…`,
       uploaded: (p: { name: string }) => `${p.name} joint`,
+      queued: (p: { name: string }) => `${p.name} est gardé sur cet appareil : il sera téléversé au retour de la connexion`,
+      waiting: 'En attente de la connexion',
       sanitized: 'Le fichier a été nettoyé avant l’enregistrement (scripts, fichiers intégrés ou données cachées supprimés).',
       tooLarge: (p: { max: number }) => `Le fichier est trop volumineux (maximum ${f.bytes(p.max)}).`,
       quota: (p: { used: number; quota: number }) => `${f.bytes(p.used)} utilisés sur ${f.bytes(p.quota)}`,

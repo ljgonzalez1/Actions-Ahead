@@ -1,7 +1,7 @@
 import { FORMAT_VERSION, OFFLINE_SYNC } from '@plan/config';
-import type { Change, EditResponse, IntentResponse, SyncResponse, VersionedRecord } from '@plan/core';
+import type { AttachmentUploadResponse, Change, EditResponse, IntentResponse, SyncResponse, VersionedRecord } from '@plan/core';
 import { planEdit } from '@plan/core/edit';
-import type { SyncHelloResponse } from '@plan/core/offline';
+import type { OfflineUpload, SyncHelloResponse } from '@plan/core/offline';
 import { currentDevice, registerDevice, setKnownEpoch } from '../device.ts';
 import { ApiError, errorOf } from '../http.ts';
 import { isConnectionCut, newOpId, settledChanges, whenNoChangesInFlight } from '../ops.ts';
@@ -13,7 +13,7 @@ import { decideReplay, editBase, intentVersion, noOwnChanges, type OwnChanges } 
 import { withScopeLock } from './locks.ts';
 import { activeScope, dropFromMirror, markReview, queueEntries, reloadQueue, saveEntries, type QueueScope } from './queue.ts';
 import { buildSnapshot, setPersistEpoch } from './snapshot.ts';
-import { readReceipt, requestJson, sendCommand } from './transport.ts';
+import { readReceipt, requestJson, sendCommand, sendFile } from './transport.ts';
 import { scopeKey, vault, type ConflictInfo, type QueueEntry, type ReviewReason } from './vault.ts';
 
 /**
@@ -271,8 +271,12 @@ async function logSince(head: { seq: number; hash: string } | null): Promise<Cha
   }
 }
 
+/** Where a file of the queue goes (the upload route of its step or line) */
+const uploadPath = (cmd: OfflineUpload): string => `/api/${cmd.ownerKind === 'line' ? 'lines' : 'steps'}/${encodeURIComponent(cmd.owner)}/attachments`;
+
 async function requestOf(e: QueueEntry): Promise<{ path: string; body: unknown }> {
   const cmd = e.command;
+  if (cmd.kind === 'upload') return { path: uploadPath(cmd), body: null };
   if (cmd.kind === 'edit') {
     const current = getState().meta?.rev ?? e.baseRev;
     const needLog = current > e.baseRev && !Array.from({ length: current - e.baseRev }, (_, i) => e.baseRev + 1 + i).every((r) => own.revs.includes(r));
@@ -310,7 +314,9 @@ async function sendEntry(entry: QueueEntry, epoch: string): Promise<Sent> {
   await saveEntries([sending]);
   const req = await requestOf(sending);
   try {
-    const body = await sendCommand<unknown>('POST', req.path, req.body, { opId: sending.opId, size: 'minor', device: sending.deviceUuid, epoch: sending.baseEpoch ?? epoch, failFast: true });
+    const cmd = sending.command;
+    const ctx = { opId: sending.opId, device: sending.deviceUuid, epoch: sending.baseEpoch ?? epoch, failFast: true };
+    const body = cmd.kind === 'upload' ? await sendFile<unknown>(req.path, cmd.file, cmd.name, { ...ctx, size: 'major' }) : await sendCommand<unknown>('POST', req.path, req.body, { ...ctx, size: 'minor' });
     return await applied(sending, body);
   } catch (err) {
     if (isConnectionCut(err) || (err instanceof ApiError && err.code === 'ack-timeout')) return 'transient';
@@ -323,6 +329,7 @@ async function sendEntry(entry: QueueEntry, epoch: string): Promise<Sent> {
   }
 }
 
+const isUploadResponse = (v: unknown): v is AttachmentUploadResponse => typeof v === 'object' && v !== null && 'attachment' in v && 'storage' in v;
 const isIntentResponse = (v: unknown): v is IntentResponse => typeof v === 'object' && v !== null && 'records' in v;
 const isEditResponse = (v: unknown): v is EditResponse => typeof v === 'object' && v !== null && 'rev' in v && 'uidMap' in v;
 
@@ -340,6 +347,13 @@ async function applied(e: QueueEntry, body: unknown): Promise<Sent> {
       own.revs.push(body.rev);
       advanceHead(body);
     } else await checkNow().catch(() => undefined);
+  } else if (cmd.kind === 'upload') {
+    // The file is the server's now: the list of files and the room used come from its answer
+    if (isUploadResponse(body)) {
+      const r = body;
+      update((s) => ({ attachments: [...s.attachments.filter((a) => a.uid !== r.attachment.uid), r.attachment], storage: r.storage }));
+      advanceHead(r);
+    } else await checkNow().catch(() => undefined);
   } else if (isIntentResponse(body)) {
     // The server's rules said no (late, an input needed, not available any more): not applied
     if (body.needsLateConfirm || body.needsInput || !Object.keys(body.records).length) return conflictOf(e, body.needsLateConfirm ? 'needs-late-confirm' : body.needsInput ? 'needs-input' : (body.msg?.code ?? 'rejected'));
@@ -354,7 +368,7 @@ async function applied(e: QueueEntry, body: unknown): Promise<Sent> {
   return 'applied';
 }
 
-const CONFLICT_CODES = new Set(['plan-conflict', 'state-conflict', 'step-not-found', 'line-not-found', 'plan-invalid', 'not-found', 'checklist-pending', 'checklist-invalid', 'invalid-body']);
+const CONFLICT_CODES = new Set(['plan-conflict', 'state-conflict', 'step-not-found', 'line-not-found', 'plan-invalid', 'not-found', 'checklist-pending', 'checklist-invalid', 'invalid-body', 'attachment-quota', 'attachment-limit', 'attachment-too-large', 'attachment-type']);
 
 async function failed(e: QueueEntry, err: unknown): Promise<Sent> {
   if (!(err instanceof ApiError)) return conflictOf(e, 'unknown');
@@ -396,6 +410,9 @@ function serverValues(e: QueueEntry): Record<string, unknown> {
     if (e.command.kind === 'edit') {
       const step = steps.find((s) => s.uid === uid) as unknown as Record<string, unknown> | undefined;
       out[key] = step ? (step[field] ?? null) : undefined;
+    } else if (e.command.kind === 'upload') {
+      const kind = e.command.fileKind;
+      out[key] = getState().attachments.filter((a) => a.owner === uid && a.kind === kind).length;
     } else {
       const rec = c?.response.nodes[uid] as unknown as Record<string, unknown> | undefined;
       out[key] = rec ? (rec[field] ?? null) : null;
@@ -409,6 +426,10 @@ function localValues(e: QueueEntry): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (cmd.kind === 'edit') {
     for (const op of cmd.ops) if (op.op === 'step.update') for (const [k, v] of Object.entries(op.set)) out[`${op.uid}.${k}`] = v ?? null;
+    return out;
+  }
+  if (cmd.kind === 'upload') {
+    out[`${cmd.owner}.files`] = `+ ${cmd.name}`;
     return out;
   }
   const { nodeId, type } = cmd.intent;
@@ -445,12 +466,15 @@ export async function resendOnCurrent(opId: string): Promise<'queued' | 'invalid
   if (cmd.kind === 'edit') {
     const check = planEdit(c.response.document, cmd.ops, { previous: c.data?.definition ?? null, maxSteps: Number.POSITIVE_INFINITY, now: new Date(s.nowMs) });
     if (!check.ok) return 'invalid';
+  } else if (cmd.kind === 'upload') {
+    const exists = cmd.ownerKind === 'line' ? !!c.data?.plan.lanes.some((l) => l.uid === cmd.owner) : !!c.data?.plan.uidToId[cmd.owner];
+    if (!exists) return 'invalid';
   } else if (!c.data?.plan.uidToId[cmd.intent.nodeId]) return 'invalid';
   const device = currentDevice();
   const next: QueueEntry = {
     ...e,
     opId: newOpId(),
-    command: cmd.kind === 'edit' ? cmd : { ...cmd, version: c.response.nodes[cmd.intent.nodeId]?.version ?? 0 },
+    command: cmd.kind === 'intent' ? { ...cmd, version: c.response.nodes[cmd.intent.nodeId]?.version ?? 0 } : cmd,
     baseRev: s.meta.rev,
     baseHead: s.head ? { ...s.head } : null,
     baseEpoch: device?.epoch ?? e.baseEpoch,

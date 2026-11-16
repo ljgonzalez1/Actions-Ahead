@@ -43,6 +43,7 @@ const en_US = (f: Fmt) => ({
     empty: 'There are no pending changes.',
     status: { pending: 'Pending', sending: 'Sending', conflict: 'Conflict', review: 'To review' },
     edit: (p: { title: string }) => `Edit «${p.title}»`,
+    upload: (p: { name: string; title: string }) => `Add the file «${p.name}» to «${p.title}»`,
     intent: {
       toggle: (p: { title: string }) => `Check or uncheck «${p.title}»`,
       check: (p: { title: string }) => `Mark «${p.title}» as done`,
@@ -67,6 +68,10 @@ const en_US = (f: Fmt) => ({
       'needs-late-confirm': 'The time of this step has passed: confirm you want to mark it anyway.',
       'needs-input': 'This step needs a value before it can be marked.',
       rejected: 'The rules of the plan no longer allow this change.',
+      'attachment-quota': 'There is no room left for files on the server.',
+      'attachment-limit': 'The step or line already has as many files of this kind as it can take.',
+      'attachment-too-large': 'The file is larger than the server accepts.',
+      'attachment-type': 'The server does not accept this kind of file.',
       unknown: 'The server did not accept the change.',
     },
     review: {
@@ -113,7 +118,8 @@ const en_US = (f: Fmt) => ({
     retry: 'Try again',
   },
   notesOffline: 'Offline: these are the notes saved on this device (read only).',
-  fileOnline: 'Opens online: files are not kept on this device',
+  fileKept: 'Kept on this device',
+  fileNotKept: 'Not downloaded: it opens when the connection is back',
 });
 
 type Shape = ReturnType<typeof en_US>;
@@ -161,6 +167,7 @@ const es_CL = (f: Fmt): Shape => ({
     empty: 'No hay cambios pendientes.',
     status: { pending: 'Pendiente', sending: 'Enviando', conflict: 'Conflicto', review: 'Por revisar' },
     edit: (p: { title: string }) => `Editar «${p.title}»`,
+    upload: (p: { name: string; title: string }) => `Agregar el archivo «${p.name}» a «${p.title}»`,
     intent: {
       toggle: (p: { title: string }) => `Marcar o desmarcar «${p.title}»`,
       check: (p: { title: string }) => `Marcar «${p.title}» como hecho`,
@@ -185,6 +192,10 @@ const es_CL = (f: Fmt): Shape => ({
       'needs-late-confirm': 'El plazo de este paso ya pasó: confirma que quieres marcarlo igual.',
       'needs-input': 'Este paso necesita un dato antes de marcarse.',
       rejected: 'Las reglas del plan ya no permiten este cambio.',
+      'attachment-quota': 'No queda espacio para archivos en el servidor.',
+      'attachment-limit': 'El paso o la línea ya tiene todos los archivos de este tipo que admite.',
+      'attachment-too-large': 'El archivo es más grande de lo que acepta el servidor.',
+      'attachment-type': 'El servidor no acepta este tipo de archivo.',
       unknown: 'El servidor no aceptó el cambio.',
     },
     review: {
@@ -234,7 +245,8 @@ const es_CL = (f: Fmt): Shape => ({
     retry: 'Volver a intentar',
   },
   notesOffline: 'Sin conexión: estas son las notas guardadas en este dispositivo (solo lectura).',
-  fileOnline: 'Se abre con conexión: los archivos no se guardan en este dispositivo',
+  fileKept: 'Guardado en este dispositivo',
+  fileNotKept: 'No descargado: se abre cuando vuelva la conexión',
 });
 
 const fr_CA = (f: Fmt): Shape => ({
@@ -275,6 +287,7 @@ const fr_CA = (f: Fmt): Shape => ({
     empty: 'Il n’y a aucune modification en attente.',
     status: { pending: 'En attente', sending: 'Envoi', conflict: 'Conflit', review: 'À vérifier' },
     edit: (p: { title: string }) => `Modifier « ${p.title} »`,
+    upload: (p: { name: string; title: string }) => `Joindre le fichier « ${p.name} » à « ${p.title} »`,
     intent: {
       toggle: (p: { title: string }) => `Cocher ou décocher « ${p.title} »`,
       check: (p: { title: string }) => `Marquer « ${p.title} » comme fait`,
@@ -299,6 +312,10 @@ const fr_CA = (f: Fmt): Shape => ({
       'needs-late-confirm': 'Le délai de cette étape est passé : confirmez que vous voulez la marquer quand même.',
       'needs-input': 'Cette étape a besoin d’une valeur avant d’être marquée.',
       rejected: 'Les règles du plan ne permettent plus cette modification.',
+      'attachment-quota': 'Il n’y a plus de place pour les fichiers sur le serveur.',
+      'attachment-limit': 'L’étape ou la ligne a déjà autant de fichiers de ce type qu’elle peut en avoir.',
+      'attachment-too-large': 'Le fichier est plus gros que ce que le serveur accepte.',
+      'attachment-type': 'Le serveur n’accepte pas ce type de fichier.',
       unknown: 'Le serveur n’a pas accepté la modification.',
     },
     review: {
@@ -348,7 +365,8 @@ const fr_CA = (f: Fmt): Shape => ({
     retry: 'Réessayer',
   },
   notesOffline: 'Hors ligne : voici les notes enregistrées sur cet appareil (lecture seule).',
-  fileOnline: 'S’ouvre en ligne : les fichiers ne sont pas gardés sur cet appareil',
+  fileKept: 'Gardé sur cet appareil',
+  fileNotKept: 'Non téléchargé : il s’ouvre au retour de la connexion',
 });
 
 const pt_BR = (f: Fmt): Shape => ({
@@ -385,6 +403,7 @@ const pt_BR = (f: Fmt): Shape => ({
     empty: 'Não há alterações pendentes.',
     status: { pending: 'Pendente', sending: 'Enviando', conflict: 'Conflito', review: 'Para revisar' },
     edit: (p: { title: string }) => `Editar «${p.title}»`,
+    upload: (p: { name: string; title: string }) => `Anexar o arquivo «${p.name}» a «${p.title}»`,
     intent: {
       toggle: (p: { title: string }) => `Marcar ou desmarcar «${p.title}»`,
       check: (p: { title: string }) => `Marcar «${p.title}» como feito`,
@@ -409,6 +428,10 @@ const pt_BR = (f: Fmt): Shape => ({
       'needs-late-confirm': 'O prazo deste passo já passou: confirme que quer marcá-lo mesmo assim.',
       'needs-input': 'Este passo precisa de um dado antes de ser marcado.',
       rejected: 'As regras do plano não permitem mais esta alteração.',
+      'attachment-quota': 'Não há mais espaço para arquivos no servidor.',
+      'attachment-limit': 'A etapa ou a linha já tem todos os arquivos desse tipo que aceita.',
+      'attachment-too-large': 'O arquivo é maior do que o servidor aceita.',
+      'attachment-type': 'O servidor não aceita esse tipo de arquivo.',
       unknown: 'O servidor não aceitou a alteração.',
     },
     review: {
@@ -458,7 +481,8 @@ const pt_BR = (f: Fmt): Shape => ({
     retry: 'Tentar de novo',
   },
   notesOffline: 'Sem conexão: estas são as notas salvas neste dispositivo (somente leitura).',
-  fileOnline: 'Abre com conexão: os arquivos não ficam salvos neste dispositivo',
+  fileKept: 'Salvo neste dispositivo',
+  fileNotKept: 'Não baixado: abre quando a conexão voltar',
 });
 
 export const offline: Readonly<Record<LocaleCode, (f: Fmt) => Shape>> = { en_US, en_GB, es_CL, fr_CA, pt_BR };
