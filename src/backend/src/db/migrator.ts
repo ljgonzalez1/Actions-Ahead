@@ -89,7 +89,7 @@ export async function repairSchema(db: Db): Promise<string[]> {
       }
     for (const idx of t.indexes ?? []) if (await ensureIndex(db.kysely, t.name, idx)) done.push(`index ${idx.name} created`);
   }
-  // Foreign keys by uid (AP2_UID_DB): a restore switches in tables without them
+  // Foreign keys by uid (REQ_UID_DB): a restore switches in tables without them
   for (const t of TABLES) for (const fk of t.foreignKeys ?? []) if (await ensureForeignKey(db.kysely, t.name, fk)) done.push(`foreign key ${fk.name} created`);
   return done;
 }

@@ -2,12 +2,13 @@ import { applyOps, evaluatePlan, toISODate, type CompiledPlan, type NodeRecord }
 import { loadPlanText, type PlanDocument } from '@plan/core/file';
 import { localeSync } from '@plan/i18n/all';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * Section 4 of the spec (calendar), AP2_REC_CALENDARIO, AP2_CALENDARIO_NODO, AP2_CALENDARIO_REAL,
- * AP2_CALENDARIO_CONVERGENCIA, AP2_PRIORIDAD_DESTACAR (calendar part): date arithmetic across months,
+ * Section 4 of the spec (calendar), REQ_RECURRENCE_CALENDAR, REQ_CALENDAR_NODE, REQ_CALENDAR_REAL,
+ * REQ_CALENDAR_CONVERGENCE, REQ_PRIORITY_HIGHLIGHT (calendar part): date arithmetic across months,
  * years and daylight saving in several zones; occurrences of a series with exceptions in a future month;
- * «Resumido real» with «Decidir para E»; «Crear evento» from a month after December and from an hour
+ * «Summary real» with «Decide for E»; «Create event» from a month after December and from an hour
  * slot that crosses midnight; coming back to the same view, day, filters and scroll; an offline future
  * view from the cached plan alone; dates that do not depend on the month of the server.
  */
@@ -60,7 +61,7 @@ describe('calendar date math: months, years and daylight saving (section 4)', ()
     expect(toISODate(math.shiftMonthKeepDay(new Date(2028, 0, 31), 1))).toBe('2028-02-29');
     expect(toISODate(math.parseJump('2027-03')!)).toBe('2027-03-01');
     expect(toISODate(math.parseJump('2030-12-24')!)).toBe('2030-12-24');
-    for (const bad of ['2026-02-30', '2026-13', '1899-01', 'mañana', '', '2026-1-5']) expect(math.parseJump(bad)).toBeNull();
+    for (const bad of ['2026-02-30', '2026-13', '1899-01', 'tomorrow', '', '2026-1-5']) expect(math.parseJump(bad)).toBeNull();
     expect(math.toIsoMonth(new Date(2027, 0, 9))).toBe('2027-01');
   });
 
@@ -98,7 +99,7 @@ describe('calendar date math: months, years and daylight saving (section 4)', ()
     }
   });
 
-  it('«Crear evento» proposals: a day of the month view is all day; an hour slot may cross midnight', () => {
+  it('«Create event» proposals: a day of the month view is all day; an hour slot may cross midnight', () => {
     expect(math.proposeDay('2027-01-15')).toEqual({ date: '2027-01-15', time: null, durationMin: null, endDate: '2027-01-15', endTime: null });
     expect(math.proposeSlot('2026-11-12', 10 * 60)).toEqual({ date: '2026-11-12', time: '10:00', durationMin: 60, endDate: '2026-11-12', endTime: '11:00' });
     // 23:00 + 90 min → 00:30 of the next day; 31 December → 1 January
@@ -114,17 +115,17 @@ describe('calendar date math: months, years and daylight saving (section 4)', ()
 
 /* ───────────── Occurrences, categories, highlight ───────────── */
 
-const SERIES = `format: 0.8.3
+const SERIES = `format: ${FORMAT_VERSION}
 plan:
-  title: Rutina
+  title: Routine
   start: "2026-11-01"
 lines:
-  - id: SALUD
-    name: Salud
+  - id: HEALTH
+    name: Health
     priority: high
     steps:
-      - id: NADAR
-        title: Nadar
+      - id: SWIM
+        title: Swim
         recurrence:
           every: 1 w
           on: [tue]
@@ -135,10 +136,10 @@ lines:
             - { original: "2027-02-09 08:00", moved_to: "2027-02-11 19:00" }
             - { original: "2027-02-16 08:00", cancelled: true }
             - { original: "2027-03-02 08:00", moved_to: "2027-02-27 10:00" }
-      - { id: CONTROL, title: Control médico, date: "2026-11-11 09:00" }
+      - { id: CONTROL, title: Medical check, date: "2026-11-11 09:00" }
 `;
 
-describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
+describe('occurrences of a series in the calendar (REQ_RECURRENCE_CALENDAR)', () => {
   it('a future month with no other events: every occurrence on its local date, a moved one once, a cancelled one gone, one moved in from March', () => {
     const { plan } = load(SERIES);
     const ev = evaluatePlan(plan, {}, NOW);
@@ -150,13 +151,13 @@ describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
     // Keys keep the original start (results and reminders stay linked)
     expect(occ.map((e) => e.occurrence)).toEqual(['2027-02-02T08:00', '2027-02-09T08:00', '2027-02-23T08:00', '2027-03-02T08:00']);
     // The series is drawn through its occurrences only (no duplicate entry of its own first date)
-    expect(d.entries.filter((e) => e.node === 'NADAR' && !e.occurrence)).toEqual([]);
+    expect(d.entries.filter((e) => e.node === 'SWIM' && !e.occurrence)).toEqual([]);
     expect(new Set(d.entries.map((e) => e.key)).size).toBe(d.entries.length);
   });
 
   it('each occurrence has its own category (its own result), and the step is opened with its uid and occurrence', () => {
     const { plan } = load(SERIES);
-    const state: Record<string, NodeRecord> = applyOps({}, [{ nodeId: 'NADAR', action: 'occurrence', patch: { occurrences: { '2026-11-03T08:00': { status: 'done', at: '2026-11-03T09:00:00.000Z' } } } }], NOW.toISOString());
+    const state: Record<string, NodeRecord> = applyOps({}, [{ nodeId: 'SWIM', action: 'occurrence', patch: { occurrences: { '2026-11-03T08:00': { status: 'done', at: '2026-11-03T09:00:00.000Z' } } } }], NOW.toISOString());
     const ev = evaluatePlan(plan, state, NOW);
     const r = math.visibleRange('month', new Date(2026, 10, 1), 1);
     const d = data.buildCalendarData({ plan, ev, from: r.from, to: r.to, summary: 'full', decideLabel });
@@ -164,7 +165,7 @@ describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
     const next = d.entries.find((e) => e.occurrence === '2026-11-10T08:00')!;
     expect(d.category.get(done.key)).toBe('done');
     expect(d.category.get(next.key)).not.toBe('done');
-    expect(data.eventTarget(plan, next.key, next.node, d.decisions)).toEqual({ uid: plan.nodes['NADAR']!.uid, occurrence: '2026-11-10T08:00' });
+    expect(data.eventTarget(plan, next.key, next.node, d.decisions)).toEqual({ uid: plan.nodes['SWIM']!.uid, occurrence: '2026-11-10T08:00' });
     // Counters by category for the filter chips
     const counts = data.countCategories(
       d.entries.map((e) => ({ key: e.key }) as never),
@@ -195,7 +196,7 @@ describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
     expect(keys(fromNovember)).toEqual(keys(fromJune));
     // A range far from every event is empty, never invented
     const empty = data.buildCalendarData({
-      plan: load(SERIES.replace(/      - id: NADAR[\s\S]*?cancelled: true }\n.*\n/, '')).plan,
+      plan: load(SERIES.replace(/      - id: SWIM[\s\S]*?cancelled: true }\n.*\n/, '')).plan,
       ev: evaluatePlan(plan, {}, NOW),
       from: new Date(2031, 0, 1),
       to: new Date(2031, 1, 1),
@@ -206,72 +207,72 @@ describe('occurrences of a series in the calendar (AP2_REC_CALENDARIO)', () => {
   });
 });
 
-/* ───────────── Resumido real ───────────── */
+/* ───────────── Summary real ───────────── */
 
-const CONVERGE = (decisionDate = '') => `format: 0.8.3
+const CONVERGE = (decisionDate = '') => `format: ${FORMAT_VERSION}
 plan:
-  title: Proveedor
+  title: Supplier
   start: "2026-11-01"
 lines:
   - id: L
-    name: Línea
+    name: Line
     goal: E
     steps:
-      - { id: A, title: Preparar, date: "2026-11-12" }
-      - { id: DEC, title: Elegir proveedor, type: decision, requires: A, options: [Uno, Dos, Tres]${decisionDate ? `, date: "${decisionDate}"` : ''} }
-      - { id: B, title: Proveedor uno, requires: "DEC=«Uno»", date: "2026-11-14" }
-      - { id: C, title: Proveedor dos, requires: "DEC=«Dos»", date: "2026-11-15" }
-      - { id: D, title: Proveedor tres, requires: "DEC=«Tres»", date: "2026-11-16" }
-      - { id: E, title: Entregar, requires: B or C or D, date: "2026-11-20" }
-      - { id: HECHO, title: Ya hecho, date: "2026-11-09" }
+      - { id: A, title: Prepare, date: "2026-11-12" }
+      - { id: DEC, title: Choose a supplier, type: decision, requires: A, options: [One, Two, Three]${decisionDate ? `, date: "${decisionDate}"` : ''} }
+      - { id: B, title: Supplier one, requires: "DEC=«One»", date: "2026-11-14" }
+      - { id: C, title: Supplier two, requires: "DEC=«Two»", date: "2026-11-15" }
+      - { id: D, title: Supplier three, requires: "DEC=«Three»", date: "2026-11-16" }
+      - { id: E, title: Hand in, requires: B or C or D, date: "2026-11-20" }
+      - { id: FINISHED, title: Already done, date: "2026-11-09" }
 `;
 
-describe('Completo / Resumido real with the convergence (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONVERGENCIA)', () => {
+describe('Complete / Summary real with the convergence (REQ_CALENDAR_REAL, REQ_CALENDAR_CONVERGENCE)', () => {
   const range = { from: new Date(2026, 10, 1), to: new Date(2026, 11, 1) };
 
-  it('A → {B, C, D} → E: A, an undated «Decidir para E» (never at a fictitious time) and E; the possible branches and what is done stay out', () => {
+  it('A → {B, C, D} → E: A, an undated «Decide for E» (never at a fictitious time) and E; the possible branches and what is done stay out', () => {
     const { plan } = load(CONVERGE());
-    const state = applyOps({}, [{ nodeId: 'HECHO', action: 'check', patch: { checked: true } }], NOW.toISOString());
+    const state = applyOps({}, [{ nodeId: 'FINISHED', action: 'check', patch: { checked: true } }], NOW.toISOString());
     const ev = evaluatePlan(plan, state, NOW);
     const full = data.buildCalendarData({ plan, ev, ...range, summary: 'full', decideLabel });
-    expect(full.entries.map((e) => e.node)).toEqual(['HECHO', 'A', 'B', 'C', 'D', 'E']);
+    expect(full.entries.map((e) => e.node)).toEqual(['FINISHED', 'A', 'B', 'C', 'D', 'E']);
     const real = data.buildCalendarData({ plan, ev, ...range, summary: 'real', decideLabel });
     expect(real.entries.map((e) => e.node)).toEqual(['A', 'E']);
-    expect(real.undated).toEqual([expect.objectContaining({ decision: 'DEC', destination: 'E', date: null, options: ['Uno', 'Dos', 'Tres'] })]);
+    expect(real.undated).toEqual([expect.objectContaining({ decision: 'DEC', destination: 'E', date: null, options: ['One', 'Two', 'Three'] })]);
     expect(real.entries.some((e) => data.isDecisionKey(e.key))).toBe(false);
-    // Activating «Decidir para E» opens the decision
+    // Activating «Decide for E» opens the decision
     const d = real.undated[0]!;
     expect(data.eventTarget(plan, d.key, null, real.decisions)).toEqual({ uid: plan.nodes['DEC']!.uid, occurrence: null });
   });
 
-  it('with the decision’s own date: «Decidir para E» is dated with it; once chosen, the chosen route shows and the others stay hidden', () => {
+  it('with the decision’s own date: «Decide for E» is dated with it; once chosen, the chosen route shows and the others stay hidden', () => {
     const { plan } = load(CONVERGE('2026-11-13'));
     const ev = evaluatePlan(plan, {}, NOW);
     const real = data.buildCalendarData({ plan, ev, ...range, summary: 'real', decideLabel });
     const decide = real.entries.find((e) => data.isDecisionKey(e.key))!;
-    expect(decide).toMatchObject({ label: 'Decide for Entregar', node: 'DEC' });
+    expect(decide).toMatchObject({ label: 'Decide for Hand in', node: 'DEC' });
     expect(toISODate(decide.date.date)).toBe('2026-11-13');
     expect(real.undated).toEqual([]);
     expect(real.category.get(decide.key)).toBe('todo');
-    // A done and «Dos» chosen: the chosen route (C) and the common destination (E); B and D stay hidden
+    // A done and «Two» chosen: the chosen route (C) and the common destination (E); B and D stay hidden
     const chosen = applyOps(
       {},
       [
         { nodeId: 'A', action: 'check', patch: { checked: true } },
-        { nodeId: 'DEC', action: 'choose', patch: { choice: 'Dos' } },
+        { nodeId: 'DEC', action: 'choose', patch: { choice: 'Two' } },
       ],
       NOW.toISOString(),
     );
     const after = data.buildCalendarData({ plan, ev: evaluatePlan(plan, chosen, NOW), ...range, summary: 'real', decideLabel });
-    expect(after.entries.map((e) => e.node)).toEqual(['HECHO', 'C', 'E']);
+    expect(after.entries.map((e) => e.node)).toEqual(['FINISHED', 'C', 'E']);
     expect(after.entries.some((e) => data.isDecisionKey(e.key))).toBe(false);
   });
 });
 
-/* «Crear evento» opens the common node editor (openCreateNode): its tests are in the editor's suites */
+/* «Create event» opens the common node editor (openCreateNode): its tests are in the editor's suites */
 
-describe('the calendar keeps its place (AP2_CALENDARIO_NODO: back from the diagram)', () => {
-  it('view, day, picked day, Completo/Resumido real, hidden categories and scroll come back as they were', () => {
+describe('the calendar keeps its place (REQ_CALENDAR_NODE: back from the diagram)', () => {
+  it('view, day, picked day, Complete/Summary real, hidden categories and scroll come back as they were', () => {
     memory.resetCalendarMemory();
     const first = memory.readCalendarPlace(NOW, 'month');
     expect(first).toMatchObject({ view: 'month', summary: 'full', hidden: [], picked: '2026-11-10' });

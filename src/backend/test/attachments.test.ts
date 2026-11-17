@@ -7,9 +7,9 @@ import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers
 
 let t: TestApp;
 let ana: Client;
-const LINE = uid('lineaarchivos');
-const STEP = uid('pasoconarchivos');
-const OTHER = uid('pasootro');
+const LINE = uid('linefiles');
+const STEP = uid('stepwithfiles');
+const OTHER = uid('stepother');
 
 beforeAll(async () => {
   t = await startApp();
@@ -19,9 +19,9 @@ beforeAll(async () => {
     ana.post('/api/plan/edit', {
       rev: p.rev,
       ops: [
-        { op: 'line.create', uid: LINE, line: { name: 'Trámites' } },
-        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Contrato de arriendo' } },
-        { op: 'step.create', uid: OTHER, line: LINE, step: { title: 'Fotos del departamento' } },
+        { op: 'line.create', uid: LINE, line: { name: 'Paperwork' } },
+        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Rental contract' } },
+        { op: 'step.create', uid: OTHER, line: LINE, step: { title: 'Photos of the flat' } },
       ],
     }),
   );
@@ -31,7 +31,7 @@ afterAll(async () => t.close());
 const png = (w: number, h: number, color = '#3366cc') => sharp({ create: { width: w, height: h, channels: 3, background: color } }).png().toBuffer();
 
 /** A small valid PDF (one page with a line of text), with a correct cross-reference table */
-function pdf(text = 'Contrato'): Buffer {
+function pdf(text = 'Contract'): Buffer {
   const content = `BT /F1 28 Tf 40 300 Td (${text}) Tj ET`;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -61,12 +61,12 @@ const MAX = ATTACHMENT_KINDS.image.maxPerOwner;
 
 describe('photos', () => {
   it('are stored as WebP within 2048 px keeping their proportions, with a square thumbnail (cropped)', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'Fachada.png', 'image/png', await png(3000, 1500)));
-    expect(r.attachment).toMatchObject({ kind: 'image', mime: 'image/webp', name: 'Fachada.webp', storedName: 'Fachada.webp', width: 2048, height: 1024, owner: STEP, ownerKind: 'step' });
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'Facade.png', 'image/png', await png(3000, 1500)));
+    expect(r.attachment).toMatchObject({ kind: 'image', mime: 'image/webp', name: 'Facade.webp', storedName: 'Facade.webp', width: 2048, height: 1024, owner: STEP, ownerKind: 'step' });
     expect(r.attachment.thumb).toEqual({ w: SIDE, h: SIDE });
     const file = await ana.get(`/api/attachments/${r.attachment.uid}`);
     expect(file.headers['content-type']).toBe('image/webp');
-    expect(String(file.headers['content-disposition'])).toMatch(/^attachment; filename="Fachada\.webp"/);
+    expect(String(file.headers['content-disposition'])).toMatch(/^attachment; filename="Facade\.webp"/);
     expect(String(file.headers['content-security-policy'])).toMatch(/sandbox/);
     const meta = await sharp(file.rawPayload).metadata();
     expect(meta).toMatchObject({ format: 'webp', width: 2048, height: 1024 });
@@ -74,10 +74,10 @@ describe('photos', () => {
     expect(thumb.headers['content-type']).toBe('image/webp');
     expect(await sharp(thumb.rawPayload).metadata()).toMatchObject({ width: SIDE, height: SIDE });
     // Inline (to show it in the site) or as a download, always with the stored name
-    expect(String((await ana.get(`/api/attachments/${r.attachment.uid}?inline=1`)).headers['content-disposition'])).toMatch(/^inline; filename="Fachada\.webp"/);
+    expect(String((await ana.get(`/api/attachments/${r.attachment.uid}?inline=1`)).headers['content-disposition'])).toMatch(/^inline; filename="Facade\.webp"/);
   });
 
-  it('fit vertical and horizontal photos in the 2048 × 2048 box without deforming them, at quality 95 (APP_IMAGENES_WEBP)', async () => {
+  it('fit vertical and horizontal photos in the 2048 × 2048 box without deforming them, at quality 95 (REQ_IMAGES_WEBP)', async () => {
     expect(IMAGE).toMatchObject({ serverQuality: 95, clientQuality: 0.95, maxWidth: 2048, maxHeight: 2048 });
     expect('clientQualityFallbacks' in IMAGE).toBe(false);
     const tall = await ana.ok<AttachmentUploadResponse>(up(ana, OTHER, 'torre.png', 'image/png', await png(1200, 4800)));
@@ -102,7 +102,7 @@ describe('photos', () => {
   it(`accepts at most ${MAX} of a kind on a step`, async () => {
     const pic = await png(200, 100);
     for (let i = 0; i < MAX - 2; i++) await ana.ok(up(ana, OTHER, `foto ${i}.png`, 'image/png', pic));
-    const last = await ana.ok<AttachmentUploadResponse>(up(ana, OTHER, 'última.png', 'image/png', pic));
+    const last = await ana.ok<AttachmentUploadResponse>(up(ana, OTHER, 'final-shot.png', 'image/png', pic));
     expect(last.attachment.position).toBe(MAX - 1);
     const extra = await up(ana, OTHER, 'sobra.png', 'image/png', pic);
     expect(extra.statusCode).toBe(409);
@@ -122,8 +122,8 @@ describe('photos', () => {
 describe('documents', () => {
   it('keeps a PDF exactly as uploaded and draws its first page as the thumbnail', async () => {
     const data = pdf();
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'Contrato firmado.pdf', 'application/pdf', data));
-    expect(r.attachment).toMatchObject({ kind: 'pdf', pages: 1, size: data.length, storedName: 'Contrato firmado.pdf' });
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'Contract signed.pdf', 'application/pdf', data));
+    expect(r.attachment).toMatchObject({ kind: 'pdf', pages: 1, size: data.length, storedName: 'Contract signed.pdf' });
     expect(r.attachment.thumb).toEqual({ w: SIDE, h: SIDE });
     const thumb = await ana.get(`/api/attachments/${r.attachment.uid}/thumb`);
     expect(await sharp(thumb.rawPayload).metadata()).toMatchObject({ format: 'webp', width: SIDE, height: SIDE });
@@ -139,12 +139,12 @@ describe('documents', () => {
   });
 
   it('keeps Markdown and text as uploaded (UTF-8), with a drawn thumbnail', async () => {
-    const md = Buffer.from('# Lista de mudanza\n\n- Cajas\n- **Cinta**\n\nLlamar a la empresa el lunes.\n', 'utf8');
+    const md = Buffer.from('# Moving list\n\n- Boxes\n- **Tape**\n\nLlamar a la empresa el lunes.\n', 'utf8');
     // Browsers often give .md files no type: the site sends them as application/octet-stream
     const m = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'mudanza.md', 'application/octet-stream', md));
     expect(m.attachment).toMatchObject({ kind: 'markdown', mime: 'text/markdown', storedName: 'mudanza.md' });
     expect(m.attachment.thumb).not.toBeNull();
-    const txt = Buffer.from('Teléfono del conserje: +56 9 8765 4321\nनमस्ते\n', 'utf8');
+    const txt = Buffer.from('Phone of the concierge: +56 9 8765 4321\nनमस्ते\n', 'utf8');
     const x = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'notas.txt', 'text/plain', txt));
     expect(x.attachment.kind).toBe('text');
     const back = await ana.get(`/api/attachments/${x.attachment.uid}`);
@@ -158,16 +158,16 @@ describe('documents', () => {
     const exe = await up(ana, STEP, 'programa.exe', 'application/x-msdownload', Buffer.from('MZ'));
     expect(exe.statusCode).toBe(415);
     expect(codeOf(exe)).toBe('attachment-type');
-    const empty = await up(ana, STEP, 'vacío.txt', 'text/plain', Buffer.alloc(0));
+    const empty = await up(ana, STEP, 'empty.txt', 'text/plain', Buffer.alloc(0));
     expect(empty.statusCode).toBeGreaterThanOrEqual(400);
   });
 
   it('cleans names: shown as uploaded (without folders or dangerous characters), stored with [A-Za-z0-9., _-]', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, '../../etc/Reseña <b>"año"<b>|ñandú?.txt', 'text/plain', Buffer.from('hola')));
-    expect(r.attachment.name).toBe('Reseña bañobñandú.txt');
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, '../../etc/Crème <b>"brûlée"<b>|naïve?.txt', 'text/plain', Buffer.from('hello')));
+    expect(r.attachment.name).toBe('Crème bbrûléebnaïve.txt');
     expect(r.attachment.storedName).toMatch(/^[A-Za-z0-9., _-]+$/);
-    expect(r.attachment.storedName).toBe('Resena banobnandu.txt');
-    const odd = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, '\u202e\u200bfdp.exe.txt', 'text/plain', Buffer.from('hola')));
+    expect(r.attachment.storedName).toBe('Creme bbruleebnaive.txt');
+    const odd = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, '\u202e\u200bfdp.exe.txt', 'text/plain', Buffer.from('hello')));
     expect(odd.attachment.name).toBe('fdp.exe.txt');
     const file = await ana.get(`/api/attachments/${r.attachment.uid}`);
     expect(String(file.headers['content-disposition'])).toContain(`filename="${r.attachment.storedName}"`);
@@ -179,7 +179,7 @@ describe('documents', () => {
     expect(rows.length).toBeGreaterThan(5);
     for (const r of rows) {
       expect(r.compression).toBe('zip');
-      // v0.8.3 (AP2_S3_CLAVES_USUARIO): «users/{uid}/documents/{sha256 of the object}-{UTC timestamp}.zip»
+      // (REQ_S3_KEYS_USER): «users/{uid}/documents/{sha256 of the object}-{UTC timestamp}.zip»
       const o = t.store.objects.get(r.object_key);
       expect(r.object_key).toMatch(new RegExp(`^users/${anaUid}/documents/[0-9a-f]{64}-\\d{8}T\\d{9}Z\\.zip$`));
       expect(r.object_key).toContain(`/${createHash('sha256').update(o?.data ?? Buffer.alloc(0)).digest('hex')}-`);
@@ -203,7 +203,7 @@ describe('documents', () => {
   });
 
   it('answers clearly when the content of a file is missing from the storage, and when the storage is down', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'pierde.txt', 'text/plain', Buffer.from('se pierde')));
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'pierde.txt', 'text/plain', Buffer.from('is lost')));
     const row = await t.db.kysely.selectFrom('attachments').select(['object_key']).where('uid', '=', r.attachment.uid).executeTakeFirstOrThrow();
     const kept = t.store.objects.get(row.object_key);
     t.store.objects.delete(row.object_key);
@@ -222,7 +222,7 @@ describe('documents', () => {
     };
     try {
       const before = t.store.objects.size;
-      const down = await up(ana, STEP, 'caida.txt', 'text/plain', Buffer.from('no llega'));
+      const down = await up(ana, STEP, 'caida.txt', 'text/plain', Buffer.from('does not arrive'));
       expect(down.statusCode).toBe(503);
       expect(codeOf(down)).toBe('storage-unavailable');
       expect(t.store.objects.size).toBe(before);
@@ -232,29 +232,29 @@ describe('documents', () => {
       t.store.put = put;
       t.store.get = get;
     }
-    expect((await ana.get(`/api/attachments/${r.attachment.uid}`)).body).toBe('se pierde');
+    expect((await ana.get(`/api/attachments/${r.attachment.uid}`)).body).toBe('is lost');
     await ana.ok(ana.del(`/api/attachments/${r.attachment.uid}`));
   });
 });
 
 describe('files of a line', () => {
   it('a line has its own files, with the same kinds and limits as a step', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(upLine(ana, LINE, 'Plano general.png', 'image/png', await png(400, 300)));
+    const r = await ana.ok<AttachmentUploadResponse>(upLine(ana, LINE, 'General plan.png', 'image/png', await png(400, 300)));
     expect(r.attachment).toMatchObject({ kind: 'image', owner: LINE, ownerKind: 'line', thumb: { w: SIDE, h: SIDE }, position: 0 });
-    const doc = await ana.ok<AttachmentUploadResponse>(upLine(ana, LINE, 'Resumen.md', 'text/markdown', Buffer.from('# Resumen\n\nTodo en orden.\n')));
+    const doc = await ana.ok<AttachmentUploadResponse>(upLine(ana, LINE, 'Summary.md', 'text/markdown', Buffer.from('# Summary\n\nTodo en orden.\n')));
     expect(doc.attachment).toMatchObject({ kind: 'markdown', ownerKind: 'line', position: 1 });
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    expect(p.attachments.filter((a) => a.ownerKind === 'line' && a.owner === LINE).map((a) => a.name)).toEqual(['Plano general.webp', 'Resumen.md']);
-    expect(codeOf(await upLine(ana, uid('sinlinea'), 'x.txt', 'text/plain', Buffer.from('x')))).toBe('line-not-found');
+    expect(p.attachments.filter((a) => a.ownerKind === 'line' && a.owner === LINE).map((a) => a.name)).toEqual(['General plan.webp', 'Summary.md']);
+    expect(codeOf(await upLine(ana, uid('noline'), 'x.txt', 'text/plain', Buffer.from('x')))).toBe('line-not-found');
     // A step uid is not a line (and the other way around)
     expect(codeOf(await upLine(ana, STEP, 'x.txt', 'text/plain', Buffer.from('x')))).toBe('line-not-found');
     expect(codeOf(await up(ana, LINE, 'x.txt', 'text/plain', Buffer.from('x')))).toBe('step-not-found');
   });
 
   it(`refuses more than ${MAX} of a kind on a line`, async () => {
-    const line = uid('lineallena');
+    const line = uid('linefull');
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'line.create', uid: line, line: { name: 'Llena' } }] }));
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'line.create', uid: line, line: { name: 'Full' } }] }));
     for (let i = 0; i < MAX; i++) await ana.ok(upLine(ana, line, `nota ${i}.txt`, 'text/plain', Buffer.from(`nota ${i}`)));
     const extra = await upLine(ana, line, 'sobra.txt', 'text/plain', Buffer.from('sobra'));
     expect(extra.statusCode).toBe(409);
@@ -290,8 +290,8 @@ describe('files and the plan', () => {
 
   it('warns before an upload that the files of steps that disappear are deleted with them', async () => {
     const y = await ana.get('/api/plan/yaml');
-    const without = y.body.replace(/\n {6}- uid: "?pasoconarchivos[^\n]*(\n {8}[^\n]*)*/, '');
-    expect(without).not.toContain('Contrato de arriendo');
+    const without = y.body.replace(/\n {6}- uid: "?stepwithfiles[^\n]*(\n {8}[^\n]*)*/, '');
+    expect(without).not.toContain('Rental contract');
     const p = await ana.ok<UploadPreviewResponse>(ana.post('/api/plan/upload/preview', { text: without }));
     expect(p.filesLost).toBeGreaterThan(3);
     expect(p.summary.items.map((i) => i.code)).toContain('files-lost');

@@ -3,7 +3,7 @@ import type { ApiInstanceResponse, SessionGrant } from '@plan/core';
 import { base64Url, hmacSha256 } from '../lib/hmac.ts';
 
 /**
- * Where the API is and how every request reaches it (AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA).
+ * Where the API is and how every request reaches it (REQ_URL_SERVICES, REQ_API_CHAIN, REQ_API_PATH).
  *
  * The site server writes in the page the addresses of the API in the order they are tried
  * (<meta name="ap-api-addresses">: «self» is the address the page was opened on), its path
@@ -138,7 +138,7 @@ export function sessionHeaders(): Record<string, string> {
 
 /** The options of a request to the API: the session (cookie or bearer) on top of the caller's */
 export function apiInit(init: RequestInit = {}, opts: { session?: boolean } = {}): RequestInit {
-  const headers: Record<string, string> = { ...((init.headers as Record<string, string> | undefined) ?? {}), ...(opts.session === false ? {} : sessionHeaders()) };
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined), ...(opts.session === false ? {} : sessionHeaders()) };
   return { ...init, headers, credentials: bearerMode() ? 'omit' : (init.credentials ?? 'include') };
 }
 

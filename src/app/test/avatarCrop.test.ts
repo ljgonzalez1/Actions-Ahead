@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { clampCrop, cropOf, cropPixels, cropSide, initialCrop, nudgeCrop, panCrop, previewPlacement, zoomCrop, ZOOM_MAX, ZOOM_MIN } from '../src/lib/avatarCrop.ts';
 
 /**
- * AP2_AVATAR_SUBIR / AP2_AVATAR_ALTA: the square chosen in the preview becomes the fractions the
+ * REQ_AVATAR_UPLOAD / REQ_AVATAR_SIGNUP: the square chosen in the preview becomes the fractions the
  * server receives, and the server cuts exactly the square the preview showed (resolveAvatarCrop is
  * shared). Landscape, portrait and square pictures; edges of the zoom and of the picture.
  */

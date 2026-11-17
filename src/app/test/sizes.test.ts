@@ -2,7 +2,7 @@ import { previewViewport, TEXT_BASE, TEXT_SIZE_STEPS, TEXT_SIZES, UI_SIZES } fro
 import { describe, expect, it } from 'vitest';
 import { mergePrefs, DEFAULT_PREFS, sizeRoot } from '../src/app/prefs.ts';
 
-/** APP_UI_*: five text sizes and five interface sizes per kind of screen, each chosen apart */
+/** REQ_UI_*: five text sizes and five interface sizes per kind of screen, each chosen apart */
 describe('text and interface sizes', () => {
   const px = (root: string) => (root.endsWith('%') ? (Number.parseFloat(root) * TEXT_BASE.browserPx) / 100 : Number.parseFloat(root));
 

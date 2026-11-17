@@ -1,7 +1,7 @@
 import { START_ID, type CompiledPlan, type Evaluation, type NodeStatus, type TabInfo } from '@plan/core';
 
 /**
- * AP2_GRAFO_VECINOS: the direct requirements and successors of a step, by identity, with what
+ * REQ_GRAPH_NEIGHBORS: the direct requirements and successors of a step, by identity, with what
  * tells them apart (title, line, the tab that shows the line when it is not the open one) and the
  * direction. Loop returns are listed as such; annotations (notes) and the implicit start are not
  * dependencies. Group membership is not a dependency either: it never shows here.
@@ -94,7 +94,7 @@ export function neighboursOf(c: Ctx, id: string): Neighbours {
   return { requires: requires.sort(order), successors: successors.sort(order) };
 }
 
-/** Folds case and accents, for the filter («árbol» finds «Arbol») */
+/** Folds case and accents, for the filter («café» finds «Cafe») */
 export const foldText = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
 /** The neighbours whose title, line or option contain every word of the query */

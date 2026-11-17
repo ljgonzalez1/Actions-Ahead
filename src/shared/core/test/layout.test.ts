@@ -140,8 +140,8 @@ describe('diagram layout', () => {
   it('labels of options that arrive at the same station never overlap (the station grows for them)', () => {
     let text = '';
     const keys = ['A', 'B', 'C', 'E', 'F'];
-    for (const k of keys) text += `  - { id: ${k}, name: Line ${k}, goal: ${k}1, steps: [{ id: ${k}1, type: decision, title: "Do ${k}?", options: [Hacer, Omitir] }] }\n`;
-    text += `  - { id: M, name: Milestone, goal: M1, steps: [{ id: M1, type: milestone, title: "Everything decided", requires: "${keys.map((k) => `${k}1=«Omitir»`).join(' and ')}" }] }\n`;
+    for (const k of keys) text += `  - { id: ${k}, name: Line ${k}, goal: ${k}1, steps: [{ id: ${k}1, type: decision, title: "Do ${k}?", options: [Do, Skip] }] }\n`;
+    text += `  - { id: M, name: Milestone, goal: M1, steps: [{ id: M1, type: milestone, title: "Everything decided", requires: "${keys.map((k) => `${k}1=«Skip»`).join(' and ')}" }] }\n`;
     const plan = loadYaml(planWith(text)).plan!;
     const l = layoutDiagram(plan, { rem: REM, measure });
     const labels = l.edges.filter((e) => e.label && plan.edges[e.index]?.to === 'M1').map((e) => e.label!);
@@ -189,7 +189,7 @@ describe('diagram layout', () => {
     expect(performance.now() - t0).toBeLessThan(1500);
   });
 
-  /* AP2_CARGA_FLUIDA */
+  /* REQ_LOAD_SMOOTH */
   it('in slices, gives the same layout and lets the browser in between', async () => {
     const plan = randomPlan(12, 25, 3, 0.25);
     const whole = layoutDiagram(plan, { rem: REM, measure });

@@ -1,4 +1,4 @@
-/* v0.8.3 · flows area: the AI flow, the YAML importer, drafts, shares list, notes archive, appearance,
+/* Flows area: the AI flow, the YAML importer, drafts, shares list, notes archive, appearance,
    install guides and push states. Tokens from styles/index.css; no per-language branches (the
    locale's optional layout values arrive as CSS variables, see i18n/index.ts). */
 
@@ -112,7 +112,7 @@
 .step-done {
   color: var(--st-done);
 }
-/* AP2_DOC_SUGERENCIAS: the suggestion of the empty box, light but legible (about 5:1 on the surface) */
+/* REQ_DOC_SUGGESTIONS: the suggestion of the empty box, light but legible (about 5:1 on the surface) */
 .field-suggestion::placeholder {
   color: color-mix(in oklab, var(--md-on-surface-variant) 82%, var(--md-surface));
   opacity: 1;
@@ -290,7 +290,7 @@
   align-items: flex-start;
 }
 
-/* AP2_CAMBIOS_EXTENDER: the whole list (virtualised) */
+/* REQ_CHANGES_EXTEND: the whole list (virtualised) */
 .change-all-head {
   display: flex;
   flex-wrap: wrap;
@@ -391,7 +391,7 @@
   }
 }
 
-/* ───── Appearance: computer, sun, moon (AP2_APARIENCIA_ICONOS) ───── */
+/* ───── Appearance: computer, sun, moon (REQ_APPEARANCE_ICONS) ───── */
 .appearance-group {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -475,7 +475,7 @@
   line-height: 1.4;
 }
 
-/* ───── Notifications (AP2_PUSH_SUSCRIPCION) ───── */
+/* ───── Notifications (REQ_PUSH_SUBSCRIPTION) ───── */
 .push-control {
   display: flex;
   flex-direction: column;
@@ -568,7 +568,7 @@
   background: var(--md-surface-low);
 }
 
-/* ───── AP2_UI_PANTALLAS: the keyboard and the safe areas (variables set by app/viewport.ts) ───── */
+/* ───── REQ_UI_SCREENS: the keyboard and the safe areas (variables set by app/viewport.ts) ───── */
 /* With the on-screen keyboard open, a dialog fits in what stays visible above it (iOS Safari does not
    resize the layout for the keyboard; other browsers resize it and --kb stays 0) */
 html[data-kb='open'] .modal-layer {
@@ -594,7 +594,7 @@ html[data-kb='open'] .bnav {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 }
-/* AP2_UI_IDIOMAS: buttons and chips follow the optional size of the language (a variable: no branches) */
+/* REQ_UI_LANGUAGES: buttons and chips follow the optional size of the language (a variable: no branches) */
 .btn,
 .tag,
 .seg > button,

@@ -30,7 +30,7 @@ fi
 export GATEWAY_KEY
 unset GATEWAY_SECRET
 
-# AP2_LIMITE_NGINX: the body limit in bytes (128 MiB = 134217728 by default)
+# REQ_LIMIT_NGINX: the body limit in bytes (128 MiB = 134217728 by default)
 body="${GATEWAY_BODY_MAX:-134217728}"
 case "$body" in
   *[!0-9kKmMgG]* | "" | [kKmMgG]*) gateway_fail "GATEWAY_BODY_MAX=«${body}» must be bytes (134217728) or a number with k, m or g (128m)" ;;
@@ -51,6 +51,8 @@ fi
 GATEWAY_BODY_MAX_BYTES="$bytes"
 export GATEWAY_BODY_MAX_BYTES
 
+# The loops below read each variable by name (eval: POSIX sh has no indirect expansion)
+value=''
 for name in GATEWAY_PROXY_TIMEOUT GATEWAY_DOCX_TIMEOUT GATEWAY_MAIL_TIMEOUT GATEWAY_CONNECT_TIMEOUT GATEWAY_CLIENT_BODY_TIMEOUT GATEWAY_CLIENT_HEADER_TIMEOUT GATEWAY_SEND_TIMEOUT; do
   eval "value=\${$name:-}"
   case "$value" in
@@ -84,7 +86,7 @@ for name in BACKEND_UPSTREAM APP_UPSTREAM; do
   esac
 done
 
-# AP2_API_RUTA: API_BASE_PATH (only in .env) is the public path of the API: «/api/» (the default) or a
+# REQ_API_PATH: API_BASE_PATH (only in .env) is the public path of the API: «/api/» (the default) or a
 # path below it («/api/beta/v1/»). The API itself serves /api/: another path is rewritten to it.
 api_path="${API_BASE_PATH:-/api/}"
 case "$api_path" in

@@ -14,22 +14,22 @@ import { redoLast, undoLast, type UndoOutcome } from './undo.ts';
 import { isCompactNow } from '../views/shell/useCompact.ts';
 
 /**
- * The commands of v0.8.3 (AP2_ATAJOS_DEFINIR, section 7 of the spec) and the global wiring: the
- * keyboard dispatcher, the key map gesture (AP2_ATAJOS_CTRL) and the effects of the navigation
+ * The commands (REQ_SHORTCUTS_DEFINE, section 7 of the spec) and the global wiring: the
+ * keyboard dispatcher, the key map gesture (REQ_SHORTCUTS_CTRL) and the effects of the navigation
  * controller. `installAppCommands` is called once by the shell of a signed-in person.
  *
- * | Keys                 | Command                                               |
+ * | Keys | Command |
  * | -------------------- | ----------------------------------------------------- |
- * | Ctrl+Shift+E         | Import YAML (the normal flow: preview, confirmation)  |
- * | Alt+1 … Alt+4        | Diagram / Kanban / Board / Calendar (row and numpad)  |
- * | Ctrl+Shift+S         | Settings in the side bar                              |
- * | Ctrl+S               | Save the note, event or step being edited             |
- * | Shift+F10, Menu key  | Context menu of the focused element                   |
- * | Escape               | Close the active panel (dialogs follow their policy)  |
- * | Enter                | Activate the focused element (the element does it)    |
- * | Ctrl+Z, Ctrl+Shift+Z | Undo / redo the last change that can be reverted      |
- * | Ctrl+Enter           | Complete the selected steps                           |
- * | Alt+PageUp/PageDown  | Previous / next tab                                   |
+ * | Ctrl+Shift+E | Import YAML (the normal flow: preview, confirmation) |
+ * | Alt+1 … Alt+4 | Diagram / Kanban / Board / Calendar (row and numpad) |
+ * | Ctrl+Shift+S | Settings in the side bar |
+ * | Ctrl+S | Save the note, event or step being edited |
+ * | Shift+F10, Menu key | Context menu of the focused element |
+ * | Escape | Close the active panel (dialogs follow their policy) |
+ * | Enter | Activate the focused element (the element does it) |
+ * | Ctrl+Z, Ctrl+Shift+Z | Undo / redo the last change that can be reverted |
+ * | Ctrl+Enter | Complete the selected steps |
+ * | Alt+PageUp/PageDown | Previous / next tab |
  */
 
 /* ───────────── Escape: the innermost thing first ───────────── */
@@ -89,7 +89,7 @@ export const setRecordingKeys = (on: boolean): void => {
   if (on) setKeyMap(false);
 };
 
-/** The map never shows on the phone presentation, nor while a step is selected (v0.8.3: Ctrl-click on steps) */
+/** The map never shows on the phone presentation, nor while a step is selected (Ctrl-click on steps) */
 export const keyMapSuppressed = (): boolean => {
   const s = getState();
   return recording || isCompactNow() || s.selected !== null || multiSelection().size > 0 || modalOpen();
@@ -127,7 +127,7 @@ function tabCycle(): Array<string | null> {
 
 let defaultsRegistered = false;
 
-/** The v0.8.3 commands (once): other areas add theirs with registerCommand */
+/** The commands (once): other areas add theirs with registerCommand */
 export function registerDefaultCommands(): void {
   if (defaultsRegistered) return;
   defaultsRegistered = true;

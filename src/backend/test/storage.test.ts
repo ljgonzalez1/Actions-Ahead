@@ -8,7 +8,7 @@ import { MemoryStore, StorageError } from '../src/services/storage/objectStore.t
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * AP2_S3_CLAVES_USUARIO, AP2_S3_REFERENCIAS, AP2_S3_RECORTAR, AP2_S3_RECUPERAR: keys per user with
+ * REQ_S3_KEYS_USER, REQ_S3_REFERENCES, REQ_S3_TRIM, REQ_S3_RECOVER: keys per user with
  * the hash of each object and a timestamp, reserved in PostgreSQL; the catalog of objects and
  * references; the purge with its re-checks; failures of the store told apart. The store is the
  * MemoryStore (conditional writes and deletes, and injected failures); the bundled versitygw and a
@@ -20,8 +20,8 @@ let ana: Client;
 let admin: Client;
 let clock = Date.parse('2026-11-09T12:00:00.000Z');
 const now = () => clock;
-const LINE = uid('lineaalmacen');
-const STEP = uid('pasoalmacen');
+const LINE = uid('linestore');
+const STEP = uid('stepstore');
 let anaId = 0;
 let anaUid = '';
 
@@ -36,8 +36,8 @@ beforeAll(async () => {
     ana.post('/api/plan/edit', {
       rev: p.rev,
       ops: [
-        { op: 'line.create', uid: LINE, line: { name: 'Almacén' } },
-        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Documentos' } },
+        { op: 'line.create', uid: LINE, line: { name: 'Store' } },
+        { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Documents' } },
       ],
     }),
   );
@@ -49,7 +49,7 @@ afterAll(async () => t.close());
 
 const catalogRow = (key: string) => t.db.kysely.selectFrom('storage_objects').selectAll().where('object_key', '=', key).executeTakeFirst();
 
-describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp', () => {
+describe('REQ_S3_KEYS_USER · keys of their own folder, hash and timestamp', () => {
   it('the timestamp is UTC with millisecond precision and reads back (edges of a day and of a second)', () => {
     expect(formatKeyTimestamp(0)).toBe('19700101T000000000Z');
     expect(formatKeyTimestamp(Date.parse('2026-11-09T21:45:31.123Z'))).toBe('20261109T214531123Z');
@@ -75,8 +75,8 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
     await admin.ok(admin.post('/api/admin/users', { username: 'beto', password: 'Beto-p4ss-w0rd' }));
     const beto = await t.login({ username: 'beto', password: 'Beto-p4ss-w0rd' });
     const p = await beto.ok<PlanResponse>(beto.get('/api/plan'));
-    const line = uid('lineabeto');
-    const step = uid('pasobeto');
+    const line = uid('linebeto');
+    const step = uid('stepbeto');
     await beto.ok(
       beto.post('/api/plan/edit', {
         rev: p.rev,
@@ -86,9 +86,9 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
         ],
       }),
     );
-    const object = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data: Buffer.from('mismo archivo'), contentType: 'text/plain', ext: 'txt' });
+    const object = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data: Buffer.from('same file'), contentType: 'text/plain', ext: 'txt' });
     const betoRow = await t.deps.accounts.byUsername('beto');
-    const other = await t.deps.storage.publish({ userId: betoRow?.id ?? 0, userUid: betoRow?.uid ?? '', kind: 'document', data: Buffer.from('mismo archivo'), contentType: 'text/plain', ext: 'txt' });
+    const other = await t.deps.storage.publish({ userId: betoRow?.id ?? 0, userUid: betoRow?.uid ?? '', kind: 'document', data: Buffer.from('same file'), contentType: 'text/plain', ext: 'txt' });
     expect(parseObjectKey(object.key)?.sha256).toBe(parseObjectKey(other.key)?.sha256);
     expect(object.key.startsWith(`users/${anaUid}/documents/`)).toBe(true);
     expect(other.key.startsWith(`users/${betoRow?.uid}/documents/`)).toBe(true);
@@ -99,7 +99,7 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
   });
 
   it('two simultaneous uploads of the same bytes at the same millisecond: the second takes the next one, nothing is overwritten', async () => {
-    const data = Buffer.from('colisión forzada');
+    const data = Buffer.from('forced collision');
     const [a, b] = await Promise.all([
       t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data, contentType: 'text/plain', ext: 'txt' }),
       t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data, contentType: 'text/plain', ext: 'txt' }),
@@ -107,23 +107,23 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
     expect(a.key).not.toBe(b.key);
     const stamps = [parseObjectKey(a.key)?.createdMs, parseObjectKey(b.key)?.createdMs].sort();
     expect(stamps).toEqual([clock, clock + 1]);
-    expect(t.store.objects.get(a.key)?.data.toString()).toBe('colisión forzada');
-    expect(t.store.objects.get(b.key)?.data.toString()).toBe('colisión forzada');
+    expect(t.store.objects.get(a.key)?.data.toString()).toBe('forced collision');
+    expect(t.store.objects.get(b.key)?.data.toString()).toBe('forced collision');
     // Through the API too: two uploads at the same instant, both readable
     const [x, y] = await Promise.all([ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'a.txt', data)), ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'b.txt', data))]);
-    expect((await ana.get(`/api/attachments/${x.attachment.uid}`)).body).toBe('colisión forzada');
-    expect((await ana.get(`/api/attachments/${y.attachment.uid}`)).body).toBe('colisión forzada');
+    expect((await ana.get(`/api/attachments/${x.attachment.uid}`)).body).toBe('forced collision');
+    expect((await ana.get(`/api/attachments/${y.attachment.uid}`)).body).toBe('forced collision');
     await t.deps.storage.abandon([a, b]);
   });
 
   it('an object the catalog does not know at the reserved key is protected (If-None-Match): another timestamp is used', async () => {
-    const data = Buffer.from('ya existe en el almacenamiento');
+    const data = Buffer.from('already exists in the storage');
     const taken = buildObjectKey(anaUid, 'document', createHash('sha256').update(data).digest('hex'), clock, 'txt');
-    await t.store.put(taken, Buffer.from('objeto ajeno'), 'text/plain');
+    await t.store.put(taken, Buffer.from('foreign object'), 'text/plain');
     const o = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data, contentType: 'text/plain', ext: 'txt' });
     expect(o.key).not.toBe(taken);
     expect(parseObjectKey(o.key)?.createdMs).toBe(clock + 1);
-    expect(t.store.objects.get(taken)?.data.toString()).toBe('objeto ajeno');
+    expect(t.store.objects.get(taken)?.data.toString()).toBe('foreign object');
     expect(await catalogRow(taken)).toBeUndefined();
     await t.deps.storage.abandon([o]);
     t.store.objects.delete(taken);
@@ -135,7 +135,7 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
     const other = await startApp({}, undefined, { now, store: plain });
     try {
       const u = await other.deps.accounts.byUsername(ANA.username);
-      const data = Buffer.from('sin condiciones');
+      const data = Buffer.from('without conditions');
       const list = await Promise.all(Array.from({ length: 4 }, () => other.deps.storage.publish({ userId: u?.id ?? 0, userUid: u?.uid ?? '', kind: 'document', data, contentType: 'text/plain', ext: 'txt' })));
       expect(new Set(list.map((o) => o.key)).size).toBe(4);
     } finally {
@@ -144,17 +144,17 @@ describe('AP2_S3_CLAVES_USUARIO · keys of their own folder, hash and timestamp'
   });
 });
 
-describe('AP2_S3_REFERENCIAS · the catalog of objects and references', () => {
+describe('REQ_S3_REFERENCES · the catalog of objects and references', () => {
   it('an object with two references survives losing one, and goes when it loses the last', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'compartido.txt', Buffer.from('dos referencias')));
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'compartido.txt', Buffer.from('two references')));
     const row = await t.db.kysely.selectFrom('attachments').select(['object_key']).where('uid', '=', r.attachment.uid).executeTakeFirstOrThrow();
     const obj = await catalogRow(row.object_key);
     // Another entity uses the same object (for example a re-imported reference: integration point of the private YAML)
-    await t.db.kysely.transaction().execute((trx) => t.deps.storage.addRef(trx, Number(obj?.id), { kind: 'import-test', uid: uid('otro'), role: 'file', userId: anaId }));
+    await t.db.kysely.transaction().execute((trx) => t.deps.storage.addRef(trx, Number(obj?.id), { kind: 'import-test', uid: uid('other'), role: 'file', userId: anaId }));
     await ana.ok(ana.del(`/api/attachments/${r.attachment.uid}`));
     expect(t.store.objects.has(row.object_key)).toBe(true);
     expect((await catalogRow(row.object_key))?.state).toBe('available');
-    const queued = await t.db.kysely.transaction().execute((trx) => t.deps.storage.release(trx, 'import-test', [uid('otro')], 'test'));
+    const queued = await t.db.kysely.transaction().execute((trx) => t.deps.storage.release(trx, 'import-test', [uid('other')], 'test'));
     expect(queued).toHaveLength(1);
     await t.deps.storage.processDeletions({ ids: queued });
     expect(t.store.objects.has(row.object_key)).toBe(false);
@@ -165,9 +165,9 @@ describe('AP2_S3_REFERENCIAS · the catalog of objects and references', () => {
     const start = clock;
     try {
       // 1. Reserved, never written (the process stopped before the PUT)
-      const lost = await t.deps.storage.reserve({ userId: anaId, userUid: anaUid, kind: 'document', contentType: 'application/zip', ext: 'zip', sha256: sha256('nunca llegó'), size: 10 });
+      const lost = await t.deps.storage.reserve({ userId: anaId, userUid: anaUid, kind: 'document', contentType: 'application/zip', ext: 'zip', sha256: sha256('never arrived'), size: 10 });
       // 2. Written, never confirmed (the process stopped before the commit)
-      const orphan = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data: Buffer.from('llegó sin confirmar'), contentType: 'application/zip', ext: 'zip' });
+      const orphan = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data: Buffer.from('arrived unconfirmed'), contentType: 'application/zip', ext: 'zip' });
       // 3. A reference removed by hand while the object stayed «available»
       const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'desfase.txt', Buffer.from('desfase')));
       const key = (await t.db.kysely.selectFrom('attachments').select('object_key').where('uid', '=', r.attachment.uid).executeTakeFirstOrThrow()).object_key;
@@ -201,7 +201,7 @@ describe('AP2_S3_REFERENCIAS · the catalog of objects and references', () => {
   });
 });
 
-describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', () => {
+describe('REQ_S3_TRIM · purge with preview, confirmation and re-checks', () => {
   /** An object of Ana that nothing references (a purge candidate) */
   async function candidate(text: string) {
     const o = await t.deps.storage.publish({ userId: anaId, userUid: anaUid, kind: 'document', data: Buffer.from(text), contentType: 'application/zip', ext: 'zip' });
@@ -211,8 +211,8 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
 
   it('previews (only the administrator), confirms, deletes and logs every object; a stray object of the store is included after its grace', async () => {
     expect(codeOf(await ana.post('/api/admin/storage/preview'))).toBe('forbidden');
-    const a = await candidate('candidato uno');
-    const b = await candidate('candidato dos');
+    const a = await candidate('candidate one');
+    const b = await candidate('candidate two');
     const strayKey = `users/${anaUid}/documents/${'f'.repeat(64)}-20200101T000000000Z.zip`;
     t.store.objects.set(strayKey, { data: Buffer.from('suelto'), type: 'application/zip', at: new Date(clock - STORAGE_CATALOG.strayGraceMs - 1).toISOString(), etag: '"s"' });
     const recentStray = `users/${anaUid}/documents/${'e'.repeat(64)}-20200101T000000000Z.zip`;
@@ -238,8 +238,8 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('a reference that appears between the preview and the confirmation protects the object (an upload, an avatar change, a restore)', async () => {
-    const used = await candidate('se vuelve a usar');
-    const free = await candidate('sigue libre');
+    const used = await candidate('is used again');
+    const free = await candidate('still free');
     const p = await admin.ok<StoragePurgePreview>(admin.post('/api/admin/storage/preview'));
     expect(p.candidates.map((c) => c.key)).toEqual(expect.arrayContaining([used.key, free.key]));
     await t.db.kysely.transaction().execute((trx) => t.deps.storage.addRef(trx, used.id, { kind: 'restore-test', uid: uid('restaurado'), role: 'file', userId: anaId }));
@@ -253,7 +253,7 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('an object being deleted refuses a new reference (storage-gone): a purge and a new reference never cross', async () => {
-    const o = await candidate('en borrado');
+    const o = await candidate('being deleted');
     const run = 'f'.repeat(24);
     const q = await t.deps.storage.queueCandidate(o.id, run, new Set());
     expect(q.queued).not.toBeNull();
@@ -267,8 +267,8 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('a restorable backup that still needs an object protects it (retention provider); a failing provider protects everything', async () => {
-    const kept = await candidate('lo necesita un respaldo');
-    const gone = await candidate('nadie lo necesita');
+    const kept = await candidate('a backup needs it');
+    const gone = await candidate('nobody needs it');
     t.deps.storage.registerRetentionProvider({ name: 'test-backup', retainedKeys: async (_store, keys) => new Set(keys.filter((k) => k === kept.key)) });
     try {
       const p = await admin.ok<StoragePurgePreview>(admin.post('/api/admin/storage/preview'));
@@ -297,8 +297,8 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('the PostgreSQL backup is registered as a retention provider: what it needs is kept, and a restore in progress keeps everything (fail-closed)', async () => {
-    const needed = await candidate('lo necesita el respaldo PostgreSQL');
-    const free = await candidate('el respaldo no lo necesita');
+    const needed = await candidate('the PostgreSQL backup needs it');
+    const free = await candidate('the backup does not need it');
     const spy = vi.spyOn(t.deps.pgBackup.retention, 'listObjectKeysNeededByBackup').mockResolvedValue(new Set([needed.key]));
     try {
       const p = await admin.ok<StoragePurgePreview>(admin.post('/api/admin/storage/preview'));
@@ -309,7 +309,7 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
       expect(t.store.objects.has(free.key)).toBe(false);
       // A restore starts between the preview and the confirmation: the provider refuses and nothing is deleted
       spy.mockResolvedValue(new Set());
-      const other = await candidate('se purgaría si no hubiera restauración');
+      const other = await candidate('would be purged if there were no restore');
       const p2 = await admin.ok<StoragePurgePreview>(admin.post('/api/admin/storage/preview'));
       expect(p2.candidates.map((c) => c.key)).toEqual(expect.arrayContaining([needed.key, other.key]));
       spy.mockRejectedValue(new Error('A restore is running: try the purge again when it ends'));
@@ -323,7 +323,7 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('a failed deletion stays pending and is retried safely; a crash after the store deleted it ends as deleted', async () => {
-    const o = await candidate('falla al borrar');
+    const o = await candidate('fails to delete');
     let failOnce = true;
     t.store.beforeOp = (op, key) => {
       if (op === 'delete' && key === o.key && failOnce) {
@@ -341,13 +341,13 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
     expect(retry.entries.find((e) => e.key === o.key)?.status).toBe('deleted');
     expect(t.store.objects.has(o.key)).toBe(false);
     // Refused keys are not retried by themselves (failed), but by hand once fixed
-    const d = await candidate('acceso denegado');
+    const d = await candidate('access denied');
     t.store.injectFault('delete', new StorageError('denied', 'AccessDenied', 403));
     const q = await t.deps.storage.queueCandidate(d.id, 'e'.repeat(24), new Set());
     expect((await t.deps.storage.processDeletions({ ids: [q.queued ?? 0] }))[0]).toMatchObject({ status: 'failed' });
     expect((await t.deps.storage.processDeletions({ ids: [q.queued ?? 0], includeFailed: true }))[0]).toMatchObject({ status: 'deleted' });
     // The store deleted it but the process stopped before writing the result: the retry finds it absent and ends it
-    const c = await candidate('caída tras borrar');
+    const c = await candidate('crash after deleting');
     const q2 = await t.deps.storage.queueCandidate(c.id, 'd'.repeat(24), new Set());
     t.store.objects.delete(c.key);
     expect((await t.deps.storage.processDeletions({ ids: [q2.queued ?? 0] }))[0]).toMatchObject({ status: 'deleted' });
@@ -355,18 +355,18 @@ describe('AP2_S3_RECORTAR · purge with preview, confirmation and re-checks', ()
   });
 
   it('an object that changed in the store meanwhile is not deleted (conditional delete on its etag)', async () => {
-    const o = await candidate('cambia en el almacenamiento');
+    const o = await candidate('changes in the storage');
     const q = await t.deps.storage.queueCandidate(o.id, 'c'.repeat(24), new Set());
-    await t.store.put(o.key, Buffer.from('otro contenido'), 'application/zip');
+    await t.store.put(o.key, Buffer.from('other content'), 'application/zip');
     expect((await t.deps.storage.processDeletions({ ids: [q.queued ?? 0] }))[0]).toMatchObject({ status: 'skipped', detail: 'changed in the store' });
-    expect(t.store.objects.get(o.key)?.data.toString()).toBe('otro contenido');
+    expect(t.store.objects.get(o.key)?.data.toString()).toBe('other content');
     expect((await catalogRow(o.key))?.state).toBe('review');
   });
 });
 
-describe('AP2_S3_RECUPERAR · failures of the store told apart, the rest of the app keeps working', () => {
+describe('REQ_S3_RECOVER · failures of the store told apart, the rest of the app keeps working', () => {
   it('missing (404), denied (502), timeout and unavailable (503 with Retry-After); the reference is kept and the file comes back', async () => {
-    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'recupera.txt', Buffer.from('vuelve a aparecer')));
+    const r = await ana.ok<AttachmentUploadResponse>(up(ana, STEP, 'recupera.txt', Buffer.from('appears again')));
     const url = `/api/attachments/${r.attachment.uid}`;
     const cases: Array<[StorageError, number, string]> = [
       [new StorageError('missing', 'NoSuchKey', 404), 404, 'file-missing'],
@@ -387,7 +387,7 @@ describe('AP2_S3_RECUPERAR · failures of the store told apart, the rest of the 
     expect(codeOf(await ana.get(`${url}/thumb`))).toBe('storage-unavailable');
     // The reference was never dropped: once the store answers, the file is there
     expect(await t.db.kysely.selectFrom('attachments').select('uid').where('uid', '=', r.attachment.uid).executeTakeFirst()).toBeDefined();
-    expect((await ana.get(url)).body).toBe('vuelve a aparecer');
+    expect((await ana.get(url)).body).toBe('appears again');
     await ana.ok(ana.del(url));
   });
 
@@ -397,7 +397,7 @@ describe('AP2_S3_RECUPERAR · failures of the store told apart, the rest of the 
       .select((eb) => eb.fn.countAll<number>().as('n'))
       .executeTakeFirstOrThrow();
     t.store.injectFault('put', new StorageError('unavailable', 'answered 503', 503));
-    const res = await up(ana, STEP, 'no-llega.txt', Buffer.from('no llega'));
+    const res = await up(ana, STEP, 'no-llega.txt', Buffer.from('does not arrive'));
     expect(res.statusCode).toBe(503);
     expect(codeOf(res)).toBe('storage-unavailable');
     const after = await t.db.kysely

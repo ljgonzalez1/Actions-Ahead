@@ -1,0 +1,36 @@
+{
+  "$comment": "Coverage floors per workspace (percentages, npm run coverage:check). They only go up: node scripts/coverage.mjs --raise sets each one to the measured value minus the margin, never lower. Lower one only with a written reason in the commit.",
+  "margin": 1,
+  "workspaces": {
+    "shared/config": {
+      "lines": 99,
+      "statements": 98,
+      "functions": 94,
+      "branches": 94
+    },
+    "shared/core": {
+      "lines": 86,
+      "statements": 81,
+      "functions": 86,
+      "branches": 69
+    },
+    "shared/i18n": {
+      "lines": 86,
+      "statements": 87,
+      "functions": 89,
+      "branches": 75
+    },
+    "backend": {
+      "lines": 86,
+      "statements": 82,
+      "functions": 84,
+      "branches": 74
+    },
+    "app": {
+      "lines": 62,
+      "statements": 60,
+      "functions": 53,
+      "branches": 51
+    }
+  }
+}

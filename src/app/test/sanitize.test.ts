@@ -14,7 +14,7 @@ const LINE_SEP = ch(0x2028);
 
 describe('cleanLine (one-line texts)', () => {
   it('removes invisible characters without leaving gaps', () => {
-    expect(cleanLine(`Pa${ZWSP}gar${SHY} el ${BOM}arriendo`, 100)).toBe('Pagar el arriendo');
+    expect(cleanLine(`Pa${ZWSP}y${SHY} the ${BOM}rent`, 100)).toBe('Pay the rent');
   });
 
   it('removes direction overrides (text that looks different from what it is)', () => {
@@ -23,7 +23,7 @@ describe('cleanLine (one-line texts)', () => {
   });
 
   it('turns control characters and line breaks into single spaces', () => {
-    expect(cleanLine(`uno\ndos${NUL}tres\tcuatro${LINE_SEP}cinco`, 100)).toBe('uno dos tres cuatro cinco');
+    expect(cleanLine(`one\ntwo${NUL}three\tfour${LINE_SEP}five`, 100)).toBe('one two three four five');
   });
 
   it('normalizes to NFC and cuts at the maximum', () => {
@@ -35,7 +35,7 @@ describe('cleanLine (one-line texts)', () => {
 
 describe('cleanText (texts with line breaks)', () => {
   it('keeps line breaks and tabs, removes the rest of the controls', () => {
-    expect(cleanText(`línea 1\r\nlínea${BELL} 2\n\tsangría`, 100)).toBe('línea 1\nlínea 2\n\tsangría');
+    expect(cleanText(`line 1\r\nline${BELL} 2\n\tindented`, 100)).toBe('line 1\nline 2\n\tindented');
   });
 
   it('removes invisible characters and spaces at the end of lines', () => {
@@ -67,7 +67,7 @@ describe('cleanUrl', () => {
 
 describe('cleanList', () => {
   it('splits by commas, cleans every item and drops empty ones', () => {
-    expect(cleanList(` casa, ${ZWSP}, trabajo ,,familia`, 20, 10)).toEqual(['casa', 'trabajo', 'familia']);
+    expect(cleanList(` home, ${ZWSP}, work ,,family`, 20, 10)).toEqual(['home', 'work', 'family']);
   });
 
   it('keeps at most the given number of items', () => {
@@ -77,7 +77,7 @@ describe('cleanList', () => {
 
 describe('cleanPassword', () => {
   it('keeps spaces and symbols (they are part of the password)', () => {
-    expect(cleanPassword(' Mi clave-s3gura! ', 100)).toBe(' Mi clave-s3gura! ');
+    expect(cleanPassword(' My password-s3gura! ', 100)).toBe(' My password-s3gura! ');
   });
 
   it('drops control characters', () => {

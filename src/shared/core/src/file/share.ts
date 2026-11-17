@@ -7,25 +7,25 @@ import { deriveUid } from '../uid.ts';
 import type { LineDoc, PlanDocument, RequirementDoc, StepDoc, TimelineDoc } from './document.ts';
 
 /**
- * The plan seen through a shared link (APP_COMPARTIR, APP_LECTURA): only the lines of the tabs
+ * The plan seen through a shared link (REQ_SHARE, REQ_READ): only the lines of the tabs
  * chosen, and nothing of the rest of the plan — not even what those lines depend on.
  *
- *  · A requirement on a step outside becomes an anonymous step («…») of a hidden line, done or
- *    not as the original is (an option of a decision becomes «that option was chosen»; a failed
- *    one keeps failing). Its key, title, options and dates are not sent.
- *  · A date counted from when a step outside was done stays counted, from an anonymous step that
- *    carries only that moment, so the viewer works it out in its own time zone, as the owner's
- *    device does (APP_RELOJ). Any other date counted from a step outside is sent already worked out
- *    (or not at all while unknown): a moment that comes from an instant travels as an instant
- *    («…Z», which the viewer turns into its local time: localizeShareDates), a wall-clock date as it is.
- *  · «suggested», «restarts», «annotates» and «shared_with» pointing outside are left out, and so are
- *    archived lines, the context dates of the plan that belong to no shared step, and the progress
- *    of everything else.
- *  · v0.8.3 fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
- *    its exits and its exit condition) name outside are left out or stand in anonymously, so the
- *    viewer's copy never names them and still loads; a shared step that a blocking event outside
- *    holds now is sent as blocked (without saying by what). Only the groups (boxes) that hold shared
- *    steps travel, with their parents.
+ * A requirement on a step outside becomes an anonymous step («…») of a hidden line, done or
+ * Not as the original is (an option of a decision becomes «that option was chosen»; a failed
+ * One keeps failing). Its key, title, options and dates are not sent.
+ * A date counted from when a step outside was done stays counted, from an anonymous step that
+ * Carries only that moment, so the viewer works it out in its own time zone, as the owner's
+ * Device does (REQ_CLOCK). Any other date counted from a step outside is sent already worked out
+ * (or not at all while unknown): a moment that comes from an instant travels as an instant
+ * («…Z», which the viewer turns into its local time: localizeShareDates), a wall-clock date as it is.
+ * «suggested», «restarts», «annotates» and «shared_with» pointing outside are left out, and so are
+ * Archived lines, the context dates of the plan that belong to no shared step, and the progress
+ * Of everything else.
+ * Fields too: the steps and lines a blocking event («blocks») or a retry loop («retry»:
+ * Its exits and its exit condition) name outside are left out or stand in anonymously, so the
+ * Viewer's copy never names them and still loads; a shared step that a blocking event outside
+ * Holds now is sent as blocked (without saying by what). Only the groups (boxes) that hold shared
+ * Steps travel, with their parents.
  * The result is a normal plan document: the viewer compiles and evaluates it like any other.
  */
 
@@ -84,7 +84,7 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/;
 /**
  * The viewer's side: the instants of a shared document become local times of this device (the
  * plan's dates are wall-clock dates of whoever looks at them), so that they show where the owner's
- * device would show them in this time zone — no shift, no conversion done twice (APP_RELOJ).
+ * device would show them in this time zone — no shift, no conversion done twice (REQ_CLOCK).
  */
 export function localizeShareDates(doc: PlanDocument): PlanDocument {
   const local = (v: string): string => (INSTANT.test(v) ? isoOf({ date: new Date(v), dateOnly: false }) : v);
@@ -250,7 +250,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     }
     if (s.restarts && outside.has(s.restarts)) delete out.restarts;
     if (s.annotates && outside.has(s.annotates)) delete out.annotates;
-    // v0.8.3: what a blocking event blocks, outside: left out (the viewer has nothing to block there)
+    // What a blocking event blocks, outside: left out (the viewer has nothing to block there)
     if (s.blocks) {
       const targets = (s.blocks.targets ?? []).filter((k) => shownLaneKeys.has(k) || inside.has(k));
       if (targets.length) out.blocks = { ...s.blocks, targets };
@@ -258,7 +258,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     }
     // A blocking event outside that holds this step now: blocked for the viewer too, anonymously
     if (s.blocked === undefined && node && (ev.nodes[node.id]?.blockedBy ?? []).some((b) => outside.has(b.controller))) out.blocked = true;
-    // v0.8.3: a retry loop keeps its exits inside, and its exit condition counts on anonymous steps
+    // A retry loop keeps its exits inside, and its exit condition counts on anonymous steps
     if (s.retry) {
       const r = s.retry;
       const exits = (Array.isArray(r.exit) ? r.exit : r.exit !== undefined && r.exit !== null ? [String(r.exit)] : []).filter((k) => !outside.has(k));
@@ -331,7 +331,7 @@ export function shareDocument(input: ShareInput): ShareOutput {
     return out;
   };
 
-  /* v0.8.3: the groups that hold shared steps, and their parents (no other group of the plan) */
+  /* The groups that hold shared steps, and their parents (no other group of the plan) */
   const groupsSent = new Set<string>();
   {
     const byId = new Map((doc.groups ?? []).map((g) => [g.id, g]));

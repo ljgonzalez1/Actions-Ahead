@@ -1,4 +1,4 @@
-import { AUTO_REPLAY_MAX_S, DEVICES, SECOND_MS } from '@plan/config';
+import { AUTO_REPLAY_MAX_S, DEVICES, FORMAT_VERSION, SECOND_MS } from '@plan/config';
 import type { AdminUser, EditResponse, IntentResponse, OpResponse, PlanChangeResponse, PlanResponse, UploadPreviewResponse } from '@plan/core';
 import type { EditOp } from '@plan/core/edit';
 import { touchedByEdit, type DevicePrefsResponse, type DeviceRegisterResponse, type DevicesResponse, type SyncHelloResponse } from '@plan/core/offline';
@@ -12,10 +12,10 @@ import { SyncAnchors } from '../src/services/syncAnchor.ts';
 import { ADMIN, ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * v0.8.3 · offline, server side: devices (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH), their own view
- * preferences (AP2_VISTA_DISPOSITIVO), the anchor of the six-hour rule and the hello
- * (AP2_OFFLINE_SINCRONIZAR), the epoch guard of a restore, receipts of commands whose answer was
- * lost, conflicts (AP2_OFFLINE_CONFLICTO) and the isolation between accounts (AP2_DISPOSITIVOS_QA).
+ * Offline, server side: devices (REQ_DEVICE_UUID, REQ_DEVICE_AUTH), their own view
+ * preferences (REQ_VIEW_DEVICE), the anchor of the six-hour rule and the hello
+ * (REQ_OFFLINE_SYNC), the epoch guard of a restore, receipts of commands whose answer was
+ * lost, conflicts (REQ_OFFLINE_CONFLICT) and the isolation between accounts (REQ_DEVICES_QA).
  */
 
 let t: TestApp;
@@ -25,18 +25,18 @@ let anaUid = '';
 /** The server clock of the anchors (moved by the tests of the six hours) */
 let clockMs = Date.parse('2026-11-09T12:00:00Z');
 
-const U = { plan: uid('planoffline'), line: uid('lineaoffline'), a: uid('pasoaoffline'), b: uid('pasoboffline') };
-const YAML = `format: 0.8.3
+const U = { plan: uid('planoffline'), line: uid('lineoffline'), a: uid('stepaoffline'), b: uid('stepboffline') };
+const YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Plan sin conexión
+  title: Offline plan
 lines:
   - uid: "${U.line}"
-    id: CASA
-    name: Casa
+    id: HOUSE
+    name: House
     steps:
-      - { uid: "${U.a}", id: COMPRAR, title: Comprar pintura }
-      - { uid: "${U.b}", id: PINTAR, title: Pintar la pieza, requires: COMPRAR }
+      - { uid: "${U.a}", id: PURCHASE, title: Buy paint }
+      - { uid: "${U.b}", id: PAINT, title: Paint the room, requires: PURCHASE }
 `;
 
 async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
@@ -45,7 +45,7 @@ async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
 }
 
 const register = (c: Client, uuid: string, extra: Record<string, unknown> = {}) => c.post('/api/devices', { uuid, ...extra });
-const hello = (c: Client, device: string, anchor: string | null, plan = U.plan) => c.post('/api/sync/hello', { device, plan, anchor, commandVersion: 1, formatVersion: '0.8.3', pending: 1 });
+const hello = (c: Client, device: string, anchor: string | null, plan = U.plan) => c.post('/api/sync/hello', { device, plan, anchor, commandVersion: 1, formatVersion: FORMAT_VERSION, pending: 1 });
 const planOf = (c: Client) => c.ok<PlanResponse>(c.get('/api/plan'));
 const epochNow = async () => (await t.db.kysely.selectFrom('app_settings').select('value').where('key', '=', 'sync_epoch').executeTakeFirst())?.value ?? '';
 
@@ -67,11 +67,11 @@ beforeAll(async () => {
 });
 afterAll(async () => t.close());
 
-describe('AP2_DISPOSITIVO_UUID · registering a device', () => {
+describe('REQ_DEVICE_UUID · registering a device', () => {
   it('registers a UUID once: the same request again returns the same row (a retry, two tabs)', async () => {
     const uuid = randomUUID();
-    const first = await ana.ok<DeviceRegisterResponse>(register(ana, uuid, { label: 'Celular de Ana', platform: 'phone' }));
-    expect(first).toMatchObject({ created: true, device: { uuid, label: 'Celular de Ana', platform: 'phone' } });
+    const first = await ana.ok<DeviceRegisterResponse>(register(ana, uuid, { label: 'Ana’s phone', platform: 'phone' }));
+    expect(first).toMatchObject({ created: true, device: { uuid, label: 'Ana’s phone', platform: 'phone' } });
     expect(first.epoch).toMatch(/^[0-9a-f]{32}$/);
     const again = await ana.ok<DeviceRegisterResponse>(register(ana, uuid));
     expect(again.created).toBe(false);
@@ -91,8 +91,8 @@ describe('AP2_DISPOSITIVO_UUID · registering a device', () => {
 
   it('refuses what is not a UUID v4, and cleans the label', async () => {
     for (const bad of ['', 'abc', 'A1B2C3D4-0000-4000-8000-000000000000', uid('nodevice'), '00000000-0000-1000-8000-000000000000', 42]) expect(codeOf(await register(ana, bad as string))).toBe('invalid-body');
-    const r = await ana.ok<DeviceRegisterResponse>(register(ana, randomUUID(), { label: '  Tablet\u0000 del\n living  ', platform: 'Bad Platform!' }));
-    expect(r.device.label).toBe('Tablet del living');
+    const r = await ana.ok<DeviceRegisterResponse>(register(ana, randomUUID(), { label: '  Living\u0000 room\n tablet  ', platform: 'Bad Platform!' }));
+    expect(r.device.label).toBe('Living room tablet');
     expect(r.device.platform).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe('AP2_DISPOSITIVO_UUID · registering a device', () => {
   });
 });
 
-describe('AP2_DISPOSITIVO_AUTH · the device and the session', () => {
+describe('REQ_DEVICE_AUTH · the device and the session', () => {
   it('a new session (renewed JWT) keeps the same device; the UUID is not the token', async () => {
     const uuid = randomUUID();
     await ana.ok(register(ana, uuid));
@@ -161,7 +161,7 @@ describe('AP2_DISPOSITIVO_AUTH · the device and the session', () => {
   });
 });
 
-describe('AP2_VISTA_DISPOSITIVO · view preferences per account, plan and device', () => {
+describe('REQ_VIEW_DEVICE · view preferences per account, plan and device', () => {
   it('starts with the defaults (version 0) and saves with optimistic versions', async () => {
     const uuid = randomUUID();
     await ana.ok(register(ana, uuid));
@@ -222,7 +222,7 @@ describe('AP2_VISTA_DISPOSITIVO · view preferences per account, plan and device
   });
 });
 
-describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server clock)', () => {
+describe('REQ_OFFLINE_SYNC · the anchor and the six-hour rule (server clock)', () => {
   let device = '';
   let anchor = '';
   beforeAll(async () => {
@@ -241,7 +241,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
     expect(h.epoch).toBe(await epochNow());
     expect(h.plan).toMatchObject({ uid: U.plan });
     expect(h.account).toBe(anaUid);
-    expect(h.compatible).toEqual({ commandVersions: [1], formatVersion: '0.8.3', ready: true });
+    expect(h.compatible).toEqual({ commandVersions: [1], formatVersion: FORMAT_VERSION, ready: true });
     expect(h.next).toMatchObject({ serverTime: h.serverTime, epoch: h.epoch, rev: h.plan.rev });
     const row = await t.db.kysely.selectFrom('sync_anchors').selectAll().where('device_uuid', '=', device).executeTakeFirstOrThrow();
     expect(row).toMatchObject({ plan_uid: U.plan, server_time: h.serverTime, epoch: h.epoch });
@@ -272,7 +272,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
   it('the phone clock, its time zone and its sleep never take part: only the server time of both ends', async () => {
     // The same anchor with a client that claims other times gives the same verdict (nothing of the client is read)
     clockMs = Date.parse('2026-11-09T12:00:00Z') + 2 * 3_600_000;
-    const r = await ana.ok<SyncHelloResponse>(ana.post('/api/sync/hello', { device, plan: U.plan, anchor, commandVersion: 1, formatVersion: '0.8.3', pending: 3, clientTime: '1999-01-01T00:00:00-12:00' }));
+    const r = await ana.ok<SyncHelloResponse>(ana.post('/api/sync/hello', { device, plan: U.plan, anchor, commandVersion: 1, formatVersion: FORMAT_VERSION, pending: 3, clientTime: '1999-01-01T00:00:00-12:00' }));
     expect(r.anchor).toMatchObject({ verdict: 'fresh', elapsedMs: 7_200_000 });
   });
 
@@ -289,7 +289,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
     const other = randomUUID();
     await ana.ok(register(ana, other));
     expect((await ana.ok<SyncHelloResponse>(hello(ana, other, anchor))).anchor.verdict).toBe('scope');
-    expect((await ana.ok<SyncHelloResponse>(hello(ana, device, anchor, uid('otroplan')))).anchor.verdict).toBe('scope');
+    expect((await ana.ok<SyncHelloResponse>(hello(ana, device, anchor, uid('otherplan')))).anchor.verdict).toBe('scope');
     expect(codeOf(await ana.post('/api/sync/hello', { device, plan: U.plan, anchor: 'x'.repeat(5000) }))).toBe('invalid-body');
   });
 
@@ -311,7 +311,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · the anchor and the six-hour rule (server cl
   });
 });
 
-describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one application', () => {
+describe('REQ_OFFLINE_SYNC · replaying commands: epoch, receipts, one application', () => {
   let device = '';
   beforeAll(async () => {
     device = randomUUID();
@@ -323,7 +323,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
   it('a command of the current epoch is applied once; the same identifier again returns the kept answer', async () => {
     const p = await planOf(ana);
     const opId = `offline-${randomUUID()}`;
-    const body = { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Comprar pintura blanca' } }] satisfies EditOp[] };
+    const body = { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Buy white paint' } }] satisfies EditOp[] };
     const first = await ana.send('POST', '/api/plan/edit', body, await headers(opId));
     expect(first.statusCode).toBe(200);
     const rev = (first.json() as EditResponse).rev;
@@ -335,13 +335,13 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
     expect(again.headers['x-op-replay']).toBe('1');
     expect((again.json() as EditResponse).rev).toBe(rev);
     expect((await planOf(ana)).rev).toBe(rev);
-    expect(await titleOf(U.a)).toBe('Comprar pintura blanca');
+    expect(await titleOf(U.a)).toBe('Buy white paint');
   });
 
   it('two tabs send the same command at once after reconnecting: a single application', async () => {
     const p = await planOf(ana);
     const opId = `offline-${randomUUID()}`;
-    const body = { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Pintar la pieza (dos manos)' } }] satisfies EditOp[] };
+    const body = { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Paint the room (two coats)' } }] satisfies EditOp[] };
     const h = await headers(opId);
     const r = await Promise.all([ana.send('POST', '/api/plan/edit', body, h), ana.send('POST', '/api/plan/edit', body, h)]);
     expect(r.map((x) => x.statusCode).every((s) => s === 200 || s === 202)).toBe(true);
@@ -352,7 +352,7 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
   it('a command written on another epoch is refused before it runs (nothing registered, nothing written)', async () => {
     const p = await planOf(ana);
     const opId = `offline-${randomUUID()}`;
-    const r = await ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'De otra época' } }] }, await headers(opId, 'f'.repeat(32)));
+    const r = await ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'From another epoch' } }] }, await headers(opId, 'f'.repeat(32)));
     expect(r.statusCode).toBe(409);
     expect(codeOf(r)).toBe('epoch-mismatch');
     expect((await planOf(ana)).rev).toBe(p.rev);
@@ -394,20 +394,20 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
   it('the same step changed on another device: conflict, nothing overwritten (no last write wins)', async () => {
     const p = await planOf(ana);
     // Another device changes the title first
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Comprar pintura azul' } }] }));
-    const r = await ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Comprar pintura verde' } }] }, await headers(`offline-${randomUUID()}`));
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Buy blue paint' } }] }));
+    const r = await ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Buy green paint' } }] }, await headers(`offline-${randomUUID()}`));
     expect(r.statusCode).toBe(409);
     expect(codeOf(r)).toBe('plan-conflict');
-    expect(await titleOf(U.a)).toBe('Comprar pintura azul');
+    expect(await titleOf(U.a)).toBe('Buy blue paint');
   });
 
   it('a change of another step meanwhile is independent: accepted on the newer revision (merged)', async () => {
     const p = await planOf(ana);
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Pintar el living' } }] }));
-    const r = await ana.ok<EditResponse>(ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Comprar rodillo' } }] }, await headers(`offline-${randomUUID()}`)));
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Paint the living room' } }] }));
+    const r = await ana.ok<EditResponse>(ana.send('POST', '/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.a, set: { title: 'Buy a roller' } }] }, await headers(`offline-${randomUUID()}`)));
     expect(r.merged).toBe(true);
-    expect(await titleOf(U.a)).toBe('Comprar rodillo');
-    expect(await titleOf(U.b)).toBe('Pintar el living');
+    expect(await titleOf(U.a)).toBe('Buy a roller');
+    expect(await titleOf(U.b)).toBe('Paint the living room');
   });
 
   it('progress made offline: the version of the step is its precondition (a change elsewhere is a conflict)', async () => {
@@ -427,11 +427,11 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
 
   it('an edit of a step deleted on the server is refused (the client shows the conflict)', async () => {
     const p = await planOf(ana);
-    const gone = uid('pasoborrado');
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.create', uid: gone, line: U.line, step: { id: 'BORRAR', title: 'Paso que se borra' } }] }));
+    const gone = uid('stepdeleted');
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.create', uid: gone, line: U.line, step: { id: 'ERASE', title: 'Step that is deleted' } }] }));
     const mid = await planOf(ana);
     await ana.ok(ana.post('/api/plan/edit', { rev: mid.rev, ops: [{ op: 'step.delete', uid: gone }] }));
-    const r = await ana.send('POST', '/api/plan/edit', { rev: mid.rev, ops: [{ op: 'step.update', uid: gone, set: { title: 'Editado sin conexión' } }] }, await headers(`offline-${randomUUID()}`));
+    const r = await ana.send('POST', '/api/plan/edit', { rev: mid.rev, ops: [{ op: 'step.update', uid: gone, set: { title: 'Edited offline' } }] }, await headers(`offline-${randomUUID()}`));
     expect(r.statusCode).toBeGreaterThanOrEqual(400);
     expect(['plan-conflict', 'plan-invalid']).toContain(codeOf(r));
   });
@@ -440,8 +440,8 @@ describe('AP2_OFFLINE_SINCRONIZAR · replaying commands: epoch, receipts, one ap
 describe('account deletion removes its devices, preferences and anchors', () => {
   it('nothing is left behind', async () => {
     const admin = await t.login(ADMIN);
-    const created = await admin.ok<{ user: AdminUser }>(admin.post('/api/admin/users', { username: 'caro', password: 'Caro-pass-12345', ...profile('caro') }));
-    const caro = await t.login({ username: 'caro', password: 'Caro-pass-12345' });
+    const created = await admin.ok<{ user: AdminUser }>(admin.post('/api/admin/users', { username: 'caro', password: 'Expensive-pass-12345', ...profile('caro') }));
+    const caro = await t.login({ username: 'caro', password: 'Expensive-pass-12345' });
     const uuid = randomUUID();
     await caro.ok(register(caro, uuid));
     const p = await planOf(caro);
@@ -465,24 +465,24 @@ describe('the rule of what an edit touches is the same in the browser and the AP
       [{ op: 'line.reorder', order: [U.line] }],
       [{ op: 'step.create', uid: U.a, line: U.line, step: { title: 'x' } }],
       [{ op: 'step.update', uid: U.a, set: { title: 'x' } }],
-      [{ op: 'step.update', uid: U.a, set: { id: 'NUEVO' } }],
+      [{ op: 'step.update', uid: U.a, set: { id: 'NEW_ONE' } }],
       [{ op: 'step.move', uid: U.a, line: U.line }],
       [{ op: 'step.delete', uid: U.a }],
       [
         { op: 'step.update', uid: U.a, set: { title: 'x' } },
         { op: 'step.update', uid: U.b, set: { title: 'y' } },
       ],
-      [{ op: 'step.update', uid: U.a, set: { group: 'CAJA' } }],
-      [{ op: 'group.create', uid: uid('grupo'), group: { name: 'Caja' } }],
-      [{ op: 'group.update', uid: uid('grupo'), set: { name: 'Caja grande' } }],
-      [{ op: 'group.update', uid: uid('grupo'), set: { id: 'CAJA_2' } }],
+      [{ op: 'step.update', uid: U.a, set: { group: 'BOX' } }],
+      [{ op: 'group.create', uid: uid('grupo'), group: { name: 'Box' } }],
+      [{ op: 'group.update', uid: uid('grupo'), set: { name: 'Big box' } }],
+      [{ op: 'group.update', uid: uid('grupo'), set: { id: 'BOX_2' } }],
       [{ op: 'group.reorder', parent: null, order: [uid('grupo')] }],
       [{ op: 'group.delete', uid: uid('grupo') }],
     ];
     for (const ops of cases) expect([...touchedByEdit(ops)].sort()).toEqual([...touchedBy(ops)].sort());
     // Every change of the tree of groups, and of the group of a step, meets the others
-    expect(touchedByEdit([{ op: 'step.update', uid: U.a, set: { group: 'CAJA' } }]).has('groups')).toBe(true);
+    expect(touchedByEdit([{ op: 'step.update', uid: U.a, set: { group: 'BOX' } }]).has('groups')).toBe(true);
     expect(touchedByEdit([{ op: 'group.delete', uid: uid('grupo') }])).toEqual(new Set([uid('grupo'), 'groups', 'plan']));
-    expect(touchedByEdit([{ op: 'group.update', uid: uid('grupo'), set: { name: 'Solo el nombre' } }])).toEqual(new Set([uid('grupo')]));
+    expect(touchedByEdit([{ op: 'group.update', uid: uid('grupo'), set: { name: 'Only the name' } }])).toEqual(new Set([uid('grupo')]));
   });
 });

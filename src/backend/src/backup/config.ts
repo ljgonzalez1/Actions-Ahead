@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { clientFrom, ConfigError, sslFrom, type DbConfig } from '../config/env.ts';
 
 /**
- * Settings of the backup PostgreSQL (AP2_BACKUP_SYNC, AP2_URL_SERVICIOS): a connection separate from
+ * Settings of the backup PostgreSQL (REQ_BACKUP_SYNC, REQ_URL_SERVICES): a connection separate from
  * the main one, with the same PostgreSQL-only rules (a retired engine stops the start), plus the
  * timings of the copy and of the e-mails. Empty connection settings = the feature is unavailable
  * (the panel says so). Whether the backup is enabled is NOT here: the administrator switches it in

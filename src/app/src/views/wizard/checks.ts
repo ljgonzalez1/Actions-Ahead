@@ -4,8 +4,8 @@ import type { Messages } from '@plan/i18n';
 import { cleanLine } from '../../lib/sanitize.ts';
 
 /**
- * What can go wrong while adding a step or a line with the wizard (APP_CREAR_ERRORES,
- * APP_CREAR_FECHAS), said before «Create»: what is missing or contradictory, which date is meant
+ * What can go wrong while adding a step or a line with the wizard (REQ_CREATE_ERRORS,
+ * REQ_CREATE_DATES), said before «Create»: what is missing or contradictory, which date is meant
  * and how to fix it. The plan rules themselves (the ones the server applies) come from a local
  * check of the edit; these are the wizard's own questions, in its words.
  */

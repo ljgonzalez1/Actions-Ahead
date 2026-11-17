@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { failureOf, failureOfStatus, fetchStoredFile, FILE_RETRY, probeStoredFile, retryAfterMsOf, retryDelayMs, shouldRetry, StorageFetchError, withRetryParam } from '../src/lib/storageRecovery.ts';
 
 /**
- * AP2_S3_RECUPERAR (app): a stored file that fails is classified (missing · denied · temporary);
+ * REQ_S3_RECOVER (app): a stored file that fails is classified (missing · denied · temporary);
  * only temporary failures are retried by themselves, a limited number of times, with exponential
  * backoff and jitter, honouring Retry-After. Fake fetch and sleep: no network, no real waiting.
  */
@@ -26,7 +26,7 @@ function fakeNetwork(answers: Array<Response | 'network'>) {
   return { calls, waits, fetchImpl, sleep };
 }
 
-describe('classifying a failed stored file (AP2_S3_RECUPERAR)', () => {
+describe('classifying a failed stored file (REQ_S3_RECOVER)', () => {
   it.each([
     [404, 'file-missing', 'missing'],
     [404, null, 'missing'],

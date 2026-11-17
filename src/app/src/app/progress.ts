@@ -69,7 +69,7 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
   setBusy(node.uid, 'check');
   try {
     const before = evaluationOf(getState());
-    // v0.8.3: sent at once, or saved on this device while offline (it is drawn as a local change)
+    // Sent at once, or saved on this device while offline (it is drawn as a local change)
     const sent = await submitIntent({ version, intent: wire });
     if (sent.kind === 'queued') {
       if (!opts.silent) showSnack(m.areas.offline.savedLocally, undefined, 'warn');
@@ -95,7 +95,7 @@ export async function runIntent(intent: Intent, opts: IntentOptions = {}): Promi
     if (opened.length) announce(m.progress.unlockedCount({ n: opened.length }));
     celebrate(before, after);
   } catch (e) {
-    // «Volver a intentar»: the same intent again (never applied twice: offline/commands.ts)
+    // «Try again»: the same intent again (never applied twice: offline/commands.ts)
     failedWithRetry(e, m.sync.saveFailed, () => void runIntent(intent, opts));
   } finally {
     setBusy(node.uid, null);

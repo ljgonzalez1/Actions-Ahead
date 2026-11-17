@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
  * database never keeps the bytes: it keeps the catalog of objects (storage_objects), who uses each
  * one (storage_refs) and the queue of deletions (storage_deletions).
  *
- * Keys (AP2_S3_CLAVES_USUARIO, see keys.ts): «<S3_PREFIX>users/<uid of the account>/<folder>/<sha256>-<timestamp>.<ext>»,
+ * Keys (REQ_S3_KEYS_USER, see keys.ts): «<S3_PREFIX>users/<uid of the account>/<folder>/<sha256>-<timestamp>.<ext>»,
  * so everything of an account can be listed by its prefix.
  */
 
@@ -20,7 +20,7 @@ export interface StoredObject {
 }
 
 /**
- * Failures of the store, classified (AP2_S3_RECUPERAR): only `unavailable` and `timeout` are
+ * Failures of the store, classified (REQ_S3_RECOVER): only `unavailable` and `timeout` are
  * transient (retried with backoff); `missing`, `denied`, `precondition` and `failed` are not.
  *  · missing: the object (or the bucket) does not exist (404)
  *  · denied: the keys may not do this (401/403)
@@ -69,7 +69,7 @@ export interface DeleteOptions {
 /** What a delete did: removed it, or there was nothing (both leave the key free) */
 export type DeleteOutcome = 'deleted' | 'absent';
 
-/** What the startup self-check did and found (AP2_S3_CONFIG) */
+/** What the startup self-check did and found (REQ_S3_CONFIG) */
 export interface SelfCheckReport {
   bucketCreated: boolean;
   capabilities: StorageCapabilities;

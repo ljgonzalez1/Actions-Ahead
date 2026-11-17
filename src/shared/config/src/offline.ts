@@ -2,7 +2,7 @@ import { TIMEOUTS_MS } from './timeouts.ts';
 import { HOUR_S, KIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * Working without a connection (v0.8.3, section 3 of the specification): the copy of the plan kept on
+ * Working without a connection (section 3 of the specification): the copy of the plan kept on
  * the device, the queue of changes made offline, the six-hour rule, the identity of the device and
  * its own view preferences. Every value here is a tunable of the program (not of an installation),
  * except AUTO_REPLAY_MAX_S, which is an explicit condition of the specification.
@@ -11,7 +11,7 @@ import { HOUR_S, KIB, MINUTE_MS, SECOND_MS } from './units.ts';
 /**
  * Longest period without confirmed access (server clock) after which the changes saved offline
  * are still sent automatically: six hours, inclusive (0 ≤ elapsed ≤ 21 600 s). Longer, or not
- * verifiable: the queue goes to review (AP2_OFFLINE_SINCRONIZAR).
+ * verifiable: the queue goes to review (REQ_OFFLINE_SYNC).
  */
 export const AUTO_REPLAY_MAX_S = 6 * HOUR_S;
 
@@ -52,11 +52,11 @@ export const OFFLINE_SYNC = {
   /** View preferences of the device: grouped writes and the largest record accepted */
   devicePrefsDebounceMs: 800,
   devicePrefsMaxBytes: 64 * KIB,
-  /** Once the site is ready, the splash leaves within this long even mid-cycle (AP2_CARGA_RENDER) */
+  /** Once the site is ready, the splash leaves within this long even mid-cycle (REQ_LOAD_RENDER) */
   splashExitMaxMs: 700,
 } as const;
 
-/** Devices of an account (AP2_DISPOSITIVO_UUID) */
+/** Devices of an account (REQ_DEVICE_UUID) */
 export const DEVICES = {
   /** Lowercase UUID v4, as crypto.randomUUID() makes it */
   uuidPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -68,6 +68,6 @@ export const DEVICES = {
   ownerCacheMax: 5000,
   /** Header that carries the device on the requests that use it */
   header: 'x-device-id',
-  /** Header with the synchronization epoch a write was prepared on (AP2_OFFLINE_SINCRONIZAR) */
+  /** Header with the synchronization epoch a write was prepared on (REQ_OFFLINE_SYNC) */
   epochHeader: 'x-sync-epoch',
 } as const;

@@ -4,7 +4,7 @@ import type { CompiledPlan, ReqAtom, ReqExpr } from '../model.ts';
 import type { Evaluation, NodeEval } from './evaluate.ts';
 
 /**
- * Why a step cannot be done, and how to get there (AP2_ANALIZAR_REQUISITOS, AP2_EXPLICAR_BLOQUEOS).
+ * Why a step cannot be done, and how to get there (REQ_ANALYZE_REQUIREMENTS, REQ_EXPLAIN_BLOCKERS).
  *
  * analyzeRequirements walks the requirements upstream from the step to the original causes, with
  * the real semantics of the evaluator: «all» gathers the causes of every part still missing; «any»
@@ -311,7 +311,7 @@ function thresholdHeld(te: NodeEval, a: ReqAtom): boolean {
   return te.done;
 }
 
-/* ───────────── Explanation and plan of actions (AP2_EXPLICAR_BLOQUEOS) ───────────── */
+/* ───────────── Explanation and plan of actions (REQ_EXPLAIN_BLOCKERS) ───────────── */
 
 export interface ActionStep {
   node: string;
@@ -376,7 +376,7 @@ export function explainBlock(plan: CompiledPlan, ev: Evaluation, nodeId: string)
   // The step itself: its own rules, and last of all
   if (ne && !ne.done) {
     const ownAction = analysis.own[0];
-    const top = Math.max(0, ...[...stageOf.values()]) + (causes.length ? 0 : 1);
+    const top = Math.max(0, ...stageOf.values()) + (causes.length ? 0 : 1);
     if (!stageOf.has(nodeId)) stageOf.set(nodeId, Math.max(top, 1));
     const n = plan.nodes[nodeId];
     actionOf.set(nodeId, {

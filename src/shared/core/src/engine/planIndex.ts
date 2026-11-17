@@ -1,7 +1,7 @@
 import type { CompiledPlan, PlanDefinition, PlanNode } from '../model.ts';
 
 /**
- * Indexes of a plan for large plans (AP2_ESCALA_DATOS, AP2_UID_DB), built in ONE pass over the
+ * Indexes of a plan for large plans (REQ_SCALE_DATA, REQ_UID_DB), built in ONE pass over the
  * nodes and the edges: uid → node, key → uid (and back), and the requirement adjacency in both
  * directions. Small edits update them incrementally (an edge added or removed, a key renamed, a
  * node added or removed) and `listAffected` gives the steps whose evaluation may change after an
@@ -9,7 +9,7 @@ import type { CompiledPlan, PlanDefinition, PlanNode } from '../model.ts';
  *
  * buildIdentityIndex resolves keys to uids for every kind of element of a definition (plan, tabs,
  * groups, lines, steps), the index the importer uses to resolve references: uids are unique across
- * all kinds (AP2_UID_DB), keys are unique per kind.
+ * all kinds (REQ_UID_DB), keys are unique per kind.
  */
 
 export interface PlanIndex {

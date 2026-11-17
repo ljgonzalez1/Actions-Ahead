@@ -6,7 +6,7 @@ import { confirmAction, openDialog, openEditor } from '../../app/ui.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 
-/** AP2_ORDEN_FLECHAS: moving the line one place in the order of this device (disabled at the ends) */
+/** REQ_ORDER_ARROWS: moving the line one place in the order of this device (disabled at the ends) */
 export interface LaneMoves {
   left: boolean;
   right: boolean;
@@ -14,7 +14,7 @@ export interface LaneMoves {
 }
 
 /**
- * Menu of a line (AP2_MENU_LINEA): add a step (here: with the line chosen and the step above the
+ * Menu of a line (REQ_MENU_LINE): add a step (here: with the line chosen and the step above the
  * pointer proposed as its requirement), edit, files, tabs, move left/right, priority, collapse or
  * extend, archive, cancel or delete
  */

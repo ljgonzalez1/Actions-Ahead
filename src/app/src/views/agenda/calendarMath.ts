@@ -2,7 +2,7 @@ import { CALENDAR_NAV, CALENDAR_UI } from '@plan/config';
 import { addDays, startOfDay, startOfWeek, toISODate } from '@plan/core';
 
 /**
- * Date arithmetic of the calendar (section 4, AP2_REC_CALENDARIO, AP2_CALENDARIO_NODO): pure and in
+ * Date arithmetic of the calendar (section 4, REQ_RECURRENCE_CALENDAR, REQ_CALENDAR_NODE): pure and in
  * the calendar of the device (local days), never in milliseconds of a fixed day length, so it holds
  * across months, years and daylight-saving changes, and never depends on the month of the server.
  *
@@ -105,7 +105,7 @@ export function daysOf(from: Date, to: Date): string[] {
   return out;
 }
 
-/* ───────────── «Crear evento»: what a cell or an hour slot proposes ───────────── */
+/* ───────────── «Create event»: what a cell or an hour slot proposes ───────────── */
 
 export interface SlotProposal {
   /** Local day of the start */

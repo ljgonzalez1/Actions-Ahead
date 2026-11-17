@@ -171,7 +171,7 @@ export function createDateResolver(plan: DatePlanView, state: StateMap, now: Dat
         out = rec?.doneAt ? parseLocal(rec.doneAt) : (autoDone.get(id) ?? null);
         // Without an evaluation (static checks), a step with «auto_complete» is taken as done on that
         // date once it arrived. In an evaluation only the steps that really completed by themselves
-        // have it (APP_ESPERAS_AUTO: never one whose requirements are not met).
+        // have it (REQ_WAITS_AUTO: never one whose requirements are not met).
         if (!out && t?.auto && !opts.evaluated) {
           const a = resolve(t.auto);
           out = a && now.getTime() >= (a.dateOnly ? startOfDay(a.date) : a.date).getTime() ? a : null;

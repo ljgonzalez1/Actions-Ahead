@@ -5,7 +5,7 @@ import { availabilityOf, bindingsOf, commandsVersion, formatChord, listCommands,
 import { useI18n } from '../../i18n/index.ts';
 
 /**
- * AP2_ATAJOS_CTRL: the key map, shown while Ctrl is held alone on the desktop presentation (the
+ * REQ_SHORTCUTS_CTRL: the key map, shown while Ctrl is held alone on the desktop presentation (the
  * shell mounts it only then: never on phones, never focusable, it takes no keys). It is generated
  * from the command registry with the keys of this device, says which commands can be used here and
  * now, where each works and the way to do the same without the keyboard.

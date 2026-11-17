@@ -6,8 +6,8 @@ import { getState, update } from '../store.ts';
 import { scopeKey, vault, VaultError, type AccountPointer, type Installation, type QueueEntry, type SnapshotRecord } from './vault.ts';
 
 /**
- * The copy of the plan kept on this device for working offline (AP2_OFFLINE_ABRIR, the request
- * «Mantener el plan completo visible sin conexión»): after every confirmed change (a load, an edit,
+ * The copy of the plan kept on this device for working offline (REQ_OFFLINE_OPEN, the request
+ * «Keep the whole plan visible offline»): after every confirmed change (a load, an edit,
  * progress, tabs, files…) the whole confirmed state the account reads — document, progress, lines,
  * tabs, files (their references), notes, the session and the settings needed to draw the diagram,
  * the board and the calendar — is written to IndexedDB, grouped (one write every
@@ -97,7 +97,7 @@ async function writeNow(): Promise<void> {
 }
 
 /**
- * Marks on <html> for the browser tests (docs/v0.8.3/contracts/offline.md, «Playwright»): when the copy
+ * Marks on <html> for the browser tests (docs//contracts/offline.md, «Playwright»): when the copy
  * was last written, where the plan on the screen comes from, how many changes wait. No data of the
  * plan is ever put there.
  */

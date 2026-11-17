@@ -11,15 +11,15 @@ function evalOf(lines: string, state: Record<string, ReturnType<typeof done>> = 
   return { plan: r.plan, ev: evaluatePlan(r.plan, state, NOW) };
 }
 
-describe('AP2_ANALIZAR_REQUISITOS / AP2_EXPLICAR_BLOQUEOS: A ← B ← {C, D overdue}', () => {
+describe('REQ_ANALYZE_REQUIREMENTS / REQ_EXPLAIN_BLOCKERS: A ← B ← {C, D overdue}', () => {
   const lines = `  - id: L
-    name: Línea
+    name: Line
     goal: A
     steps:
-      - { id: A, title: Paso A, requires: B }
-      - { id: B, title: Paso B, requires: C and D }
-      - { id: C, title: Paso C }
-      - { id: D, title: Paso D, deadline: "2026-11-05" }
+      - { id: A, title: Step A, requires: B }
+      - { id: B, title: Step B, requires: C and D }
+      - { id: C, title: Step C }
+      - { id: D, title: Step D, deadline: "2026-11-05" }
 `;
 
   it('finds D (its deadline passed) and C (pending) as the causes, with their chains', () => {

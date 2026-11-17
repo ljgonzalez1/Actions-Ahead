@@ -2,11 +2,11 @@ import { classifyNode, isBlockedBeyond, type CompiledPlan, type Evaluation } fro
 
 /**
  * The filters of the Steps panel, on core's single classification (the same categories as the board
- * and the calendar): «available» = Sin hacer, «doing» = Haciendo, «pending» = everything still open
- * (to do, doing, waiting, time conflict), «done» = Hechos, «all» = every step.
+ * and the calendar): «available» = To do, «doing» = Doing, «pending» = everything still open
+ * (to do, doing, waiting, time conflict), «done» = Done, «all» = every step.
  *
- * Owner's request «Excluir de las acciones de Pasos los eventos bloqueados por más de tres días.
- * Habilitar el marcado cuando el evento esté disponible»: in the action filters the steps that core's
+ * Owner's request «Leave out of the actions of Steps the events blocked for more than three days.
+ * Enable checking when the event is available»: in the action filters the steps that core's
  * isBlockedBeyond says cannot become available within three days are left out of the actions (listed
  * apart, without the check); once such a step can be done again the predicate turns false and it comes
  * back by itself. In «all» and «done» they stay where they are.

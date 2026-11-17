@@ -1,5 +1,5 @@
 /**
- * AP2_HERRAMIENTAS: undo and redo of the changes that can be reverted (checking steps, inserting or
+ * REQ_TOOLS: undo and redo of the changes that can be reverted (checking steps, inserting or
  * duplicating a node…). Each entry keeps how to revert itself and how to tell whether the plan is
  * still as the change left it: when something changed it afterwards (another device, a later edit),
  * reverting it would undo someone else's work, so the entry is refused with that reason instead.

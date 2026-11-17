@@ -1,8 +1,8 @@
 import { HOUR_MS, MIB, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * PostgreSQL backup (AP2_BACKUP_SYNC, AP2_BACKUP_RESTAURAR, AP2_BACKUP_ALERTAS,
- * AP2_BACKUP_CORREO, AP2_BACKUP_TOGGLE): the backup worker («node server.mjs backup», its own
+ * PostgreSQL backup (REQ_BACKUP_SYNC, REQ_BACKUP_RESTORE, REQ_BACKUP_ALERTS,
+ * REQ_BACKUP_MAIL, REQ_BACKUP_TOGGLE): the backup worker («node server.mjs backup», its own
  * container) and the administration panel. The connection to the backup database and the three
  * timings that change per installation come from .env (BACKUP_*); everything else is tuned here.
  */

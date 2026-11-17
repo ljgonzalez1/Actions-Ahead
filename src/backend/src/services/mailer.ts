@@ -3,11 +3,11 @@ import type { MailFailureKind, MailSecurity } from '@plan/core';
 import nodemailer, { type Transporter } from 'nodemailer';
 
 /**
- * One SMTP delivery (AP2_CORREO_PANEL): the server, its security and the sender come from the mail
+ * One SMTP delivery (REQ_MAIL_PANEL): the server, its security and the sender come from the mail
  * settings of the administration (never from .env). STARTTLS is required when chosen (the password
  * never travels in clear), TLS from the start on «tls»; «none» only to a relay on the same machine.
  *
- * Every attempt says what happened (AP2_CORREO_CUENTAS): sent, or a failure that is
+ * Every attempt says what happened (REQ_MAIL_ACCOUNTS): sent, or a failure that is
  *  · definitive — the server refused it (5xx): trying again does not help;
  *  · transient — no connection, a timeout or a 4xx before the message was handed over: retry later;
  *  · ambiguous — the connection broke after the server accepted the message data (354): it may have

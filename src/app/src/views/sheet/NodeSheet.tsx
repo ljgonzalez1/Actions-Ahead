@@ -103,7 +103,7 @@ function Dates({ node, ne, now }: { node: PlanNode; ne: NodeEval; now: Date }) {
 }
 
 /**
- * The checklist of a step (APP_CHECKLIST): every item can be ticked while the step is not done; an
+ * The checklist of a step (REQ_CHECKLIST): every item can be ticked while the step is not done; an
  * item with sub-items is done when all of them are, and ticking it ticks them all. A done step keeps
  * its list as it is (unchecking the step first).
  */
@@ -159,14 +159,14 @@ function Actions({ plan, ev, node, ne }: { plan: CompiledPlan; ev: Evaluation; n
   const lateOk = ne.status === 'failed' && ne.ready && (ne.failedBy === 'late' || ne.failedBy === 'deadline');
   const out: ReactNode[] = [];
   if (node.kind === 'decision') {
-    // AP2_DEC_RUTAS_UI, AP2_DEC_DESCARTAR_UI: one or several routes, provisional selection, discard / restore
+    // REQ_DECISION_ROUTES_UI, REQ_DECISION_DISCARD_UI: one or several routes, provisional selection, discard / restore
     out.push(<DecisionPanel key="decision" plan={plan} ev={ev} node={node} />);
   } else if (node.checkable) {
-    // A checklist with items left keeps the step from being completed (APP_CHECKLIST)
+    // A checklist with items left keeps the step from being completed (REQ_CHECKLIST)
     const listLeft = ne.checklist ? ne.checklist.total - ne.checklist.done : 0;
     const can = (ne.status === 'available' || ne.done || lateOk) && (ne.record.checked || listLeft === 0);
     if (node.checklist?.length) out.push(<Checklist key="list" node={node} ne={ne} busy={busy} />);
-    // AP2_TIMERS_FORZAR: a wait before its time is completed with «Complete before its time…» (an exception, in its state block)
+    // REQ_TIMERS_FORCE: a wait before its time is completed with «Complete before its time…» (an exception, in its state block)
     const timerAhead = !ne.record.checked && isTimerAhead(plan, ev, node.id, ev.now);
     if (!timerAhead)
       out.push(
@@ -226,7 +226,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
   const view = useStore((st) => st.device.view);
   const from = useStore((st) => st.sheetFrom);
   const readOnly = useStore((st) => st.share !== null);
-  // AP2_MENU_ACCESIBLE: the visible options button opens the same menu as a right click on the step
+  // REQ_MENU_ACCESSIBLE: the visible options button opens the same menu as a right click on the step
   const [more, setMore] = useState<HTMLElement | null>(null);
   const node = selected ? plan.nodes[selected] : undefined;
   const ne = selected ? ev.nodes[selected] : undefined;
@@ -276,7 +276,7 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
             <strong>{m.status[ne.status]}</strong> · {statusLine(plan, node, ne, ev)}
           </span>
         </p>
-        {/* Done from the list of activities: back to it, where it was (APP_VOLVER) */}
+        {/* Done from the list of activities: back to it, where it was (REQ_BACK) */}
         {from && ne.done && (
           <button type="button" className="btn btn-tonal self-start sheet-back-list" onClick={backToList}>
             <Icon name="chevronLeft" />
@@ -332,9 +332,9 @@ export function NodeSheet({ plan, ev, docked = false }: { plan: CompiledPlan; ev
         )}
 
         <StepTimers ne={ne} now={ev.now} />
-        {/* AP2_HACIENDO_UI, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO, AP2_EXPLICAR_BLOQUEOS: state, its commands and why it is blocked */}
+        {/* REQ_DOING_UI, REQ_CANCEL_NODE, REQ_FORCE_STATE, REQ_EXPLAIN_BLOCKERS: state, its commands and why it is blocked */}
         <StepState plan={plan} ev={ev} node={node} />
-        {/* AP2_DINERO_CONTROLES: required, available, reserved and paid apart; partial progress */}
+        {/* REQ_MONEY_CONTROLS: required, available, reserved and paid apart; partial progress */}
         <AmountProgress plan={plan} ev={ev} node={node} />
         <Actions key={`${node.uid}-${ne.record.updatedAt ?? ''}`} plan={plan} ev={ev} node={node} ne={ne} />
         {node.block !== null && (

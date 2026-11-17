@@ -16,11 +16,11 @@ import {
 } from '@plan/core';
 
 /**
- * What the calendar shows for an interval (AP2_REC_CALENDARIO, AP2_CALENDARIO_REAL,
- * AP2_CALENDARIO_CONVERGENCIA, AP2_PRIORIDAD_DESTACAR): the dates of the plan, the occurrences of
+ * What the calendar shows for an interval (REQ_RECURRENCE_CALENDAR, REQ_CALENDAR_REAL,
+ * REQ_CALENDAR_CONVERGENCE, REQ_PRIORITY_HIGHLIGHT): the dates of the plan, the occurrences of
  * every series in [from, to) (exceptions applied: a moved occurrence appears once, on its new date),
- * and, in «Resumido real», only what is confirmed and still to do on the current route plus one
- * «Decidir para E» per decision and common destination (dated with the decision's own date, or listed
+ * and, in «Summary real», only what is confirmed and still to do on the current route plus one
+ * «Decide for E» per decision and common destination (dated with the decision's own date, or listed
  * apart as a pending action with no invented time). Each event gets core's category (its own result
  * for an occurrence) and core's highlight. Pure: the same with or without connection (it reads the
  * plan on the screen, the cached copy offline) and whatever month the server is in.
@@ -28,19 +28,19 @@ import {
 
 export type CalendarSummary = 'full' | 'real';
 
-/** Key of a synthetic «Decidir para E» event (core: decide:<decision uid>:<destination uid>) */
+/** Key of a synthetic «Decide for E» event (core: decide:<decision uid>:<destination uid>) */
 export const isDecisionKey = (key: string): boolean => key.startsWith('decide:');
 
 export interface CalendarData {
   /** Entries of the interval (the timeline of the plan is not bounded: the views place what they show) */
   entries: TimelineEntry[];
-  /** «Decidir para E» without a date (Resumido real): pending actions, never at a fictitious time */
+  /** «Decide for E» without a date (Summary real): pending actions, never at a fictitious time */
   undated: DecisionEntry[];
   /** Category of every entry by key (null: a context date with no state) */
   category: ReadonlyMap<string, EventCategory | null>;
   /** Entry keys highlighted by priority now */
   highlighted: ReadonlySet<string>;
-  /** «Decidir para E» entries by key */
+  /** «Decide for E» entries by key */
   decisions: ReadonlyMap<string, DecisionEntry>;
 }
 
@@ -52,7 +52,7 @@ export interface CalendarDataInput {
   summary: CalendarSummary;
   /** The open tab: whether a step is shown (app/plan.ts inOpenTab) */
   inTab?: (node: PlanNode) => boolean;
-  /** «Decidir para {title}» in the language of the interface */
+  /** «Decide for {title}» in the language of the interface */
   decideLabel: (title: string) => string;
 }
 

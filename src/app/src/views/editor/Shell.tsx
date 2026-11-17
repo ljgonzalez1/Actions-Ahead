@@ -9,6 +9,7 @@ import { IssueList } from '../dialogs/IssueList.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
+import { PracticeHint } from '../tutorial/Practice.tsx';
 
 export interface EditorTab {
   id: string;
@@ -34,13 +35,13 @@ interface Props {
   saveLabel?: string;
   extraActions?: ReactNode;
   children: ReactNode;
-  /** v0.8.3: replaces the section tabs (the stages of the guided mode) */
+  /** Replaces the section tabs (the stages of the guided mode) */
   header?: ReactNode;
-  /** v0.8.3: a bar above the content (the mode switch) */
+  /** A bar above the content (the mode switch) */
   toolbar?: ReactNode;
-  /** v0.8.3: how to close (default: the editor of the store) */
+  /** How to close (default: the editor of the store) */
   onClose?: () => void;
-  /** v0.8.3: «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
+  /** «Save» stays enabled with conflicts; `onSave` takes the person to the first one */
   saveLeadsToErrors?: boolean;
 }
 
@@ -52,9 +53,9 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
   const closeIt = onClose ?? closeEditor;
   const { m } = useI18n();
   const [showIssues, setShowIssues] = useState(false);
-  // Unsaved changes, or a save waiting for the server: leaving asks first (APP_CIERRE)
+  // Unsaved changes, or a save waiting for the server: leaving asks first (REQ_CLOSE)
   useHoldLeave(dirty || busy, 'edit');
-  // AP2_ATAJOS_IMPLEMENTAR: Ctrl+S saves with the same checks as the button (never twice while it saves)
+  // REQ_SHORTCUTS_IMPLEMENT: Ctrl+S saves with the same checks as the button (never twice while it saves)
   useEffect(
     () =>
       registerSaveTarget({
@@ -148,6 +149,7 @@ export function EditorShell({ title, icon, tabs, tab, onTab, dirty, busy, checki
           <IssueList issues={issues} showLinks={false} />
         </div>
       )}
+      <PracticeHint />
       {toolbar}
       <div id="ed-panel" role={header ? 'region' : 'tabpanel'} aria-labelledby={header ? undefined : `ed-tab-${tab}`} aria-label={header ? title : undefined} className="editor-panel">
         {children}

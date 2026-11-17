@@ -1,4 +1,4 @@
-import { CONTEXT_MENU, LABEL_ZOOM, LONG_PRESS, RENDER_PHASES } from '@plan/config';
+import { CONTEXT_MENU, FORMAT_VERSION, LABEL_ZOOM, LONG_PRESS, RENDER_PHASES } from '@plan/config';
 import { evaluatePlan, layoutDiagram, type CompiledPlan, type DiagramLayout } from '@plan/core';
 import { loadPlanText } from '@plan/core/file';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,19 +22,19 @@ function compile(text: string): CompiledPlan {
   return r.plan;
 }
 
-/* ───────────── AP2_ORDEN_CRITERIO, AP2_ORDEN_FLECHAS ───────────── */
+/* ───────────── REQ_ORDER_CRITERIA, REQ_ORDER_ARROWS ───────────── */
 
-describe('AP2_ORDEN_CRITERIO · order of the lines', () => {
+describe('REQ_ORDER_CRITERIA · order of the lines', () => {
   const lane = (uid: string, name: string, priority: 'very_high' | 'high' | 'normal' | 'low', order: number) => ({ uid: uid.padEnd(64, 'x'), id: uid, name, priority, order, synthetic: false });
   const lanes = [
-    lane('A', 'Salud', 'normal', 0),
-    lane('B', 'Árbol genealógico', 'low', 1),
-    lane('C', 'banco', 'high', 2),
-    lane('D', 'Línea 10', 'normal', 3),
-    lane('E', 'Línea 2', 'normal', 4),
+    lane('A', 'Health', 'normal', 0),
+    lane('B', 'Éclair recipes', 'low', 1),
+    lane('C', 'banking', 'high', 2),
+    lane('D', 'Line 10', 'normal', 3),
+    lane('E', 'Line 2', 'normal', 4),
     { ...lane('S', 'start', 'normal', -1), synthetic: true },
   ];
-  const es = nameCollator('es-CL');
+  const es = nameCollator('en-US');
   const ids = (uids: string[]) => uids.map((u) => u[0]);
 
   it('as in the plan (the start line is never a column)', () => {
@@ -46,7 +46,7 @@ describe('AP2_ORDEN_CRITERIO · order of the lines', () => {
   });
 
   it('by name with the collator of the language: accents and case folded, numbers in numeric order', () => {
-    expect(ids(orderLanes(lanes, { criterion: 'name', manual: [] }, es))).toEqual(['B', 'C', 'E', 'D', 'A']);
+    expect(ids(orderLanes(lanes, { criterion: 'name', manual: [] }, es))).toEqual(['C', 'B', 'A', 'E', 'D']);
   });
 
   it('manual: reconciled with lines added (at the end) and removed (dropped)', () => {
@@ -90,9 +90,9 @@ describe('AP2_ORDEN_CRITERIO · order of the lines', () => {
   });
 });
 
-/* ───────────── AP2_ESCALA_RENDER: the spatial index ───────────── */
+/* ───────────── REQ_SCALE_RENDER: the spatial index ───────────── */
 
-describe('AP2_ESCALA_RENDER · spatial index for culling and hit tests', () => {
+describe('REQ_SCALE_RENDER · spatial index for culling and hit tests', () => {
   let plan: CompiledPlan;
   let layout: DiagramLayout;
   beforeAll(() => {
@@ -133,9 +133,9 @@ describe('AP2_ESCALA_RENDER · spatial index for culling and hit tests', () => {
   });
 });
 
-/* ───────────── AP2_MENU_NODO, _LINEA, _FONDO: what is under the pointer ───────────── */
+/* ───────────── REQ_MENU_NODE, _LINEA, _FONDO: what is under the pointer ───────────── */
 
-describe('AP2_MENU_* · hit test of the context menus', () => {
+describe('REQ_MENU_* · hit test of the context menus', () => {
   let plan: CompiledPlan;
   let layout: DiagramLayout;
   beforeAll(() => {
@@ -207,9 +207,9 @@ describe('AP2_MENU_* · hit test of the context menus', () => {
   });
 });
 
-/* ───────────── AP2_MENU_PULSACION ───────────── */
+/* ───────────── REQ_MENU_LONG_PRESS ───────────── */
 
-describe('AP2_MENU_PULSACION · long press', () => {
+describe('REQ_MENU_LONG_PRESS · long press', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
   const touch = (id: number, x: number, y: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y });
@@ -266,9 +266,9 @@ describe('AP2_MENU_PULSACION · long press', () => {
   });
 });
 
-/* ───────────── AP2_RENDER_FASES ───────────── */
+/* ───────────── REQ_RENDER_PHASES ───────────── */
 
-describe('AP2_RENDER_FASES · drawing in stages', () => {
+describe('REQ_RENDER_PHASES · drawing in stages', () => {
   function host() {
     const queue: Array<() => void> = [];
     const marks: string[] = [];
@@ -358,9 +358,9 @@ describe('AP2_RENDER_FASES · drawing in stages', () => {
   });
 });
 
-/* ───────────── AP2_GRAFO_VECINOS ───────────── */
+/* ───────────── REQ_GRAPH_NEIGHBORS ───────────── */
 
-describe('AP2_GRAFO_VECINOS · requirements and successors of a step', () => {
+describe('REQ_GRAPH_NEIGHBORS · requirements and successors of a step', () => {
   it('a step with 100 requirements and 50 successors lists all of them, in the order of the plan', () => {
     const plan = compile(syntheticPlanText(20, { lines: 2, hub: { requires: 100, successors: 50 } }));
     const ev = evaluatePlan(plan, {}, new Date('2026-11-05T12:00:00Z'));
@@ -369,51 +369,51 @@ describe('AP2_GRAFO_VECINOS · requirements and successors of a step', () => {
     const ms = performance.now() - t0;
     expect(n.requires).toHaveLength(100);
     expect(n.successors).toHaveLength(50);
-    expect(n.requires[0]).toMatchObject({ title: 'Requisito 0', lineName: 'Centro', kind: 'flow', outside: false, tab: null });
+    expect(n.requires[0]).toMatchObject({ title: 'Requirement 0', lineName: 'Centre', kind: 'flow', outside: false, tab: null });
     expect(new Set(n.successors.map((x) => x.uid)).size).toBe(50);
     // The filter folds accents and case, and finds by line too
-    expect(filterNeighbours(n.requires, 'requisito 99')).toHaveLength(1);
+    expect(filterNeighbours(n.requires, 'requirement 99')).toHaveLength(1);
     // «4» anywhere in the title: 4, 14, 24, 34 and 40–49
-    expect(filterNeighbours(n.successors, 'SIGUIENTE 4')).toHaveLength(14);
-    expect(filterNeighbours(n.successors, 'centro siguiente 49').map((x) => x.id)).toEqual(['H_NEXT_49']);
+    expect(filterNeighbours(n.successors, 'NEXT 4')).toHaveLength(14);
+    expect(filterNeighbours(n.successors, 'next centre 49').map((x) => x.id)).toEqual(['H_NEXT_49']);
     expect(filterNeighbours(n.successors, '')).toHaveLength(50);
     expect(ms).toBeLessThan(500);
   });
 
   it('says where a neighbour is when the open tab does not show its line, and handles loops and options', () => {
-    const plan = compile(`format: 0.8.3
+    const plan = compile(`format: ${FORMAT_VERSION}
 plan:
-  title: Prueba
+  title: Test
   start: "2026-11-04"
 lines:
   - id: A
-    name: Casa
+    name: House
     steps:
-      - { id: DEC, type: decision, title: ¿Arriendo?, options: [Sí, No] }
-      - { id: FIRMA, title: Firmar, requires: 'DEC=«Sí»' }
+      - { id: DEC, type: decision, title: Rent?, options: [Yes, No] }
+      - { id: SIGNATURE, title: Sign, requires: 'DEC=«Yes»' }
   - id: B
-    name: Banco
+    name: Bank
     steps:
-      - { id: CREDITO, title: Crédito, requires: FIRMA }
-      - { id: AHORRO, title: Ahorro, suggested: [FIRMA] }
+      - { id: LOAN, title: Loan, requires: SIGNATURE }
+      - { id: SAVINGS, title: Savings, suggested: [SIGNATURE] }
 `);
-    const tab = { uid: 't'.repeat(64), id: 'T', name: 'Finanzas', icon: null, color: null, position: 0 } as unknown as Parameters<typeof neighboursOf>[0]['tabs'][number];
+    const tab = { uid: 't'.repeat(64), id: 'T', name: 'Finances', icon: null, color: null, position: 0 } as unknown as Parameters<typeof neighboursOf>[0]['tabs'][number];
     const laneB = plan.lanes.find((l) => l.id === 'B')!;
-    const n = neighboursOf({ plan, ev: null, tabs: [tab], lineTabs: { [laneB.uid]: [tab.uid] }, outside: new Set(['B']) }, 'FIRMA');
-    expect(n.requires).toEqual([expect.objectContaining({ id: 'DEC', option: 'Sí', outside: false })]);
+    const n = neighboursOf({ plan, ev: null, tabs: [tab], lineTabs: { [laneB.uid]: [tab.uid] }, outside: new Set(['B']) }, 'SIGNATURE');
+    expect(n.requires).toEqual([expect.objectContaining({ id: 'DEC', option: 'Yes', outside: false })]);
     expect(n.successors.map((s) => [s.id, s.kind, s.tab, s.outside]).sort()).toEqual([
-      ['AHORRO', 'soft', 'Finanzas', true],
-      ['CREDITO', 'flow', 'Finanzas', true],
+      ['LOAN', 'flow', 'Finances', true],
+      ['SAVINGS', 'soft', 'Finances', true],
     ]);
-    expect(foldText('Árbol ÑANDÚ')).toBe('arbol nandu');
+    expect(foldText('Éclair NAÏVE')).toBe('eclair naive');
     // A step that is gone has no neighbours (and no error)
     expect(neighboursOf({ plan, ev: null, tabs: [], lineTabs: {}, outside: null }, 'GONE')).toEqual({ requires: [], successors: [] });
   });
 });
 
-/* ───────────── AP2_HERRAMIENTAS: undo / redo with a revision check ───────────── */
+/* ───────────── REQ_TOOLS: undo / redo with a revision check ───────────── */
 
-describe('AP2_HERRAMIENTAS · undo and redo', () => {
+describe('REQ_TOOLS · undo and redo', () => {
   beforeEach(() => clearUndo());
 
   it('undoes and redoes a reversible change while the plan is as it left it', async () => {
@@ -454,9 +454,9 @@ describe('AP2_HERRAMIENTAS · undo and redo', () => {
   });
 });
 
-/* ───────────── AP2_TIPOGRAFIA_ZOOM ───────────── */
+/* ───────────── REQ_TYPOGRAPHY_ZOOM ───────────── */
 
-describe('AP2_TIPOGRAFIA_ZOOM · big titles zoomed out', () => {
+describe('REQ_TYPOGRAPHY_ZOOM · big titles zoomed out', () => {
   let farTitle: typeof import('../src/views/diagram/Station.tsx').farTitle;
   beforeAll(async () => {
     ({ farTitle } = await import('../src/views/diagram/Station.tsx'));
@@ -465,17 +465,17 @@ describe('AP2_TIPOGRAFIA_ZOOM · big titles zoomed out', () => {
   it('fill the box: one line when the title fits, two smaller lines otherwise, never wider than the box', () => {
     const w = 14 * R;
     const h = 4.5 * R;
-    const one = farTitle('Pagar', w, h, 0.75 * R, R)!;
-    expect(one.lines).toEqual(['Pagar']);
+    const one = farTitle('Pay', w, h, 0.75 * R, R)!;
+    expect(one.lines).toEqual(['Pay']);
     expect(one.size).toBeLessThanOrEqual(LABEL_ZOOM.maxRem * R);
-    const two = farTitle('Pedir hora para renovar el carnet de identidad', w, h, 0.75 * R, R)!;
+    const two = farTitle('Book an appointment to renew the identity card', w, h, 0.75 * R, R)!;
     expect(two.lines.length).toBeLessThanOrEqual(LABEL_ZOOM.bigTitleLines);
     expect(two.size).toBeLessThan(one.size + 1e-9);
     for (const l of two.lines) expect(l.length * two.size * 0.56).toBeLessThanOrEqual(w - 1.5 * R + 1);
     // Legible at the zoom the stations lose their content (lod-min): bigger than the label (13 px)
     expect(two.size * LABEL_ZOOM.bigTitleZoom).toBeGreaterThan(13 * LABEL_ZOOM.bigTitleZoom);
     expect(farTitle('   ', w, h, R, R)).toBeNull();
-    expect(farTitle('Algo', 4, 4, 1, R)).toBeNull();
+    expect(farTitle('Something', 4, 4, 1, R)).toBeNull();
   });
 
   it('keeps the appearance threshold apart from the sharpness: below hideTextZoom nothing is drawn', () => {

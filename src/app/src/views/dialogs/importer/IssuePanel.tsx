@@ -9,7 +9,7 @@ import { Icon } from '../../ui/Icon.tsx';
 import { CopyBlock } from '../CopyBlock.tsx';
 import { errorSentence } from '../errorSentence.ts';
 
-/** Where a problem is: the file of a split plan, its line and its column (AP2_YAML_ERROR_MODAL) */
+/** Where a problem is: the file of a split plan, its line and its column (REQ_YAML_ERROR_MODAL) */
 export function issuePlace(m: ReturnType<typeof useI18n>['m'], i: Pick<Issue, 'file' | 'line' | 'col'>): string {
   const t = m.areas.flows.importer;
   if (i.file && i.line) return t.whereFile({ file: i.file, line: i.line, col: i.col ?? 1 });

@@ -1,8 +1,9 @@
 import type { IntentResponse, PlanChangeResponse, PlanResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
-/** APP_CHECKLIST on the server: progress of the items in node_state, declared progress of files */
+/** REQ_CHECKLIST on the server: progress of the items in node_state, declared progress of files */
 
 let t: TestApp;
 let ana: Client;
@@ -12,29 +13,29 @@ beforeAll(async () => {
 });
 afterAll(async () => t.close());
 
-const U = { plan: uid('planlista'), line: uid('lineamudanza'), pack: uid('pasoembalar'), done: uid('hitolisto') };
+const U = { plan: uid('planlista'), line: uid('linemoving'), pack: uid('steppack'), done: uid('milestoneready') };
 
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Mudanza
+  title: Moving
 lines:
   - uid: "${U.line}"
     id: MUD
-    name: Mudanza
-    goal: LISTO
+    name: Moving
+    goal: READY
     steps:
       - uid: "${U.pack}"
         id: EMBALAR
         title: Embalar
         checklist:
-          - { id: cocina, text: Cocina, done: true }
+          - { id: cocina, text: Kitchen, done: true }
           - id: dorm
-            text: Dormitorio
+            text: Bedroom
             items:
-              - { id: ropa, text: Ropa }
-              - { id: libros, text: Libros }
-      - { uid: "${U.done}", id: LISTO, type: milestone, title: Todo listo, requires: EMBALAR }
+              - { id: ropa, text: Clothes }
+              - { id: libros, text: Books }
+      - { uid: "${U.done}", id: READY, type: milestone, title: All ready, requires: EMBALAR }
 `;
 
 async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
@@ -51,7 +52,7 @@ describe('checklists', () => {
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
     expect(p.nodes[U.pack]?.checklist).toEqual(['cocina']);
     const step = p.document.lines[0]?.steps[0];
-    expect(step?.checklist?.map((i) => (typeof i === 'string' ? i : i.text))).toEqual(['Cocina', 'Dormitorio']);
+    expect(step?.checklist?.map((i) => (typeof i === 'string' ? i : i.text))).toEqual(['Kitchen', 'Bedroom']);
     expect(JSON.stringify(step?.checklist)).not.toContain('done');
     // The downloaded file carries it back
     expect((await ana.get('/api/plan/yaml')).body).toMatch(/id: cocina[\s\S]*done: true/);

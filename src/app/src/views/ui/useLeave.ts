@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { reducedMotion } from '../../lib/platform.ts';
 
 /**
- * Something that leaves with a short animation (APP_ANIMAR_MENUS): `leave()` marks it «closing»
+ * Something that leaves with a short animation (REQ_ANIMATE_MENUS): `leave()` marks it «closing»
  * (its CSS plays the way out) and calls `done` (which removes it) `ms` later. Without motion —
  * reduced motion, or before the start sequence lets the page move — it leaves at once.
  */

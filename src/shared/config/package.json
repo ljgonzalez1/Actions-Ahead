@@ -1,10 +1,17 @@
 {
   "name": "@plan/config",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "description": "Every tunable value of Action Plan (shared by the server and the client). Change a value here and rebuild.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --maxWorkers=2",
+    "coverage": "vitest run --coverage --maxWorkers=2"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.0"
   }
 }

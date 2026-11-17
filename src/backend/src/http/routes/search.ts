@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { userOf, type AppDeps } from '../context.ts';
 import { RateLimiter } from '../input.ts';
 
-/** Search of the steps of the plan (AP2_BUSCADOR_INDICE): text and filters, accent- and case-insensitive, paged */
+/** Search of the steps of the plan (REQ_SEARCH_INDEX): text and filters, accent- and case-insensitive, paged */
 export function searchRoutes(app: FastifyInstance, deps: AppDeps): void {
   const queries = new RateLimiter(RATE_LIMITS.syncChecks.windowMs, RATE_LIMITS.syncChecks.max);
   app.get<{ Querystring: { q?: string; line?: string; tab?: string; tag?: string; cursor?: string } }>('/api/search', async (req) => {

@@ -1,5 +1,5 @@
 /**
- * Contract of the PostgreSQL backup panel (AP2_BACKUP_*): GET /api/admin/backup and its actions.
+ * Contract of the PostgreSQL backup panel (REQ_BACKUP_*): GET /api/admin/backup and its actions.
  * Admin only. Every date is ISO 8601 (UTC). Nothing here carries row values: tables, columns,
  * constraints, operations and masked keys only.
  */

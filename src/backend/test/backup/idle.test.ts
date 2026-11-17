@@ -9,9 +9,9 @@ import { createHarness, noteUid, type Harness } from './harness.ts';
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_SYNC: the idle interval (5 s by default) and the optional cap under sustained load */
+/** REQ_BACKUP_SYNC: the idle interval (5 s by default) and the optional cap under sustained load */
 
-describe('AP2_BACKUP_SYNC · idle window', () => {
+describe('REQ_BACKUP_SYNC · idle window', () => {
   it('is due exactly when the idle interval ends after the last observed commit (just before / at / after)', () => {
     const w = new IdleWindow(5000, null);
     w.observe(1, 0, 0);
@@ -57,7 +57,7 @@ describe('AP2_BACKUP_SYNC · idle window', () => {
   });
 });
 
-describe('AP2_BACKUP_SYNC · the worker loop with fake timers', () => {
+describe('REQ_BACKUP_SYNC · the worker loop with fake timers', () => {
   let h: Harness | null = null;
   let loop: BackupWorker | null = null;
   afterEach(async () => {

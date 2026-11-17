@@ -153,7 +153,7 @@ export function LineEditor({ uid, initialTab }: { uid: string; initialTab?: Tab 
               </button>
             ))}
           </div>
-          {/* The colour of goals is never a line's (APP_COLOR_OBJETIVO) */}
+          {/* The colour of goals is never a line's (REQ_COLOR_GOAL) */}
           <p className="field-hint goal-color-note">
             <span className="swatch-mini goal-swatch" aria-hidden="true" />
             {e.goalColorNote}

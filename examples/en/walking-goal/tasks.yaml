@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# A recurring routine with a goal «5 of 7 days a week», a moved exception,
+# a retry loop with an exit and a date in business days from completion.
+format: 0.8.4
+plan:
+  uid: "rLYqOaoD4RtNVnh58fW2m7ROvG7zPO2nEkbsDi7oHWxn6V5yTuIiZDjb7af8xuJH"
+  title: "Take up walking again and get the driving licence"
+  start: 2026-11-02
+  zone: America/Santiago
+  holidays: [2026-12-08]
+  goal: LIC_RETIRO
+
+lines:
+  - uid: "jN82rE89uD7HkkfzA5vhig1Elnh2k6ols3qFTg6sQJWz2rJAw86c3zhbVzxaKXNt"
+    id: SALUD
+    name: "Health"
+    goal: SAL_CAMINAR
+    priority: very_high
+    steps:
+      - uid: "H8jLqkCDqz2ED5GiiUNaYyWpBZVenkxgxn5AsvYoRe9HhAIGbsMI7bfTd77NI01Q"
+        id: SAL_CAMINAR
+        title: "Walk for 30 minutes"
+        description: "One opportunity a day; five of the seven days of each week are enough."
+        recurrence:
+          every: 1 d
+          from: "2026-11-02 07:00"
+          until: "2026-12-27"
+          duration: 30 min
+          exceptions:
+            - { original: "2026-11-05 07:00", moved_to: "2026-11-05 19:30" }
+          goal: { successes: 5, period: 1 w }
+        state:
+          occurrences:
+            - { key: "2026-11-02 07:00", status: done, at: "2026-11-02 07:40" }
+            - { key: "2026-11-03 07:00", status: done, at: "2026-11-03 07:35" }
+
+  - uid: "Epbp8I5QIaqq5g100Ecrq6mleaPuZy6vb1OFJz7eNNPHhm41rodmaFmnfzxom5bZ"
+    id: LIC
+    name: "Driving licence"
+    goal: LIC_RETIRO
+    steps:
+      - uid: "fmADOFyQasCtwZEvMdIsetyc6r1Ack40rSFrkxLsL2wRxghw6WYzTz3KcG8QakBs"
+        id: LIC_CLASES
+        title: "Finish the driving lessons"
+      - uid: "4Hl2rQOUv0AGwxmp1ZJk4dfyrMh2pMTAzvAJtbk3BWaN5t8br45e1AKXpy7KgHiR"
+        id: LIC_EXAMEN
+        title: "Take the practical test"
+        description: "If it is not passed, it is taken again: every attempt stays in the history."
+        requires: LIC_CLASES
+        retry:
+          exit: [LIC_RETIRO]
+          max_attempts: 3
+      - uid: "tnLbNbojKDG6VZkWlpQTP4kBPxGr7eHkpZad5H4rtR32QzmyPMJ3noiG1kEO2nss"
+        id: LIC_RETIRO
+        title: "Collect the licence"
+        requires: LIC_EXAMEN
+        date: "LIC_EXAMEN.done + 5 bd"

@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 import { errorSentence } from './errorSentence.ts';
 
-/** Where the draft is: written and pending, being saved, saved, kept only on this device… (AP2_DOC_BORRADORES) */
+/** Where the draft is: written and pending, being saved, saved, kept only on this device… (REQ_DOC_DRAFTS) */
 export function DraftStatusLine({ draft, id }: { draft: DraftController; id?: string }) {
   const { m, fmt } = useI18n();
   const t = m.areas.flows.draft;

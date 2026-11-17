@@ -1,6 +1,6 @@
 /**
- * Memory and time of the Word for an assistant on a large plan (owner's item «Generar un solo DOCX por
- * operación, escribiendo sus secciones por flujo para reducir el pico de memoria»). Not part of the test
+ * Memory and time of the Word for an assistant on a large plan (owner's item «Generate one single DOCX per
+ * operation, writing its sections as a stream to reduce the memory peak»). Not part of the test
  * suite (it needs --expose-gc and a fresh process per measurement):
  *
  *   node --expose-gc --import tsx scripts/docx-memory.ts 16384 stream
@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { buildAssistantDocx } from '../src/docs/assistant.ts';
 import { linesOf } from '../src/docs/blocks.ts';
 import { paragraph } from '../src/docs/ooxml.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 function bigPlan(n: number): PlanDocument {
   const perLine = Math.max(16, Math.ceil(n / 1000));
@@ -30,16 +31,16 @@ function bigPlan(n: number): PlanDocument {
       steps.push({
         uid: newUid(),
         id: `L${l}_S${k}`,
-        title: `Paso ${k}: revisar «documento» número ${k}`,
-        description: `Descripción del paso ${k} con acentos: canción, año, pingüino.`,
+        title: `Step ${k}: review «document» number ${k}`,
+        description: `Description of step ${k} with accented letters: café, naïve, jalapeño.`,
         ...(i ? { requires: `L${l}_S${k - 1}` } : {}),
         date: '2027-03-10 15:00',
         state: k % 3 ? 'pending' : 'done',
       });
     }
-    lines.push({ uid: newUid(), id: `L${l}`, name: `Línea ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
+    lines.push({ uid: newUid(), id: `L${l}`, name: `Line ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
   }
-  return { format: '0.8.3', plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
+  return { format: FORMAT_VERSION, plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
 }
 
 const MB = 1e6;
@@ -63,7 +64,7 @@ async function measure(n: number, mode: 'stream' | 'whole'): Promise<Record<stri
     const out = await buildAssistantDocx({
       mode: 'update',
       locale: 'es_CL',
-      request: 'Mover el paso 3',
+      request: 'Move step 3',
       yaml: { [Symbol.iterator]: () => renderYamlChunks(doc) },
       planUid: doc.plan.uid,
       revision: 1,

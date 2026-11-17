@@ -1,4 +1,4 @@
-/* v0.8.3 · AP2_PORTADA: the sign-in as the first screen of a longer landing page. The page scrolls in
+/* REQ_LANDING: the sign-in as the first screen of a longer landing page. The page scrolls in
    .landing (the hero keeps its original look); the access bar stays on top while scrolling, respecting the
    safe areas; on phones its buttons sit at the top right without covering the content. */
 
@@ -350,11 +350,18 @@
   .landing-section.is-flipped .landing-copy {
     order: 0;
   }
+  /* Phones: the cue stays (smaller, one line): the page goes on below the sign-in */
   .landing-more-cue {
+    min-height: 2.75rem;
+    padding: 0.5rem 1.125rem 0.5rem 0.875rem;
+    font-size: calc(1rem * var(--tx));
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .landing-more-text small {
     display: none;
   }
   .landing .login-caption {
-    margin-bottom: 0;
+    margin-bottom: 3.75rem;
   }
 }
 @media (max-width: 380px) {
@@ -369,5 +376,87 @@
   .landing-more-cue,
   .landing-more-cue .icon {
     animation: none;
+  }
+}
+
+/* The two lines of the cue: what to do (scroll) and what is below */
+.landing-more-text {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.landing-more-text small {
+  font-weight: 600;
+  font-size: 0.7em;
+  opacity: 0.88;
+}
+/* The hero ends with a fade into the page: a hint that the page continues */
+.landing .login::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4.5rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--md-surface) 92%);
+  opacity: 0.55;
+}
+
+/* ───────────── Screenshots of a small plan (the theme in force decides which ones are shown) ───────────── */
+.landing-screens {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.landing-screens > p {
+  max-width: 40rem;
+  color: var(--md-on-surface-variant);
+}
+.landing-screens-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.landing-screens-tabs .chip.is-selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
+}
+.landing-shot {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.landing-shot img {
+  display: block;
+  width: 100%;
+  max-width: 64rem;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.45);
+  background: var(--md-surface-container);
+}
+.landing-shot picture {
+  display: contents;
+}
+.landing-shot .landing-shot-dark {
+  display: none;
+}
+:root[data-theme='dark'] .landing-shot .landing-shot-dark {
+  display: contents;
+}
+:root[data-theme='dark'] .landing-shot .landing-shot-light {
+  display: none;
+}
+@media (max-width: 720px) {
+  .landing-shot img {
+    max-width: 22rem;
   }
 }

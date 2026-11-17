@@ -18,7 +18,7 @@ export const SERVER = {
   jsonBodyLimitBytes: 4096 * KIB,
   /*
    * The YAML of an upload is limited by MAX_UPLOAD_BYTES (default FILE_LIMITS.yamlBytes = 64 MiB =
-   * 67 108 864 bytes, the sum of the UTF-8 bytes of every part, AP2_LIMITE_YAML). A JSON request that
+   * 67 108 864 bytes, the sum of the UTF-8 bytes of every part, REQ_LIMIT_YAML). A JSON request that
    * carries it may take up to twice as much for the escaping; multipart carries the bytes as they are.
    */
   /** The request of an upload (JSON with every part) may be this many times the YAML limit */
@@ -33,6 +33,8 @@ export const SERVER = {
   gatewayKeyBytes: 32,
   /** Graceful stop: requests in flight get this long to finish (10 s × 1.3 = 13 s; Swarm's stop_grace_period is longer) */
   shutdownGraceMs: TIMEOUTS_MS.shutdownGrace,
+  /** After an exception nobody handled, the time given to write and e-mail its report before exiting */
+  crashExitDelayMs: 3000,
 } as const;
 
 /** Throttling (per client IP unless noted) */
@@ -65,7 +67,7 @@ export const RATE_LIMITS = {
 } as const;
 
 export const DATABASE = {
-  /** v0.8.3 runs only on PostgreSQL (AP2_POSTGRES): the bundled main database is the «db» service */
+  /** Action Plan runs only on PostgreSQL (REQ_POSTGRES): the bundled main database is the «db» service */
   defaultPorts: { postgres: 5432 },
   defaultHosts: { postgres: 'db' },
   poolMaxDefault: 10,
@@ -91,10 +93,15 @@ export const STORAGE = {
   requestTimeoutMaxS: 300,
 } as const;
 
+/**
+ * Where the plan format lives in the repository (all relative to its root, the folder above src/):
+ * the example plans, one folder per language, the JSON Schema and the format manual.
+ */
 export const FILES = {
   examplesDir: 'examples',
   schemaDir: 'schema',
   schemaFile: 'tasks.schema.json',
+  formatManual: 'docs/format.md',
 } as const;
 
 export const NOTIFICATIONS = {
@@ -135,8 +142,8 @@ export const IP_COUNTRY = {
 export const NOTIFY_TITLE_MAX = 120;
 
 /**
- * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR). v0.8.3
- * (AP2_COMPARTIR_RUTA): the link is {PUBLIC_APP_URL}/shr/{token}, on the same host as the site
+ * Read-only links to some tabs of a plan (REQ_SHARE, REQ_READ, REQ_REVOKE).
+ * (REQ_SHARE_PATH): the link is {PUBLIC_APP_URL}/shr/{token}, on the same host as the site
  * (the gateway sends /shr/ to the site, which opens the read-only view; the data comes from the
  * public read API /api/share/{token}).
  */
@@ -145,7 +152,7 @@ export const SHARES = {
   tokenLength: 16,
   tokenAlphabet: 'abcdefghijklmnopqrstuvwxyz0123456789',
   tokenPattern: /^[a-z0-9]{16}$/,
-  /** Path of the shared views on the host of the site (reserved for them: AP2_COMPARTIR_RUTA) */
+  /** Path of the shared views on the host of the site (reserved for them: REQ_SHARE_PATH) */
   routePrefix: '/shr',
   /** Links an account keeps (revoked ones included) */
   maxPerUser: 100,
@@ -157,7 +164,7 @@ export const SHARES = {
 } as const;
 
 /**
- * E-mails about accounts through SMTP2Go (APP_SMTP_CONFIG, APP_CORREOS): a request received (to
+ * E-mails about accounts through SMTP2Go (REQ_SMTP_CONFIG, REQ_EMAILS): a request received (to
  * the person and to ADMIN_EMAIL), an account approved, an account created by the administrator.
  * The SMTP user, its password and the verified sender come from .env; without them nothing is sent.
  */
@@ -165,7 +172,7 @@ export const MAIL = {
   defaultHost: 'mail.smtp2go.com',
   /** SMTP2Go: 2525, 8025, 587 or 80 with STARTTLS; 465 with TLS from the start */
   defaultPort: 2525,
-  /** 10 s, 10 s and 30 s × 1.3 (AP2_TIMEOUT_AUMENTAR) */
+  /** 10 s, 10 s and 30 s × 1.3 (REQ_TIMEOUT_INCREASE) */
   connectionTimeoutMs: TIMEOUTS_MS.smtpConnection,
   greetingTimeoutMs: TIMEOUTS_MS.smtpGreeting,
   socketTimeoutMs: TIMEOUTS_MS.smtpSocket,

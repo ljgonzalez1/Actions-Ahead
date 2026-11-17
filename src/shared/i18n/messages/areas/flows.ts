@@ -2,7 +2,7 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · flows: AI flow, YAML import and export, shares list, notes archive, appearance, install, landing page, account.
+ * Messages · flows: AI flow, YAML import and export, shares list, notes archive, appearance, install, landing page, account.
  * Same keys in every locale (the base is en_US; the tests compare every locale with it). Keys are
  * English camelCase; sentences with values are functions of an object.
  */
@@ -150,16 +150,16 @@ const en_US = (f: Fmt) => {
       textSteps: [
         'Open Notepad (Windows), TextEdit in plain text mode (Mac) or another plain text editor.',
         'Copy only the YAML: not the ``` lines around it, nor the explanations before or after.',
-        'Save it as tasks.yaml, with UTF-8 encoding.',
+        'Save it as tasks.yaml, with UTF-8 encoding (the name does not matter as long as it ends in .yaml or .yml).',
         'Attach that file here. You can also paste the text in «Paste text».',
       ],
       exampleLabel: 'This is how the file starts:',
       exampleTitle: 'Moving',
       namesTitle: 'File names',
-      nameOk: 'correct',
+      nameOk: 'correct (any name that ends in .yaml or .yml: what counts is the content)',
       nameTxt: 'accepted: the final .txt that some editors add is removed',
       nameParts: 'a plan in parts: save each part with its name and attach them all together',
-      nameRefused: 'refused: a .txt file that is not .yaml.txt',
+      nameRefused: 'refused: a Word document, or any other file that is not plain text',
       paste: 'Pasted text goes through the same checks as a file.',
     },
     leave: {
@@ -296,9 +296,28 @@ const en_US = (f: Fmt) => {
     },
     landing: {
       skip: 'Skip to sign in',
-      accessLabel: 'Sign in or request an account',
-      register: 'Request an account',
-      more: 'See how it works',
+      accessLabel: 'Sign in or request a free account',
+      register: 'Request a free account',
+      more: 'Scroll down: there is more below',
+      moreHint: 'Screenshots, features and how it works',
+      screens: {
+        title: 'See it in action',
+        text: 'A small plan in each view. The pictures follow your light or dark theme and the size of your screen.',
+        label: 'Views of the app',
+        tabs: { diagram: 'Diagram', kanban: 'Kanban', calendar: 'Calendar', list: 'Steps' },
+        alt: {
+          diagram: 'The diagram of a small plan: two lines of steps, like metro lines, from the start to the goal.',
+          kanban: 'The Kanban of the same plan: to do, doing and done.',
+          calendar: 'The calendar of the same plan, with the dated steps of the month.',
+          list: 'The list of steps of the same plan, with what can be done now.',
+        },
+        captions: {
+          diagram: 'Every line goes from the start to its goal; connections show what must happen first.',
+          kanban: 'The automatic Kanban: steps move by themselves as you mark them.',
+          calendar: 'Dates, deadlines and waits on a calendar, with reminders.',
+          list: 'What can be done now, what waits and why.',
+        },
+      },
       map: {
         title: 'Your plan as a metro map',
         text: 'Each area of your life is a line, like a metro line: moving, work, health, paperwork. Each task is a station, and the stations are connected in the order they can happen.',
@@ -339,7 +358,7 @@ const en_US = (f: Fmt) => {
         figure: 'A lock and a share sign: private by default, shared only when you decide.',
       },
       ctaTitle: 'Ready to start?',
-      ctaText: 'Sign in, or request an account: the administration approves it.',
+      ctaText: 'Sign in, or request a free account: the administration approves it.',
       footer: 'Action Plan: plan anything as lines of steps.',
     },
   };
@@ -500,16 +519,16 @@ const es_CL = (f: Fmt): Shape => {
       textSteps: [
         'Abre el Bloc de notas (Windows), TextEdit en modo texto plano (Mac) u otro editor de texto plano.',
         'Copia solo el YAML: sin las líneas ``` que lo rodean ni las explicaciones de antes o después.',
-        'Guárdalo como tasks.yaml, con codificación UTF-8.',
+        'Guárdalo como tasks.yaml, con codificación UTF-8 (el nombre no importa mientras termine en .yaml o .yml).',
         'Adjunta ese archivo aquí. También puedes pegar el texto en «Pegar texto».',
       ],
       exampleLabel: 'Así empieza el archivo:',
       exampleTitle: 'Mudanza',
       namesTitle: 'Nombres de archivo',
-      nameOk: 'correcto',
+      nameOk: 'correcto (cualquier nombre que termine en .yaml o .yml: lo que cuenta es el contenido)',
       nameTxt: 'aceptado: se quita el .txt final que agregan algunos editores',
       nameParts: 'un plan en partes: guarda cada parte con su nombre y adjúntalas todas juntas',
-      nameRefused: 'rechazado: un archivo .txt que no es .yaml.txt',
+      nameRefused: 'rechazado: un documento de Word, o cualquier otro archivo que no sea texto plano',
       paste: 'El texto pegado pasa por las mismas revisiones que un archivo.',
     },
     leave: {
@@ -655,9 +674,28 @@ const es_CL = (f: Fmt): Shape => {
     },
     landing: {
       skip: 'Ir a iniciar sesión',
-      accessLabel: 'Iniciar sesión o pedir una cuenta',
-      register: 'Pedir una cuenta',
-      more: 'Mira cómo funciona',
+      accessLabel: 'Iniciar sesión o pedir una cuenta gratis',
+      register: 'Pedir una cuenta gratis',
+      more: 'Desliza hacia abajo: hay más',
+      moreHint: 'Capturas, funciones y cómo funciona',
+      screens: {
+        title: 'Míralo en acción',
+        text: 'Un plan pequeño en cada vista. Las imágenes siguen tu tema claro u oscuro y el tamaño de tu pantalla.',
+        label: 'Vistas de la app',
+        tabs: { diagram: 'Diagrama', kanban: 'Kanban', calendar: 'Calendario', list: 'Pasos' },
+        alt: {
+          diagram: 'El diagrama de un plan pequeño: dos líneas de pasos, como líneas de metro, desde el inicio hasta la meta.',
+          kanban: 'El Kanban del mismo plan: por hacer, haciendo y completado.',
+          calendar: 'El calendario del mismo plan, con los pasos con fecha del mes.',
+          list: 'La lista de pasos del mismo plan, con lo que se puede hacer ahora.',
+        },
+        captions: {
+          diagram: 'Cada línea va del inicio a su meta; las conexiones muestran qué debe pasar antes.',
+          kanban: 'El Kanban automático: los pasos se mueven solos a medida que los marcas.',
+          calendar: 'Fechas, plazos y esperas en un calendario, con recordatorios.',
+          list: 'Lo que se puede hacer ahora, lo que espera y por qué.',
+        },
+      },
       map: {
         title: 'Tu plan como un mapa de metro',
         text: 'Cada área de tu vida es una línea, como una línea de metro: la mudanza, el trabajo, la salud, los trámites. Cada tarea es una estación, y las estaciones se conectan en el orden en que pueden ocurrir.',
@@ -698,7 +736,7 @@ const es_CL = (f: Fmt): Shape => {
         figure: 'Un candado y un signo de compartir: privado por defecto, compartido solo cuando tú decides.',
       },
       ctaTitle: '¿Comenzamos?',
-      ctaText: 'Inicia sesión o pide una cuenta: la administración la aprueba.',
+      ctaText: 'Inicia sesión o pide una cuenta gratis: la administración la aprueba.',
       footer: 'Action Plan: planifica cualquier cosa como líneas de pasos.',
     },
   };
@@ -845,16 +883,16 @@ const fr_CA = (f: Fmt): Shape => {
       textSteps: [
         'Ouvrez le Bloc-notes (Windows), TextEdit en mode texte brut (Mac) ou un autre éditeur de texte brut.',
         'Copiez seulement le YAML : sans les lignes ``` qui l’entourent ni les explications avant ou après.',
-        'Enregistrez-le sous le nom tasks.yaml, avec l’encodage UTF-8.',
+        'Enregistrez-le sous le nom tasks.yaml, avec l’encodage UTF-8 (le nom importe peu, pourvu qu’il se termine par .yaml ou .yml).',
         `Joignez ce fichier ici. Vous pouvez aussi coller le texte dans ${q('Coller du texte')}.`,
       ],
       exampleLabel: 'Voici comment commence le fichier :',
       exampleTitle: 'Déménagement',
       namesTitle: 'Noms de fichier',
-      nameOk: 'correct',
+      nameOk: 'correct (tout nom qui se termine par .yaml ou .yml : c’est le contenu qui compte)',
       nameTxt: 'accepté : le .txt final qu’ajoutent certains éditeurs est retiré',
       nameParts: 'un plan en parties : enregistrez chaque partie avec son nom et joignez-les toutes ensemble',
-      nameRefused: 'refusé : un fichier .txt qui n’est pas .yaml.txt',
+      nameRefused: 'refusé : un document Word, ou tout autre fichier qui n’est pas du texte brut',
       paste: 'Le texte collé passe par les mêmes vérifications qu’un fichier.',
     },
     leave: {
@@ -1014,9 +1052,28 @@ const fr_CA = (f: Fmt): Shape => {
     },
     landing: {
       skip: 'Aller à la connexion',
-      accessLabel: 'Se connecter ou demander un compte',
-      register: 'Demander un compte',
-      more: 'Voir comment ça marche',
+      accessLabel: 'Se connecter ou demander un compte gratuit',
+      register: 'Demander un compte gratuit',
+      more: 'Faites défiler : il y a plus en bas',
+      moreHint: 'Captures, fonctions et fonctionnement',
+      screens: {
+        title: 'Voyez-le à l’œuvre',
+        text: 'Un petit plan dans chaque vue. Les images suivent votre thème clair ou sombre et la taille de votre écran.',
+        label: 'Vues de l’application',
+        tabs: { diagram: 'Diagramme', kanban: 'Kanban', calendar: 'Calendrier', list: 'Étapes' },
+        alt: {
+          diagram: 'Le diagramme d’un petit plan : deux lignes d’étapes, comme des lignes de métro, du départ jusqu’au but.',
+          kanban: 'Le Kanban du même plan : à faire, en cours et terminé.',
+          calendar: 'Le calendrier du même plan, avec les étapes datées du mois.',
+          list: 'La liste des étapes du même plan, avec ce qui peut se faire maintenant.',
+        },
+        captions: {
+          diagram: 'Chaque ligne va du départ à son but; les liens montrent ce qui doit se faire avant.',
+          kanban: 'Le Kanban automatique : les étapes avancent d’elles-mêmes quand vous les cochez.',
+          calendar: 'Dates, échéances et attentes dans un calendrier, avec des rappels.',
+          list: 'Ce qui peut se faire maintenant, ce qui attend et pourquoi.',
+        },
+      },
       map: {
         title: 'Votre plan comme une carte de métro',
         text: 'Chaque domaine de votre vie est une ligne, comme une ligne de métro : le déménagement, le travail, la santé, les démarches. Chaque tâche est une station, et les stations sont reliées dans l’ordre où elles peuvent se faire.',
@@ -1057,7 +1114,7 @@ const fr_CA = (f: Fmt): Shape => {
         figure: 'Un cadenas et un signe de partage : privé par défaut, partagé seulement quand vous le décidez.',
       },
       ctaTitle: 'Prêt à commencer?',
-      ctaText: 'Connectez-vous, ou demandez un compte : l’administration l’approuve.',
+      ctaText: 'Connectez-vous, ou demandez un compte gratuit : l’administration l’approuve.',
       footer: 'Action Plan : planifiez n’importe quoi en lignes d’étapes.',
     },
   };
@@ -1203,16 +1260,16 @@ const pt_BR = (f: Fmt): Shape => {
       textSteps: [
         'Abra o Bloco de Notas (Windows), o TextEdit em modo texto simples (Mac) ou outro editor de texto simples.',
         'Copie só o YAML: sem as linhas ``` em volta nem as explicações de antes ou depois.',
-        'Salve como tasks.yaml, com codificação UTF-8.',
+        'Salve como tasks.yaml, com codificação UTF-8 (o nome não importa, desde que termine em .yaml ou .yml).',
         'Anexe esse arquivo aqui. Você também pode colar o texto em «Colar texto».',
       ],
       exampleLabel: 'É assim que o arquivo começa:',
       exampleTitle: 'Mudança',
       namesTitle: 'Nomes de arquivo',
-      nameOk: 'correto',
+      nameOk: 'correto (qualquer nome que termine em .yaml ou .yml: o que conta é o conteúdo)',
       nameTxt: 'aceito: o .txt final que alguns editores adicionam é removido',
       nameParts: 'um plano em partes: salve cada parte com o nome dela e anexe todas juntas',
-      nameRefused: 'recusado: um arquivo .txt que não é .yaml.txt',
+      nameRefused: 'recusado: um documento do Word, ou qualquer outro arquivo que não seja texto simples',
       paste: 'O texto colado passa pelas mesmas conferências de um arquivo.',
     },
     leave: {
@@ -1362,9 +1419,28 @@ const pt_BR = (f: Fmt): Shape => {
     },
     landing: {
       skip: 'Ir para o login',
-      accessLabel: 'Entrar ou pedir uma conta',
-      register: 'Pedir uma conta',
-      more: 'Veja como funciona',
+      accessLabel: 'Entrar ou pedir uma conta grátis',
+      register: 'Pedir uma conta grátis',
+      more: 'Role para baixo: tem mais',
+      moreHint: 'Capturas de tela, recursos e como funciona',
+      screens: {
+        title: 'Veja em ação',
+        text: 'Um plano pequeno em cada visualização. As imagens seguem o seu tema claro ou escuro e o tamanho da sua tela.',
+        label: 'Visualizações do app',
+        tabs: { diagram: 'Diagrama', kanban: 'Kanban', calendar: 'Calendário', list: 'Etapas' },
+        alt: {
+          diagram: 'O diagrama de um plano pequeno: duas linhas de etapas, como linhas de metrô, do início até a meta.',
+          kanban: 'O Kanban do mesmo plano: a fazer, fazendo e concluído.',
+          calendar: 'O calendário do mesmo plano, com as etapas com data do mês.',
+          list: 'A lista de etapas do mesmo plano, com o que pode ser feito agora.',
+        },
+        captions: {
+          diagram: 'Cada linha vai do início à sua meta; as conexões mostram o que precisa acontecer antes.',
+          kanban: 'O Kanban automático: as etapas andam sozinhas conforme você as marca.',
+          calendar: 'Datas, prazos e esperas em um calendário, com lembretes.',
+          list: 'O que pode ser feito agora, o que espera e por quê.',
+        },
+      },
       map: {
         title: 'Seu plano como um mapa de metrô',
         text: 'Cada área da sua vida é uma linha, como uma linha de metrô: a mudança, o trabalho, a saúde, a papelada. Cada tarefa é uma estação, e as estações se ligam na ordem em que podem acontecer.',
@@ -1405,7 +1481,7 @@ const pt_BR = (f: Fmt): Shape => {
         figure: 'Um cadeado e um sinal de compartilhar: privado por padrão, compartilhado só quando você decide.',
       },
       ctaTitle: 'Vamos começar?',
-      ctaText: 'Entre ou peça uma conta: a administração aprova.',
+      ctaText: 'Entre ou peça uma conta grátis: a administração aprova.',
       footer: 'Action Plan: planeje qualquer coisa como linhas de etapas.',
     },
   };

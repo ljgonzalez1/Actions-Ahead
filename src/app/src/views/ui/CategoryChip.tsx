@@ -25,7 +25,7 @@ export function CategorySwatch({ category }: { category: EventCategory }) {
 const SHOWN = 3;
 
 /**
- * AP2_BLOQUEO_UI (views part): what holds a step and what a blocking event holds, told apart (a
+ * REQ_BLOCKING_UI (views part): what holds a step and what a blocking event holds, told apart (a
  * blocking event, an occupied XOR group, a manual block, a condition, pending requirements, a
  * discarded option, a «not before»), with how long when it is known, what would still be missing
  * afterwards, and a link to the step that controls it. Nothing when the step is free.

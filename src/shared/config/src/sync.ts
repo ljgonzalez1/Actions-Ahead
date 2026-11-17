@@ -37,7 +37,7 @@ export const SYNC = {
 } as const;
 
 /**
- * Changes that can be asked about (APP_TIMEOUT_BACKEND / _FRONTEND / _ROLLBACK). Every change sends
+ * Changes that can be asked about (REQ_TIMEOUT_BACKEND / _FRONTEND / _ROLLBACK). Every change sends
  * an identifier of its own («X-Op-Id»). The API keeps the result of each one, so:
  *  · a change still running after `earlyReplyMs` is answered «in progress» (202), before the
  *    gateway's idle read of 13 s cuts the request (GATEWAY_PROXY_TIMEOUT), and carries on;
@@ -76,7 +76,7 @@ export const OPS = {
 } as const;
 
 /**
- * Connection with the server (APP_PING_CONEXION, APP_AVISO_CONEXION): a very light request
+ * Connection with the server (REQ_PING_CONNECTION, REQ_NOTICE_CONNECTION): a very light request
  * (GET /api/ping, 204, no database) every `pingMs` while the app is open. Without any answer of the
  * server for `lostAfterMs`, the app says «Lost connection with the server»; with the first answer
  * after that, «Connection with the server recovered» (for `recoveredShowMs`), and it brings itself

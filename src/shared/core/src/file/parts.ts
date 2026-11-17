@@ -7,7 +7,7 @@ import { normalizeYamlFileName } from './names.ts';
 import { isPlainObject } from './normalize.ts';
 
 /**
- * A plan delivered in several files (APP_YAML_NOMBRES, APP_YAML_COMBINAR).
+ * A plan delivered in several files (REQ_YAML_NAMES, REQ_YAML_MERGE).
  *
  * Names: one file can have any name ending in .yaml or .yml; several files are the parts of one
  * plan, «<name>.part1.yaml», «<name>.part2.yml»… (.yaml and .yml can be mixed; names are compared
@@ -58,7 +58,7 @@ function ranges(ns: number[]): string {
 
 /** Checks the names of a delivery and puts the parts in order (the same rules in the browser and the API) */
 export function orderParts<T extends { name: string }>(files: readonly T[]): { ok: true; files: T[]; split: boolean } | { ok: false; problem: PartNameProblem } {
-  // AP2_YAML_TXT: names are normalized first (x.yaml.txt → x.yaml); two names that become the same one collide
+  // REQ_YAML_TXT: names are normalized first (x.yaml.txt → x.yaml); two names that become the same one collide
   const seen = new Map<string, string>();
   for (const f of files) {
     const n = normalizeYamlFileName(f.name);
@@ -196,7 +196,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   const timelineAt = unite('timeline', 'timeline');
   const groupAt = unite('groups', 'group');
 
-  // Explicit deletions of an update (v0.8.3): all of them, once per uid
+  // Explicit deletions of an update: all of them, once per uid
   const removeAt: At[] = [];
   const removals: unknown[] = [];
   const removedUids = new Set<string>();
@@ -318,16 +318,16 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
   return { doc: out, source, partOf };
 }
 
-/* ───────────── v0.8.3: header and footer of every part (AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ─────────── header and footer of every part (REQ_YAML_PARTS_FORMAT) ───────────── */
 
 /**
- * A delivery in several files (format 0.8.3). Every part is a complete, valid YAML document:
+ * A delivery in several files (the plan format). Every part is a complete, valid YAML document:
  *
- *   format: 0.8.3
- *   part: { plan: <plan uid>, delivery: <id>, name: plan, index: 2, total: 3 }   # header
- *   plan: { uid: <plan uid>, title: … }      # the data of the plan (may be repeated in every part)
- *   lines: [ … whole elements … ]             # a line may continue in another part (same uid)
- *   end: { delivery: <id>, index: 2, total: 3, steps: 120, lines: 4 }            # footer: LAST key
+ * Format:
+ * Part: { plan: <plan uid>, delivery: <id>, name: plan, index: 2, total: 3 } # header
+ * Plan: { uid: <plan uid>, title: … } # the data of the plan (may be repeated in every part)
+ * Lines: [ … whole elements … ] # a line may continue in another part (same uid)
+ * End: { delivery: <id>, index: 2, total: 3, steps: 120, lines: 4 } # footer: LAST key
  *
  * Integrity without a hash: the footer repeats the identity of the part and counts the step entries
  * (and optionally the lines) written in it. A file cut anywhere loses its footer, or its counts no
@@ -335,7 +335,7 @@ export function combineParts(docs: ReadonlyArray<Record<string, unknown>>, names
  * so there are no canonical bytes to agree on.
  *
  * Checks of a delivery: every part has a header and a footer; same plan uid and delivery id in all
- * of them (part-foreign), same base name and total (part-header-invalid), format 0.8.3 in every part
+ * of them (part-foreign), same base name and total (part-header-invalid), the plan format in every part
  * (part-version-mixed), the file name «<name>.part<index>.yaml» matching the header
  * (part-name-mismatch; «x.part2.yaml.txt» counts as «x.part2.yaml»), every index from 1 to total
  * exactly once (part-missing, part-repeated), and FILE_LIMITS.nodesPerFile per part
@@ -467,7 +467,7 @@ export function stripPartEnvelope(doc: Record<string, unknown>): Record<string, 
   return rest;
 }
 
-/* ───────────── v0.8.3: splitting a plan into parts (exporter, AP2_YAML_PARTES_FORMATO) ───────────── */
+/* ─────────── splitting a plan into parts (exporter, REQ_YAML_PARTS_FORMAT) ───────────── */
 
 export interface SplitOptions {
   /** Base name of the files («plan» → plan.part1.yaml…) */

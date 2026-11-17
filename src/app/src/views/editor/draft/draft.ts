@@ -9,7 +9,7 @@ import { analyzeCardinalityChange, resolveToSingleIntent } from '../../sheet/dec
 import { readAmount } from '../../ui/controls/moneyModel.ts';
 
 /**
- * AP2_EDITOR_BASE: the one typed draft of a step, shared by the simple (guided) and the advanced
+ * REQ_EDITOR_BASE: the one typed draft of a step, shared by the simple (guided) and the advanced
  * (direct) mode. Both modes read and write the same object with the same `updateDraft`, are checked
  * by the same rules (`validateDraft` + the core check of the edit) and save through the same
  * command (`buildDraftCommand` → checkEdit → applyEdit), so they can create and edit exactly the
@@ -64,7 +64,7 @@ export interface BlocksDraft {
   when: '' | BlockActivation;
 }
 
-/** A new box created with the step (AP2_SUBOBJ_EDITOR) */
+/** A new box created with the step (REQ_SUBGOAL_EDITOR) */
 export interface NewGroupDraft {
   on: boolean;
   name: string;
@@ -154,7 +154,7 @@ const DEFAULT_REPEAT = '2';
 const DEFAULT_CURRENCY = 'CLP';
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
-/** A new box key from its name («Papeles del banco» → PAPELES_DEL_BANCO, or _2…) */
+/** A new box key from its name («Bank papers» → BANK_PAPERS, or _2…) */
 export function suggestGroupKey(doc: PlanDocument, name: string): string {
   const WORDS = 3;
   const taken = new Set((doc.groups ?? []).map((g) => g.id));
@@ -525,7 +525,7 @@ export function buildDraftCommand(d: NodeDraft, base: NodeDraft | null, ctx: Dra
   const set = patchOf(before, fields);
   if (Object.keys(set).length) ops.push({ op: 'step.update', uid: d.uid, set });
   if (base && d.line !== base.line) ops.push({ op: 'step.move', uid: d.uid, line: d.line });
-  // AP2_DEC_RUTAS_UI: several routes chosen and the decision becomes single: keep the route chosen first
+  // REQ_DECISION_ROUTES_UI: several routes chosen and the decision becomes single: keep the route chosen first
   const key = ctx.plan.uidToId[d.uid] ?? d.key;
   if (base && d.type === 'decision' && base.selection === 'multiple' && d.selection === 'single' && ctx.ev && d.keepRoute) {
     const change = analyzeCardinalityChange(ctx.plan, ctx.ev, key, 'single');
@@ -644,7 +644,7 @@ export function validateDraft(d: NodeDraft, ctx: DraftContext): DraftProblem[] {
   // A dependent that is also a requirement would be a circle
   const required = new Set(d.req.items.map((i) => i.step));
   for (const k of d.kind === 'create' ? d.dependents : []) if (required.has(k)) add('dependents', 'dependent-also-required', 'error', { step: ctx.plan.nodes[k]?.title ?? k });
-  // AP2_DEC_RUTAS_UI: reducing the cardinality with several routes chosen needs the route that stays
+  // REQ_DECISION_ROUTES_UI: reducing the cardinality with several routes chosen needs the route that stays
   if (d.kind === 'edit' && d.type === 'decision' && d.selection === 'single' && ctx.ev) {
     const key = ctx.plan.uidToId[d.uid];
     const node = key ? ctx.plan.nodes[key] : undefined;

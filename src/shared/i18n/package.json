@@ -1,7 +1,7 @@
 {
   "name": "@plan/i18n",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "description": "Interface languages: one messages file per locale (same keys), detection and formatting helpers.",
   "exports": {
@@ -11,13 +11,13 @@
     "./regional": "./src/regional.ts",
     "./messages/*": "./messages/*.ts"
   },
-  "dependencies": {
-    "@plan/config": "0.8.3",
-    "@plan/core": "0.8.3"
-  },
   "scripts": {
-    "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "test": "vitest run --maxWorkers=2",
+    "coverage": "vitest run --coverage --maxWorkers=2"
+  },
+  "dependencies": {
+    "@plan/config": "*",
+    "@plan/core": "*"
   },
   "devDependencies": {
     "vitest": "^5.1.0"

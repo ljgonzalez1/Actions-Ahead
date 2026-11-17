@@ -15,7 +15,7 @@ interface Props {
 
 /**
  * A thumbnail that turns into the icon of its kind when it cannot be loaded (never a broken
- * picture). AP2_S3_RECUPERAR: a temporary failure is tried again a couple of times (backoff with
+ * picture). REQ_S3_RECOVER: a temporary failure is tried again a couple of times (backoff with
  * jitter, a new address so no cached failure is reused) and once more when the device is back
  * online; a missing or denied file keeps its icon.
  */

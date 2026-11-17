@@ -14,9 +14,10 @@ import { ChangeCounters, ChangeList, CompactChanges, ManifestList } from './Chan
 import { IssuePanel } from './IssuePanel.tsx';
 import { SaveYamlGuide } from './SaveYamlGuide.tsx';
 import { errorSentence } from '../errorSentence.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /** The start of a file (keys are English in every language, so it is not translated) */
-const PASTE_PLACEHOLDER = 'format: 0.8.3\nplan:\n  title: …';
+const PASTE_PLACEHOLDER = `format: ${FORMAT_VERSION}\nplan:\n  title: …`;
 
 /** The state of an import session, drawn again on every change */
 export function useImportState(session: ImportSession): ImportState {
@@ -295,7 +296,7 @@ export function YamlImporter({ session, planTitle }: { session: ImportSession; p
 }
 
 /**
- * The second confirmation of a replacement of a plan with content (APP_REEMPLAZO_DOBLE_CONFIRMACION),
+ * The second confirmation of a replacement of a plan with content (REQ_REPLACE_DOUBLE_CONFIRMATION),
  * on top of the import dialog: «Back» returns to the preview as it was.
  */
 function ReplaceSecondConfirm({ session, s, planTitle }: { session: ImportSession; s: ImportState; planTitle: string }) {

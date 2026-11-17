@@ -18,7 +18,7 @@ export function addItems(): MenuItem[] {
     { icon: 'layers', label: m.wizard.newLine, onSelect: () => openDialog({ kind: 'wizard', mode: 'line', line: null }) },
     { icon: 'folder', label: m.tabs.add, onSelect: () => openDialog({ kind: 'tab', uid: null }) },
     { icon: 'tune', label: m.editor.plan, onSelect: () => openEditor({ kind: 'plan' }) },
-    // v0.8.3: replacing or editing the plan with an assistant is the robot button of the side bar, and
+    // Replacing or editing the plan with an assistant is the robot button of the side bar, and
     // the direct YAML operations live in Options (Settings → Plan); no copies of them here
   ];
 }
@@ -30,10 +30,10 @@ export function accountItems(): MenuItem[] {
     { icon: 'idCard', label: m.profile.title, onSelect: () => openDialog({ kind: 'profile', required: false }) },
     { icon: 'settings', label: m.nav.settings, onSelect: () => toggleSection('settings') },
     { icon: 'key', label: m.password.change, onSelect: () => openDialog({ kind: 'password' }) },
-    // Hidden inside the installed app (AP2_PWA_PROMPT: no redundant offer)
+    // Hidden inside the installed app (REQ_PWA_PROMPT: no redundant offer)
     ...(installMode() === 'installed' ? [] : [{ icon: 'install' as const, label: m.settings.installApp, onSelect: () => install() }]),
     { icon: 'palette', label: m.settings.appearanceMenu, onSelect: () => openDialog({ kind: 'appearance' }) },
-    // Read-only links to some tabs (APP_COMPARTIR)
+    // Read-only links to some tabs (REQ_SHARE)
     { icon: 'share', label: m.shareDialog.menu, onSelect: () => openDialog({ kind: 'share', tab: getState().prefs.tab }) },
     { icon: 'school', label: m.tutorial.open, divider: true, onSelect: () => openDialog({ kind: 'tutorial', first: false }) },
     { icon: 'refresh', label: m.reload.button, onSelect: () => openDialog({ kind: 'reload' }) },

@@ -4,25 +4,25 @@ import { checklistLeaves, evaluatePlan, planIntent, applyOps, type NodeRecord } 
 import { loadPlanText, renderYaml, splitDocument, stripStates } from '../src/file/index.ts';
 import { planWith } from './helpers.ts';
 
-/** APP_CHECKLIST: an optional checklist per step, with sub-items, that must be done to complete it */
+/** REQ_CHECKLIST: an optional checklist per step, with sub-items, that must be done to complete it */
 
 const NOW = new Date(2026, 10, 7, 12, 0);
 
 const YAML = planWith(`  - id: M
-    name: Mudanza
+    name: Moving
     goal: M2
     steps:
       - id: M1
         uid: ${'U'.repeat(UID_LENGTH)}
         title: Embalar
         checklist:
-          - Cocina
-          - text: Dormitorio
+          - Kitchen
+          - text: Bedroom
             items:
-              - Ropa
-              - { text: Libros, done: true }
-          - { id: banio, text: Baño }
-      - { id: M2, type: milestone, title: Listo, requires: M1 }
+              - Clothes
+              - { text: Books, done: true }
+          - { id: banio, text: Bathroom }
+      - { id: M2, type: milestone, title: Ready, requires: M1 }
 `);
 
 const load = (text = YAML) => {
@@ -36,8 +36,8 @@ describe('checklists', () => {
     const a = load();
     const b = load();
     const items = a.plan.nodes['M1']?.checklist ?? [];
-    expect(items.map((i) => i.text)).toEqual(['Cocina', 'Dormitorio', 'Baño']);
-    expect(items[1]?.items.map((i) => i.text)).toEqual(['Ropa', 'Libros']);
+    expect(items.map((i) => i.text)).toEqual(['Kitchen', 'Bedroom', 'Bathroom']);
+    expect(items[1]?.items.map((i) => i.text)).toEqual(['Clothes', 'Books']);
     expect(items[2]?.id).toBe('banio');
     // The same file (with its uids, which the app writes) gives the same ids
     expect(checklistLeaves(items)).toEqual(checklistLeaves(b.plan.nodes['M1']?.checklist ?? []));
@@ -47,7 +47,7 @@ describe('checklists', () => {
     const split = splitDocument(a.document, a.definition);
     const doc = split.document.lines[0]?.steps[0]?.checklist;
     expect(JSON.stringify(doc)).not.toContain('done');
-    expect(doc?.[0]).toMatchObject({ text: 'Cocina' });
+    expect(doc?.[0]).toMatchObject({ text: 'Kitchen' });
     expect(split.states[a.document.lines[0]?.steps[0]?.uid as string]?.checklist).toEqual([libros]);
   });
 
@@ -95,11 +95,11 @@ describe('checklists', () => {
   it('are refused where they make no sense, and limited in depth', () => {
     const r = loadPlanText(
       planWith(`  - id: M
-    name: Mudanza
+    name: Moving
     steps:
-      - { id: M1, type: milestone, title: Hito, checklist: [Uno] }
+      - { id: M1, type: milestone, title: Milestone, checklist: [One] }
       - id: M2
-        title: Profundo
+        title: Deep
         checklist:
           - text: a
             items:

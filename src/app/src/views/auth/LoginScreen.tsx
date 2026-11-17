@@ -16,7 +16,7 @@ import { LandingSections } from './Landing.tsx';
 import { RegisterForm } from './RegisterForm.tsx';
 
 /**
- * v0.8.3 (AP2_PORTADA): the sign-in is the first screen of a longer landing page that explains the app;
+ * (REQ_LANDING): the sign-in is the first screen of a longer landing page that explains the app;
  * the card keeps its place on computers, and a bar on top keeps «Sign in» and «Request an account»
  * at hand while scrolling (top right on phones, without covering the content).
  *
@@ -42,7 +42,7 @@ export function LoginScreen() {
   const [open, setOpen] = useState(false);
   const [registering, setRegistering] = useState(false);
   const registration = useStore((st) => st.config?.registration ?? false);
-  // AP2_RECUPERAR_CONTRASENA: offered only when the server says the mail is on and verified
+  // REQ_RECOVER_PASSWORD: offered only when the server says the mail is on and verified
   const recovery = useStore((st) => st.config?.passwordReset ?? false);
   const [resetToken, setResetToken] = useState<string | null>(takeResetToken);
   const [recovering, setRecovering] = useState<'request' | 'reset' | null>(() => (takeResetToken() ? 'reset' : null));
@@ -55,7 +55,7 @@ export function LoginScreen() {
   const signInRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  // AP2_PORTADA: while the card is out of view, the bar on top keeps «Sign in» and «Request an account» at hand
+  // REQ_LANDING: while the card is out of view, the bar on top keeps «Sign in» and «Request an account» at hand
   const [cardHidden, setCardHidden] = useState(false);
   useEffect(() => {
     const card = cardRef.current;
@@ -328,7 +328,10 @@ export function LoginScreen() {
         </section>
         <a className="landing-more-cue" href="#landing-more">
           <Icon name="expandMore" />
-          {l.more}
+          <span className="landing-more-text">
+            <span>{l.more}</span>
+            <small>{l.moreHint}</small>
+          </span>
         </a>
       </main>
       <LandingSections registration={registration} onSignIn={() => reach('signIn')} onRegister={() => reach('register')} />

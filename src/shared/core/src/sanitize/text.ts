@@ -54,8 +54,8 @@ const TRANSLIT: Readonly<Record<string, string>> = {
 };
 
 /**
- * Real (stored) name of a file: only [A-Za-z0-9., _-]. Accents are removed («Señal.pdf» →
- * «Senal.pdf») and other characters become «_». Downloads use this name.
+ * Real (stored) name of a file: only [A-Za-z0-9., _-]. Accents are removed («Café.pdf» →
+ * «Cafe.pdf») and other characters become «_». Downloads use this name.
  */
 export function storedName(display: string): string {
   const { base, ext } = splitName(display);
@@ -68,7 +68,7 @@ export function storedName(display: string): string {
   return safeExt ? `${clean}.${safeExt}` : clean;
 }
 
-/** Shortens a name in the middle, keeping its extension: «nombre muy largo.pdf» → «nombre m….pdf» */
+/** Shortens a name in the middle, keeping its extension: «a very long name.pdf» → «a very l….pdf» */
 export function shortName(name: string, max: number = ATTACHMENT_NAMES.listMax): string {
   const chars = [...name];
   if (chars.length <= max) return name;

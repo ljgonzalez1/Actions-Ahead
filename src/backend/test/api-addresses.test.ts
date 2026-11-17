@@ -6,7 +6,7 @@ import { sameHostAsOrigin } from '../src/http/origins.ts';
 import { ApiIdentity } from '../src/services/apiIdentity.ts';
 
 /**
- * AP2_API_CADENA · AP2_API_RUTA · the finding «local writes lose their port»: the addresses of the API
+ * REQ_API_CHAIN · REQ_API_PATH · the finding «local writes lose their port»: the addresses of the API
  * in .env (several, in order, «self» for the site's own address), its public path, the identity
  * with which the app tells this API from another one, the short keys of pictures, and the CSRF
  * comparison of «Origin» with the host and port of the request. Everything here runs without a
@@ -63,7 +63,7 @@ describe('PUBLIC_API_URL: the addresses of the API, in the order the app tries t
   });
 });
 
-describe('API_BASE_PATH (AP2_API_RUTA): the public path of the API, only in .env', () => {
+describe('API_BASE_PATH (REQ_API_PATH): the public path of the API, only in .env', () => {
   it('«/api/» or a path below it, with or without the last «/»', () => {
     expect(load({ API_BASE_PATH: '/api/beta/v1' }).apiBasePath).toBe('/api/beta/v1/');
     expect(load({ API_BASE_PATH: '/api/v1.2/' }).apiBasePath).toBe('/api/v1.2/');
@@ -104,7 +104,7 @@ describe('finding «local writes lose their port»: CSRF compares «Origin» wit
   });
 });
 
-describe('AP2_API_CADENA · the identity of the API and its keys', () => {
+describe('REQ_API_CHAIN · the identity of the API and its keys', () => {
   const SECRET = 'a-session-secret-of-at-least-32-characters';
   const identity = (now = () => 1_800_000_000_000, uid = 'db-uid-1') => new ApiIdentity(async () => uid, SECRET, now);
 

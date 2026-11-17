@@ -10,8 +10,8 @@ import { Busy } from '../ui/Lottie.tsx';
 import '../../styles/services.css';
 
 /**
- * The network settings of the administration (AP2_RED_PANEL): the allowed addresses (ALLOWED_HOSTS),
- * the addresses of the API in the order the app tries them (PUBLIC_API_URL, AP2_API_CADENA) and the
+ * The network settings of the administration (REQ_NETWORK_PANEL): the allowed addresses (ALLOWED_HOSTS),
+ * the addresses of the API in the order the app tries them (PUBLIC_API_URL, REQ_API_CHAIN) and the
  * origins that may call the API (CORS_ORIGINS). A list saved here replaces the one of .env until
  * «Use the value of .env» restores it. The path of the API is only shown: it changes in .env alone.
  */

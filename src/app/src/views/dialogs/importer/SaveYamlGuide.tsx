@@ -1,14 +1,17 @@
 import { useI18n } from '../../../i18n/index.ts';
 import { Icon } from '../../ui/Icon.tsx';
+import { FORMAT_VERSION } from '@plan/config';
 
 /** A small valid file, as the guide shows it (keys in English, texts in the person's language) */
-const EXAMPLE = (title: string) => `format: 0.8.3\nplan:\n  title: ${title}\n`;
+const EXAMPLE = (title: string) => `format: ${FORMAT_VERSION}\nplan:\n  title: ${title}\n`;
 
 /**
- * AP2_DOC_GUARDAR_YAML: next to the files and the pasted text, how to save an assistant's answer as
- * tasks.yaml (UTF-8 plain text, without the ``` fences nor explanations), that «tasks.yaml.txt» is
- * accepted (the final .txt is removed), that a downloadable file is attached as it is and that the
- * parts of a plan are attached all together. The Word document says the same.
+ * REQ_DOC_SAVE_YAML: next to the files and the pasted text, how to save an assistant's answer as
+ * tasks.yaml (UTF-8 plain text, without the ``` fences nor explanations), that any name ending in
+ * .yaml or .yml works (the content decides), that «tasks.yaml.txt» is accepted (the final .txt is
+ * removed), that a downloadable file is attached as it is and that the parts of a plan are attached
+ * all together. The Word document says the same. (Plain «.txt» files are taken too, without saying
+ * so: shared/core/src/file/names.ts.)
  */
 export function SaveYamlGuide({ open = false }: { open?: boolean }) {
   const { m } = useI18n();
@@ -57,10 +60,10 @@ export function SaveYamlGuide({ open = false }: { open?: boolean }) {
               <code>tasks.yaml.txt</code> → <code>tasks.yaml</code> <span className="note">{g.nameTxt}</span>
             </li>
             <li>
-              <code>mudanza.part1.yaml</code>, <code>mudanza.part2.yaml</code> <span className="note">{g.nameParts}</span>
+              <code>moving.part1.yaml</code>, <code>moving.part2.yaml</code> <span className="note">{g.nameParts}</span>
             </li>
             <li>
-              <code>notas.txt</code> <span className="note">{g.nameRefused}</span>
+              <code>tasks.docx</code> <span className="note">{g.nameRefused}</span>
             </li>
           </ul>
           <p className="note">{g.paste}</p>

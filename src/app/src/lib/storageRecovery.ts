@@ -2,7 +2,7 @@ import { SECOND_MS, STORAGE_RETRY } from '@plan/config';
 import { classifyStorageFailure, type StorageFailure } from '@plan/core';
 
 /**
- * AP2_S3_RECUPERAR (the app side): a stored file (a thumbnail, a photo, a document) that cannot be
+ * REQ_S3_RECOVER (the app side): a stored file (a thumbnail, a photo, a document) that cannot be
  * loaded never breaks the view around it. Its failure is classified (missing · denied · temporary);
  * only a temporary one is retried by itself, a limited number of times, waiting a random time that
  * grows exponentially (full jitter: many devices never retry at the same moment). A missing or
@@ -104,7 +104,7 @@ export async function fetchStoredFile(url: string, opts: FetchRecoveryOptions = 
     let code: string | null = null;
     let retryAfter: number | null = null;
     try {
-      // Cookies only to the page's own origin: an API on another origin reads the short key of the address (AP2_API_CADENA)
+      // Cookies only to the page's own origin: an API on another origin reads the short key of the address (REQ_API_CHAIN)
       const res = await doFetch(url, { credentials: 'same-origin', cache: 'no-store', ...(opts.signal ? { signal: opts.signal } : {}) });
       if (res.ok) return res;
       status = res.status;

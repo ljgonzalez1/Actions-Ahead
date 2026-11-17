@@ -1,4 +1,4 @@
-import { ACK, ASSISTANT_FLOW, TAB_LIMITS } from '@plan/config';
+import { ACK, ASSISTANT_FLOW, FORMAT_VERSION, TAB_LIMITS } from '@plan/config';
 import type { EditResponse, IntentResponse, PlanChangeResponse, PlanResponse, SyncResponse, TabsResponse, UploadPreviewResponse } from '@plan/core';
 import type { FastifyRequest } from 'fastify';
 import { strFromU8, unzipSync } from 'fflate';
@@ -18,44 +18,44 @@ afterAll(async () => t.close());
 const day = (offsetDays: number): string => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
 
 const U = {
-  plan: uid('planprueba'),
-  salud: uid('tabsalud'),
+  plan: uid('plantest'),
+  salud: uid('tabhealth'),
   trabajo: uid('tabtrabajo'),
-  doc: uid('lineadocumentos'),
-  med: uid('lineamedica'),
-  pasaporte: uid('pasopasaporte'),
-  visa: uid('pasovisa'),
-  entrega: uid('pasoentrega'),
-  examen: uid('pasoexamen'),
+  doc: uid('linedocuments'),
+  med: uid('linemedical'),
+  pasaporte: uid('steppassport'),
+  visa: uid('stepvisa'),
+  entrega: uid('stepdelivery'),
+  examen: uid('stepexam'),
 };
 
 /** A plan with two tabs, priorities, progress and a step that is late (its date passed 4 days ago) */
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Plan de prueba
+  title: Test plan
   start: "${day(-30)}"
 tabs:
-  - { uid: "${U.salud}", id: SALUD, name: Salud, icon: heart-pulse }
-  - { uid: "${U.trabajo}", id: TRABAJO, name: Trabajo, icon: briefcase }
+  - { uid: "${U.salud}", id: HEALTH, name: Health, icon: heart-pulse }
+  - { uid: "${U.trabajo}", id: WORK, name: Work, icon: briefcase }
 lines:
   - uid: "${U.doc}"
     id: DOC
-    name: Documentos
+    name: Documents
     priority: high
-    tabs: [TRABAJO]
-    goal: ENTREGA
+    tabs: [WORK]
+    goal: DELIVERY
     steps:
-      - { uid: "${U.pasaporte}", id: PASAPORTE, title: Renovar el pasaporte, state: done }
-      - { uid: "${U.visa}", id: VISA, title: Pedir la visa, requires: PASAPORTE, date: "${day(-4)}" }
-      - { uid: "${U.entrega}", id: ENTREGA, type: milestone, title: Documentos listos, requires: VISA }
+      - { uid: "${U.pasaporte}", id: PASSPORT, title: Renew the passport, state: done }
+      - { uid: "${U.visa}", id: VISA, title: Ask for the visa, requires: PASSPORT, date: "${day(-4)}" }
+      - { uid: "${U.entrega}", id: DELIVERY, type: milestone, title: Documents ready, requires: VISA }
   - uid: "${U.med}"
     id: MED
-    name: Chequeo médico
+    name: Medical checkup
     priority: low
-    tabs: [SALUD, TRABAJO]
+    tabs: [HEALTH, WORK]
     steps:
-      - { uid: "${U.examen}", id: EXAMEN, title: Hacerse los exámenes, tags: [salud] }
+      - { uid: "${U.examen}", id: EXAM, title: Get the tests done, tags: [salud] }
 `;
 
 async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
@@ -81,7 +81,7 @@ describe('YAML files', () => {
     expect(p.stats).toEqual({ lines: 2, steps: 4, tabs: 2 });
     const codes = p.summary.items.map((i) => i.code);
     expect(codes).toEqual(expect.arrayContaining(['tab-new', 'line-new']));
-    // v0.8.3: the token names a staged proposal (id + HMAC), bound to account, plan, revision and digest
+    // The token names a staged proposal (id + HMAC), bound to account, plan, revision and digest
     expect(p.token).toMatch(/^[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]+$/);
     expect(p.filesLost).toBe(0);
   });
@@ -93,7 +93,7 @@ describe('YAML files', () => {
     expect(p.document.tabs).toBeUndefined();
     expect(p.document.lines.flatMap((l) => l.steps).every((s) => s.state === undefined)).toBe(true);
     expect(p.document.lines.map((l) => l.tabs)).toEqual([undefined, undefined]);
-    expect(p.tabs.map((x) => x.name)).toEqual(['Salud', 'Trabajo']);
+    expect(p.tabs.map((x) => x.name)).toEqual(['Health', 'Work']);
     expect(p.lineTabs[U.doc]).toEqual([U.trabajo]);
     expect([...(p.lineTabs[U.med] ?? [])].sort()).toEqual([U.salud, U.trabajo].sort());
     expect(p.nodes[U.pasaporte]).toMatchObject({ checked: true, version: 1 });
@@ -103,14 +103,14 @@ describe('YAML files', () => {
   it('downloads it back with tabs, priorities, tags and progress, in English keys', async () => {
     const r = await ana.get('/api/plan/yaml');
     expect(r.headers['content-type']).toMatch(/application\/yaml/);
-    // v0.8.3 (owner's request): one complete file named plan.YYYY-MM-DD_HH.MM.yaml
+    // (owner's request): one complete file named plan.YYYY-MM-DD_HH.MM.yaml
     expect(String(r.headers['content-disposition'])).toMatch(/attachment; filename="plan\.\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.yaml"/);
     const text = r.body;
-    expect(text).toMatch(/^format: 0\.8\.3$/m);
+    expect(text.split('\n')).toContain(`format: ${FORMAT_VERSION}`);
     expect(text).toMatch(/^tabs:$/m);
-    expect(text).toMatch(/name: Salud/);
+    expect(text).toMatch(/name: Health/);
     expect(text).toMatch(/priority: high/);
-    expect(text).toMatch(/tabs: \[\s*SALUD, TRABAJO\s*\]|tabs:\s*\n\s*- SALUD\s*\n\s*- TRABAJO/);
+    expect(text).toMatch(/tabs: \[\s*HEALTH, WORK\s*\]|tabs:\s*\n\s*- HEALTH\s*\n\s*- WORK/);
     expect(text).toMatch(/state: done|done: true/);
     expect(text).toMatch(/tags:/);
     // Never the files: they belong to the database
@@ -118,7 +118,7 @@ describe('YAML files', () => {
   });
 
   it('rejects a file whose structure is not written in English, and says why', async () => {
-    const spanish = YAML.replace('title: Hacerse los exámenes', 'título: Hacerse los exámenes').replace('state: done', 'state: hecho').replace('priority: low', 'priority: baja');
+    const spanish = YAML.replace('title: Get the tests done', 'título: Get the tests done').replace('state: done', 'state: hecho').replace('priority: low', 'priority: baja');
     const r = await ana.post('/api/plan/upload/preview', { text: spanish });
     expect(r.statusCode).toBe(422);
     expect(codeOf(r)).toBe('plan-invalid');
@@ -129,21 +129,21 @@ describe('YAML files', () => {
     expect(key?.params).toMatchObject({ key: 'título', expected: 'title' });
     expect(body.error.llm.length).toBeGreaterThan(20);
     // A wrong value of a closed list is an error too, with the allowed values
-    const bad = await ana.post('/api/plan/upload/preview', { text: YAML.replace('priority: high', 'priority: urgentísima') });
+    const bad = await ana.post('/api/plan/upload/preview', { text: YAML.replace('priority: high', 'priority: ultra-urgent') });
     const issues = (bad.json() as { error: { issues: Array<{ code: string; params: Record<string, string> }> } }).error.issues;
     expect(issues.find((i) => i.code === 'value-not-allowed')?.params['allowed']).toMatch(/very_high, high, normal, low/);
   });
 
   it('applies only what was previewed', async () => {
     const p = await ana.ok<UploadPreviewResponse>(ana.post('/api/plan/upload/preview', { text: YAML }));
-    const other = YAML.replace('Plan de prueba', 'Otro plan');
+    const other = YAML.replace('Test plan', 'Another plan');
     const r = await ana.post('/api/plan/upload/apply', { text: other, token: p.token });
     expect(r.statusCode).toBe(400);
     expect(codeOf(r)).toBe('upload-token');
   });
 
   it('reports a tab that a line names but the file does not define', async () => {
-    const r = await ana.post('/api/plan/upload/preview', { text: YAML.replace('tabs: [TRABAJO]', 'tabs: [VIAJES]') });
+    const r = await ana.post('/api/plan/upload/preview', { text: YAML.replace('tabs: [WORK]', 'tabs: [TRIPS]') });
     const issues = (r.json() as { error: { issues: Array<{ code: string }> } }).error.issues;
     expect(issues.map((i) => i.code)).toContain('tab-unknown');
   });
@@ -191,27 +191,27 @@ describe('edits from several devices', () => {
   it('merges edits that touch different things and rejects the ones that collide', async () => {
     const tablet = await t.login(ANA);
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    const a = await ana.ok<EditResponse>(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.examen, set: { title: 'Exámenes de sangre' } }] }));
+    const a = await ana.ok<EditResponse>(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.examen, set: { title: 'Blood tests' } }] }));
     expect(a.rev).toBe(p.rev + 1);
     expect(a.merged).toBe(false);
     // The tablet still has the old revision: another step merges, the same step collides
-    const b = await tablet.ok<EditResponse>(tablet.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.entrega, set: { title: 'Todo listo' } }] }));
+    const b = await tablet.ok<EditResponse>(tablet.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.entrega, set: { title: 'All ready' } }] }));
     expect(b.merged).toBe(true);
-    const c = await tablet.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.examen, set: { description: 'En ayunas' } }] });
+    const c = await tablet.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.examen, set: { description: 'Fasting' } }] });
     expect(c.statusCode).toBe(409);
     expect(codeOf(c)).toBe('plan-conflict');
   });
 
   it('creates lines in tabs and steps with the uids the client chose', async () => {
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    const line = uid('lineagimnasio');
-    const step = uid('pasoinscribirse');
+    const line = uid('linegym');
+    const step = uid('stepsignup');
     const r = await ana.ok<EditResponse>(
       ana.post('/api/plan/edit', {
         rev: p.rev,
         ops: [
-          { op: 'line.create', uid: line, line: { name: 'Gimnasio', priority: 'low' } },
-          { op: 'step.create', uid: step, line, step: { title: 'Inscribirse', tags: ['salud'] } },
+          { op: 'line.create', uid: line, line: { name: 'Gym', priority: 'low' } },
+          { op: 'step.create', uid: step, line, step: { title: 'Sign up', tags: ['salud'] } },
         ],
         lineTabs: { [line]: [U.salud] },
       }),
@@ -224,18 +224,18 @@ describe('edits from several devices', () => {
 
   it('rejects edits that leave the plan inconsistent', async () => {
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    const r = await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.visa, set: { requires: 'NO_EXISTE' } }] });
+    const r = await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.visa, set: { requires: 'NOT_THERE' } }] });
     expect(r.statusCode).toBe(422);
     expect(codeOf(r)).toBe('plan-invalid');
   });
 
   it('deletes an archived line with its steps', async () => {
     const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    const gym = p.document.lines.find((l) => l.name === 'Gimnasio');
+    const gym = p.document.lines.find((l) => l.name === 'Gym');
     const arch = await ana.ok<EditResponse>(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'line.update', uid: gym?.uid, set: { archived: true } }] }));
     await ana.ok(ana.post('/api/plan/edit', { rev: arch.rev, ops: [{ op: 'line.delete', uid: gym?.uid, steps: 'delete', detach: true }] }));
     const after = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    expect(after.document.lines.some((l) => l.name === 'Gimnasio')).toBe(false);
+    expect(after.document.lines.some((l) => l.name === 'Gym')).toBe(false);
     expect(after.lineTabs[gym?.uid ?? '']).toBeUndefined();
   });
 });
@@ -247,7 +247,7 @@ describe('synchronization', () => {
     const same = await laptop.ok<SyncResponse>(laptop.get(`/api/sync?seq=${p.seq}&hash=${p.seqHash}`));
     expect(same).toMatchObject({ reset: false, changes: [] });
     await ana.ok(ana.put(`/api/lines/${U.doc}/state`, { collapsed: true }));
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'plan.update', set: { subtitle: 'Para el viaje' } }] }));
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'plan.update', set: { subtitle: 'For the trip' } }] }));
     const d = await laptop.ok<SyncResponse>(laptop.get(`/api/sync?seq=${p.seq}&hash=${p.seqHash}`));
     if (d.reset) throw new Error('unexpected reset');
     expect(d.changes.map((c) => c.kind)).toEqual(['lines', 'plan']);
@@ -277,11 +277,11 @@ describe('synchronization', () => {
 
 describe('tabs', () => {
   it('creates, renames, orders, assigns and deletes tabs', async () => {
-    const a = await ana.ok<TabsResponse>(ana.post('/api/tabs', { name: 'Viajes', icon: 'plane' }));
-    const viajes = a.tabs.find((x) => x.name === 'Viajes');
+    const a = await ana.ok<TabsResponse>(ana.post('/api/tabs', { name: 'Trips', icon: 'plane' }));
+    const viajes = a.tabs.find((x) => x.name === 'Trips');
     expect(viajes).toBeDefined();
-    const renamed = await ana.ok<TabsResponse>(ana.patch(`/api/tabs/${viajes?.uid}`, { name: 'Viajes 2027', color: 'teal' }));
-    expect(renamed.tabs.find((x) => x.uid === viajes?.uid)?.name).toBe('Viajes 2027');
+    const renamed = await ana.ok<TabsResponse>(ana.patch(`/api/tabs/${viajes?.uid}`, { name: 'Trips 2027', color: 'teal' }));
+    expect(renamed.tabs.find((x) => x.uid === viajes?.uid)?.name).toBe('Trips 2027');
     const order = [viajes?.uid, U.trabajo, U.salud];
     const ordered = await ana.ok<TabsResponse>(ana.put('/api/tabs/order', { order }));
     expect(ordered.tabs.map((x) => x.uid)).toEqual(order);
@@ -295,7 +295,7 @@ describe('tabs', () => {
   it('checks names and unknown tabs', async () => {
     expect(codeOf(await ana.post('/api/tabs', { name: '   ' }))).toBe('tab-invalid');
     expect(codeOf(await ana.post('/api/tabs', { name: 'x'.repeat(TAB_LIMITS.name + 1) }))).toBe('tab-invalid');
-    expect(codeOf(await ana.patch(`/api/tabs/${uid('nada')}`, { name: 'Nada' }))).toBe('tab-not-found');
+    expect(codeOf(await ana.patch(`/api/tabs/${uid('nada')}`, { name: 'Nothing' }))).toBe('tab-not-found');
     expect(codeOf(await ana.del(`/api/tabs/${uid('nada')}`))).toBe('tab-not-found');
   });
 });
@@ -303,12 +303,12 @@ describe('tabs', () => {
 describe('backup', () => {
   it('restores the plan an upload replaced (and the restore can be undone the same way)', async () => {
     const before = await ana.ok<PlanResponse>(ana.get('/api/plan'));
-    await upload(ana, YAML.replace('Plan de prueba', 'Plan reemplazado'));
-    expect((await ana.ok<PlanResponse>(ana.get('/api/plan'))).document.plan.title).toBe('Plan reemplazado');
+    await upload(ana, YAML.replace('Test plan', 'Plan replaced'));
+    expect((await ana.ok<PlanResponse>(ana.get('/api/plan'))).document.plan.title).toBe('Plan replaced');
     await ana.ok(ana.post('/api/plan/restore'));
     const back = await ana.ok<PlanResponse>(ana.get('/api/plan'));
     expect(back.document.plan.title).toBe(before.document.plan.title);
-    expect(back.document.plan.subtitle).toBe('Para el viaje');
+    expect(back.document.plan.subtitle).toBe('For the trip');
   });
 });
 
@@ -338,20 +338,20 @@ describe('the document for assistants', () => {
     const lucia = await t.login({ username: 'lucia', password: 'lucia-pass' });
     await lucia.ok(lucia.put('/api/me/locale', { locale: 'es_CL' }));
     await upload(lucia, YAML);
-    const r = await lucia.post('/api/docs/assistant', { mode: 'update', request: 'Agregar una línea para el gimnasio con tres pasos.', structure: 'Una pestaña Deporte', stamp: '2026-11-07_09.45' });
+    const r = await lucia.post('/api/docs/assistant', { mode: 'update', request: 'Add a line for the gym with three steps.', structure: 'A tab Sport', stamp: '2026-11-07_09.45' });
     expect(r.statusCode).toBe(200);
     expect(String(r.headers['content-disposition'])).toMatch(/assistant-update-\d{4}-\d{2}-\d{2}\.docx/);
     const files = unzipSync(new Uint8Array(r.rawPayload));
     const xml = strFromU8(files['word/document.xml'] ?? new Uint8Array());
-    // v0.8.3: Part 0 in the language of the person, Part C delimited in English (only it authorizes changes)
+    // Part 0 in the language of the person, Part C delimited in English (only it authorizes changes)
     expect(xml).toMatch(/PARTE 0 · PARA TI/);
     expect(xml).toMatch(/PART C · THE REQUEST/);
-    expect(xml).toMatch(/Agregar una línea para el gimnasio/);
-    expect(xml).toMatch(/Una pestaña Deporte/);
+    expect(xml).toMatch(/Add a line for the gym/);
+    expect(xml).toMatch(/A tab Sport/);
     expect(xml).toMatch(/plan\.2026-11-07_09\.45\.yaml/);
     expect(codeOf(await lucia.post('/api/docs/assistant', { mode: 'update', request: 'x', structure: 'y'.repeat(ASSISTANT_FLOW.structureMax + 1) }))).toBe('invalid-body');
-    expect(xml).toMatch(/Documentos/);
-    expect(xml).toMatch(/format: 0\.8\.3/);
+    expect(xml).toMatch(/Documents/);
+    expect(xml).toContain(`format: ${FORMAT_VERSION}`);
     const en = await ana.post('/api/docs/assistant', { mode: 'create', request: 'A plan to move to another city.' });
     const enXml = strFromU8(unzipSync(new Uint8Array(en.rawPayload))['word/document.xml'] ?? new Uint8Array());
     expect(enXml).toMatch(/PART 0/);

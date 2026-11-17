@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * AP2_HERRAMIENTAS: the step whose connections are highlighted in the diagram (its tracks and its
+ * REQ_TOOLS: the step whose connections are highlighted in the diagram (its tracks and its
  * direct neighbours stand out, the rest is dimmed). One at a time; Escape or the chip clears it.
  * Shared by the menu of a step (from the diagram or from its sheet) and the diagram.
  *

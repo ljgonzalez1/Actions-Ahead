@@ -9,7 +9,7 @@ import { readSyncEpoch } from './epoch.ts';
 import { notFound } from './errors.ts';
 
 /**
- * The anchor of the six-hour rule (section 3, «Reloj de la desconexión y regla de seis horas»).
+ * The anchor of the six-hour rule (section 3, «Clock of the disconnection and six-hour rule»).
  *
  * While a device has authenticated access to a plan and is reconciled (nothing waiting in its
  * queue), it asks for a confirmed point: the UTC time of THIS server, the account, the device, the

@@ -11,11 +11,11 @@ import { createServices, waitForStore } from '../src/wiring.ts';
 import { ADMIN, ANA, Client, GATEWAY, quiet } from '../test/helpers.ts';
 
 /**
- * Harness of the integration tests against real services (AP2_TEST_ENTORNO): the real PostgreSQL
+ * Harness of the integration tests against real services (REQ_TEST_ENVIRONMENT): the real PostgreSQL
  * of TEST_PG_URL (and TEST_PG_BACKUP_URL for the backup area) and the real S3-compatible storage of
  * TEST_S3_*, started by test-docker/run.sh inside the test stage of the image. Every test file
  * starts from an empty database (its schema is dropped and the migrations run again), as a new
- * instance of v0.8.3 does (AP2_INSTANCIA_NUEVA). Without the variables the tests are skipped.
+ * instance does (REQ_INSTANCE_NEW). Without the variables the tests are skipped.
  */
 
 export const REAL = {

@@ -2,8 +2,8 @@ import type { SetupStep } from '@plan/config';
 import type { SessionUser } from '@plan/core';
 
 /**
- * Which first step of an account opens now (APP_ALTA_TEXTO, APP_ALTA_UI, APP_TUTORIAL), decided
- * from the role of the session. AP2_ADMIN_SIN_TUTORIAL: the administrator never gets any of them
+ * Which first step of an account opens now (REQ_SIGNUP_TEXT, REQ_SIGNUP_UI, REQ_TUTORIAL), decided
+ * from the role of the session. REQ_ADMIN_NO_TUTORIAL: the administrator never gets any of them
  * (nor the first language dialog), whatever the preferences kept in the account or in this
  * browser say: on the first access, after a reload or when the role of the session changes.
  */

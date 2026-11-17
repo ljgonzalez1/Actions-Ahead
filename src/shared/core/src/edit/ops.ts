@@ -40,7 +40,7 @@ export type EditOp =
   | { op: 'step.move'; uid: string; line: string }
   /** `detach` removes the references other steps make to it (requirements, goals…) */
   | { op: 'step.delete'; uid: string; detach?: boolean }
-  /* ── v0.8.3 groups (boxes) of steps and sub-groups (AP2_SUBOBJ_MODELO) ── */
+  /* ── groups (boxes) of steps and sub-groups (REQ_SUBGOAL_MODEL) ── */
   | { op: 'group.create'; uid?: string; group: NewGroup }
   /** Changes its fields; a new «parent» moves it (rejected when it would create a containment cycle) */
   | { op: 'group.update'; uid: string; set: GroupPatch }
@@ -180,7 +180,7 @@ function detachReq(r: RequirementDoc | undefined, key: string): RequirementDoc |
   return out.step === undefined && out.all === undefined && out.any === undefined ? undefined : out;
 }
 
-/** One change made when a step is deleted with its connections (APP_BORRAR_CONEXIONES) */
+/** One change made when a step is deleted with its connections (REQ_DELETE_CONNECTIONS) */
 export interface DetachChange {
   /** Key of the step or line that changes, «plan» or «timeline» */
   owner: string;
@@ -280,7 +280,7 @@ export function detachKey(doc: PlanDocument, key: string, record: (c: DetachChan
         });
         record({ owner: s.id, what: 'date', field: 'expires' });
       }
-      // v0.8.3: retry exits and conditions, blocking targets
+      // Retry exits and conditions, blocking targets
       if (s.retry) {
         if (s.retry.exit?.includes(key)) {
           s.retry.exit = s.retry.exit.filter((x) => x !== key);
@@ -532,7 +532,7 @@ export function applyEdits(input: PlanDocument, ops: readonly EditOp[]): EditRes
           renameGroupKey(doc, g.id, key);
           set.id = key;
         }
-        // Moving it: the new parent must exist and must not be inside it (AP2_SUBOBJ_MODELO)
+        // Moving it: the new parent must exist and must not be inside it (REQ_SUBGOAL_MODEL)
         if (isText(set.parent)) {
           const byId = new Map(groups.map((x) => [x.id, x]));
           if (!byId.has(set.parent)) return fail(i, 'edit-not-found', { kind: 'group', uid: set.parent });

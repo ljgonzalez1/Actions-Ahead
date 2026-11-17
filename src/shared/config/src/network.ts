@@ -2,10 +2,10 @@ import { TIMEOUTS_MS } from './timeouts.ts';
 import { HOUR_S, SECOND_MS } from './units.ts';
 
 /**
- * Where browsers find the API (AP2_URL_SERVICIOS, AP2_API_CADENA). The deployment values live in
+ * Where browsers find the API (REQ_URL_SERVICES, REQ_API_CHAIN). The deployment values live in
  * .env: PUBLIC_API_URL (the addresses, in the order they are tried) and API_BASE_PATH (the path of
  * the API on every address; only in .env, because the API belongs to its database). The
- * administration can add addresses, allowed hosts and CORS origins (AP2_RED_PANEL).
+ * administration can add addresses, allowed hosts and CORS origins (REQ_NETWORK_PANEL).
  */
 export const API_ROUTE = {
   /** The path the API itself serves; also the public path when API_BASE_PATH is empty */
@@ -34,7 +34,7 @@ export const API_ROUTE = {
   probeTimeoutMs: TIMEOUTS_MS.clientApiProbe,
 } as const;
 
-/** The network settings of the administration (AP2_RED_PANEL) */
+/** The network settings of the administration (REQ_NETWORK_PANEL) */
 export const NETWORK_SETTINGS = {
   /** Every API instance reads them again this often (the one that saves them, at once) */
   refreshMs: 15 * SECOND_MS,

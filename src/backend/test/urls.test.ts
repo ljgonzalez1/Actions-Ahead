@@ -6,7 +6,7 @@ import { buildShareUrl } from '../src/services/shares.ts';
 import { ADMIN, ANA, codeOf, startApp, type TestApp } from './helpers.ts';
 
 /**
- * AP2_URL_SERVICIOS, AP2_API_CADENA and AP2_COMPARTIR_RUTA: public addresses of the site and of the
+ * REQ_URL_SERVICES, REQ_API_CHAIN and REQ_SHARE_PATH: public addresses of the site and of the
  * API (same origin or several addresses), apart from the internal hosts of the services; CORS with
  * credentials only for exact origins; CSRF for changes signed in with the cookie; the identity of the
  * API, the session as Bearer for the app on another origin and the short keys of pictures; shared
@@ -25,7 +25,7 @@ const fails = (env: Record<string, string>): string => {
   }
 };
 
-describe('AP2_URL_SERVICIOS · public addresses in .env', () => {
+describe('REQ_URL_SERVICES · public addresses in .env', () => {
   it('same origin (the default): no public address is required and nothing is credentialed cross-origin', () => {
     const c = load({});
     expect(c.publicUrl).toBeNull();
@@ -47,7 +47,7 @@ describe('AP2_URL_SERVICIOS · public addresses in .env', () => {
     expect(load({ PUBLIC_APP_URL: 'https://plan.example.com', PUBLIC_API_URL: 'https://PLAN.example.com' }).apiAddresses).toEqual(['https://plan.example.com']);
   });
 
-  it('separate origins (AP2_API_CADENA): the addresses in order; the site keeps its credentialed origin', () => {
+  it('separate origins (REQ_API_CHAIN): the addresses in order; the site keeps its credentialed origin', () => {
     const c = load({ PUBLIC_APP_URL: 'https://plan.example.com', PUBLIC_API_URL: 'https://api.example.com, self', CORS_ORIGINS: 'https://intranet.example.com' });
     expect(c.apiAddresses).toEqual(['https://api.example.com', 'self']);
     expect(c.credentialedOrigins).toEqual(['https://plan.example.com', 'https://intranet.example.com']);
@@ -88,7 +88,7 @@ describe('AP2_URL_SERVICIOS · public addresses in .env', () => {
   });
 });
 
-describe('AP2_COMPARTIR_RUTA · the link of a shared view', () => {
+describe('REQ_SHARE_PATH · the link of a shared view', () => {
   it('is {PUBLIC_APP_URL}/shr/{token}, only for well-formed tokens', () => {
     expect(buildShareUrl('https://plan.example.com', 'abcdefghij012345')).toBe('https://plan.example.com/shr/abcdefghij012345');
     expect(buildShareUrl('https://plan.example.com/', 'abcdefghij012345')).toBe('https://plan.example.com/shr/abcdefghij012345');
@@ -98,7 +98,7 @@ describe('AP2_COMPARTIR_RUTA · the link of a shared view', () => {
   });
 });
 
-describe('AP2_URL_SERVICIOS · CORS, cookies and CSRF through the HTTP API', () => {
+describe('REQ_URL_SERVICES · CORS, cookies and CSRF through the HTTP API', () => {
   let split: TestApp;
   let same: TestApp;
   const SITE = 'https://plan.example.com';
@@ -196,7 +196,7 @@ describe('AP2_URL_SERVICIOS · CORS, cookies and CSRF through the HTTP API', () 
   });
 });
 
-describe('AP2_API_CADENA · the identity of the API, the session as Bearer and the short keys of pictures', () => {
+describe('REQ_API_CHAIN · the identity of the API, the session as Bearer and the short keys of pictures', () => {
   let t: TestApp;
   const SITE = 'https://plan.example.com';
   beforeAll(async () => {
@@ -265,7 +265,7 @@ describe('AP2_API_CADENA · the identity of the API, the session as Bearer and t
   });
 });
 
-describe('AP2_RED_PANEL · the network settings of the administration', () => {
+describe('REQ_NETWORK_PANEL · the network settings of the administration', () => {
   it('a list saved by the administrator replaces the one of .env at once, and is restored; lists that lock out or are wrong are refused', async () => {
     const t = await startApp({ ALLOWED_HOSTS: 'localhost' });
     try {

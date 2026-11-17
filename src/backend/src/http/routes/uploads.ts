@@ -40,9 +40,9 @@ function streamText(text: string): Readable {
 }
 
 /**
- * The plan as YAML (owner's requests «Descargar un solo YAML completo» and «Ofrecer una carga directa de
- * YAML»; AP2_LIMITE_YAML, AP2_LIMITE_NGINX, AP2_YAML_PARTES_IMPORTAR, AP2_YAML_TXT, AP2_ACTUALIZAR_SIN_BORRAR,
- * AP2_DOCX_VALIDAR_CAMBIOS):
+ * The plan as YAML (owner's requests «Download one single complete YAML» and «Offer a direct upload of
+ * YAML»; REQ_LIMIT_YAML, REQ_LIMIT_NGINX, REQ_YAML_PARTS_IMPORT, REQ_YAML_TXT, REQ_UPDATE_NO_DELETE,
+ * REQ_DOCX_VALIDATE_CHANGES):
  *  · GET /api/plan/yaml — one complete file of any admitted size, streamed (`?private=1` adds the owner's
  *    private sections; `?tz=` names it in the person's zone).
  *  · POST /api/plan/upload/preview — multipart/form-data (`file` parts, or a pasted `text`, `route`
@@ -77,7 +77,7 @@ export function uploadRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
 
   /*
-   * AP2_ADMIN_YAML: the administrator downloads the plan of any account as YAML, without asking it
+   * REQ_ADMIN_YAML: the administrator downloads the plan of any account as YAML, without asking it
    * (`?private=1` with its private sections). Every download is written in the activity log.
    */
   app.get<{ Params: { id: string }; Querystring: { private?: string } }>('/api/admin/users/:id/plan/yaml', { config: { roles: 'admin' } }, async (req, reply) => {
@@ -97,7 +97,7 @@ export function uploadRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.send(streamText(yaml));
   });
 
-  /** «replace» or «modify» (APP_RUTAS_REEMPLAZAR_MODIFICAR); without it (tools, older apps) the API infers it */
+  /** «replace» or «modify» (REQ_ROUTES_REPLACE_MODIFY); without it (tools, older apps) the API infers it */
   const intentOf = (v: unknown): UploadIntent | null => {
     if (v === undefined || v === null || v === '') return null;
     if (v !== 'replace' && v !== 'modify') throw invalidBody('route');
@@ -142,7 +142,7 @@ export function uploadRoutes(app: FastifyInstance, deps: AppDeps): void {
     return deps.plans.preview(me, up, intentOf(route), sourceOf(source));
   });
 
-  /** Every change of a staged preview, paged (AP2_CAMBIOS_EXTENDER «View all»: thousands of changes) */
+  /** Every change of a staged preview, paged (REQ_CHANGES_EXTEND «View all»: thousands of changes) */
   app.get<{ Querystring: { token?: string; offset?: string; limit?: string } }>('/api/plan/upload/changes', async (req) => {
     const me = userOf(req);
     const offset = Number.parseInt(req.query.offset ?? '0', 10);

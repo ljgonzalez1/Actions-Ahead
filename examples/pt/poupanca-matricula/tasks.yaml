@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Dinheiro disponível, reservado e esperado e pagamento confirmado; requisitos parciais.
+format: 0.8.4
+plan:
+  uid: "0zyd2kjF9Y8PvYkkGQ5hps4eccPVsZEbuSg6tfoEZPyWBtMPGaJ4XBomej0BhLld"
+  title: "Juntar o dinheiro e se matricular"
+  start: 2026-11-02
+  goal: MAT_PAGO
+
+lines:
+  - uid: "kYdS2GQMXcbwBLEDrXWdrxoYIBYApzHpdH0twyonCB4CNdDXdnbZC4J5MU939ONE"
+    id: AHO
+    name: "Poupança"
+    goal: AHO_PIE
+    steps:
+      - uid: "xT17iXW6B5grpNb1QpQkaxUIE5cYpnNj13QJ2lhO8ik1xqxQ48rkakZBDgzfBCxf"
+        id: AHO_PIE
+        title: "Ter a entrada da matrícula"
+        description: "Só conta o dinheiro disponível que não está reservado. A bolsa solicitada ainda não conta."
+        money: { currency: CLP, amount: "600000", mode: funds }
+        state:
+          money:
+            - { id: cuenta, kind: available, amount: "450000" }
+            - { id: arriendo, kind: reserved, amount: "50000", note: "Reservado para o aluguel" }
+            - { id: beca, kind: expected, amount: "200000", note: "Bolsa solicitada" }
+      - uid: "RqWvJSkGmAYf4ZgLkT26DKILXEMwKGkq9Qws31MuG6wVRGQtRNVjcpleowpb8mfK"
+        id: AHO_CUPO
+        title: "Reservar a vaga"
+        description: "Dá para reservar com metade da entrada."
+        requires: "AHO_PIE>=50%"
+
+  - uid: "tma1o75Dk36UGXPrNtDHqCpssHrAPE4iJ9LfCQbGlaOjyS7mPWukaMhEIuAr6dI7"
+    id: MAT
+    name: "Matrícula"
+    goal: MAT_PAGO
+    steps:
+      - uid: "jMlCz5qeyecliL2jOcyWWLxKoJjP4vZcug5MSPu2M5hdRuifpPII0CnPmsKu4eIr"
+        id: MAT_PAGO
+        title: "Pagar a matrícula"
+        description: "Ter o dinheiro não é pagar: a etapa se cumpre com o pagamento confirmado."
+        money: { currency: CLP, amount: "350000" }
+        requires: AHO_CUPO
+
+  - uid: "mTFjJjONjFfc1wilqZ4DR5JVRTZnzT0Q12FAOfbJVf1nPg90vqG4nFUn0hbaNpZG"
+    id: LEC
+    name: "Leituras"
+    goal: LEC_CLUB
+    steps:
+      - uid: "lz1xB8WXmGiYmr23Pumu2XT391yfEQ0p80ifPSTxU0iXHHhUIECLGpVIzVnXbBei"
+        id: LEC_LIBROS
+        title: "Ler os livros do curso"
+        quantity: { unit: livros, required: 12 }
+        state:
+          contributions:
+            - { id: octubre, amount: 4 }
+            - { id: noviembre, amount: 2 }
+      - uid: "gDgQQnLWTgcNjTMwTrJxByhIlIsKUemwZrgWLG2wY15OqDt4t7jCuhrOcfJ8Hrjd"
+        id: LEC_CLUB
+        title: "Entrar no clube de leitura"
+        description: "Basta ter lido metade dos livros."
+        requires: "LEC_LIBROS>=50%"

@@ -1,5 +1,5 @@
-// Smoke tests of the FINAL images (section 10 «Producción»: start, health, API, upload, shared route,
-// AP2_LIMITE_NGINX), through the gateway of a running stack. No dependencies: Node 24+ (fetch).
+// Smoke tests of the FINAL images (section 10 «Production»: start, health, API, upload, shared route,
+// REQ_LIMIT_NGINX), through the gateway of a running stack. No dependencies: Node 24+ (fetch).
 //   SMOKE_URL=http://localhost:18080 SMOKE_USER=ana.perez SMOKE_PASSWORD=… node stack.mjs
 // Exit code 0 when every check passed; each check prints «ok» or «FAIL» with what was seen.
 import { Buffer } from 'node:buffer';
@@ -49,10 +49,12 @@ async function main() {
   check('API health: database and storage up', health.status === 200 && health.json?.db === 'up' && health.json?.storage === 'up', health.text.slice(0, 200));
   const home = await call('GET', '/');
   check('site: the page', home.status === 200 && /<div id="root">/.test(home.text), home.status);
-  check('site: the API origin is written into the page', /<meta name="ap-api-base" content="[^"]*" \/>/.test(home.text), 'no ap-api-base meta');
+  // REQ_API_CHAIN, REQ_API_PATH: the addresses of the API, its path and its identity are written into the page
+  const metas = ['ap-api-addresses', 'ap-api-path', 'ap-api-instance'].filter((n) => !new RegExp(`<meta name="${n}" content="[^"]*" />`).test(home.text));
+  check('site: the addresses, path and identity of the API are written into the page', metas.length === 0, `missing: ${metas.join(', ')}`);
   const cfg = await call('GET', '/api/config');
   check('API config (public)', cfg.status === 200 && typeof cfg.json?.ackMajorMs === 'number', cfg.status);
-  check('AP2_COMPARTIR_RUTA: links are {PUBLIC_APP_URL}/shr', /\/shr$/.test(cfg.json?.share?.baseUrl ?? '/shr'), JSON.stringify(cfg.json?.share));
+  check('REQ_SHARE_PATH: links are {PUBLIC_APP_URL}/shr', (cfg.json?.share?.baseUrl ?? '/shr').endsWith('/shr'), JSON.stringify(cfg.json?.share));
 
   const login = await call('POST', '/api/auth/login', { username: USER, password: PASSWORD });
   check('sign in (session cookie)', login.status === 200 && cookie !== '', `${login.status} ${login.text.slice(0, 200)}`);
@@ -68,8 +70,8 @@ async function main() {
       {
         rev: plan.json?.rev,
         ops: [
-          { op: 'line.create', uid: line, line: { name: 'Prueba de humo' } },
-          { op: 'step.create', uid: step, line, step: { title: 'Revisar el despliegue' } },
+          { op: 'line.create', uid: line, line: { name: 'Smoke test' } },
+          { op: 'step.create', uid: step, line, step: { title: 'Check the deployment' } },
         ],
       },
       { 'X-Op-Id': `smoke-${Date.now()}` },
@@ -83,7 +85,7 @@ async function main() {
     check('the file comes back from S3', back.status === 200, back.status);
   }
 
-  const share = await call('POST', '/api/shares', { tabs: ['*'], label: 'Humo' }, { 'X-Op-Id': `smoke-share-${Date.now()}` });
+  const share = await call('POST', '/api/shares', { tabs: ['*'], label: 'Smoke' }, { 'X-Op-Id': `smoke-share-${Date.now()}` });
   const token = share.json?.share?.token ?? '';
   check('a shared link', share.status === 200 && /^[a-z0-9]{16}$/.test(token), `${share.status} ${share.text.slice(0, 200)}`);
   const saved = cookie;
@@ -107,7 +109,7 @@ async function main() {
   check('an unknown link answers 404', unknown.status === 404, unknown.status);
   cookie = saved;
 
-  // AP2_LIMITE_NGINX: one byte over GATEWAY_BODY_MAX is refused by the gateway (JSON 413 «request-too-large»);
+  // REQ_LIMIT_NGINX: one byte over GATEWAY_BODY_MAX is refused by the gateway (JSON 413 «request-too-large»);
   // exactly GATEWAY_BODY_MAX passes the gateway and reaches the API (which applies its own, smaller YAML limit)
   const over = await call('POST', '/api/plan/upload/preview', new Uint8Array(BODY_MAX + 1), { 'content-type': 'application/json' });
   check(`gateway 413 for ${BODY_MAX + 1} bytes (request-too-large, JSON)`, over.status === 413 && over.json?.error?.code === 'request-too-large' && over.json?.error?.params?.max === BODY_MAX, `${over.status} ${over.text.slice(0, 160)}`);

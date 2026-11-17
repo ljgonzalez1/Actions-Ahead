@@ -26,7 +26,7 @@ export const UI_TIMING = {
   versionCheckMs: 30 * MINUTE_MS,
   /**
    * Requests that read (not changes) give up after this long: a stalled connection never hangs the
-   * screen (AP2_TIMEOUT_AUMENTAR: 20 s × 1.3 = 26 s)
+   * screen (REQ_TIMEOUT_INCREASE: 20 s × 1.3 = 26 s)
    */
   requestTimeoutMs: TIMEOUTS_MS.clientRequest,
   /** GET /api/locale-hint before the first render (1.5 s × 1.3 = 1.95 s): without an answer the language is guessed from the device */
@@ -35,7 +35,7 @@ export const UI_TIMING = {
   serviceWorkerInstallTimeoutMs: TIMEOUTS_MS.clientServiceWorkerInstall,
 } as const;
 
-/** APP_LOTTIES, APP_ANIMAR_MENUS, APP_ANIMAR_TABS: small movements of the interface, kept discreet */
+/** REQ_LOTTIES, REQ_ANIMATE_MENUS, REQ_ANIMATE_TABS: small movements of the interface, kept discreet */
 export const MOTION = {
   /** A menu leaves with a short fade and slide (ms) */
   menuExitMs: 140,
@@ -70,6 +70,14 @@ export const ERRORS = {
   chunkReloadKey: 'ap:chunk-reload',
   /** The start gives up waiting after this long and offers to try again (20 s × 1.3 = 26 s) */
   bootWatchdogMs: TIMEOUTS_MS.clientBootWatchdog,
+  /** Reports sent to the API (POST /api/client-errors) per page at most, and the same one at most once in… */
+  reportsPerPage: 10,
+  reportRepeatMs: 5 * MINUTE_MS,
+  /** Lines of the details: the frames of the stack and the components (React) */
+  stackLines: 16,
+  componentLines: 8,
+  /** The plain notice (when the message of the app cannot be shown) stays this long */
+  rawNoticeMs: 20 * SECOND_MS,
 } as const;
 
 export const ZOOM = {
@@ -128,9 +136,9 @@ export const TEXT_SIZES: SizeScale = {
 };
 
 /**
- * Size of the interface by kind (APP_UI_MOVIL_CINCO, APP_UI_PC_CINCO): bars, buttons, spacing and
+ * Size of the interface by kind (REQ_UI_MOBILE_FIVE, REQ_UI_PC_FIVE): bars, buttons, spacing and
  * icons, as a percent of the same base as the text. Computers start a little smaller than until
- * earlier, when text and interface shared one size of 87.5 % (APP_UI_ESCRITORIO: 81.25 % now); phones
+ * earlier, when text and interface shared one size of 87.5 % (REQ_UI_DESKTOP: 81.25 % now); phones
  * keep 93.75 %. The diagram follows the text size only (its drawing is measured from the text).
  */
 export const UI_SIZES: SizeScale = {
@@ -141,7 +149,7 @@ export const UI_SIZES: SizeScale = {
 export const TEXT_BASE = { browserPx: 16, iosBodyPx: 17 } as const;
 
 /**
- * Screens shown by the previews of the sizes (APP_PREVIAS_PANTALLA), in CSS pixels. The area the
+ * Screens shown by the previews of the sizes (REQ_PREVIEWS_SCREEN), in CSS pixels. The area the
  * app gets is the screen minus the bars of the system and of the browser:
  *  · phone: iPhone SE (the small one, 320 × 568 points) with Safari open: status bar 20, Safari's
  *    address bar 44 and its toolbar 44 (both shown, as when a page opens) → 320 × 460.
@@ -161,12 +169,12 @@ export function previewViewport(kind: InterfaceKind): { w: number; h: number } {
   return { w: p.screen.w, h: p.screen.h - bars };
 }
 
-/** 12 or 24 hours (APP_RELOJ): «auto» follows the device's own regional format */
+/** 12 or 24 hours (REQ_CLOCK): «auto» follows the device's own regional format */
 export const HOUR_CYCLES = ['auto', 'h12', 'h23'] as const;
 export type HourCyclePref = (typeof HOUR_CYCLES)[number];
 
 /**
- * First steps of a new account, after the language (APP_ALTA_TEXTO, APP_ALTA_UI, APP_TUTORIAL): the
+ * First steps of a new account, after the language (REQ_SIGNUP_TEXT, REQ_SIGNUP_UI, REQ_TUTORIAL): the
  * sizes of the text and of the interface, then the tutorial. Kept in the account, so a step left
  * half done comes back on the next visit; accounts without one are not asked.
  */
@@ -353,13 +361,13 @@ export const DIAGRAM_PERF = {
   /** Plans with fewer stations are always drawn whole (culling has a cost too) */
   cullMinNodes: 120,
   /**
-   * AP2_CARGA_FLUIDA: archiving or bringing back a line animates through extra layouts of the whole
+   * REQ_LOAD_SMOOTH: archiving or bringing back a line animates through extra layouts of the whole
    * plan; from this many stations the new layout is shown at once (each extra layout of a plan with
    * thousands of steps would keep the page busy)
    */
   animateLayoutMaxNodes: 400,
   /**
-   * AP2_CARGA_FLUIDA: from this many visible steps the layout is computed in slices of about
+   * REQ_LOAD_SMOOTH: from this many visible steps the layout is computed in slices of about
    * sliceLayoutMs, giving the browser a turn between them, so the page keeps answering (it never asks
    * to wait or to close the tab) while a plan with thousands of steps is laid out. Meanwhile the
    * diagram keeps its previous layout, or says that it is being prepared the first time.
@@ -369,7 +377,7 @@ export const DIAGRAM_PERF = {
   /** Below this zoom, stations are drawn as their outline only (their badge, icon and texts would be specks) */
   farTextZoom: 0.32,
   /**
-   * APP_DIAGRAMA_RENDIMIENTO. During a gesture the SVG layers are not drawn again: the compositor
+   * REQ_DIAGRAM_PERFORMANCE. During a gesture the SVG layers are not drawn again: the compositor
    * moves and scales them. Each layer is larger than the screen by this share of its width and
    * height on every side (room for the gesture before the layers must be drawn again).
    */

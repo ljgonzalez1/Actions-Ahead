@@ -1,5 +1,6 @@
 import { loadPlanText } from '@plan/core/file';
 import type { Words } from '../src/docs/text/types.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
  * Puts the fragments of B.24 (document for assistants) into a whole plan, as an assistant would,
@@ -114,7 +115,7 @@ export class Harness {
 
   yaml(): string {
     const body = this.lines.map((l) => [`  - id: ${l.id}`, ...l.head.map((h) => `    ${h}`), '    steps:', ...l.steps.map(([, s]) => s.replace(/^/gm, '    '))].join('\n'));
-    return `format: 0.8.3\nplan:\n  title: "T"\n  start: 2026-01-01\nlines:\n${body.join('\n')}\n`;
+    return `format: ${FORMAT_VERSION}\nplan:\n  title: "T"\n  start: 2026-01-01\nlines:\n${body.join('\n')}\n`;
   }
 
   load(): Outcome {

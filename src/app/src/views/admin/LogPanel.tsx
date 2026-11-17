@@ -11,7 +11,7 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 
 /**
- * Activity log (AP2_LOG_RODANTE): the actions of the administration and the latest ones of every
+ * Activity log (REQ_LOG_ROLLING): the actions of the administration and the latest ones of every
  * account, together, newest first (text only). Long lists are drawn in pages so the screen stays light.
  */
 export function LogPanel() {

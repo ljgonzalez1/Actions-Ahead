@@ -5,8 +5,8 @@ import type { Database } from '../db/schema.ts';
 import { nowIso, parseJson, toBool, type Q } from '../db/util.ts';
 
 /**
- * Persistence of the progress of every step (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO,
- * AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_BUCLE_SALIDA, AP2_REC_CUMPLIMIENTO): the basic
+ * Persistence of the progress of every step (REQ_DOING_MODEL, REQ_CANCEL_NODE, REQ_FORCE_STATE,
+ * REQ_DECISION_*, REQ_PARTIAL_MODEL, REQ_MONEY_MODEL, REQ_LOOP_EXIT, REQ_RECURRENCE_COMPLETION): the basic
  * columns of `node_state`, the other fields of `NodeRecord` in one JSON column (`progress_json`) and the
  * result of every occurrence of a series in its own row of `occurrence_results` (one row per account +
  * step uid + occurrence key: recording the same result again never makes a second one).
@@ -22,7 +22,7 @@ type ProgressPart = Pick<NodeRecord, ProgressField>;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const PHASES = new Set(['doing', 'cancelled', 'failed']);
 
-/** The v0.8.3 fields of a record as stored (null when it has none) */
+/** The fields of a record as stored (null when it has none) */
 export function packProgress(rec: NodeRecord): string | null {
   const out: Record<string, unknown> = {};
   for (const k of PROGRESS_FIELDS) {
@@ -33,7 +33,7 @@ export function packProgress(rec: NodeRecord): string | null {
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
-/** The v0.8.3 fields read back (only well-typed values: a broken column never breaks the plan) */
+/** The fields read back (only well-typed values: a broken column never breaks the plan) */
 export function unpackProgress(text: string | null | undefined): Partial<ProgressPart> {
   const raw = parseJson<unknown>(text, null);
   if (!isObject(raw)) return {};

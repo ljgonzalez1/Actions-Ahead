@@ -1,5 +1,5 @@
 /**
- * The icons of the installed app (AP2_PWA_ICONOS_RECURSOS, AP2_PWA_ICONO_IPHONE, AP2_PWA_ICONOS_OTROS),
+ * The icons of the installed app (REQ_PWA_ICONS_RESOURCES, REQ_PWA_ICON_IPHONE, REQ_PWA_ICONS_OTHERS),
  * all drawn from ONE master vector: three lines meeting at a station (the metro map). Pure data and
  * SVG text, used by `scripts/icons.mjs` (which rasterizes them into public/icons/) and by the tests
  * (contrast, safe zone, manifest). Variants:

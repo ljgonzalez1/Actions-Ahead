@@ -62,8 +62,8 @@ export function toggleFolder(folder: SettingsFolder): void {
 }
 
 /**
- * Opens a tab (null = the main tab, with every line). v0.8.3: a preference of THIS device for this plan
- * (AP2_VISTA_DISPOSITIVO): it never moves the other devices of the account.
+ * Opens a tab (null = the main tab, with every line). a preference of THIS device for this plan
+ * (REQ_VIEW_DEVICE): it never moves the other devices of the account.
  */
 export const openTab = (tab: string | null): void => void setDevicePref('tab', tab);
 
@@ -137,7 +137,7 @@ export async function revokeToken(id: number): Promise<boolean> {
   }
 }
 
-/* ───────────── Profile picture (AP2_AVATAR_AJUSTES, AP2_AVATAR_REEMPLAZAR) ───────────── */
+/* ───────────── Profile picture (REQ_AVATAR_SETTINGS, REQ_AVATAR_REPLACE) ───────────── */
 
 /** The revision of the picture the screen shows (0: none): the server refuses a change made on top of another one */
 const shownAvatarRev = (): number => getState().session?.avatar?.rev ?? 0;
@@ -169,7 +169,7 @@ export async function removeAvatar(): Promise<string | null> {
   }
 }
 
-/** The administrator's own name, e-mail and phone (AP2_ADMIN_PERFIL): the identity never changes */
+/** The administrator's own name, e-mail and phone (REQ_ADMIN_PROFILE): the identity never changes */
 export async function saveAdminProfile(body: AdminProfileRequest): Promise<string | null> {
   try {
     const r = await servicesApi.adminProfile(body);

@@ -2,24 +2,24 @@ import { ASSISTANT_FLOW } from './flows.ts';
 import { DAY_MS, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /**
- * Tunables of the v0.8.3 API platform (server area): timer and reminder jobs, staged proposals of
+ * Tunables of the API platform (server area): timer and reminder jobs, staged proposals of
  * uploads, search, drafts of the assistant document and idempotency.
  */
 export const PLATFORM = {
   timers: {
-    /** Every replica looks for due timer jobs this often (AP2_TIMERS_AUTO) */
+    /** Every replica looks for due timer jobs this often (REQ_TIMERS_AUTO) */
     sweepMs: 15 * SECOND_MS,
     /** Jobs applied per sweep (each in its own transaction) */
     batch: 50,
     /** Timers due within this horizon get their job (later ones are scheduled by a later write or rescan) */
     horizonMs: 400 * DAY_MS,
-    /** Goal periods that ended this long ago and were never closed are still closed (AP2_MATH_CADUCIDAD) */
+    /** Goal periods that ended this long ago and were never closed are still closed (REQ_MATH_EXPIRY) */
     goalLookbackMs: 35 * DAY_MS,
     /** Finished jobs are kept as history this long */
     keepMs: 30 * DAY_MS,
   },
   reminders: {
-    /** Every replica looks for due reminders this often (AP2_REC_NOTIFICAR) */
+    /** Every replica looks for due reminders this often (REQ_RECURRENCE_NOTIFY) */
     sweepMs: 30 * SECOND_MS,
     batch: 50,
     /** Occurrences this far ahead get their reminder job */
@@ -37,13 +37,13 @@ export const PLATFORM = {
     defaultLeadMinutes: 0,
   },
   proposals: {
-    /** A previewed upload or assistant proposal can be applied this long (AP2_DOCX_VALIDAR_CAMBIOS) */
+    /** A previewed upload or assistant proposal can be applied this long (REQ_DOCX_VALIDATE_CHANGES) */
     ttlMs: 30 * MINUTE_MS,
     /** Items of the canonical manifest returned with a preview (the full list stays on the server) */
     manifestPreviewMax: 20_000,
   },
   search: {
-    /** Results per page (AP2_BUSCADOR_INDICE) */
+    /** Results per page (REQ_SEARCH_INDEX) */
     pageSize: 50,
     /** Characters of a query (and of a tag filter) */
     queryMax: 200,
@@ -51,7 +51,7 @@ export const PLATFORM = {
     snippetMax: 160,
   },
   drafts: {
-    /** Characters of the text of a draft of the assistant document (AP2_DOC_BORRADORES): the whole request */
+    /** Characters of the text of a draft of the assistant document (REQ_DOC_DRAFTS): the whole request */
     textMax: ASSISTANT_FLOW.requestMax,
   },
 } as const;

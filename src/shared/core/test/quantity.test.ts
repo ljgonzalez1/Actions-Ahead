@@ -15,15 +15,15 @@ import {
   type QuantitySpec,
 } from '../src/quantity/index.ts';
 
-/** AP2_PARCIAL_MODELO: quantities that can be met partially */
+/** REQ_PARTIAL_MODEL: quantities that can be met partially */
 
 const KM: QuantitySpec = { unit: 'km', required: 100 };
 const c = (id: string, amount: number): Contribution => ({ id, amount, at: null });
 
-describe('AP2_PARCIAL_MODELO · reading a quantity', () => {
+describe('REQ_PARTIAL_MODEL · reading a quantity', () => {
   it('reads unit and required amount', () => {
     expect(readQuantitySpec({ unit: ' km ', required: 100 })).toEqual({ spec: { unit: 'km', required: 100 }, problems: [] });
-    expect(readQuantitySpec({ unit: 'páginas', required: '12.5' }).spec).toEqual({ unit: 'páginas', required: 12.5 });
+    expect(readQuantitySpec({ unit: 'pages', required: '12.5' }).spec).toEqual({ unit: 'pages', required: 12.5 });
   });
 
   it('refuses a missing unit, a required amount of 0, negatives, exponents and too many decimals', () => {
@@ -46,14 +46,14 @@ describe('AP2_PARCIAL_MODELO · reading a quantity', () => {
 
   it('contributions have unique ids; duplicates and invalid entries are reported and left out', () => {
     const r = readContributions([
-      { id: 'c1', amount: 25, at: '2026-11-02 10:00', note: 'Primer trote\u0007' },
+      { id: 'c1', amount: 25, at: '2026-11-02 10:00', note: 'First jog\u0007' },
       { id: 'c1', amount: 5 },
-      { id: 'mal id', amount: 1 },
+      { id: 'bad id', amount: 1 },
       { id: 'c2', amount: -1 },
       { id: 'c3', amount: 1, at: '2026-02-30' },
     ]);
     expect(r.contributions).toEqual([
-      { id: 'c1', amount: 25, at: '2026-11-02 10:00', note: 'Primer trote' },
+      { id: 'c1', amount: 25, at: '2026-11-02 10:00', note: 'First jog' },
       { id: 'c3', amount: 1, at: null },
     ]);
     expect(r.problems.map((p) => p.code)).toEqual(['contribution-duplicate', 'contribution-id-invalid', 'quantity-negative', 'contribution-at-invalid']);
@@ -76,7 +76,7 @@ describe('AP2_PARCIAL_MODELO · reading a quantity', () => {
   });
 });
 
-describe('AP2_PARCIAL_MODELO · evaluation and thresholds', () => {
+describe('REQ_PARTIAL_MODEL · evaluation and thresholds', () => {
   it('sums exactly (0.1 + 0.2 = 0.3)', () => {
     expect(sumContributions([c('a', 0.1), c('b', 0.2)])).toBe(0.3);
     expect(evaluateQuantity({ unit: 'l', required: 0.3 }, [c('a', 0.1), c('b', 0.2)]).complete).toBe(true);
@@ -90,7 +90,7 @@ describe('AP2_PARCIAL_MODELO · evaluation and thresholds', () => {
   });
 
   it('the percentage is derived (2 decimals for display)', () => {
-    expect(evaluateQuantity({ unit: 'páginas', required: 3 }, [c('a', 1)]).percent).toBe(33.33);
+    expect(evaluateQuantity({ unit: 'pages', required: 3 }, [c('a', 1)]).percent).toBe(33.33);
   });
 
   it('a partial threshold is not the whole quantity: a lower explicit threshold is met first', () => {

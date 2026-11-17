@@ -1,7 +1,7 @@
 import { DocxStream, linkParagraph, paragraph, type DocxMeta, type DocxOutput, type DocxStreamOptions, type ParagraphStyle } from './ooxml.ts';
 
 /**
- * Typed blocks of the document for an assistant (AP2_DOCX_SEPARAR). The generator never mixes the
+ * Typed blocks of the document for an assistant (REQ_DOCX_SPLIT). The generator never mixes the
  * three kinds of content:
  *
  *   rule     fixed rules written by the app (English, Parts A, B, E, F)

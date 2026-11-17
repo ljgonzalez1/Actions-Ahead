@@ -1,0 +1,276 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Action Plan · Docker QA (npm run qa:docker): the application from its SOURCES on throw-away
+#  services, without building the production images. Run it only through qa/docker.mjs: it picks a
+#  random project name, passes the images and the paths below, and always removes the containers
+#  and the volumes of that project at the end. Never reads the .env of an installation, publishes
+#  no port and touches no volume of an installation.
+#
+#  Images (the recommended ones, read by qa/docker.mjs from the Dockerfiles and compose.yml; an
+#  environment variable of the shell replaces each one): QA_NODE_IMAGE, QA_POSTGRES_IMAGE,
+#  QA_VERSITYGW_IMAGE, QA_NGINX_IMAGE, QA_MAILPIT_IMAGE, QA_PLAYWRIGHT_IMAGE.
+#
+#  Services
+#    db, db-backup   two PostgreSQL servers (main and backup), data in memory (tmpfs)
+#    s3              versitygw (POSIX backend) in memory
+#    mail            Mailpit: an SMTP server that keeps what it receives (API on :8025)
+#    prepare         copies the checkout (read-only) into the «work» volume, installs the
+#                    dependencies for this image's C library, builds the API and the site
+#    integration     the integration suite of the API on the real PostgreSQL, S3 and SMTP
+#    migrate         the «migrate» command of the API: schema, accounts, the key of the gateway
+#    backend         two instances of the API (the bundle built by «prepare»)
+#    app             the site server (the files built by «prepare»)
+#    gateway         nginx with the gateway configuration of src/gateway (bind-mounted)
+#    e2e, smoke      Playwright (Chromium, Firefox, WebKit) and the smoke checks, inside the
+#                    network namespace of the gateway (http://localhost:8080: a secure context)
+#  Networks: everything lives in «sandbox» (internal: no way out). Only «prepare» also has
+#  «egress», to download the npm packages (kept in the npm-cache volume between runs). Behind a
+#  proxy that inspects TLS, QA_CA_CERT=/path/to/its-ca.pem gives «prepare» its authority.
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-node: &node
+  image: ${QA_NODE_IMAGE:?run through qa/docker.mjs}
+  working_dir: /work/src
+  networks: [sandbox]
+  tmpfs:
+    - /tmp:size=1g
+  environment: &node-env
+    CI: "true"
+    TZ: UTC
+    NODE_OPTIONS: --max-old-space-size=1536
+
+x-api: &api
+  <<: *node
+  user: "1000:1000"
+  env_file: [qa.env]
+  environment:
+    NODE_ENV: production
+  volumes:
+    - work:/work:ro
+    - gateway-key:/run/gateway
+    - plan-secrets:/run/plan-secrets
+  depends_on:
+    db: { condition: service_healthy }
+    s3: { condition: service_healthy }
+
+services:
+  db:
+    image: ${QA_POSTGRES_IMAGE:?run through qa/docker.mjs}
+    environment: { POSTGRES_DB: plan, POSTGRES_USER: plan, POSTGRES_PASSWORD: change-this-qa-db-password, TZ: UTC }
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=8", "-c", "max_wal_senders=8", "-c", "fsync=off", "-c", "synchronous_commit=off"]
+    tmpfs:
+      - /var/lib/postgresql:size=768m,mode=0700,uid=${QA_PG_UID:-70},gid=${QA_PG_UID:-70}
+    networks: [sandbox]
+    healthcheck: &pg-health
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 6.5s
+      retries: 60
+
+  db-backup:
+    image: ${QA_POSTGRES_IMAGE:?run through qa/docker.mjs}
+    environment: { POSTGRES_DB: plan_backup, POSTGRES_USER: plan, POSTGRES_PASSWORD: change-this-qa-backup-password, TZ: UTC }
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off"]
+    tmpfs:
+      - /var/lib/postgresql:size=512m,mode=0700,uid=${QA_PG_UID:-70},gid=${QA_PG_UID:-70}
+    networks: [sandbox]
+    healthcheck: *pg-health
+
+  s3:
+    image: ${QA_VERSITYGW_IMAGE:?run through qa/docker.mjs}
+    environment:
+      ROOT_ACCESS_KEY: action-plan-qa
+      ROOT_SECRET_KEY: change-this-qa-s3-secret
+      VGW_REGION: us-east-1
+      VGW_QUIET: "true"
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /data/buckets /data/meta && exec versitygw --port :7070 --health /health posix --sidecar /data/meta /data/buckets"]
+    tmpfs:
+      - /data:size=512m
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7070/health"]
+      interval: 2s
+      timeout: 6.5s
+      retries: 60
+
+  mail:
+    image: ${QA_MAILPIT_IMAGE:?run through qa/docker.mjs}
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "1000"
+    networks: [sandbox]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 6.5s
+      retries: 60
+
+  prepare:
+    <<: *node
+    command: ["node", "/source/src/qa/prepare.mjs"]
+    working_dir: /work
+    networks: [sandbox, egress]
+    environment:
+      <<: *node-env
+      QA_PREPARE: ${QA_PREPARE:-all}
+      # Behind a proxy that inspects TLS: its certificate authority (QA_CA_CERT of the shell)
+      NODE_EXTRA_CA_CERTS: ${QA_CA_IN_CONTAINER:-}
+    volumes:
+      - "${QA_SOURCE:?run through qa/docker.mjs}:/source:ro"
+      - "${QA_CA_CERT:-/dev/null}:/qa-ca.pem:ro"
+      - work:/work
+      - npm-cache:/root/.npm
+      - gateway-key:/run/gateway
+      - plan-secrets:/run/plan-secrets
+
+  integration:
+    <<: *node
+    working_dir: /work/src/backend
+    command: ["sh", "-c", "npx vitest run --config test-docker/vitest.config.ts --maxWorkers=1 $${QA_COVERAGE:+--coverage --coverage.reportsDirectory=/out/coverage-docker}"]
+    environment:
+      <<: *node-env
+      QA_COVERAGE: ${QA_COVERAGE:-}
+      TEST_PG_URL: postgres://plan:change-this-qa-db-password@db:5432/plan
+      TEST_PG_BACKUP_URL: postgres://plan:change-this-qa-backup-password@db-backup:5432/plan_backup
+      TEST_S3_ENDPOINT: http://s3:7070
+      TEST_S3_ACCESS_KEY: action-plan-qa
+      TEST_S3_SECRET_KEY: change-this-qa-s3-secret
+      TEST_S3_BUCKET: action-plan-qa-integration
+      TEST_SMTP_HOST: mail
+      TEST_SMTP_PORT: "1025"
+      TEST_MAILPIT_URL: http://mail:8025
+    volumes:
+      - work:/work
+      - "${QA_OUT:?run through qa/docker.mjs}:/out"
+    depends_on:
+      db: { condition: service_healthy }
+      db-backup: { condition: service_healthy }
+      s3: { condition: service_healthy }
+      mail: { condition: service_healthy }
+
+  migrate:
+    <<: *api
+    command: ["node", "backend/dist/server.mjs", "migrate"]
+    restart: "no"
+
+  backend:
+    <<: *api
+    command: ["node", "backend/dist/server.mjs", "serve"]
+    deploy:
+      replicas: 2
+    stop_grace_period: 20s
+    volumes:
+      - work:/work:ro
+      - gateway-key:/run/gateway:ro
+      - plan-secrets:/run/plan-secrets:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "/work/src/docker/healthcheck.mjs", "http://127.0.0.1:3001/api/health"]
+      interval: 3s
+      timeout: 6.5s
+      retries: 60
+      start_period: 10s
+
+  app:
+    <<: *node
+    user: "1000:1000"
+    command: ["node", "app/serve/server.mjs", "app/dist"]
+    environment:
+      <<: *node-env
+      NODE_ENV: production
+      PORT: "3000"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      PUBLIC_APP_URL: http://localhost:8080
+      API_BASE_PATH: /api/
+      API_INTERNAL_URL: http://gateway:8080
+    volumes:
+      - work:/work:ro
+    healthcheck:
+      test: ["CMD", "node", "/work/src/docker/healthcheck.mjs", "http://127.0.0.1:3000/healthz"]
+      interval: 3s
+      timeout: 6.5s
+      retries: 60
+
+  gateway:
+    image: ${QA_NGINX_IMAGE:?run through qa/docker.mjs}
+    # What src/gateway/Dockerfile does at build time, done at start (the configuration is bind-mounted)
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        cp /qa-gateway/12-gateway-key.envsh /docker-entrypoint.d/12-gateway-key.envsh &&
+        chmod 755 /docker-entrypoint.d/12-gateway-key.envsh &&
+        mkdir -p /etc/nginx/templates &&
+        cp /qa-gateway/default.conf.template /etc/nginx/templates/default.conf.template &&
+        cp /qa-gateway/nginx.conf /etc/nginx/nginx.conf &&
+        rm -f /etc/nginx/conf.d/default.conf &&
+        exec /docker-entrypoint.sh nginx -g 'daemon off;'
+    # The defaults of src/gateway/Dockerfile (ENV), passed by qa/docker.mjs
+    env_file:
+      - "${QA_GATEWAY_ENV:?run through qa/docker.mjs}"
+    volumes:
+      - "${QA_SOURCE}/src/gateway:/qa-gateway:ro"
+      - gateway-key:/run/gateway:ro
+    networks: [sandbox]
+    depends_on:
+      backend: { condition: service_healthy }
+      app: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/gateway-health >/dev/null"]
+      interval: 2s
+      timeout: 6.5s
+      retries: 60
+
+  e2e:
+    image: ${QA_PLAYWRIGHT_IMAGE:?run through qa/docker.mjs}
+    network_mode: service:gateway
+    ipc: host
+    init: true
+    working_dir: /work/src/app/e2e
+    command: ["sh", "-c", "npx playwright test $${QA_E2E_ARGS:-}"]
+    environment:
+      CI: "true"
+      TZ: UTC
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      E2E_BASE_URL: http://localhost:8080
+      E2E_USER: ana.perez
+      E2E_PASSWORD: change-this-qa-user-password
+      E2E_ADMIN: admin
+      E2E_ADMIN_PASSWORD: change-this-qa-admin-password
+      E2E_MAILPIT_URL: http://mail:8025
+      E2E_SMTP_HOST: mail
+      E2E_SMTP_PORT: "1025"
+      E2E_OUT: /out/e2e
+      QA_E2E_ARGS: ${QA_E2E_ARGS:-}
+    volumes:
+      - work:/work:ro
+      - "${QA_OUT}:/out"
+
+  smoke:
+    image: ${QA_NODE_IMAGE:?run through qa/docker.mjs}
+    network_mode: service:gateway
+    working_dir: /work/src
+    command: ["node", "backend/test-docker/smoke/stack.mjs"]
+    environment:
+      TZ: UTC
+      SMOKE_URL: http://localhost:8080
+      SMOKE_USER: ana.perez
+      SMOKE_PASSWORD: change-this-qa-user-password
+    volumes:
+      - work:/work:ro
+
+networks:
+  sandbox:
+    internal: true
+  egress: {}
+
+volumes:
+  work:
+  gateway-key:
+  plan-secrets:
+  # Shared by every run (qa/docker.mjs creates it): the npm packages are downloaded once.
+  # docker volume rm action-plan-qa-npm-cache removes it.
+  npm-cache:
+    external: true
+    name: action-plan-qa-npm-cache

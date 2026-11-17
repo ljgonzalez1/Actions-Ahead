@@ -2,7 +2,7 @@ import { AVATAR } from '@plan/config';
 import { resolveAvatarCrop, type AvatarCrop } from '@plan/core';
 
 /**
- * The square of a profile picture chosen in the preview (AP2_AVATAR_SUBIR, AP2_AVATAR_ALTA): a
+ * The square of a profile picture chosen in the preview (REQ_AVATAR_UPLOAD, REQ_AVATAR_SIGNUP): a
  * zoom (1 = the square is as large as the shorter side) and the centre of the square in pixels of
  * the picture (as the browser shows it, already rotated as taken). It becomes the fractions the
  * server receives (AvatarCrop) and the server cuts the same square with resolveAvatarCrop.

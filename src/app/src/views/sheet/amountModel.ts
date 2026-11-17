@@ -1,7 +1,7 @@
 import { applyOps, evaluatePlan, planIntent, type CompiledPlan, type Evaluation, type Intent, type LineStateMap, type NodeEval, type StateMap } from '@plan/core';
 
 /**
- * AP2_DINERO_CONTROLES, AP2_PARCIAL_MODELO (UI): what recording or removing money or a contribution
+ * REQ_MONEY_CONTROLS, REQ_PARTIAL_MODEL (UI): what recording or removing money or a contribution
  * does before it is sent. The amount is simulated with the engine: whether the requirement of the
  * step becomes met (or stops being met — a reduction below a threshold), and which other steps open
  * or have to wait because of it, so a change that affects a dependency is said first.

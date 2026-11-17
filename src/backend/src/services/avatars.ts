@@ -14,7 +14,7 @@ import type { PublishedObject, StorageCatalog } from './storage/catalog.ts';
 import { StorageError } from './storage/objectStore.ts';
 
 /**
- * Profile pictures (AP2_AVATAR_SUBIR, AP2_AVATAR_ALTA, AP2_AVATAR_AJUSTES, AP2_AVATAR_REEMPLAZAR).
+ * Profile pictures (REQ_AVATAR_UPLOAD, REQ_AVATAR_SIGNUP, REQ_AVATAR_SETTINGS, REQ_AVATAR_REPLACE).
  *
  *  · The server decodes the upload with a limit of pixels and recognises the format by its content
  *    (a text named «.png» is refused), applies the orientation the camera wrote, crops the square
@@ -90,7 +90,7 @@ export class Avatars {
     return new Date(this.now() + offsetMs).toISOString();
   }
 
-  /** The stored picture of an account (AP2_S3_RECUPERAR: missing, refused and passing failures told apart) */
+  /** The stored picture of an account (REQ_S3_RECOVER: missing, refused and passing failures told apart) */
   async read(userId: number): Promise<Buffer> {
     const ref = await this.db.kysely.selectFrom('user_avatars as a').innerJoin('storage_objects as o', 'o.id', 'a.object_id').select(['o.object_key', 'o.size', 'o.user_id']).where('a.user_id', '=', userId).executeTakeFirst();
     if (!ref || Number(ref.user_id) !== userId) throw avatarMissing();
@@ -112,7 +112,7 @@ export class Avatars {
   }
 
   /**
-   * Sets the avatar (AP2_AVATAR_REEMPLAZAR): upload and validate first, then switch the reference in
+   * Sets the avatar (REQ_AVATAR_REPLACE): upload and validate first, then switch the reference in
    * a transaction (with `expectedRev`, a change made elsewhere meanwhile is refused: avatar-conflict),
    * then remove the old object once nothing references it.
    */
@@ -174,7 +174,7 @@ export class Avatars {
     }
   }
 
-  /* ───────── the picture of a request for an account (AP2_AVATAR_ALTA) ───────── */
+  /* ───────── the picture of a request for an account (REQ_AVATAR_SIGNUP) ───────── */
 
   /**
    * A picture for a request not sent yet: processed and stored under the uid the account will have,

@@ -50,7 +50,7 @@ export const cleanProfile = (v: ProfileFields): ProfileFields => ({
 });
 
 /**
- * The profile of the account (names, birth date, phone, e-mail) and its picture (AP2_AVATAR_AJUSTES:
+ * The profile of the account (names, birth date, phone, e-mail) and its picture (REQ_AVATAR_SETTINGS:
  * replaced or removed on its own, the previous one stays visible until the server confirms). Required
  * until completed.
  */

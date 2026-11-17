@@ -5,7 +5,7 @@ import type { AdvancedSection } from '../draft/session.ts';
 import { AmountFields, ChecklistFields, DateFields, DecisionFields, DetailFields, FieldGroup, FileFields, KeyField, LocationFields, MoreFields, PriorityField, RequirementFields, RuleFields, TitleTypeFields, type FieldsProps } from './fields.tsx';
 
 /**
- * AP2_EDITOR_AVANZADO: the direct mode. The same groups of fields as the guided mode, organised in
+ * REQ_EDITOR_ADVANCED: the direct mode. The same groups of fields as the guided mode, organised in
  * sections by function (basics, connections, dates, options, amounts, rules, checklist, details,
  * files, more, state) with direct access to relations, dates and the state of the step; errors are
  * shown next to their fields and every section tab counts its own.
@@ -82,7 +82,7 @@ export function AdvancedForm(p: FieldsProps & { section: AdvancedSection }) {
         </FieldGroup>
       );
     case 'state': {
-      // The same commands as the step's menu and sheet (AP2_HACIENDO_UI, AP2_FORZAR_ESTADO)
+      // The same commands as the step's menu and sheet (REQ_DOING_UI, REQ_FORCE_STATE)
       const key = p.ctx.plan.uidToId[p.d.uid];
       const node = key && plan ? plan.nodes[key] : undefined;
       if (!node || !plan || !ev) return <p className="muted">{m.areas.editor.stateAfterSave}</p>;

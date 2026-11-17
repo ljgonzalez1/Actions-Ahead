@@ -12,7 +12,7 @@ import { Busy, Lottie } from '../ui/Lottie.tsx';
 import '../../styles/services.css';
 
 /**
- * The file storage (AP2_S3_CONFIG, AP2_S3_REFERENCIAS, AP2_S3_RECORTAR): which store is used and
+ * The file storage (REQ_S3_CONFIG, REQ_S3_REFERENCES, REQ_S3_TRIM): which store is used and
  * what it protects by itself, the catalog of objects by state, and the purge of what nothing uses.
  * A purge is first a check that lists the candidates; confirming deletes exactly those, each one
  * checked again by the server right before (an upload, a new profile picture or a restore in

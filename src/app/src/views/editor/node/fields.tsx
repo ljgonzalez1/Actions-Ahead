@@ -105,7 +105,7 @@ export function TitleTypeFields(p: FieldsProps) {
 
 /* ───────────── Where it goes ───────────── */
 
-/** Path of a box: «Papeles › Banco» */
+/** Path of a box: «Papers › Bank» */
 export function groupPath(groups: readonly GroupDoc[], uid: string): string {
   const byKey = new Map(groups.map((g) => [g.id, g]));
   const g = groups.find((x) => x.uid === uid);
@@ -181,7 +181,7 @@ export function LocationFields(p: FieldsProps) {
   );
 }
 
-/* ───────────── Priority (AP2_PRIORIDAD_EDITAR) ───────────── */
+/* ───────────── Priority (REQ_PRIORITY_EDIT) ───────────── */
 
 export function PriorityField(p: FieldsProps) {
   const { m } = useI18n();
@@ -234,7 +234,7 @@ export function KeyField(p: FieldsProps) {
   );
 }
 
-/* ───────────── Decisions (AP2_DEC_RUTAS_UI) ───────────── */
+/* ───────────── Decisions (REQ_DECISION_ROUTES_UI) ───────────── */
 
 export function DecisionFields(p: FieldsProps) {
   const { m } = useI18n();
@@ -320,7 +320,7 @@ export function DecisionFields(p: FieldsProps) {
   );
 }
 
-/* ───────────── Dates (AP2_SLIDER_*, AP2_FECHAS_HABILES_EDITOR) ───────────── */
+/* ───────────── Dates (REQ_SLIDER_*, REQ_DATES_BUSINESS_DAYS_EDITOR) ───────────── */
 
 type DateShape = 'none' | 'single' | 'range' | 'window';
 
@@ -413,7 +413,7 @@ export function DateFields(p: FieldsProps) {
   );
 }
 
-/* ───────────── Money and partial amounts (AP2_DINERO_CONTROLES) ───────────── */
+/* ───────────── Money and partial amounts (REQ_MONEY_CONTROLS) ───────────── */
 
 export function AmountFields(p: FieldsProps) {
   const { m } = useI18n();
@@ -516,7 +516,7 @@ export function RequirementFields(p: FieldsProps) {
   );
 }
 
-/* ───────────── Blocks, blocking events and XOR (AP2_BLOQUEO_UI) ───────────── */
+/* ───────────── Blocks, blocking events and XOR (REQ_BLOCKING_UI) ───────────── */
 
 export function RuleFields(p: FieldsProps) {
   const { m } = useI18n();

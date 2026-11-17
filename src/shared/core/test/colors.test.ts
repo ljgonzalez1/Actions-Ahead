@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { autoHue, loadPlanText } from '../src/file/index.ts';
 import { planWith } from './helpers.ts';
 
-/** APP_COLOR_OBJETIVO: the green of goals is used by goals only */
+/** REQ_COLOR_GOAL: the green of goals is used by goals only */
 
 describe('the colour of goals', () => {
   it('no automatic, named or offered colour of a line falls in it', () => {
@@ -13,9 +13,9 @@ describe('the colour of goals', () => {
   });
 
   it('a line written with it gets a nearby colour and a warning; gray lines are never moved', () => {
-    const yaml = planWith(`  - { id: A, name: Uno, color: "${GOAL_COLOR.hex}", steps: [{ id: A1, title: Paso }] }
-  - { id: B, name: Dos, color: 160, steps: [{ id: B1, title: Paso }] }
-  - { id: C, name: Tres, color: gray, steps: [{ id: C1, title: Paso }] }
+    const yaml = planWith(`  - { id: A, name: One, color: "${GOAL_COLOR.hex}", steps: [{ id: A1, title: Step }] }
+  - { id: B, name: Two, color: 160, steps: [{ id: B1, title: Step }] }
+  - { id: C, name: Three, color: gray, steps: [{ id: C1, title: Step }] }
 `);
     const r = loadPlanText(yaml, { now: new Date(2026, 10, 7) });
     expect(r.ok).toBe(true);

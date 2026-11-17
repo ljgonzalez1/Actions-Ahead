@@ -4,11 +4,11 @@ import { Zip, ZipDeflate } from 'fflate';
  * A minimal WordprocessingML (.docx) writer that STREAMS the body of the document: the XML of
  * `word/document.xml` is produced in small pieces, deflated as it arrives and kept only as
  * compressed bytes. A huge plan (the complete base YAML of an edit) never exists as one XML string
- * in memory, only as its compressed output (the owner's item «Generar un solo DOCX por operación,
- * escribiendo sus secciones por flujo para reducir el pico de memoria»).
+ * in memory, only as its compressed output (the owner's item «Generate one single DOCX per operation,
+ * writing its sections as a stream to reduce the memory peak»).
  *
  * Every text goes through `escapeText` (XML escaping + removal of what XML 1.0 forbids and of the
- * invisible characters that could hide an order from a reader: AP2_DOCX_SEPARAR). The writer never
+ * invisible characters that could hide an order from a reader: REQ_DOCX_SPLIT). The writer never
  * emits hidden text (`w:vanish`), fields that run code, macros or external relationships.
  */
 

@@ -8,7 +8,7 @@ export type { StorageErrorCode } from './objectStore.ts';
 
 /**
  * A small client for S3-compatible object stores (AWS Signature Version 4) with what the application
- * needs (AP2_S3_CONFIG): put (optionally «If-None-Match: *»), get, head, delete (optionally
+ * needs (REQ_S3_CONFIG): put (optionally «If-None-Match: *»), get, head, delete (optionally
  * «If-Match»), list and create the bucket. One adapter for every provider: the endpoint, region,
  * bucket, credentials, TLS (an https:// endpoint; extra CAs with NODE_EXTRA_CA_CERTS) and the
  * addressing style are settings:
@@ -16,7 +16,7 @@ export type { StorageErrorCode } from './objectStore.ts';
  *  · virtual host https://bucket.s3.region.amazonaws.com/key (AWS)
  *
  * Failures are classified (StorageError.code) and only transient ones (5xx, 429, timeout, network)
- * are retried, a limited number of times with exponential backoff and full jitter (AP2_S3_RECUPERAR).
+ * are retried, a limited number of times with exponential backoff and full jitter (REQ_S3_RECOVER).
  */
 
 /** auto: the self-check finds out · on: always send the conditions · off: never */
@@ -334,7 +334,7 @@ export class S3Store implements ObjectStore {
   }
 
   /**
-   * AP2_S3_CONFIG: the bucket exists (created when missing) and a probe object is written, read and
+   * REQ_S3_CONFIG: the bucket exists (created when missing) and a probe object is written, read and
    * deleted with this same client. With S3_CONDITIONAL_WRITES=auto it also finds out whether the
    * store honours «If-None-Match: *» on PUT and «If-Match» on DELETE (a store that ignores them would
    * silently overwrite or delete: then the app relies on its unique reservations in PostgreSQL only).

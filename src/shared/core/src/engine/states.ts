@@ -2,7 +2,7 @@ import type { ProgressStatus } from '@plan/config';
 import type { NodeKind } from '../model.ts';
 
 /**
- * Progress states each kind of node admits (AP2_FORZAR_ESTADO, AP2_HACIENDO_MODELO). The same
+ * Progress states each kind of node admits (REQ_FORCE_STATE, REQ_DOING_MODEL). The same
  * table is used by the reader of «state», the transition preview and the commit validation.
  *
  *   task, document, uncertainty, wait → pending, doing, done, cancelled, failed

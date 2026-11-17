@@ -122,7 +122,7 @@ describe('S3 store', () => {
     expect([...s3.objects.keys()]).toEqual(['plan/users/u2/b']);
   });
 
-  it('AP2_S3_CONFIG: creates a missing bucket and checks it can write, read and delete (the probe never stays)', async () => {
+  it('REQ_S3_CONFIG: creates a missing bucket and checks it can write, read and delete (the probe never stays)', async () => {
     const s3 = fakeS3({ bucketExists: false, conditional: true });
     const report = await new S3Store(settings, noWait()).ensureReady();
     expect(s3.bucketExists()).toBe(true);
@@ -133,7 +133,7 @@ describe('S3 store', () => {
     expect(report.capabilities).toEqual({ conditionalWrite: true, conditionalDelete: true });
   });
 
-  it('AP2_S3_CONFIG: finds out that a store ignores the conditions (then it relies on the reservations in PostgreSQL)', async () => {
+  it('REQ_S3_CONFIG: finds out that a store ignores the conditions (then it relies on the reservations in PostgreSQL)', async () => {
     const s3 = fakeS3({ conditional: false });
     const store = new S3Store(settings, noWait());
     const report = await store.ensureReady();
@@ -147,7 +147,7 @@ describe('S3 store', () => {
     expect(off.calls.some((c) => c.includes('if-none-match') || c.includes('if-match'))).toBe(false);
   });
 
-  it('AP2_S3_CLAVES_USUARIO: «If-None-Match: *» never overwrites an existing key; «If-Match» never deletes a changed object', async () => {
+  it('REQ_S3_KEYS_USER: «If-None-Match: *» never overwrites an existing key; «If-Match» never deletes a changed object', async () => {
     const s3 = fakeS3({ conditional: true });
     const store = new S3Store(settings, noWait());
     await store.ensureReady();
@@ -163,7 +163,7 @@ describe('S3 store', () => {
     expect(await store.deleteOne('users/u1/x', { ifMatch: head?.etag ?? null })).toBe('deleted');
   });
 
-  it('AP2_S3_RECUPERAR: retries only transient failures, with exponential backoff and jitter', async () => {
+  it('REQ_S3_RECOVER: retries only transient failures, with exponential backoff and jitter', async () => {
     const delays: number[] = [];
     const statuses = [503, 500, 200];
     vi.stubGlobal(
@@ -248,7 +248,7 @@ describe('S3 store', () => {
   });
 });
 
-describe('AP2_S3_RECUPERAR · classification, backoff and transfer timeouts', () => {
+describe('REQ_S3_RECOVER · classification, backoff and transfer timeouts', () => {
   it.each([
     [404, 'missing'],
     [401, 'denied'],

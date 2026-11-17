@@ -2,7 +2,7 @@ import { CONNECTION } from '@plan/config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
- * APP_PING_CONEXION, APP_AVISO_CONEXION, APP_CASOS_BORDE (disconnections): the small notices of a
+ * REQ_PING_CONNECTION, REQ_NOTICE_CONNECTION, REQ_CASES_EDGE (disconnections): the small notices of a
  * lost and a recovered connection, from the light ping and the 30 s threshold, with a fake clock and
  * a fake network (the server side of GET /api/ping is checked in api/test).
  */

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="t d">
+<title id="t">Action Plan</title>
+<desc id="d">A plan drawn as a map: two lines of steps start together, one step waits for a step of the other line, and both lines meet at the goal.</desc>
+<defs>
+<pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.5" fill="#1a1e28"/></pattern>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa3b4"/></marker>
+</defs>
+<rect x="1" y="1" width="1198" height="298" rx="28" fill="#10131a" stroke="#262b38" stroke-width="2"/>
+<rect x="1" y="1" width="1198" height="298" rx="28" fill="url(#g)"/>
+<text x="64" y="109" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#7aa2ff" letter-spacing="0.4">KITCHEN</text>
+<text x="64" y="211" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f3a54a" letter-spacing="0.4">PAPERWORK</text>
+<path d="M156 155 C 208 155, 210 104, 280 104" fill="none" stroke="#7aa2ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M156 155 C 208 155, 270 206, 340 206" fill="none" stroke="#f3a54a" stroke-width="5" stroke-linecap="round"/>
+<path d="M320 104 L445 104" stroke="#7aa2ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M485 104 L610 104" stroke="#7aa2ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M650 104 L775 104" stroke="#7aa2ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M380 206 L540 206" stroke="#f3a54a" stroke-width="5" stroke-linecap="round"/>
+<path d="M580 206 L740 206" stroke="#f3a54a" stroke-width="5" stroke-linecap="round"/>
+<path d="M815 104 C 885 104, 900 155, 954 155" fill="none" stroke="#7aa2ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M780 206 C 870 206, 900 155, 954 155" fill="none" stroke="#f3a54a" stroke-width="5" stroke-linecap="round"/>
+<path d="M574 190 C 610 146, 570 162, 618 124" fill="none" stroke="#9aa3b4" stroke-width="2.5" stroke-dasharray="6 7" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="74" y="131" width="88" height="48" rx="24" fill="#e7eaf2"/>
+<text x="118" y="161" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10131a">Start</text>
+<circle cx="300" cy="104" r="18" fill="#10131a" stroke="#7aa2ff" stroke-width="5"/>
+<text x="300" y="72" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#9aa3b4">Measure</text>
+<circle cx="465" cy="104" r="18" fill="#7aa2ff" stroke="#7aa2ff" stroke-width="5"/>
+<path d="M457 105 l5 5 l10 -11" fill="none" stroke="#10131a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="465" y="72" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#e7eaf2">Choose units</text>
+<circle cx="630" cy="104" r="30" fill="rgba(122,162,255,0.20)"/>
+<circle cx="630" cy="104" r="18" fill="#10131a" stroke="#7aa2ff" stroke-width="5"/>
+<text x="630" y="72" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e7eaf2">Install</text>
+<circle cx="795" cy="104" r="18" fill="#10131a" stroke="#7aa2ff" stroke-width="5"/>
+<text x="795" y="72" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#9aa3b4">Final check</text>
+<circle cx="360" cy="206" r="18" fill="#f3a54a" stroke="#f3a54a" stroke-width="5"/>
+<path d="M352 207 l5 5 l10 -11" fill="none" stroke="#10131a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="360" y="250" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#e7eaf2">Permit</text>
+<circle cx="560" cy="206" r="18" fill="#f3a54a" stroke="#f3a54a" stroke-width="5"/>
+<path d="M552 207 l5 5 l10 -11" fill="none" stroke="#10131a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="560" y="250" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#e7eaf2">Budget</text>
+<circle cx="760" cy="206" r="18" fill="#10131a" stroke="#f3a54a" stroke-width="5"/>
+<text x="760" y="250" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#9aa3b4">Book the fitter</text>
+<rect x="954" y="121" width="150" height="68" rx="20" fill="#2fcf8a"/>
+<path d="M980 171 V137 l26 8 l-26 8" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1040" y="162" text-anchor="middle" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">Ready</text>
+</svg>

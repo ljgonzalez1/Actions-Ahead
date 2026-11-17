@@ -1,6 +1,6 @@
 #!/bin/sh
 # ─────────────────────────────────────────────────────────────────────────────
-#  npm run test:docker (AP2_TEST_ENTORNO, AP2_TEST_CI): integration tests against a REAL
+#  npm run test:docker (REQ_TEST_ENVIRONMENT, REQ_TEST_CI): integration tests against a REAL
 #  PostgreSQL (main and backup, two separate servers) and the REAL S3-compatible storage
 #  (versitygw), started here for the duration of the run, inside the «test» stage of
 #  src/backend/Dockerfile (no host Docker socket, no production resources).

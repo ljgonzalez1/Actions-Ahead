@@ -6,11 +6,11 @@ import type { OccurrenceResults } from './recurrence/results.ts';
 import type { RecurrenceRule } from './recurrence/series.ts';
 
 /**
- * Plan model (format 0.8.3).
+ * Plan model (the plan format).
  *
- *   PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
- *      ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
- *                          (expressions parsed)                    (engine, diagram)
+ * PlanDocument (canonical JSON, stored in the database; YAML on upload/download)
+ * ──(file/load.ts)──▶ PlanDefinition ──(engine/compile.ts)──▶ CompiledPlan
+ * (expressions parsed) (engine, diagram)
  *
  * Identity: every line and step has a `uid` (64 random [A-Za-z0-9] characters) that is its identity
  * in the database. The `id` (a short key such as HOME_VISIT) is only used to refer to it from other
@@ -48,11 +48,11 @@ export interface ReqAtom {
   /** Critical edge (thicker) */
   strong: boolean;
   /**
-   * v0.8.3 (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO): partial requirement «ID>=40» (units of its quantity
+   * (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL): partial requirement «ID>=40» (units of its quantity
    * or money) or «ID>=40%» (of the required amount), inclusive. Absent: the step must be done.
    */
   min?: ReqThreshold | null;
-  /** v0.8.3: «ID.available»: the free money of a money step covers its amount (without paying it) */
+  /** «ID.available»: the free money of a money step covers its amount (without paying it) */
   measure?: 'available' | null;
 }
 
@@ -147,35 +147,35 @@ export interface DeclaredState {
   doneAt?: string;
   /** Items of its checklist marked done in the file (ids of the items without sub-items) */
   checklist?: string[];
-  /** v0.8.3 (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): persisted phase besides done */
+  /** (REQ_DOING_MODEL, REQ_CANCEL_NODE, REQ_FORCE_STATE): persisted phase besides done */
   phase?: ProgressPhase | null;
-  /** v0.8.3: when it entered «doing» (ISO) */
+  /** When it entered «doing» (ISO) */
   startedAt?: string;
-  /** v0.8.3: decisions with several routes: the chosen options (AP2_DEC_RUTAS_MODELO) */
+  /** Decisions with several routes: the chosen options (REQ_DECISION_ROUTES_MODEL) */
   chosen?: string[];
-  /** v0.8.3: discarded options, apart from the chosen ones (AP2_DEC_DESCARTAR_MODELO) */
+  /** Discarded options, apart from the chosen ones (REQ_DECISION_DISCARD_MODEL) */
   discarded?: string[];
-  /** v0.8.3: a decision with several routes whose selection is confirmed as complete */
+  /** A decision with several routes whose selection is confirmed as complete */
   closed?: boolean;
-  /** v0.8.3: contributions of a quantity (AP2_PARCIAL_MODELO) */
+  /** Contributions of a quantity (REQ_PARTIAL_MODEL) */
   contributions?: Contribution[];
-  /** v0.8.3: money ledger of the step (AP2_DINERO_MODELO) */
+  /** Money ledger of the step (REQ_MONEY_MODEL) */
   money?: MoneyEntry[];
-  /** v0.8.3: results of the occurrences of a recurring step, by occurrence key (AP2_REC_CUMPLIMIENTO) */
+  /** Results of the occurrences of a recurring step, by occurrence key (REQ_RECURRENCE_COMPLETION) */
   occurrences?: OccurrenceResults;
-  /** v0.8.3: attempts of a retry loop (AP2_BUCLE_SALIDA) */
+  /** Attempts of a retry loop (REQ_LOOP_EXIT) */
   attempts?: AttemptRecord[];
 }
 
 /**
- * v0.8.3: the persisted phase of a step that is not simply pending or done (`checked`):
- *   doing     → started (AP2_HACIENDO_MODELO): a requirement that needs it done stays pending
- *   cancelled → cancelled by the user (AP2_CANCELAR_NODO): different from failed and from done
- *   failed    → marked as failed by the user (forced, AP2_FORZAR_ESTADO)
+ * The persisted phase of a step that is not simply pending or done (`checked`):
+ * Doing → started (REQ_DOING_MODEL): a requirement that needs it done stays pending
+ * Cancelled → cancelled by the user (REQ_CANCEL_NODE): different from failed and from done
+ * Failed → marked as failed by the user (forced, REQ_FORCE_STATE)
  */
 export type ProgressPhase = 'doing' | 'cancelled' | 'failed';
 
-/** One attempt of a retry loop (AP2_BUCLE_SALIDA): the history is kept */
+/** One attempt of a retry loop (REQ_LOOP_EXIT): the history is kept */
 export interface AttemptRecord {
   /** 1, 2, 3… */
   n: number;
@@ -185,7 +185,7 @@ export interface AttemptRecord {
 }
 
 /**
- * A confirmed exception (AP2_FORZAR_ESTADO): the rules the person accepted to break when forcing
+ * A confirmed exception (REQ_FORCE_STATE): the rules the person accepted to break when forcing
  * the state (e.g. «requirements», «deadline», «not-before», «checklist»), when and why.
  */
 export interface StateException {
@@ -194,7 +194,7 @@ export interface StateException {
   reason?: string | null;
 }
 
-/** v0.8.3 retry loop on the same step with a reachable exit (AP2_BUCLE_SALIDA) */
+/** Retry loop on the same step with a reachable exit (REQ_LOOP_EXIT) */
 export interface RetryRule {
   /** Steps it continues to when it succeeds (they require it) */
   exits: string[];
@@ -210,7 +210,7 @@ export interface BlockTarget {
   id: string;
 }
 
-/** v0.8.3 blocking event (AP2_BLOQUEO_MODELO): while active it blocks the actions of its targets */
+/** Blocking event (REQ_BLOCKING_MODEL): while active it blocks the actions of its targets */
 export interface BlockRule {
   targets: BlockTarget[];
   reason: string | null;
@@ -218,7 +218,7 @@ export interface BlockRule {
   activation: BlockActivation;
 }
 
-/** v0.8.3 group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO): containment, not a requirement */
+/** Group (box) of steps and sub-groups (REQ_SUBGOAL_MODEL): containment, not a requirement */
 export interface GroupDef {
   uid: string;
   id: string;
@@ -231,7 +231,7 @@ export interface GroupDef {
 }
 
 /**
- * An item of the optional checklist of a step (APP_CHECKLIST), with its sub-items (up to
+ * An item of the optional checklist of a step (REQ_CHECKLIST), with its sub-items (up to
  * PLAN_LIMITS.checklistDepth levels). An item with sub-items is done when all of them are; the
  * progress keeps only the items without sub-items that are done.
  */
@@ -281,26 +281,26 @@ export interface TaskDef {
   declared: DeclaredState | null;
   series: { of: string; n: number; total: number } | null;
   src: SourcePath | null;
-  /* ── v0.8.3 (format 0.8.3): optional so that older literals keep compiling; absent = null ── */
-  /** Own priority (AP2_PRIORIDAD_EDITAR); null = inherits the priority of its line */
+  /* ── (the plan format): optional so that older literals keep compiling; absent = null ── */
+  /** Own priority (REQ_PRIORITY_EDIT); null = inherits the priority of its line */
   priority?: Priority | null;
-  /** Key of the group (box) it belongs to (AP2_SUBOBJ_MODELO) */
+  /** Key of the group (box) it belongs to (REQ_SUBGOAL_MODEL) */
   group?: string | null;
-  /** Decisions: one route or several (AP2_DEC_RUTAS_MODELO); default single */
+  /** Decisions: one route or several (REQ_DECISION_ROUTES_MODEL); default single */
   selection?: DecisionSelection;
-  /** Partial quantity (AP2_PARCIAL_MODELO) */
+  /** Partial quantity (REQ_PARTIAL_MODEL) */
   quantity?: QuantitySpec | null;
-  /** Money required (AP2_DINERO_MODELO) */
+  /** Money required (REQ_MONEY_MODEL) */
   money?: MoneySpec | null;
-  /** Recurrence: ONE step with a series of occurrences (AP2_REC_MODELO, AP2_BUCLE_RECURRENTE) */
+  /** Recurrence: ONE step with a series of occurrences (REQ_RECURRENCE_MODEL, REQ_LOOP_RECURRING) */
   recurrence?: RecurrenceRule | null;
-  /** Goal «n successes in m opportunities» of its recurrence (AP2_MATH_CUENTAS) */
+  /** Goal «n successes in m opportunities» of its recurrence (REQ_MATH_ACCOUNTS) */
   goal?: CountGoalRule | null;
-  /** Retry loop on itself with an exit (AP2_BUCLE_SALIDA) */
+  /** Retry loop on itself with an exit (REQ_LOOP_EXIT) */
   retry?: RetryRule | null;
-  /** Blocking event (AP2_BLOQUEO_MODELO) */
+  /** Blocking event (REQ_BLOCKING_MODEL) */
   blocks?: BlockRule | null;
-  /** XOR group key: at most one active occupant (AP2_BLOQUEO_MODELO) */
+  /** XOR group key: at most one active occupant (REQ_BLOCKING_MODEL) */
   exclusive?: string | null;
 }
 
@@ -368,9 +368,9 @@ export interface PlanDefinition {
   lanes: LaneDef[];
   tasks: TaskDef[];
   timeline: TimelineDef[];
-  /** v0.8.3: IANA zone of the plan (recurrences without a zone use it); null = UTC */
+  /** IANA zone of the plan (recurrences without a zone use it); null = UTC */
   zone?: string | null;
-  /** v0.8.3: groups (boxes) of steps (AP2_SUBOBJ_MODELO) */
+  /** Groups (boxes) of steps (REQ_SUBGOAL_MODEL) */
   groups?: GroupDef[];
 }
 
@@ -466,11 +466,11 @@ export interface CompiledPlan {
   maxRank: number;
   workdays: number[];
   holidays: string[];
-  /** v0.8.3: IANA zone of the plan (null = UTC) */
+  /** IANA zone of the plan (null = UTC) */
   zone?: string | null;
-  /** v0.8.3: groups (boxes), by key, in their order (AP2_SUBOBJ_MODELO) */
+  /** Groups (boxes), by key, in their order (REQ_SUBGOAL_MODEL) */
   groups?: Record<string, GroupDef>;
-  /** v0.8.3: XOR groups: key → member steps (AP2_BLOQUEO_MODELO) */
+  /** XOR groups: key → member steps (REQ_BLOCKING_MODEL) */
   exclusives?: Record<string, string[]>;
 }
 
@@ -488,7 +488,7 @@ export interface NodeRecord {
   /** Checklist: the items (without sub-items) that are done */
   checklist?: string[];
   /* ── progress fields (optional: absent = the plain checked/unchecked meaning) ── */
-  /** Phase besides done/pending: doing, cancelled or failed (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO) */
+  /** Phase besides done/pending: doing, cancelled or failed (REQ_DOING_MODEL, REQ_CANCEL_NODE) */
   phase?: ProgressPhase | null;
   /** When it entered «doing» the last time (ISO); kept after it is done (history) */
   startedAt?: string | null;
@@ -508,7 +508,7 @@ export interface NodeRecord {
   occurrences?: OccurrenceResults;
   /** Attempts of a retry loop */
   attempts?: AttemptRecord[];
-  /** Exception confirmed when the state was forced (AP2_FORZAR_ESTADO) */
+  /** Exception confirmed when the state was forced (REQ_FORCE_STATE) */
   exception?: StateException | null;
 }
 
@@ -532,7 +532,7 @@ export interface NodePatch {
   doneAt?: string;
   /** The done items of the checklist (all of them, replacing the previous list) */
   checklist?: string[];
-  /* ── v0.8.3 ── */
+  /* ──  */
   /** null = back to pending/done without phase */
   phase?: ProgressPhase | null;
   chosen?: string[];
@@ -556,7 +556,6 @@ export type OpAction =
   | 'undo'
   | 'ack'
   | 'checklist'
-  // v0.8.3
   | 'start'
   | 'pause'
   | 'cancel'

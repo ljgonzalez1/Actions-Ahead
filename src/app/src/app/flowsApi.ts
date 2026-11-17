@@ -8,13 +8,13 @@ import { newOpId, outcomeOf, runOp, type Attempt, type Outcome } from './ops.ts'
 /**
  * HTTP client of the flows area (kept apart from api.ts so the areas do not collide): the whole
  * YAML of the plan (download and direct upload, multipart), the drafts of the assistant document,
- * the history of shared links and the archive of notes. Routes: docs/v0.8.3/contracts/server-api.md.
+ * the history of shared links and the archive of notes. Routes: docs//contracts/server-api.md.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, «X-Ack-Timeout» and an
  * «X-Op-Id» for every change (a lost answer is asked about, never applied twice).
  */
 
 /**
- * v0.8.3 · an element a delivery deletes explicitly (AP2_ACTUALIZAR_SIN_BORRAR): the core's DeletionReport,
+ * An element a delivery deletes explicitly (REQ_UPDATE_NO_DELETE): the core's DeletionReport,
  * with its consequences — steps of a deleted line, content moved out of a group, references detached.
  */
 export type DeletionInfo = DeletionReport;
@@ -41,7 +41,7 @@ export interface ManifestInfo {
 }
 
 /**
- * The preview of an upload as v0.8.3 answers it: the basic response plus the explicit deletions, the canonical
+ * The preview of an upload as answers it: the basic response plus the explicit deletions, the canonical
  * manifest of every change (by uid) and the revision it was made on. All optional, so an older answer
  * still works with the short summary.
  */
@@ -53,7 +53,7 @@ export interface UploadPreviewInput {
   files?: readonly File[];
   text?: string;
   textName?: string;
-  /** «assistant»: the answer of an assistant (AP2_DOCX_VALIDAR_CAMBIOS: applying it needs the approved manifest) */
+  /** «assistant»: the answer of an assistant (REQ_DOCX_VALIDATE_CHANGES: applying it needs the approved manifest) */
   source?: 'upload' | 'assistant';
 }
 
@@ -233,11 +233,11 @@ export const flowsApi = {
     );
   },
 
-  /** A page of the whole manifest of a staged preview (AP2_CAMBIOS_EXTENDER: every change reachable) */
+  /** A page of the whole manifest of a staged preview (REQ_CHANGES_EXTEND: every change reachable) */
   uploadChanges: (token: string, offset: number, limit = CHANGES_PAGE) =>
     readJson<{ total: number; offset: number; items: ManifestItem[] }>(`/api/plan/upload/changes?${new URLSearchParams({ token, offset: String(offset), limit: String(limit) }).toString()}`),
 
-  /* Drafts of the assistant document (AP2_DOC_BORRADORES) */
+  /* Drafts of the assistant document (REQ_DOC_DRAFTS) */
   draft: (flow: DraftInfo['flow']) => readJson<DraftResponse>(`/api/drafts/${flow}`),
   saveDraft: (flow: DraftInfo['flow'], body: DraftSaveRequest) => change<DraftResponse>('PUT', `/api/drafts/${flow}`, body, 'minor'),
 

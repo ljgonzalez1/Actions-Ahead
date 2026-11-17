@@ -4,8 +4,8 @@ import { memo } from 'react';
 import { useI18n } from '../../i18n/index.ts';
 
 /**
- * AP2_SUBOBJ_VISTA: the boxes and sub-boxes of the diagram (layoutGroupBoxes of the core, drawn in the
- * «groups» stage of AP2_RENDER_FASES). Frames go below the tracks; a collapsed box covers its steps
+ * REQ_SUBGOAL_VIEW: the boxes and sub-boxes of the diagram (layoutGroupBoxes of the core, drawn in the
+ * «groups» stage of REQ_RENDER_PHASES). Frames go below the tracks; a collapsed box covers its steps
  * (they are not drawn) and the tracks inside it; the label of each box is a button (pointer, Enter or
  * Space) that collapses or opens it, with its state for screen readers (aria-expanded).
  */

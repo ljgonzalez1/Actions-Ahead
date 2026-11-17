@@ -1,9 +1,9 @@
-import { KEY_MAP } from '@plan/config';
+import { FORMAT_VERSION, KEY_MAP } from '@plan/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyHold, type HoldKeyEvent } from '../src/app/keyHold.ts';
 
 /**
- * AP2_ATAJOS_CTRL (and the v0.8.3 request): the key map shows only while Ctrl is held ALONE, after a
+ * REQ_SHORTCUTS_CTRL (and the owner's request): the key map shows only while Ctrl is held ALONE, after a
  * short wait, on the desktop presentation, and never while a step is selected. Fake clock: a short
  * Ctrl, a held Ctrl, Ctrl + another key, the pointer moving, a click, the window losing the focus
  * without a keyup, auto-repeat, and the phone presentation (even with an external keyboard).
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe('AP2_ATAJOS_CTRL · the key map gesture', () => {
+describe('REQ_SHORTCUTS_CTRL · the key map gesture', () => {
   it('a short Ctrl never shows it', () => {
     const h = make();
     h.keydown(ctrlDown);
@@ -125,7 +125,7 @@ describe('AP2_ATAJOS_CTRL · the key map gesture', () => {
     expect(shown).toEqual([true, false]);
   });
 
-  it('never shows on the phone presentation, nor while a step is selected (v0.8.3 request)', () => {
+  it(`never shows on the phone presentation, nor while a step is selected (${FORMAT_VERSION} request)`, () => {
     suppressed = true;
     const h = make();
     h.keydown(ctrlDown);

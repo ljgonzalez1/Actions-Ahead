@@ -5,7 +5,7 @@ import { AppError } from '../services/errors.ts';
 import type { Database } from './schema.ts';
 
 /**
- * The change being run (APP_TIMEOUT_BACKEND): routes of changes run inside this scope, and the
+ * The change being run (REQ_TIMEOUT_BACKEND): routes of changes run inside this scope, and the
  * transactions of withAccount mark the change as applied in the same commit as its writes.
  */
 export interface OpScope {
@@ -15,7 +15,7 @@ export interface OpScope {
    * The sync epoch the client prepared the change on (header X-Sync-Epoch), when it sent one. The
    * preHandler refuses a stale epoch early; confirmOp checks it again inside the write transaction,
    * after the account lock, so a restore that switches the data between the two cannot let an old
-   * change through (AP2_BACKUP_RESTAURAR · AP2_OFFLINE_SINCRONIZAR).
+   * change through (REQ_BACKUP_RESTORE · REQ_OFFLINE_SYNC).
    */
   epoch?: string;
 }
@@ -49,7 +49,7 @@ const KEEP_MAX_BYTES = 1024 * 1024;
 
 /**
  * Keeps the answer of the change of the current scope INSIDE the transaction that writes it
- * (AP2_DB_ESCRITURAS): if the replica dies after the commit, before answering, a retry with the same
+ * (REQ_DB_WRITES): if the replica dies after the commit, before answering, a retry with the same
  * X-Op-Id gets this answer instead of «applied» without one. Outside a change, nothing happens.
  */
 export async function keepOpResult(trx: Transaction<Database>, userId: number, body: unknown, httpStatus = 200): Promise<void> {

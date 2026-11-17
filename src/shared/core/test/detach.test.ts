@@ -3,7 +3,7 @@ import { detachChanges, planEdit } from '../src/edit/index.ts';
 import { referencesTo, type PlanDocument } from '../src/file/index.ts';
 import { loadYaml, planWith } from './helpers.ts';
 
-/** APP_BORRAR_CONEXIONES: deleting a step offers and applies every change that keeps the plan valid */
+/** REQ_DELETE_CONNECTIONS: deleting a step offers and applies every change that keeps the plan valid */
 
 const NOW = new Date('2026-11-04T10:00');
 
@@ -11,17 +11,17 @@ function doc(): PlanDocument {
   const r = loadYaml(
     planWith(
       `  - id: A
-    name: Casa
+    name: House
     goal: A1
     steps:
-      - { id: A1, title: Visitar }
-      - { id: A2, title: Firmar, requires: A1 and A3, due: A1.done + 3 d, suggested: [A1] }
-      - { id: A3, title: Pagar, date: [A1.end + 1 d, 2026-12-01] }
-      - { id: A4, type: note, title: Ojo, annotates: A1 }
-      - { id: A5, title: Repetir, requires: A2, restarts: A1 }
-      - { id: A6, type: wait, title: Esperar, requires: A3, expected: { from: A1.done + 2 d, to: A1.done + 5 d } }
+      - { id: A1, title: Visit }
+      - { id: A2, title: Sign, requires: A1 and A3, due: A1.done + 3 d, suggested: [A1] }
+      - { id: A3, title: Pay, date: [A1.end + 1 d, 2026-12-01] }
+      - { id: A4, type: note, title: Careful, annotates: A1 }
+      - { id: A5, title: Repeat, requires: A2, restarts: A1 }
+      - { id: A6, type: wait, title: Wait, requires: A3, expected: { from: A1.done + 2 d, to: A1.done + 5 d } }
 `,
-      'timeline:\n  - { date: "2026-12-24", text: Navidad }\n',
+      'timeline:\n  - { date: "2026-12-24", text: Christmas }\n',
     ),
     NOW,
   );

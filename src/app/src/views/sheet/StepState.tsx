@@ -24,10 +24,10 @@ const CATEGORY_ICONS: Record<EventCategory, IconName> = {
 };
 
 /**
- * AP2_HACIENDO_UI: the state of a step at a glance (doing, done, waiting… each with its own mark,
+ * REQ_DOING_UI: the state of a step at a glance (doing, done, waiting… each with its own mark,
  * never confused), the commands that change it (the same as its menu) and what happened to the
  * last one (rejected by the server, saved only on this device). When the step cannot be done now,
- * «Why?» opens the explanation with the plan to unblock it (AP2_EXPLICAR_BLOQUEOS).
+ * «Why?» opens the explanation with the plan to unblock it (REQ_EXPLAIN_BLOCKERS).
  */
 export function StepState({ plan, ev, node }: { plan: CompiledPlan; ev: Evaluation; node: PlanNode }) {
   const { m } = useI18n();

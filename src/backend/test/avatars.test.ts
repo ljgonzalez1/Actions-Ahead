@@ -1,14 +1,14 @@
-import { AVATAR } from '@plan/config';
+import { AVATAR, FORMAT_VERSION } from '@plan/config';
 import { resolveAvatarCrop, type AdminUser, type RegistrationAvatarResponse, type SessionResponse } from '@plan/core';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processAvatar } from '../src/services/avatars.ts';
 import { StorageError } from '../src/services/storage/objectStore.ts';
-import { ADMIN, ANA, codeOf, profile, startApp, type Client, type TestApp } from './helpers.ts';
+import { ADMIN, ANA, type Client, codeOf, mailReady, profile, startApp, type TestApp } from './helpers.ts';
 
 /**
- * AP2_AVATAR_SUBIR, AP2_AVATAR_ALTA, AP2_AVATAR_AJUSTES, AP2_AVATAR_REEMPLAZAR: profile pictures,
+ * REQ_AVATAR_UPLOAD, REQ_AVATAR_SIGNUP, REQ_AVATAR_SETTINGS, REQ_AVATAR_REPLACE: profile pictures,
  * checked by their content on the server, oriented, cropped as previewed, compact WebP without
  * metadata; replaced safely (the old one is kept on any failure); for requests for an account too.
  * Real devices (camera pictures from phones) are NOT exercised here (not verified).
@@ -47,6 +47,7 @@ const avatarObjects = (userUid: string) => [...t.store.objects.keys()].filter((k
 
 beforeAll(async () => {
   t = await startApp({}, undefined, { now });
+  await mailReady(t);
   ana = await t.login(ANA);
   admin = await t.login(ADMIN);
   await admin.ok(admin.post('/api/admin/users', CARMEN));
@@ -54,7 +55,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => t.close());
 
-describe('AP2_AVATAR_SUBIR · checked by content, oriented, cropped, compact WebP without metadata', () => {
+describe('REQ_AVATAR_UPLOAD · checked by content, oriented, cropped, compact WebP without metadata', () => {
   it('stores a square WebP of AVATAR.sizePx without EXIF/GPS, cropped where the preview said', async () => {
     const withExif = await sharp(await halves(800, 400))
       .jpeg()
@@ -123,7 +124,7 @@ describe('AP2_AVATAR_SUBIR · checked by content, oriented, cropped, compact Web
   });
 });
 
-describe('AP2_AVATAR_AJUSTES · AP2_AVATAR_REEMPLAZAR · replace and remove safely', () => {
+describe('REQ_AVATAR_SETTINGS · REQ_AVATAR_REPLACE · replace and remove safely', () => {
   it('a new avatar replaces the old one: one active avatar, the old object deleted, the URL changes', async () => {
     const me = await t.deps.accounts.byUsername(CARMEN.username);
     const before = await carmen.ok<SessionResponse>(carmen.get('/api/auth/me'));
@@ -212,16 +213,16 @@ describe('AP2_AVATAR_AJUSTES · AP2_AVATAR_REEMPLAZAR · replace and remove safe
   });
 });
 
-describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
+describe('REQ_AVATAR_SIGNUP · a picture with the request for an account', () => {
   const uploadForRequest = (c: Client, data: Buffer, query = '') => c.send('POST', `/api/auth/register/avatar${query}`, data, { 'content-type': 'image/png' });
 
   it('is uploaded first (one-use token), bound to the request, kept by the approval; the administration sees it', async () => {
-    const c = t.client('10.8.0.1');
+    const c = t.client(`1${FORMAT_VERSION}.1`);
     const tok = await c.ok<RegistrationAvatarResponse>(uploadForRequest(c, await halves(600, 300), '?x=0.5&y=0&size=1'));
     expect(tok.token).toMatch(/^[A-Za-z0-9_-]{20,64}$/);
     // Only the hash of the token is stored
     expect(JSON.stringify(await t.db.kysely.selectFrom('registration_avatars').selectAll().execute())).not.toContain(tok.token);
-    expect((await c.post('/api/auth/register', { ...profile(41), username: 'conavatar', password: 'Con-Av4tar-p4ss', avatarToken: tok.token })).statusCode).toBe(202);
+    expect((await c.post('/api/auth/register', { ...profile(41), username: 'conavatar', password: 'With-Av4tar-p4ss', avatarToken: tok.token })).statusCode).toBe(202);
     const users = await admin.ok<{ users: AdminUser[] }>(admin.get('/api/admin/users'));
     const req = users.users.find((u) => u.username === 'conavatar');
     expect(req?.status).toBe('pending');
@@ -236,7 +237,7 @@ describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
     expect(await t.deps.accounts.byUsername('repite')).toBeNull();
     // Approved: the same picture belongs to the account
     await admin.ok(admin.post(`/api/admin/users/${req?.id}/approve`, {}));
-    const person = await t.login({ username: 'conavatar', password: 'Con-Av4tar-p4ss' });
+    const person = await t.login({ username: 'conavatar', password: 'With-Av4tar-p4ss' });
     const s = await person.ok<SessionResponse>(person.get('/api/auth/me'));
     expect(s.user.avatar?.rev).toBe(1);
     expect(isBlue(await centre((await person.get('/api/me/avatar')).rawPayload))).toBe(true);
@@ -245,8 +246,8 @@ describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
   });
 
   it('an invalid picture is refused at once (the request is not sent); without a picture the request works', async () => {
-    const c = t.client('10.8.0.2');
-    expect(codeOf(await uploadForRequest(c, Buffer.from('no es una imagen')))).toBe('avatar-invalid');
+    const c = t.client(`1${FORMAT_VERSION}.2`);
+    expect(codeOf(await uploadForRequest(c, Buffer.from('is not an image')))).toBe('avatar-invalid');
     expect((await c.post('/api/auth/register', { ...profile(43), username: 'sinavatar', password: 'Sin-Av4tar-p4ss' })).statusCode).toBe(202);
     const users = await admin.ok<{ users: AdminUser[] }>(admin.get('/api/admin/users'));
     expect(users.users.find((u) => u.username === 'sinavatar')?.avatar).toBeNull();
@@ -254,7 +255,7 @@ describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
   });
 
   it('a rejected request takes its picture with it; a picture never used expires and is removed', async () => {
-    const c = t.client('10.8.0.3');
+    const c = t.client(`1${FORMAT_VERSION}.3`);
     const tok = await c.ok<RegistrationAvatarResponse>(uploadForRequest(c, await solid(300, 300, '#777777')));
     await c.ok(c.post('/api/auth/register', { ...profile(45), username: 'rechazo', password: 'Rech-Av4tar-p4ss', avatarToken: tok.token }));
     const rejected = await t.deps.accounts.byUsername('rechazo');
@@ -267,7 +268,7 @@ describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
     expect(stored.length).toBeGreaterThanOrEqual(1);
     clock += AVATAR.registrationTokenTtlMs + 1;
     try {
-      expect(codeOf(await c.post('/api/auth/register', { ...profile(46), username: 'tarde', password: 'Tarde-Av4tar-p4ss', avatarToken: unused.token }))).toBe('avatar-token');
+      expect(codeOf(await c.post('/api/auth/register', { ...profile(46), username: 'tarde', password: 'Late-Av4tar-p4ss', avatarToken: unused.token }))).toBe('avatar-token');
       expect(await t.deps.avatars.cleanExpiredRegistrations()).toBeGreaterThanOrEqual(1);
     } finally {
       clock = Date.parse('2026-11-09T15:00:00.000Z');
@@ -278,7 +279,7 @@ describe('AP2_AVATAR_ALTA · a picture with the request for an account', () => {
   it('is refused when the server takes no requests', async () => {
     const closed = await startApp({ REGISTRATION_ENABLED: 'false' });
     try {
-      const c = closed.client('10.8.0.9');
+      const c = closed.client(`1${FORMAT_VERSION}.9`);
       expect(codeOf(await c.send('POST', '/api/auth/register/avatar', await solid(100, 100, '#000000'), { 'content-type': 'image/png' }))).toBe('registration-closed');
     } finally {
       await closed.close();

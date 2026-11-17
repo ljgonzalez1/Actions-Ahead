@@ -40,7 +40,7 @@ import {
 import { REPLICATED_TABLES, repairTablesIn, schemaFingerprint } from './tables.ts';
 
 /**
- * The backup worker (AP2_BACKUP_SYNC and the rest of AP2_BACKUP_*): «node server.mjs backup», one
+ * The backup worker (REQ_BACKUP_SYNC and the rest of REQ_BACKUP_*): «node server.mjs backup», one
  * container with the API image. A loop every BACKUP.pollMs:
  *  · holds a lease in the main database (only one worker copies; a second one waits as a standby);
  *  · follows the state the administrator sets: disabled (removes the capture, cancels alerts),

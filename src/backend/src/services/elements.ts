@@ -4,7 +4,7 @@ import type { Database } from '../db/schema.ts';
 import { AppError } from './errors.ts';
 
 /**
- * The identity projection of a plan (AP2_UID_DB, AP2_INSTANCIA_NUEVA): one row per element (plan,
+ * The identity projection of a plan (REQ_UID_DB, REQ_INSTANCE_NEW): one row per element (plan,
  * tab, line, group, step — repeat instances included) keyed by (account, uid), with a unique (account,
  * kind, key). It is rewritten inside the same transaction as every write of the plan, so progress,
  * history, attachments, tab links and search documents can point at it with foreign keys by uid

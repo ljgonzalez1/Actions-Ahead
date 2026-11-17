@@ -8,8 +8,8 @@ import { decodedMail, sinkTransport, startSmtpSink, type SmtpSink } from './smtp
 
 /**
  * Integration of the services area with the backup area: the backup's alerts go through the mail
- * of the administration (AdminAlertSender port, AP2_BACKUP_CORREO · AP2_ADMIN_PERFIL), and the S3
- * purge keeps every object the backup still needs (AP2_S3_RECORTAR), avatars included.
+ * of the administration (AdminAlertSender port, REQ_BACKUP_MAIL · REQ_ADMIN_PROFILE), and the S3
+ * purge keeps every object the backup still needs (REQ_S3_TRIM), avatars included.
  */
 
 let sink: SmtpSink;
@@ -30,7 +30,7 @@ describe('AdminAlertSender over the outbox (the backup worker uses it)', () => {
   it('is ready only with the admin’s own e-mail and mail enabled and verified; sends once per key', async () => {
     const { sender, outbox } = createAlertMail(t.cfg, t.db, t.deps.log, sinkTransport(sink));
     expect(await sender.isReady()).toBe(false);
-    await expect(sender.send({ key: 'incident-1:0', subject: 'Respaldo detenido', text: 'Detenido' })).rejects.toThrow(/not enabled/);
+    await expect(sender.send({ key: 'incident-1:0', subject: 'Backup stopped', text: 'Stopped' })).rejects.toThrow(/not enabled/);
     const v0 = await admin.ok<MailSettingsView>(admin.get('/api/admin/mail'));
     const v = await admin.ok<MailSettingsView>(
       admin.put('/api/admin/mail', { version: v0.version, enabled: true, host: 'mail.smtp2go.com', port: 2525, security: 'starttls', authUser: 'plan-app', password: 'smtp-pass-1', fromAddress: 'no-reply@plan.example.com', fromName: 'Plan' }),
@@ -44,12 +44,12 @@ describe('AdminAlertSender over the outbox (the backup worker uses it)', () => {
     await expect(sender.send({ key: 'incident-1:0', subject: 's', text: 't' })).rejects.toThrow(/no e-mail address/);
     await admin.ok<SessionResponse>(admin.put('/api/admin/profile', { email: 'jefa@example.com' }));
     expect(await sender.isReady()).toBe(true);
-    await sender.send({ key: 'incident-1:0', subject: 'Respaldo detenido', text: 'El respaldo lleva 6 horas detenido.' });
-    await sender.send({ key: 'incident-1:0', subject: 'Respaldo detenido', text: 'Otra vez' });
+    await sender.send({ key: 'incident-1:0', subject: 'Backup stopped', text: 'The backup takes 6 hours stopped.' });
+    await sender.send({ key: 'incident-1:0', subject: 'Backup stopped', text: 'Again' });
     await outbox.settle();
     const mails = sink.inbox.filter((m) => m.to.some((x) => x.includes('jefa@example.com')));
     expect(mails).toHaveLength(1);
-    expect(decodedMail(mails[0] as NonNullable<(typeof mails)[0]>)).toContain('Respaldo detenido');
+    expect(decodedMail(mails[0] as NonNullable<(typeof mails)[0]>)).toContain('Backup stopped');
     expect(await t.db.kysely.selectFrom('mail_outbox').select('dedupe_key').where('dedupe_key', 'like', 'alert:backup:%').execute()).toEqual([{ dedupe_key: 'alert:backup:incident-1:0' }]);
   });
 });
@@ -67,7 +67,7 @@ describe('the purge keeps what the backup needs (avatars included)', () => {
     expect(await keysInSchema(t.db.kysely, 'public')).toContain(row.object_key);
 
     // Two unreferenced objects; the backup says it still needs one of them
-    const needed = await t.deps.storage.publish({ userId: null, userUid: 'A'.repeat(64), kind: 'document', data: Buffer.from('lo necesita el respaldo'), contentType: 'application/zip', ext: 'zip' });
+    const needed = await t.deps.storage.publish({ userId: null, userUid: 'A'.repeat(64), kind: 'document', data: Buffer.from('the backup needs it'), contentType: 'application/zip', ext: 'zip' });
     const free = await t.deps.storage.publish({ userId: null, userUid: 'A'.repeat(64), kind: 'document', data: Buffer.from('libre'), contentType: 'application/zip', ext: 'zip' });
     await t.db.kysely.updateTable('storage_objects').set({ state: 'review' }).where('id', 'in', [needed.id, free.id]).execute();
     const spy = vi.spyOn(t.deps.pgBackup.retention, 'listObjectKeysNeededByBackup').mockResolvedValue(new Set([needed.key]));

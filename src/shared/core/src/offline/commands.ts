@@ -2,7 +2,7 @@ import type { EditOp } from '../edit/ops.ts';
 import type { Intent } from '../engine/actions.ts';
 
 /**
- * Commands that can be made without a connection (AP2_OFFLINE_COLA) and what they touch.
+ * Commands that can be made without a connection (REQ_OFFLINE_QUEUE) and what they touch.
  *
  * Supported offline (the cached plan is enough to check them with the same engine as the server):
  *  · edit: changing the fields of an existing step (`step.update`, the key excepted);
@@ -40,7 +40,7 @@ export function commandTargets(cmd: OfflineCommand): string[] {
  * Uids an edit refers to — the rule the API uses (backend/src/services/plans.ts: touchedBy is this
  * function) to merge an edit with edits made elsewhere when they do not meet.
  *
- * Groups (AP2_SUBOBJ_MODELO): steps and sub-groups name their group by key, so every change of the
+ * Groups (REQ_SUBGOAL_MODEL): steps and sub-groups name their group by key, so every change of the
  * tree of groups (creating, moving, reordering, renaming the key, deleting) and every change of
  * which group a step belongs to touches «groups»: two of them made on different devices never merge
  * silently (one would name a group the other moved, renamed or deleted). A new key, or a deletion

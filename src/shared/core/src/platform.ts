@@ -1,5 +1,5 @@
 /**
- * Error codes of the v0.8.3 API platform (server area): identities, atomic rules, forced transitions,
+ * Error codes of the API platform (server area): identities, atomic rules, forced transitions,
  * uploads and proposals, idempotency, drafts. Spread into API_ERROR_CODES; their sentences live in
  * `messages/areas/server.ts` (`serverErrors`), spread into every locale's `errors`.
  */

@@ -56,7 +56,7 @@ export function DialogHost() {
 function DialogBody({ dialog }: { dialog: Dialog }) {
   switch (dialog.kind) {
     case 'error':
-      return <ErrorDialog title={dialog.title} error={dialog.error} />;
+      return <ErrorDialog title={dialog.title} error={dialog.error} {...(dialog.hint ? { hint: dialog.hint } : {})} />;
     case 'confirm':
       return <ConfirmDialog d={dialog} />;
     case 'conflict':
@@ -140,7 +140,7 @@ function Loading() {
 }
 
 /** An error in layers: for people (in their language), for an assistant (LLM) and technical */
-export function ErrorDialog({ title, error }: { title: string; error: ErrorInfo }) {
+export function ErrorDialog({ title, error, hint }: { title: string; error: ErrorInfo; hint?: string }) {
   const { m } = useI18n();
   const text = errorSentence(m, error);
   const issues = error.issues ?? [];
@@ -161,6 +161,7 @@ export function ErrorDialog({ title, error }: { title: string; error: ErrorInfo 
     >
       <div className="stack">
         <p className="text-strong">{text}</p>
+        {hint && <p>{hint}</p>}
         {english && (
           <p className="callout callout-warn">
             <Icon name="language" />
@@ -183,7 +184,7 @@ export function ErrorDialog({ title, error }: { title: string; error: ErrorInfo 
 function ConfirmDialog({ d }: { d: Extract<Dialog, { kind: 'confirm' }> }) {
   const { m } = useI18n();
   const [busy, setBusy] = useState(false);
-  // A question waiting for its answer: leaving asks first (APP_CIERRE)
+  // A question waiting for its answer: leaving asks first (REQ_CLOSE)
   useHoldLeave(true, 'confirm');
   return (
     <Modal
@@ -393,8 +394,8 @@ function InputDialog({ nodeId }: { nodeId: string }) {
 }
 
 /**
- * The language (APP_IDIOMAS): Español, English and Português with the flags of Spain, the United
- * Kingdom and Portugal, and «Other languages» — written in English — with a globe, which keeps its
+ * The language (REQ_LANGUAGES): every language of the app written in itself (Español, English,
+ * Français, Português…) with its flag, and «Other languages» — written in English — with a globe, which keeps its
  * mechanism (the fallback locale). The other locales of the app are folded below. The language in
  * use is always marked.
  */

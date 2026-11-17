@@ -1,13 +1,14 @@
 import type { EditResponse, IntentResponse, PlanResponse, TransitionAuditResponse, TransitionCommitResponse, TransitionPreviewResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ANA, codeOf, profile, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * Server area · progress persistence and atomic rules: the v0.8.3 fields of NodeRecord in PostgreSQL
- * (AP2_HACIENDO_MODELO, AP2_DEC_*, AP2_PARCIAL_MODELO, AP2_DINERO_MODELO, AP2_REC_CUMPLIMIENTO),
- * forced states with their audit (AP2_FORZAR_ESTADO), XOR occupancy (AP2_BLOQUEO_EVAL), timers
- * completed by the server (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR) and the identity projection by uid
- * (AP2_UID_DB).
+ * Server area · progress persistence and atomic rules: the fields of NodeRecord in PostgreSQL
+ * (REQ_DOING_MODEL, REQ_DECISION_*, REQ_PARTIAL_MODEL, REQ_MONEY_MODEL, REQ_RECURRENCE_COMPLETION),
+ * forced states with their audit (REQ_FORCE_STATE), XOR occupancy (REQ_BLOCKING_EVAL), timers
+ * completed by the server (REQ_TIMERS_AUTO, REQ_TIMERS_FORCE) and the identity projection by uid
+ * (REQ_UID_DB).
  */
 
 let t: TestApp;
@@ -26,55 +27,55 @@ beforeEach(() => {
 const day = (offsetDays: number): string => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
 const U = {
   plan: uid('planprogreso'),
-  line: uid('lineatramite'),
-  other: uid('lineaotra'),
-  sol: uid('pasosolicitud'),
-  esp: uid('pasoespera'),
-  fin: uid('pasofin'),
-  ven: uid('pasovencido'),
-  xtra: uid('pasoextra'),
-  suc: uid('pasosucesor'),
-  mil: uid('pasoarchivar'),
-  pap: uid('pasopapeles'),
-  tea: uid('pasoteatro'),
-  coro: uid('pasocoro'),
-  lib: uid('pasolibros'),
-  pago: uid('pasopago'),
-  cam: uid('pasocaminar'),
+  line: uid('linepaperwork'),
+  other: uid('lineother'),
+  sol: uid('steprequest'),
+  esp: uid('stepwait'),
+  fin: uid('stepend'),
+  ven: uid('stepexpired'),
+  xtra: uid('stepextra'),
+  suc: uid('stepsuccessor'),
+  mil: uid('steparchive'),
+  pap: uid('steppapers'),
+  tea: uid('steptheatre'),
+  coro: uid('stepchoir'),
+  lib: uid('stepbooks'),
+  pago: uid('steppayment'),
+  cam: uid('stepwalk'),
 };
 
-const yaml = (extra = '') => `format: 0.8.3
+const yaml = (extra = '') => `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Plan de progreso
+  title: Progress plan
   start: "${day(-30)}"
 lines:
   - uid: "${U.line}"
     id: TRA
-    name: Trámite
+    name: Paperwork
     steps:
-      - { uid: "${U.sol}", id: SOL, title: Enviar la solicitud }
-      - { uid: "${U.esp}", id: ESP, type: wait, title: Esperar la respuesta, requires: SOL, auto_complete: "${day(-2)} 05:00" }
-      - { uid: "${U.fin}", id: FIN, title: Retirar el documento, requires: ESP }
-      - { uid: "${U.ven}", id: VEN, title: Pagar el derecho, deadline: "${day(-3)}" }
-      - { uid: "${U.xtra}", id: XTRA, title: Juntar los papeles }
-      - { uid: "${U.suc}", id: SUC, title: Presentar la carpeta, requires: VEN and XTRA }
-      - { uid: "${U.mil}", id: MIL, title: Archivar la copia, requires: XTRA }
-      - { uid: "${U.pap}", id: PAP, title: Ordenar los papeles }
+      - { uid: "${U.sol}", id: SUN, title: Send the application }
+      - { uid: "${U.esp}", id: ESP, type: wait, title: Wait for the answer, requires: SUN, auto_complete: "${day(-2)} 05:00" }
+      - { uid: "${U.fin}", id: FINISH, title: Collect the document, requires: ESP }
+      - { uid: "${U.ven}", id: VEN, title: Pay the fee, deadline: "${day(-3)}" }
+      - { uid: "${U.xtra}", id: XTRA, title: Gather the papers }
+      - { uid: "${U.suc}", id: SUC, title: Hand in the folder, requires: VEN and XTRA }
+      - { uid: "${U.mil}", id: THOUSAND, title: Archive the copy, requires: XTRA }
+      - { uid: "${U.pap}", id: PAP, title: Sort the papers }
   - uid: "${U.other}"
     id: SAL
-    name: Sala
+    name: Room
     steps:
-      - { uid: "${U.tea}", id: TEA, title: Ensayo de teatro, exclusive: SALA }
-      - { uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA }
-      - { uid: "${U.lib}", id: LIB, title: Juntar libros, quantity: { unit: libros, required: 12 } }
+      - { uid: "${U.tea}", id: TEA, title: Theatre rehearsal, exclusive: ROOM }
+      - { uid: "${U.coro}", id: CHOIR, title: Choir rehearsal, exclusive: ROOM }
+      - { uid: "${U.lib}", id: LIB, title: Gather books, quantity: { unit: libros, required: 12 } }
       - uid: "${U.pago}"
-        id: PAGO
-        title: Pagar la matrícula
+        id: PAYMENT
+        title: Pay the tuition
         money: { currency: CLP, amount: "600000", mode: funds }
       - uid: "${U.cam}"
         id: CAM
-        title: Caminar 30 minutos
+        title: Walk 30 minutes
         recurrence: { every: 1 d, from: "${day(-6)} 07:00", until: "${day(20)}", goal: { successes: 5, period: 1 w } }
 ${extra}`;
 
@@ -93,18 +94,18 @@ beforeAll(async () => {
   await upload(yaml());
 });
 
-describe('AP2_UID_DB · the identity projection follows every write', () => {
+describe('REQ_UID_DB · the identity projection follows every write', () => {
   it('has one row per element by uid (plan, lines, steps), unique per account', async () => {
     const userId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
     const rows = await t.db.kysely.selectFrom('plan_elements').select(['uid', 'kind', 'element_key']).where('user_id', '=', userId).execute();
     const byUid = new Map(rows.map((r) => [r.uid, r]));
     expect(byUid.get(U.plan)?.kind).toBe('plan');
     expect(byUid.get(U.line)).toMatchObject({ kind: 'line', element_key: 'TRA' });
-    expect(byUid.get(U.sol)).toMatchObject({ kind: 'step', element_key: 'SOL' });
+    expect(byUid.get(U.sol)).toMatchObject({ kind: 'step', element_key: 'SUN' });
     expect(rows.filter((r) => r.kind === 'step')).toHaveLength(13);
     // A duplicate identity is refused by the database itself (the last line of defence)
-    await expect(t.db.kysely.insertInto('plan_elements').values({ user_id: userId, uid: U.sol, kind: 'step', element_key: 'OTRO', parent_uid: null }).execute()).rejects.toThrow(/duplicate key/);
-    await expect(t.db.kysely.insertInto('plan_elements').values({ user_id: userId, uid: uid('nuevo'), kind: 'step', element_key: 'SOL', parent_uid: null }).execute()).rejects.toThrow(/duplicate key/);
+    await expect(t.db.kysely.insertInto('plan_elements').values({ user_id: userId, uid: U.sol, kind: 'step', element_key: 'OTHER', parent_uid: null }).execute()).rejects.toThrow(/duplicate key/);
+    await expect(t.db.kysely.insertInto('plan_elements').values({ user_id: userId, uid: uid('newone'), kind: 'step', element_key: 'SUN', parent_uid: null }).execute()).rejects.toThrow(/duplicate key/);
   });
 
   it('a rename and a move keep the uid, and with it the progress', async () => {
@@ -114,7 +115,7 @@ describe('AP2_UID_DB · the identity projection follows every write', () => {
       ana.post('/api/plan/edit', {
         rev: before.rev,
         ops: [
-          { op: 'step.update', uid: U.pap, set: { id: 'ORDEN', title: 'Ordenar todos los papeles' } },
+          { op: 'step.update', uid: U.pap, set: { id: 'ORDER', title: 'Sort all the papers' } },
           { op: 'step.move', uid: U.pap, line: U.other },
         ],
       }),
@@ -124,7 +125,7 @@ describe('AP2_UID_DB · the identity projection follows every write', () => {
     expect(after.nodes[U.pap]?.checked).toBe(true);
     const userId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
     const row = await t.db.kysely.selectFrom('plan_elements').selectAll().where('user_id', '=', userId).where('uid', '=', U.pap).executeTakeFirst();
-    expect(row).toMatchObject({ element_key: 'ORDEN', parent_uid: U.other });
+    expect(row).toMatchObject({ element_key: 'ORDER', parent_uid: U.other });
     // Re-importing the same file keeps the uids (back to the original key and line)
     await upload(yaml(), 'modify');
     expect((await plan()).nodes[U.pap]?.checked).toBe(true);
@@ -134,7 +135,7 @@ describe('AP2_UID_DB · the identity projection follows every write', () => {
 
   it('a deleted step takes its dependent rows with it (no orphan survives the commit)', async () => {
     const before = await plan();
-    await ana.ok(ana.post('/api/plan/edit', { rev: before.rev, ops: [{ op: 'step.create', line: U.line, step: { id: 'TEMP', title: 'Temporal' } }] }));
+    await ana.ok(ana.post('/api/plan/edit', { rev: before.rev, ops: [{ op: 'step.create', line: U.line, step: { id: 'TEMP', title: 'Temporary' } }] }));
     const p = await plan();
     const temp = p.document.lines.flatMap((l) => l.steps).find((s) => s.id === 'TEMP');
     expect(temp).toBeDefined();
@@ -151,7 +152,7 @@ describe('AP2_UID_DB · the identity projection follows every write', () => {
   });
 });
 
-describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other records)', () => {
+describe('progress fields are persisted (REQ_DOING_MODEL and the other records)', () => {
   it('doing, contributions, money and occurrences survive a reload; occurrences are one row each', async () => {
     await ana.ok(intent({ type: 'start', nodeId: U.sol }));
     await ana.ok(intent({ type: 'contribute', nodeId: U.lib, contribution: { id: 'octubre', amount: 4 } }));
@@ -175,7 +176,7 @@ describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other recor
     await ana.ok(intent({ type: 'pause', nodeId: U.sol }));
   });
 
-  it('a reservation never takes money another reservation already holds (AP2_DINERO_MODELO)', async () => {
+  it('a reservation never takes money another reservation already holds (REQ_MONEY_MODEL)', async () => {
     await ana.ok(intent({ type: 'money', nodeId: U.pago, entry: { id: 'arriendo', kind: 'reserved', amountMinor: 300000, currency: 'CLP' } }));
     const r = await intent({ type: 'money', nodeId: U.pago, entry: { id: 'viaje', kind: 'reserved', amountMinor: 200000, currency: 'CLP' } });
     expect(r.statusCode).toBe(409);
@@ -184,9 +185,9 @@ describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other recor
     await ana.ok(intent({ type: 'money', nodeId: U.pago, entry: { id: 'viaje', kind: 'reserved', amountMinor: 150000, currency: 'CLP' } }));
   });
 
-  it('a file that declares v0.8.3 progress applies it with the same merge as the core', async () => {
+  it(`a file that declares ${FORMAT_VERSION} progress applies it with the same merge as the core`, async () => {
     const p = await plan();
-    const text = yaml().replace(`{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA }`, `{ uid: "${U.coro}", id: CORO, title: Ensayo del coro, exclusive: SALA, state: cancelled }`);
+    const text = yaml().replace(`{ uid: "${U.coro}", id: CHOIR, title: Choir rehearsal, exclusive: ROOM }`, `{ uid: "${U.coro}", id: CHOIR, title: Choir rehearsal, exclusive: ROOM, state: cancelled }`);
     await upload(text, 'modify');
     const q = await plan();
     expect(q.nodes[U.coro]?.phase).toBe('cancelled');
@@ -196,10 +197,10 @@ describe('progress fields are persisted (AP2_HACIENDO_MODELO and the other recor
   });
 });
 
-describe('AP2_BLOQUEO_EVAL · one occupant per XOR group, atomic in the database', () => {
+describe('REQ_BLOCKING_EVAL · one occupant per XOR group, atomic in the database', () => {
   it('the first to start takes the group; the second waits; releasing frees it', async () => {
     const userId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
-    const occupant = async () => (await t.db.kysely.selectFrom('xor_occupancy').select(['occupant_uid']).where('user_id', '=', userId).where('group_key', '=', 'SALA').executeTakeFirst())?.occupant_uid ?? null;
+    const occupant = async () => (await t.db.kysely.selectFrom('xor_occupancy').select(['occupant_uid']).where('user_id', '=', userId).where('group_key', '=', 'ROOM').executeTakeFirst())?.occupant_uid ?? null;
     await ana.ok(intent({ type: 'start', nodeId: U.tea }));
     expect(await occupant()).toBe(U.tea);
     const second = await ana.ok<IntentResponse>(intent({ type: 'start', nodeId: U.coro }));
@@ -209,7 +210,7 @@ describe('AP2_BLOQUEO_EVAL · one occupant per XOR group, atomic in the database
     await expect(
       t.db.kysely.transaction().execute(async (trx) => {
         const ctx = await t.deps.plans.progressContext(trx, userId);
-        await t.deps.plans.writeRecords(trx, userId, ctx.plan, ctx.states, ctx.byKey, [{ nodeId: 'CORO', action: 'start', patch: { phase: 'doing' } }], new Date(), null);
+        await t.deps.plans.writeRecords(trx, userId, ctx.plan, ctx.states, ctx.byKey, [{ nodeId: 'CHOIR', action: 'start', patch: { phase: 'doing' } }], new Date(), null);
       }),
     ).rejects.toMatchObject({ code: 'exclusive-occupied' });
     await ana.ok(intent({ type: 'pause', nodeId: U.tea }));
@@ -241,7 +242,7 @@ describe('AP2_BLOQUEO_EVAL · one occupant per XOR group, atomic in the database
   });
 });
 
-describe('AP2_FORZAR_ESTADO · preview, commit re-checked on the current revision, audit', () => {
+describe('REQ_FORCE_STATE · preview, commit re-checked on the current revision, audit', () => {
   it('an unmet requirement is never forced (resolved at its origin)', async () => {
     const pre = await ana.ok<TransitionPreviewResponse>(ana.post('/api/state/transition/preview', { nodeId: U.fin, to: 'done' }));
     expect(pre.preview.forbidden).toContain('requirements');
@@ -253,7 +254,7 @@ describe('AP2_FORZAR_ESTADO · preview, commit re-checked on the current revisio
   });
 
   it('an overdue step needs its exception confirmed; a change in between asks to confirm again', async () => {
-    const pre = await ana.ok<TransitionPreviewResponse>(ana.post('/api/state/transition/preview', { nodeId: U.ven, to: 'done', reason: 'Pagado por ventanilla' }));
+    const pre = await ana.ok<TransitionPreviewResponse>(ana.post('/api/state/transition/preview', { nodeId: U.ven, to: 'done', reason: 'Paid at the counter' }));
     expect(pre.preview.exceptionsNeeded).toEqual(['deadline']);
     // Without the confirmation: nothing changes
     const none = await ana.post('/api/state/transition', { nodeId: U.ven, to: 'done', confirmed: [], digest: pre.preview.digest });
@@ -267,13 +268,13 @@ describe('AP2_FORZAR_ESTADO · preview, commit re-checked on the current revisio
     expect(codeOf(stale)).toBe('transition-reconfirm');
     const fresh = await ana.ok<TransitionPreviewResponse>(ana.post('/api/state/transition/preview', { nodeId: U.ven, to: 'done' }));
     expect(fresh.preview.effects.nowAvailable).toContain(U.suc);
-    const ok = await ana.ok<TransitionCommitResponse>(ana.post('/api/state/transition', { nodeId: U.ven, to: 'done', confirmed: ['deadline'], digest: fresh.preview.digest, reason: 'Pagado por ventanilla', version: fresh.version }));
+    const ok = await ana.ok<TransitionCommitResponse>(ana.post('/api/state/transition', { nodeId: U.ven, to: 'done', confirmed: ['deadline'], digest: fresh.preview.digest, reason: 'Paid at the counter', version: fresh.version }));
     expect(ok.records[U.ven]?.checked).toBe(true);
     expect(ok.records[U.ven]?.exception?.rules).toEqual(['deadline']);
-    expect(ok.audit).toMatchObject({ actor: ANA.username, from: 'pending', to: 'done', rules: ['deadline'], reason: 'Pagado por ventanilla', kind: 'transition' });
+    expect(ok.audit).toMatchObject({ actor: ANA.username, from: 'pending', to: 'done', rules: ['deadline'], reason: 'Paid at the counter', kind: 'transition' });
     const audit = await ana.ok<TransitionAuditResponse>(ana.get(`/api/state/${U.ven}/audit`));
     expect(audit.entries[0]?.id).toBe(ok.audit.id);
-    expect((await plan()).nodes[U.ven]?.exception?.reason).toBe('Pagado por ventanilla');
+    expect((await plan()).nodes[U.ven]?.exception?.reason).toBe('Paid at the counter');
   });
 
   it('validates what arrives (unknown state, both or neither of to/timer, a bad digest)', async () => {
@@ -285,7 +286,7 @@ describe('AP2_FORZAR_ESTADO · preview, commit re-checked on the current revisio
   });
 });
 
-describe('AP2_TIMERS_AUTO · one durable job per cycle, completed by the server once', () => {
+describe('REQ_TIMERS_AUTO · one durable job per cycle, completed by the server once', () => {
   const userIdOf = async () => (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
   const job = async () => (await t.db.kysely.selectFrom('timer_jobs').selectAll().where('user_id', '=', await userIdOf()).where('node_uid', '=', U.esp).orderBy('updated_at', 'desc').executeTakeFirst()) ?? null;
 
@@ -338,7 +339,7 @@ describe('AP2_TIMERS_AUTO · one durable job per cycle, completed by the server 
     expect((await job())?.status).toBe('done');
   });
 
-  it('AP2_TIMERS_FORZAR: a cancelled timer keeps its result when its time comes', async () => {
+  it('REQ_TIMERS_FORCE: a cancelled timer keeps its result when its time comes', async () => {
     await ana.ok(intent({ type: 'uncheck', nodeId: U.esp }));
     const pre = await ana.ok<TransitionPreviewResponse>(ana.post('/api/state/transition/preview', { nodeId: U.esp, timer: 'cancel' }));
     await ana.ok(ana.post('/api/state/transition', { nodeId: U.esp, timer: 'cancel', confirmed: pre.preview.exceptionsNeeded, digest: pre.preview.digest }));
@@ -361,7 +362,7 @@ describe('AP2_TIMERS_AUTO · one durable job per cycle, completed by the server 
   });
 });
 
-describe('AP2_MATH_CADUCIDAD · the result of a closed goal period is stored once', () => {
+describe('REQ_MATH_EXPIRY · the result of a closed goal period is stored once', () => {
   it('closes the period that ended (a later sweep changes nothing)', async () => {
     const userId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
     // Jump the job clock past the end of the current week of the series

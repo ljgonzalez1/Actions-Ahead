@@ -145,7 +145,7 @@ export class BackupService {
   }
 
   /**
-   * Turn on (AP2_BACKUP_TOGGLE): a full clone first, then only the committed transactions are copied.
+   * Turn on (REQ_BACKUP_TOGGLE): a full clone first, then only the committed transactions are copied.
    * This is the only way the copy is rebuilt from scratch: turned off and on again. Pressing it again
    * while it clones (or when on) changes nothing.
    */
@@ -205,7 +205,7 @@ export class BackupService {
     return { point: { generation: st.generation, seq: st.lastAppliedSeq, at: st.lastAppliedAt }, lost: { transactions: lost.transactions, rows: lost.rows, since: lost.oldestAt, newestAt: lost.newestAt }, allowed: block === null, reason: block };
   }
 
-  /** Restore the main database from the backup (AP2_BACKUP_RESTAURAR): the confirmed point and the acknowledged loss */
+  /** Restore the main database from the backup (REQ_BACKUP_RESTORE): the confirmed point and the acknowledged loss */
   async restore(actor: Actor, body: Record<string, unknown>, ip: string | null): Promise<BackupTaskResponse> {
     this.requireConfigured();
     const point = body['point'];

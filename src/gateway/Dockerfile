@@ -1,27 +1,34 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.3 · gateway (image «action-plan-gateway»: the «gateway» service)
-#  Build context: src/ (the root of the npm workspace).
+#  Action Plan · gateway (image «action-plan-gateway»: the «gateway» service)
+#  Build context: the root of the repository (compose.yml passes it; see .dockerignore).
 #
 #  nginx in front of everything: balances the instances of «app» and «backend», adds
 #  the key the API expects (requests that did not come through here are refused by the
 #  API), limits the request rate per address and never serves hidden files.
 #  The master process binds the port; the workers run as the «nginx» user.
 #
-#  Stage «test»   renders the template with test values and runs «nginx -t» (a broken
-#                 configuration never becomes an image); the final stage depends on its
-#                 marker, so BuildKit cannot skip it.
+#  Base image (.env; empty = the recommended default):
+#    GATEWAY_NGINX_IMAGE  the nginx image (default nginx:1.30.6-alpine3.24; a Debian variant such
+#                         as nginx:1.30.6-trixie works too: ensure-packages.sh adds wget)
+#
+#  Stage «test»    renders the template with test values and runs «nginx -t» (a broken
+#                  configuration never becomes an image); the final stage depends on its
+#                  marker, so BuildKit cannot skip it.
 #  Stage «gateway» the image. The values below are the defaults; compose.yml and
-#                 stack.yml pass the ones of .env (docs/environment.md, docs/timeouts.md).
+#                  stack.yml pass the ones of .env (docs/environment.md, docs/timeouts.md).
 # ─────────────────────────────────────────────────────────────────────────────
-# Pinned base image (another registry or mirror can be given with --build-arg NGINX_IMAGE=…)
-ARG NGINX_IMAGE=nginx:1.30.6-alpine3.24
+ARG GATEWAY_NGINX_IMAGE=
+ARG NGINX_IMAGE=${GATEWAY_NGINX_IMAGE:-nginx:1.30.6-alpine3.24}
 
 FROM ${NGINX_IMAGE} AS base
-# AP2_GATEWAY_768, AP2_LIMITE_NGINX (128 MiB = 134217728 bytes), AP2_TIMEOUT_AUMENTAR (× 1.3),
+RUN --mount=type=bind,source=src/docker/ensure-packages.sh,target=/tmp/ensure-packages.sh \
+    --mount=type=secret,id=build_ca \
+    BUILD_CA=/run/secrets/build_ca sh /tmp/ensure-packages.sh wget
+# REQ_GATEWAY_768, REQ_LIMIT_NGINX (128 MiB = 134217728 bytes), REQ_TIMEOUT_INCREASE (× 1.3),
 # the DOCX route (owner's item: 67 s = the API's 65 s of generation + a margin), the mail routes
 # (27 s = the 25 s an e-mail of the administration is waited for + a margin) and the public path of
-# the API (AP2_API_RUTA)
+# the API (REQ_API_PATH)
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     BACKEND_UPSTREAM=backend:3001 \
     APP_UPSTREAM=app:3000 \
@@ -43,9 +50,9 @@ ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     GATEWAY_CONN_PER_IP=80 \
     TRUSTED_PROXIES= \
     API_BASE_PATH=/api/
-COPY gateway/nginx.conf /etc/nginx/nginx.conf
-COPY gateway/default.conf.template /etc/nginx/templates/default.conf.template
-COPY gateway/12-gateway-key.envsh /docker-entrypoint.d/12-gateway-key.envsh
+COPY src/gateway/nginx.conf /etc/nginx/nginx.conf
+COPY src/gateway/default.conf.template /etc/nginx/templates/default.conf.template
+COPY src/gateway/12-gateway-key.envsh /docker-entrypoint.d/12-gateway-key.envsh
 RUN chmod 755 /docker-entrypoint.d/12-gateway-key.envsh \
  && rm -f /etc/nginx/conf.d/default.conf
 

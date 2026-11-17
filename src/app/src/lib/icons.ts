@@ -172,7 +172,7 @@ const RAW = {
   block: faBan,
   bolt: faBolt,
   board: faTableColumns,
-  /** v0.8.3: the Kanban, a view of its own (columns of cards of different heights) */
+  /** The Kanban, a view of its own (columns of cards of different heights) */
   kanban: faSquarePollVertical,
   calendarMonth: faCalendarDays,
   calendarWeek: faCalendarWeek,
@@ -244,9 +244,9 @@ const RAW = {
   notificationsOutline: faBellRegular,
   notificationsOff: faBellSlash,
   note: faNoteSticky,
-  /** Saving a note (a floppy disk: APP_NOTAS) */
+  /** Saving a note (a floppy disk: REQ_NOTES) */
   save: faFloppyDisk,
-  /** The tutorial (APP_TUTORIAL) */
+  /** The tutorial (REQ_TUTORIAL) */
   school: faGraduationCap,
   openInNew: faArrowUpRightFromSquare,
   palette: faPalette,
@@ -281,7 +281,7 @@ const RAW = {
   timer: faStopwatch,
   tune: faSliders,
   undo: faArrowRotateLeft,
-  // v0.8.3 diagram area: shortcuts, ordering, connections, redo
+  // Diagram area: shortcuts, ordering, connections, redo
   redo: faArrowRotateRight,
   keyboard: faKeyboard,
   sort: faArrowDownWideShort,

@@ -1,4 +1,4 @@
-# Notifications with the app closed (AP2_PUSH_INVESTIGAR, AP2_PUSH_SUSCRIPCION, AP2_PUSH_COMPROBAR)
+# Notifications with the app closed (REQ_PUSH_INVESTIGATE, REQ_PUSH_SUBSCRIPTION, REQ_PUSH_CHECK)
 
 Action Plan sends reminders 48, 24, 12, 6 and 3 hours before important dates. With **Web Push** they
 arrive even when the app is closed; without it, **local reminders** show only while the app is open.
@@ -52,7 +52,7 @@ again to the server (the registration is idempotent), so the account keeps this 
 destination. The server side (one subscription per account + device, removal on 404/410, retries,
 deduplication by occurrence) belongs to the server area.
 
-## Verification protocol (AP2_PUSH_COMPROBAR) — not run in this environment
+## Verification protocol (REQ_PUSH_CHECK) — not run in this environment
 
 For each row of the matrix, on a real device, write system, browser, version and the result here:
 

@@ -1,10 +1,10 @@
 import { AVATAR } from '@plan/config';
 
 /**
- * HTTP contract of the v0.8.3 services (browser and server): the object catalog of the file storage
- * and its purge (AP2_S3_*), avatars (AP2_AVATAR_*), the mail settings, tests, outbox and messages
- * of the administration (AP2_CORREO_*), the administrator's own profile (AP2_ADMIN_PERFIL) and the
- * password recovery (AP2_RECUPERAR_CONTRASENA).
+ * HTTP contract of the services (browser and server): the object catalog of the file storage
+ * and its purge (REQ_S3_*), avatars (REQ_AVATAR_*), the mail settings, tests, outbox and messages
+ * of the administration (REQ_MAIL_*), the administrator's own profile (REQ_ADMIN_PROFILE) and the
+ * password recovery (REQ_RECOVER_PASSWORD).
  */
 
 /* ───────────── Error codes of this area (spread into API_ERROR_CODES) ───────────── */
@@ -150,7 +150,7 @@ export interface StorageReconcileResult {
   repaired: number;
 }
 
-/** How a failed transfer of a stored file is shown (AP2_S3_RECUPERAR) */
+/** How a failed transfer of a stored file is shown (REQ_S3_RECOVER) */
 export type StorageFailure = 'missing' | 'denied' | 'temporary';
 
 /** The failure of a stored file from the HTTP status and error code of its answer */
@@ -311,6 +311,25 @@ export interface MailOutboxEntry {
 
 export interface MailOutboxResponse {
   entries: MailOutboxEntry[];
+}
+
+/**
+ * The daily limit of error e-mails to the administrator (GET/PUT /api/admin/error-reports): from
+ * ERROR_MAIL_DAILY_MAX of .env (or its default) until the administration saves another one
+ */
+export interface ErrorMailLimitView {
+  /** E-mails allowed per UTC day (0: none; errors are still logged) */
+  dailyMax: number;
+  source: 'env' | 'admin';
+  envDailyMax: number;
+  sentToday: number;
+  /** The UTC day counted (YYYY-MM-DD) */
+  day: string;
+}
+
+export interface ErrorMailLimitSave {
+  /** null: back to the value of .env */
+  dailyMax: number | null;
 }
 
 export interface AdminMessageRequest {

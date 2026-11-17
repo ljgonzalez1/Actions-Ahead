@@ -1,7 +1,7 @@
 import type { SessionUser } from '@plan/core';
 
 /**
- * AP2_TABS_INICIO: telling a NEW sign-in from a reload. The store's session goes through three
+ * REQ_TABS_START: telling a NEW sign-in from a reload. The store's session goes through three
  * values: `undefined` (not known yet, at start), `null` (signed out: the sign-in screen) and a user.
  *
  *   · a reload with a valid session, or opening the cached copy offline: undefined → user (never null):

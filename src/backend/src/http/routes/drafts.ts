@@ -9,7 +9,7 @@ import { objectBody, RateLimiter } from '../input.ts';
 /** Changes that can be asked about (X-Op-Id); a whole draft fits in the body (its length is checked by the service) */
 const OP = { config: { op: true }, bodyLimit: PLATFORM.drafts.textMax * SERVER.jsonBytesPerChar + SERVER.jsonBodyLimitBytes } as const;
 
-/** Drafts of the assistant document (AP2_DOC_BORRADORES): read when the flow opens, saved while typing */
+/** Drafts of the assistant document (REQ_DOC_DRAFTS): read when the flow opens, saved while typing */
 export function draftRoutes(app: FastifyInstance, deps: AppDeps): void {
   const saves = new RateLimiter(RATE_LIMITS.editOps.windowMs, RATE_LIMITS.editOps.max);
   const flowOf = (v: string): DraftFlow => {

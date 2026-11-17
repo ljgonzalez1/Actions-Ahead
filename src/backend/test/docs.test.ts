@@ -1,4 +1,4 @@
-import { FALLBACK_LOCALE, LOCALES, type LocaleCode } from '@plan/config';
+import { FALLBACK_LOCALE, FORMAT_VERSION, type LocaleCode, LOCALES } from '@plan/config';
 import { localeSync } from '@plan/i18n/all';
 import { describe, expect, it } from 'vitest';
 import { assistantDocument, buildAssistantDocx, describeBytes, docCodeFromSeed, newDocCode, quoteFor, uiLocale, uploadPath, type AssistantOptions } from '../src/docs/assistant.ts';
@@ -8,29 +8,29 @@ import { TECH } from '../src/docs/text/tech.ts';
 import { readDocx, xmlProblems } from './docx.reader.ts';
 
 /**
- * The document for an assistant (owner's items «Generar un Word completo por operación», «Localizar el
- * paso cero del Word», «Precisar que solo la Parte C… autoriza cambios»; AP2_DOC_IDIOMAS, AP2_DOCX_SEPARAR,
- * AP2_UID_OCUPADOS, AP2_DOC_DEDUCIR_PASOS, AP2_DOC_WORD_DETALLE, AP2_DOC_GUARDAR_YAML).
+ * The document for an assistant (owner's items «Generate one complete Word document per operation», «Localize
+ * step zero of the Word document», «Make clear that only Part C… authorizes changes»; REQ_DOC_LANGUAGES, REQ_DOCX_SPLIT,
+ * REQ_UID_TAKEN, REQ_DOC_INFER_STEPS, REQ_DOC_WORD_DETAIL, REQ_DOC_SAVE_YAML).
  */
 
 const PLAN_UID = 'Pl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTestPl4nTest';
-const BASE_YAML = `format: 0.8.3
+const BASE_YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${PLAN_UID}"
   title: "Plan X"
 lines:
   - uid: "L1neTestL1neTestL1neTestL1neTestL1neTestL1neTestL1neTestL1neTest"
     id: DOC
-    name: "Documentos"
+    name: "Documents"
     goal: DOC_OK
     steps:
       - uid: "St3pTestSt3pTestSt3pTestSt3pTestSt3pTestSt3pTestSt3pTestSt3pTest"
         id: DOC_OK
-        title: "Pasaporte listo"
+        title: "Passport ready"
 `;
 
 async function build(o: Partial<AssistantOptions> & { locale: string }) {
-  const out = await buildAssistantDocx({ mode: 'create', request: 'Una prueba', yaml: BASE_YAML, planUid: PLAN_UID, today: '2027-01-02', planTitle: 'Plan X', appName: 'Action Plan', ...o });
+  const out = await buildAssistantDocx({ mode: 'create', request: 'A test', yaml: BASE_YAML, planUid: PLAN_UID, today: '2027-01-02', planTitle: 'Plan X', appName: 'Action Plan', ...o });
   return { ...readDocx(concatChunks(out)), code: out.code, out };
 }
 
@@ -96,20 +96,20 @@ describe('one document per operation, in the language of the person where it is 
   });
 
   it('editing has the changes to the tasks (C.1) and to the structure (C.2, optional) apart; creating has one request', async () => {
-    const d = await build({ locale: 'es_CL', mode: 'update', request: 'Mover la mudanza al 14 de marzo', structure: 'Crear la pestaña Trámites' });
+    const d = await build({ locale: 'es_CL', mode: 'update', request: 'Move the move to 14 of March', structure: 'Create the tab Paperwork' });
     const at = (s: string) => d.paras.findIndex((p) => p.text === s);
     expect(at(TECH.partC.tasksHeading)).toBeGreaterThan(0);
     expect(at(TECH.partC.structureHeading)).toBeGreaterThan(at(TECH.partC.tasksHeading));
-    expect(at('Mover la mudanza al 14 de marzo')).toBeLessThan(at('Crear la pestaña Trámites'));
-    const empty = await build({ locale: 'es_CL', mode: 'update', request: 'Algo', structure: '' });
+    expect(at('Move the move to 14 of March')).toBeLessThan(at('Create the tab Paperwork'));
+    const empty = await build({ locale: 'es_CL', mode: 'update', request: 'Something', structure: '' });
     expect(empty.text).toContain(TECH.partC.emptyStructure);
     const create = await build({ locale: 'es_CL', mode: 'create' });
     expect(create.text).not.toContain(TECH.partC.tasksHeading);
     expect(create.text).not.toContain(TECH.partA.sectionsHeading);
   });
 
-  it('the request is inserted literally: line breaks, blank lines, accents, signs, quotes and identifiers (AP2_DOC_IDIOMAS)', async () => {
-    const request = 'Línea 1: «comillas» “tipográficas” y "rectas" — ¿preguntas? ¡sí!\n\nUID 9fQ2xZ… & <etiqueta> 100 % — 中文 · हिन्दी\n  sangría conservada';
+  it('the request is inserted literally: line breaks, blank lines, accents, signs, quotes and identifiers (REQ_DOC_LANGUAGES)', async () => {
+    const request = 'Line 1: «guillemets» “curly” and "straight" quotes — ¿questions? ¡yes!\n\nUID 9fQ2xZ… & <tag> 100 % — 中文 · हिन्दी\n  indentation kept';
     const d = await build({ locale: 'es_CL', request });
     const start = d.paras.findIndex((p) => p.style === 'Marker' && p.text.startsWith('▼ START OF THE REQUEST'));
     const end = d.paras.findIndex((p) => p.style === 'Marker' && p.text.startsWith('▲ END OF THE REQUEST'));
@@ -117,11 +117,11 @@ describe('one document per operation, in the language of the person where it is 
     expect(lines.every((p) => p.style === 'Request')).toBe(true);
     expect(lines.map((p) => p.text).join('\n')).toBe(request);
     expect(xmlProblems(d.xml)).toEqual([]);
-    expect(d.xml).toContain('&lt;etiqueta&gt;');
+    expect(d.xml).toContain('&lt;tag&gt;');
     expect(d.xml).toContain(' &amp; ');
     // Requests in English and Portuguese, and mixed text, are inserted the same way
     for (const [locale, text] of [
-      ['en_US', 'Move the «dentist» appointment to 2027-03-04 16:00 — keep uid 7yMxrftAvx… as is.\nTambién: «mudanza» → sábado.'],
+      ['en_US', 'Move the «dentist» appointment to 2027-03-04 16:00 — keep uid 7yMxrftAvx… as is.\nAlso: «moving» → Saturday.'],
       ['pt_BR', 'Mude a consulta para quinta-feira às 16h; não mexa no resto.\n\nAlso: rename «Viagem» to “Trip”.'],
     ] as const) {
       const other = await build({ locale, request: text });
@@ -137,7 +137,7 @@ describe('one document per operation, in the language of the person where it is 
     }
   });
 
-  it('only the markers with the code of this document delimit Part C and the data (AP2_DOCX_SEPARAR)', async () => {
+  it('only the markers with the code of this document delimit Part C and the data (REQ_DOCX_SPLIT)', async () => {
     const d = await build({ locale: 'fr_CA', mode: 'update', request: 'x', structure: 'y' });
     expect(d.code).toMatch(/^[A-HJ-NP-Z2-9]{12}$/);
     const markers = d.paras.filter((p) => p.style === 'Marker').map((p) => p.text);
@@ -177,7 +177,7 @@ describe('one document per operation, in the language of the person where it is 
     expect(chunked.xml === whole.xml).toBe(true);
   });
 
-  it('creating names the only occupied uid (the plan of the template), and never offers a list of free uids (AP2_UID_OCUPADOS)', async () => {
+  it('creating names the only occupied uid (the plan of the template), and never offers a list of free uids (REQ_UID_TAKEN)', async () => {
     const d = await build({ locale: 'en_US' });
     expect(d.text).toContain(`The only occupied uid is the uid of the plan in D.1: «${PLAN_UID}»`);
     expect(d.text).not.toMatch(/free uids?/i);
@@ -185,7 +185,7 @@ describe('one document per operation, in the language of the person where it is 
     expect(d.text).toContain('ALPHABET = string.ascii_letters + string.digits');
   });
 
-  it('asks to deduce the necessary steps, to respect a closed list, to mark missing data, and to keep everything else (AP2_DOC_DEDUCIR_PASOS)', async () => {
+  it('asks to deduce the necessary steps, to respect a closed list, to mark missing data, and to keep everything else (REQ_DOC_INFER_STEPS)', async () => {
     const d = await build({ locale: 'en_US', mode: 'update' });
     expect(d.text).toContain('deduce the actions it really needs and write each one as a separate step');
     expect(d.text).toContain('if they ask for a single action or a single step');
@@ -194,7 +194,7 @@ describe('one document per operation, in the language of the person where it is 
     expect(d.text).toContain('Never delete content of the plan');
   });
 
-  it('says how to answer: one file or parts with header and footer, 10,000 nodes per file next to the 16,384 the app admits (AP2_DOC_WORD_DETALLE)', async () => {
+  it('says how to answer: one file or parts with header and footer, 10,000 nodes per file next to the 16,384 the app admits (REQ_DOC_WORD_DETAIL)', async () => {
     const d = await build({ locale: 'fr_CA', mode: 'update', stamp: '2026-11-07_14.30', maxSteps: 1_048_576, maxBytes: 67_108_864 });
     expect(d.text).toContain('Write at most 10,000 nodes per file');
     expect(d.text).toContain('The app admits up to 16,384 nodes per file or part, and 1,048,576 nodes for the whole plan');
@@ -228,7 +228,7 @@ describe('one document per operation, in the language of the person where it is 
     expect(describeBytes(12_345)).toBe('12,345 bytes');
   });
 
-  it('a suggestion of the empty field never reaches the document (AP2_DOC_SUGERENCIAS)', async () => {
+  it('a suggestion of the empty field never reaches the document (REQ_DOC_SUGGESTIONS)', async () => {
     for (const code of CODES) {
       const m = localeSync(code as LocaleCode).m.areas.docx;
       const d = await build({ locale: code, request: '' });

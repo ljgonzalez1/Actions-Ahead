@@ -28,7 +28,7 @@ export function bcp47(locale: LocaleCode): string {
 export type HourCycle = 'h12' | 'h23';
 
 export interface FmtOptions {
-  /** The person's own 12 / 24 hours (APP_RELOJ): their device's format, or their choice */
+  /** The person's own 12 / 24 hours (REQ_CLOCK): their device's format, or their choice */
   hourCycle?: HourCycle | null;
 }
 

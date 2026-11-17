@@ -10,7 +10,7 @@ import { ScrollRow } from '../ui/ScrollRow.tsx';
 /**
  * Visibility filters of the calendar: one switch per category of core's single classification (the
  * same eight categories, names and colours as the board, the Steps panel and the legend: owner's
- * request «Aplicar los mismos criterios en todas las vistas»). They only hide or show: the plan and its
+ * request «Apply the same criteria in every view»). They only hide or show: the plan and its
  * progress never change. Large screens: small switches next to the calendar. Phones: one compact
  * button (with a dot while something is hidden) that opens the list of switches.
  */

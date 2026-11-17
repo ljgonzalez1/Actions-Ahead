@@ -55,7 +55,7 @@ export function dateToDoc(d: DateValue): string | string[] | undefined {
       if (!d.step) return undefined;
       const base = d.field ? `${d.step}.${d.field}` : d.step;
       if (d.amount && Number(d.amount) > 0) return `${base} ${d.sign} ${d.amount} ${d.unit}`;
-      // v0.8.3 AP2_FECHAS_HABILES_EDITOR: «0 business days after completing X» is the day of the completion (not its instant)
+      // REQ_DATES_BUSINESS_DAYS_EDITOR: «0 business days after completing X» is the day of the completion (not its instant)
       return d.unit === 'bd' && d.field === 'done' && d.amount.trim() === '0' ? `${base} + 0 bd` : base;
     }
     case 'text': {

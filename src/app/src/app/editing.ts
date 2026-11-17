@@ -47,7 +47,7 @@ export async function applyEdit(ops: EditOp[], success?: string, opts: { lineTab
     return { ok: true, uidMap: r.uidMap, ...(r.queued ? { queued: true } : {}) };
   } catch (e) {
     if (e instanceof ApiError && e.code === 'plan-invalid') return { ok: false, issues: e.extra.issues ?? [] };
-    // «Volver a intentar»: the same operations again (the editor keeps its form open meanwhile)
+    // «Try again»: the same operations again (the editor keeps its form open meanwhile)
     const retry = (): Promise<EditResult> => applyEdit(ops, success, opts);
     if (retryable(e)) {
       failedWithRetry(e, t().sync.saveFailed, () => void retry());

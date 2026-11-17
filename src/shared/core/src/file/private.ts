@@ -3,7 +3,7 @@ import { cleanNoteText } from '../policy.ts';
 import type { ObjectSpec, Spec } from './spec.ts';
 
 /**
- * Private sections of a full export (owner's request «Compartidos, notas, YAML y Word»): an
+ * Private sections of a full export (owner's request «Shared links, notes, YAML and Word»): an
  * OPTIONAL root key `private:` of tasks.yaml, written only for the owner's own full download and
  * read back on re-import. It is separate from the plan data (lines, steps, tabs…): an assistant
  * never needs it, a plan without it is complete, and the plan validation ignores it.

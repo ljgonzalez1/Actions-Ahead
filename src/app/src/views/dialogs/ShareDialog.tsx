@@ -20,7 +20,7 @@ import { Modal } from '../ui/Modal.tsx';
 import { errorSentence } from './errorSentence.ts';
 
 /**
- * Shared links (APP_COMPARTIR, APP_REVOCAR): the tabs to show are chosen one by one (or the whole
+ * Shared links (REQ_SHARE, REQ_REVOKE): the tabs to show are chosen one by one (or the whole
  * plan); the link may expire; it can be blocked at once. Whoever has it sees those tabs and their
  * progress, read only — nothing of the other tabs, not even what the shared lines depend on.
  */
@@ -41,7 +41,7 @@ export function ShareDialog({ tab }: { tab: string | null }) {
     const info = errorInfo(e);
     setProblem(errorSentence(m, info));
   };
-  // A link being prepared is not lost by leaving by mistake (APP_CIERRE)
+  // A link being prepared is not lost by leaving by mistake (REQ_CLOSE)
   useHoldLeave(busy || chosen.length > 0 || !!label.trim() || !!expires, 'edit');
 
   const [loadFailed, setLoadFailed] = useState(false);

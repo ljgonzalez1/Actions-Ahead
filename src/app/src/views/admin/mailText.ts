@@ -2,7 +2,7 @@ import { MAIL_OUTBOX } from '@plan/config';
 import type { MailDeliveryView, MailOutboxStatus, MailStatus } from '@plan/core';
 import type { Messages } from '@plan/i18n';
 
-/** Words of the mail panels shared by the settings, the outbox and the messages (AP2_CORREO_*) */
+/** Words of the mail panels shared by the settings, the outbox and the messages (REQ_MAIL_*) */
 
 export type Tone = 'ok' | 'info' | 'warn' | 'error';
 

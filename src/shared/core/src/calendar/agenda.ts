@@ -96,7 +96,7 @@ export function eventGroup(e: { kind: TimelineEntryKind; start: Date; end: Date;
   const last = (e.allDay ? endOfDay(e.end) : e.end).getTime();
   if ((DUE_KINDS.has(e.kind) && last < t) || ne.timing.overdue || ne.timing.late) return 'overdue';
   const first = (e.allDay ? startOfDay(e.start) : e.start).getTime();
-  // v0.8.3: a step in «doing» is in progress whatever its dates say
+  // A step in «doing» is in progress whatever its dates say
   if (ne.doing) return 'active';
   if (last > first && first <= t && t <= last && (e.allDay ? dayIndex(e.end) > dayIndex(e.start) : true)) return 'active';
   return 'pending';

@@ -6,6 +6,8 @@ import type {
   AdminMessageSendResponse,
   AdminProfileRequest,
   AvatarCrop,
+  ErrorMailLimitSave,
+  ErrorMailLimitView,
   MailOutboxEntry,
   MailOutboxResponse,
   MailSettingsSaveRequest,
@@ -27,7 +29,7 @@ import type {
 import { ackTime, ApiError, apiFetch, ensureApi, errorFrom, noteContact, noteSessionGrant, offlineError, openApiXhr, timeoutError, type AckSize } from './http.ts';
 
 /**
- * HTTP client of the v0.8.3 services (kept apart from api.ts so the areas do not collide): avatars,
+ * HTTP client of the services (kept apart from api.ts so the areas do not collide): avatars,
  * the password recovery, and the administration of mail, messages, storage and the own profile.
  * Same conventions as api.ts: «X-Requested-With», the session cookie, a confirmation time for
  * changes («X-Ack-Timeout») and an abort for reads that stall.
@@ -140,31 +142,34 @@ function avatarQuery(crop: AvatarCrop | null, rev?: number): string {
 }
 
 export const servicesApi = {
-  /* Avatars (AP2_AVATAR_*) */
+  /* Avatars (REQ_AVATAR_*) */
   registrationAvatar: (file: Blob, crop: AvatarCrop | null, onProgress?: (f: number) => void) => uploadPicture<RegistrationAvatarResponse>('POST', `/api/auth/register/avatar${avatarQuery(crop)}`, file, onProgress),
   replaceAvatar: (file: Blob, crop: AvatarCrop | null, rev: number, onProgress?: (f: number) => void) => uploadPicture<SessionResponse>('PUT', `/api/me/avatar${avatarQuery(crop, rev)}`, file, onProgress),
   removeAvatar: (rev: number) => json<SessionResponse>('DELETE', `/api/me/avatar?rev=${rev}`, undefined, { ack: 'minor' }),
 
-  /* Password recovery (AP2_RECUPERAR_CONTRASENA) */
+  /* Password recovery (REQ_RECOVER_PASSWORD) */
   requestReset: (email: string) => json<{ status: 'sent' }>('POST', '/api/auth/password-reset', { email }, { ack: 'minor', timeoutMs: ackTime('major') }),
   checkReset: (token: string) => json<PasswordResetCheckResponse>('POST', '/api/auth/password-reset/check', { token }),
   confirmReset: (token: string, password: string) => json<void>('POST', '/api/auth/password-reset/confirm', { token, password }, { ack: 'minor', timeoutMs: ackTime('major') }),
 
-  /* The administrator's own profile (AP2_ADMIN_PERFIL) */
+  /* The administrator's own profile (REQ_ADMIN_PROFILE) */
   adminProfile: (body: AdminProfileRequest) => json<SessionResponse>('PUT', '/api/admin/profile', body, { ack: 'minor' }),
 
-  /* Mail (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR, AP2_CORREO_MENSAJES) */
+  /* Mail (REQ_MAIL_PANEL, REQ_MAIL_VERIFY, REQ_MAIL_MESSAGES) */
   mailSettings: () => json<MailSettingsView>('GET', '/api/admin/mail'),
   saveMail: (body: MailSettingsSaveRequest) => json<MailSettingsView>('PUT', '/api/admin/mail', body, { ack: 'minor' }),
   testMail: (body: MailTestRequest) => json<MailTestResponse>('POST', '/api/admin/mail/test', body, { ack: 'minor', timeoutMs: MAIL_WAIT_MS }),
   verifyMail: (body: MailVerifyRequest) => json<MailSettingsView>('POST', '/api/admin/mail/verify', body, { ack: 'minor' }),
   outbox: () => json<MailOutboxResponse>('GET', '/api/admin/mail/outbox'),
+  // The daily limit of error e-mails to the administrator (ERROR_REPORTS)
+  errorMailLimit: () => json<ErrorMailLimitView>('GET', '/api/admin/error-reports'),
+  saveErrorMailLimit: (body: ErrorMailLimitSave) => json<ErrorMailLimitView>('PUT', '/api/admin/error-reports', body, { ack: 'minor' }),
   retryOutbox: (id: number) => json<{ entry: MailOutboxEntry }>('POST', `/api/admin/mail/outbox/${enc(String(id))}/retry`, {}, { ack: 'minor', timeoutMs: MAIL_WAIT_MS }),
   previewMessage: (body: AdminMessageRequest) => json<AdminMessagePreview>('POST', '/api/admin/mail/messages/preview', body),
   sendMessage: (body: AdminMessageSendRequest) => json<AdminMessageSendResponse>('POST', '/api/admin/mail/messages', body, { ack: 'minor', timeoutMs: MAIL_WAIT_MS }),
 
-  /* Storage (AP2_S3_REFERENCIAS, AP2_S3_RECORTAR) */
-  // v0.8.3 · network settings of the administration (AP2_RED_PANEL)
+  /* Storage (REQ_S3_REFERENCES, REQ_S3_TRIM) */
+  // Network settings of the administration (REQ_NETWORK_PANEL)
   network: () => json<NetworkSettingsView>('GET', '/api/admin/network'),
   saveNetwork: (body: NetworkSettingsSaveRequest) => json<NetworkSettingsView>('PUT', '/api/admin/network', body, { ack: 'minor' }),
   storage: () => json<StorageSummary>('GET', '/api/admin/storage'),

@@ -6,7 +6,7 @@ import type { ErrorInfo, PlanRoute } from './types.ts';
 import { errorInfo } from './ui.ts';
 
 /**
- * One import of YAML (AP2_YAML_ERROR_MODAL, AP2_IMPORTACION_QA, AP2_ACTUALIZAR_SIN_BORRAR): the files
+ * One import of YAML (REQ_YAML_ERROR_MODAL, REQ_IMPORT_QA, REQ_UPDATE_NO_DELETE): the files
  * or the pasted text, what the server said about them and the confirmations, kept apart from the
  * dialog that draws them. A rejected preview keeps the text, the files and the list of problems;
  * «View» and «View more» only move inside the dialog; correcting a file and checking again uses the
@@ -155,7 +155,7 @@ export function createImportSession(opts: { route: PlanRoute; api: ImportApi; on
       return () => listeners.delete(l);
     },
     readyInput,
-    /** Nothing typed and nothing attached (the close still asks: AP2_SUBIDA_SALIR) */
+    /** Nothing typed and nothing attached (the close still asks: REQ_UPLOAD_LEAVE) */
     isEmpty: () => !state.files.length && !state.text.trim(),
     setRoute(route: PlanRoute): void {
       if (busy() || route === state.route) return;

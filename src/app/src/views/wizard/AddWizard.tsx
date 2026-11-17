@@ -24,6 +24,7 @@ import { Modal } from '../ui/Modal.tsx';
 import { ScrollRow } from '../ui/ScrollRow.tsx';
 import { MarkdownField } from '../editor/inputs.tsx';
 import { NodeEditor } from '../editor/node/NodeEditor.tsx';
+import { PracticeHint } from '../tutorial/Practice.tsx';
 import { combineProblems, issueKey, UNITS, wizardProblems, type Kind, type Problem, type WizardForm as Form, type WizardStep as Step } from './checks.ts';
 
 /**
@@ -32,7 +33,7 @@ import { combineProblems, issueKey, UNITS, wizardProblems, type Kind, type Probl
  * where it goes (a line, its tabs, whether it is the goal of the line), what it depends on and
  * what depends on it, whether something blocks it, its dates and duration, the place, tags,
  * a description and files. What is missing or contradictory is said at its question, with how
- * to fix it (APP_CREAR_ERRORES, APP_CREAR_FECHAS): the wizard's own checks, and the plan rules
+ * to fix it (REQ_CREATE_ERRORS, REQ_CREATE_DATES): the wizard's own checks, and the plan rules
  * of the edit it would send (checked here as the server will).
  */
 
@@ -90,7 +91,7 @@ function StepPicker({ plan, picked, onChange, exclude, label, hint }: { plan: Co
 }
 
 /**
- * v0.8.3 (AP2_EDITOR_SIMPLE): a new step is made with the common node editor (guided by default, or the
+ * (REQ_EDITOR_SIMPLE): a new step is made with the common node editor (guided by default, or the
  * advanced mode of this device) — the same one the calendar and the menus open; this wizard keeps
  * the creation of a line (with, optionally, its first step).
  */
@@ -145,7 +146,7 @@ function LineWizard({ mode, line }: { mode: 'step' | 'line'; line: string | null
   const uids = useRef({ lane: newUid(), step: newUid() });
   const ev = useEvaluation();
   const nowMs = useStore((s) => s.nowMs);
-  // Something written: leaving asks first (APP_CIERRE)
+  // Something written: leaving asks first (REQ_CLOSE)
   const started = !!(form.title.trim() || form.description.trim() || form.options.length || form.newLine.trim() || form.requires.length || form.dependents.length || form.date || form.due || form.deadline || form.durationN || form.address.trim() || form.tags.length || form.files.length || form.blocked.trim());
   useHoldLeave(started || busy, 'edit');
 
@@ -534,6 +535,7 @@ function LineWizard({ mode, line }: { mode: 'step' | 'line'; line: string | null
       }
     >
       <div className="wizard-body">
+        <PracticeHint />
         <h3 className="wizard-question">{w.questions[step]}</h3>
         {body()}
         {here.length > 0 && (

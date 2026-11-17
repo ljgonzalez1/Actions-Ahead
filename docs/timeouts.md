@@ -1,7 +1,7 @@
-# Timeouts of Action Plan v0.8.3
+# Timeouts of Action Plan
 
-AP2_TIMEOUT_AUMENTAR and the owner's items «Aumentar 30 % los timeouts predeterminados» and
-«Ampliar el límite de generación del Word».
+REQ_TIMEOUT_INCREASE and the owner's items «Increase the default timeouts by 30 %» and «Extend the
+time limit for generating the Word document».
 
 - Every **reference** timeout that covers a request or a transfer is multiplied by **1.30** (the
   «Reference» column below). Intervals, margins, retries and processing limits keep their reference
@@ -39,7 +39,7 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Browser (`src/app`)
 
-| Operation | Reference | v0.8.3 | Unit | Where (variable / constant) | First limit with v0.8.3 defaults |
+| Operation | Reference | Default | Unit | Where (variable / constant) | First limit with the defaults |
 |---|---|---|---|---|---|
 | Ordinary request that reads (`send()` without ack) | 20 s | **26 s** | ms | `UI_TIMING.requestTimeoutMs` | the gateway's 13 s idle read (504), then this |
 | Confirmation of a small change | 2 s | **2.6 s** (`.env`: 4 s kept) | ms | `ACK_MINOR_MS` → `ACK.minorMs` | this, then the window of asking |
@@ -50,19 +50,19 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 | `GET /api/ping` | 4 s | **5.2 s** | ms | `CONNECTION.pingTimeoutMs` | this |
 | «Lost connection» notice | 30 s | 30 s | ms | `CONNECTION.lostAfterMs` | — (a detection threshold, unchanged) |
 | `GET /api/locale-hint` before the first render | 1.5 s | **1.95 s** | ms | `UI_TIMING.localeHintTimeoutMs` | this (the language is then guessed from the device) |
-| Each address of `PUBLIC_API_URL` asked «who are you?» before the next one is used (AP2_API_CADENA) | 3 s | **3.9 s** | ms | `API_ROUTE.probeTimeoutMs` (`TIMEOUTS_MS.clientApiProbe`) | this (then the next address of the chain) |
+| Each address of `PUBLIC_API_URL` asked «who are you?» before the next one is used (REQ_API_CHAIN) | 3 s | **3.9 s** | ms | `API_ROUTE.probeTimeoutMs` (`TIMEOUTS_MS.clientApiProbe`) | this (then the next address of the chain) |
 | Service worker: network before the kept copy of a page | 4 s | **5.2 s** | ms | `OFFLINE.navigationTimeoutMs` | this (then the cached page) |
 | Download and install of a new service worker | 10 s | **13 s** | ms | `UI_TIMING.serviceWorkerInstallTimeoutMs` | this |
 | Start watchdog (offers to try again) | 20 s | **26 s** | ms | `ERRORS.bootWatchdogMs`, `OFFLINE_SYNC.bootWatchdogMs` | the request timeouts above end first or at the same time |
-| Start: network check / session check (offline area, AP2_OFFLINE_ABRIR) | 4 s / 8 s | **5.2 s / 10.4 s** | ms | `OFFLINE_SYNC.bootPingTimeoutMs`, `bootSessionTimeoutMs` | the local copy is shown meanwhile |
+| Start: network check / session check (offline area, REQ_OFFLINE_OPEN) | 4 s / 8 s | **5.2 s / 10.4 s** | ms | `OFFLINE_SYNC.bootPingTimeoutMs`, `bootSessionTimeoutMs` | the local copy is shown meanwhile |
 | Splash: show the site anyway | 20 s | **26 s** | ms | `SPLASH.maxWaitMs` | idem |
 | DOCX for an assistant (create / edit) | 20 s (the ordinary request) | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` | the API's 65 s generation limit |
-| Download of the whole plan as YAML (also the administrator's download of an account, AP2_ADMIN_YAML) | 20 s | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` (same budget) | the gateway DOCX route (67 s) |
-| Test e-mail or message of the administration (AP2_CORREO_PANEL) | 20 s (the ordinary request) | **29 s** | ms | `MAIL_WAIT.clientTimeoutMs` | the API answers «queued» at 25 s |
+| Download of the whole plan as YAML (also the administrator's download of an account, REQ_ADMIN_YAML) | 20 s | **69 s** | ms | `DOCX_GENERATION.clientTimeoutMs` (same budget) | the gateway DOCX route (67 s) |
+| Test e-mail or message of the administration (REQ_MAIL_PANEL) | 20 s (the ordinary request) | **29 s** | ms | `MAIL_WAIT.clientTimeoutMs` | the API answers «queued» at 25 s |
 
 ### API (`src/backend`)
 
-| Operation | Reference | v0.8.3 | Unit | Where | First limit |
+| Operation | Reference | Default | Unit | Where | First limit |
 |---|---|---|---|---|---|
 | «In progress» (202) answer of a change still running | 8 s | **10.4 s** | ms | `OPS_EARLY_REPLY_MS` → `OPS.earlyReplyMs` | this (below the gateway's 13 s; checked at start) |
 | Extra time of a change with an identifier | 10 s | **13 s** | ms | `OPS_FLEX_MS` → `OPS.flexMs` | ACK + this − 0.4 s margin |
@@ -80,7 +80,7 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Gateway (`src/gateway`, nginx)
 
-| Directive | Reference | v0.8.3 | Variable (default) | Notes |
+| Directive | Reference | Default | Variable (default) | Notes |
 |---|---|---|---|---|
 | `proxy_read_timeout`, `proxy_send_timeout` | 10 s | **13 s** | `GATEWAY_PROXY_TIMEOUT` (`13s`) | idle time between two reads or writes, not the whole request |
 | idem on `/api/docs/`, `/api/plan/yaml` and `/api/admin/users/{id}/plan/yaml` | 10 s | **67 s** | `GATEWAY_DOCX_TIMEOUT` (`67s`) | = 65 s of generation + 2 s |
@@ -94,14 +94,14 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
 
 ### Containers
 
-| Check | Reference | v0.8.3 | Where |
+| Check | Reference | Default | Where |
 |---|---|---|---|
 | `HEALTHCHECK --timeout` of every image, `healthcheck.timeout` of compose.yml and stack.yml | 5 s | **6.5 s** | Dockerfiles, `compose.yml`, `stack.yml` (`HEALTHCHECK_TIMEOUT`) |
 | Intervals, start periods, retries | unchanged | unchanged | idem |
 
 ## What the tests prove
 
-- `src/backend/test/timeouts.test.ts`: every v0.8.3 value is the reference × 1.3 (13 s, 26 s, 39 s…); the DOCX
+- `src/backend/test/timeouts.test.ts`: every default is the reference × 1.3 (13 s, 26 s, 39 s…); the DOCX
   limit is 65 s = 2.5 × 26 s = 3.25 × 20 s; the layers are ordered; the defaults of the gateway's
   Dockerfile, its template, compose.yml and stack.yml are the ones of shared/config; values set in
   `.env` are kept; an S3 answer after 31 s now arrives and one after 40 s is aborted at 39 s (fake
@@ -110,5 +110,5 @@ Manager, a load balancer, Cloudflare) has its own timeout: give it at least `GAT
   is given up at 26 s with a recoverable error; a DOCX generated in 66 s arrives and one that takes
   longer than 69 s is given up.
 - `src/app/test/ops.test.ts` keeps covering late, «in progress», lost and retried changes.
-- Through the deployed gateway (docs/v0.8.3/reports/infra.md): the DOCX route answers through
+- Through the deployed gateway (docs/design/reports/infra.md): the DOCX route answers through
   `/api/docs/assistant`, and `nginx -T` shows every value above.

@@ -5,7 +5,7 @@ import { countRuleOccurrences, findOccurrenceIndex, isFiniteRule, type Recurrenc
 import { addLocalDays, compareLocal, convertLocalToInstant, formatLocalDateTime, getLocalMidnight, isValidTimeZone, readLocalDateTime } from './zone.ts';
 
 /**
- * The `recurrence` field of a step (format 0.8.3, AP2_REC_MODELO): its specification (for the reader
+ * The `recurrence` field of a step (the plan format, REQ_RECURRENCE_MODEL): its specification (for the reader
  * of keys and the JSON Schema) and the reader that turns it into a normalized RecurrenceRule.
  */
 
@@ -71,7 +71,7 @@ export const COUNT_GOAL_SPEC: ObjectSpec = {
 export const RECURRENCE_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Recurrence',
-  desc: 'Recurring event (one node with a series of occurrences, AP2_REC_MODELO): each occurrence is identified by its original local start and has its own progress',
+  desc: 'Recurring event (one node with a series of occurrences): each occurrence is identified by its original local start and has its own progress',
   required: ['every', 'from'],
   fields: {
     every: str('Interval: n + d (days) | w (weeks) | mo (months) | y (years), n from 1 to 1000', ['1 d', '2 w', '1 mo', '1 y']),

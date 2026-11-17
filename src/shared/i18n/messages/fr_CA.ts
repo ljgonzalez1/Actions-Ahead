@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `La couleur ${q(p['value'])} de la ligne ${q(p['line'])} est le vert des objectifs, réservé aux objectifs\u00a0: la ligne reçoit une couleur proche.`,
     'checklist-empty': (p) => `Un point de la liste de ${q(p['step'])} n’a pas de texte\u00a0: il est ignoré.`,
     'checklist-ignored': (p) => `${q(p['step'])} se termine d’elle-même ou est une décision ou une note\u00a0: elle ne peut pas avoir de liste (elle est ignorée).`,
-    // v0.8.3 · fichiers, parties et limites
+    // Fichiers, parties et limites
     'yaml-bytes-exceeded': (p) => `Le YAML de cette livraison compte ${f.number(Number(p['bytes']))} octets, et le maximum est de ${f.number(Number(p['max']))} octets (64 Mio) pour l’ensemble de ses fichiers${p['file'] ? ` (le plus gros est ${q(p['file'])})` : ''}. Retirez le contenu inutile ou livrez un plan plus petit.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} déclare ${f.number(Number(p['count']))} nœuds (étapes et groupes), et un fichier ou une partie peut en avoir au plus ${f.number(Number(p['max']))}. Divisez-le en plus de parties : une ligne peut continuer dans la partie suivante avec le même uid.`,
     'plan-nodes-exceeded': (p) => `Le plan aurait ${f.number(Number(p['count']))} nœuds en comptant chaque répétition de ${q('repeat')}, et le maximum est de ${f.number(Number(p['max']))}. Utilisez moins de répétitions ou divisez le plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} indique être la partie ${s(p['index'])}, donc son nom devrait être ${q(p['expected'])}. Renommez le fichier ou vérifiez son en-tête.`,
     'part-version-mixed': (p) => `${q(p['file'])} est au format ${q(p['found'])}, mais chaque partie doit être au format ${s(p['version'])}. Générez de nouveau les parties avec la même version.`,
     'part-count-mismatch': (p) => `Le pied de ${q(p['file'])} compte ${s(p['declared'])} ${p['what'] === 'lines' ? 'lignes' : 'étapes'}, mais le fichier en contient ${s(p['found'])} : la partie est incomplète ou a été modifiée à la main. Téléversez de nouveau la partie complète.`,
-    // v0.8.3 · une mise à jour ne supprime jamais par absence
+    // Une mise à jour ne supprime jamais par absence
     'delete-unknown': (p) => (p['found'] ? `L’uid ${q(p['uid'])} à supprimer appartient à ${deleteKind(p['found']).a}, pas à ${deleteKind(p['kind']).a} : corrigez son ${q('kind')}.` : `Il n’y a ${deleteKind(p['kind']).none} avec l’uid ${q(p['uid'])} dans le plan actuel : vérifiez l’uid que vous voulez supprimer.`),
     'delete-kept': (p) => `L’uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) figure dans le fichier et aussi dans ${q('delete')} : gardez-le à un seul de ces deux endroits.`,
     'delete-mode': () => `${q('delete')} ne s’utilise qu’avec ${q('mode: update')}. Un plan complet (${q('mode: full')}) omet simplement ce qu’il ne garde pas.`,
-    // v0.8.3 · champs du format 0.8.3
+    // Champs du the plan format
     'zone-invalid': (p) => `${q(p['value'])} n’est pas un fuseau horaire. Utilisez un nom IANA comme ${q('America/Toronto')} ou ${q('Europe/Paris')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} est de type ${kindLabels[s(p['type'])] ?? s(p['type'])}, elle ne peut donc pas être ${q(p['status'])}. Utilisez un état que son type admet.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} n’admet qu’un seul parcours, mais ${q(p['chosen'])} sont choisies. Gardez-en une seule ou indiquez ${q('selection: multiple')}.`,
@@ -325,7 +325,6 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} est faite\u00a0: décochez-la avant de changer sa liste`,
     'checklist-saved': (p) => `${s(p['title'])}\u00a0: ${f.number(Number(p['done']))} sur ${f.number(Number(p['total']))} faits`,
     'checklist-unknown': () => 'Ce point de la liste n’existe plus',
-    // v0.8.3
     started: (p) => `Commencé : ${s(p['title'])}`,
     paused: (p) => `De retour à faire : ${s(p['title'])}`,
     cancelled: (p) => `Annulé : ${s(p['title'])}`,
@@ -409,9 +408,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v0.8.3 services (storage, avatars, mail, password recovery)
+    // Services (storage, avatars, mail, password recovery)
     ...servicesErrors.fr_CA(f),
-    // v0.8.3 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.fr_CA(f),
     unauthorized: () => 'Votre session a expiré. Reconnectez-vous.',
     forbidden: () => 'Vous n’avez pas accès à ceci.',
@@ -1696,8 +1695,8 @@ export default function messages(f: Fmt): Messages {
       completeAction: 'Compléter',
     },
     register: {
-      title: 'Demander un compte',
-      button: 'Demander un compte',
+      title: 'Demander un compte gratuit',
+      button: 'Demander un compte gratuit',
       hint: 'Remplissez vos données. L’administration examine la demande; vous pourrez vous connecter une fois qu’elle sera approuvée.',
       notes: 'Message pour l’administration',
       notesHint: 'Ce qui peut aider à approuver la demande.',
@@ -1908,6 +1907,12 @@ export default function messages(f: Fmt): Messages {
       title: 'Un problème est survenu',
       body: 'Cette partie de l’écran a cessé de fonctionner. Votre plan est en sécurité sur le serveur.',
       snack: 'Un problème est survenu. Si cela se reproduit, rechargez l’application.',
+      hint: 'L’erreur a été enregistrée. Si cela se reproduit, copiez les détails ci-dessous et envoyez-les à la personne qui gère ce site.',
+      fatalTitle: 'Action Plan n’a pas pu continuer',
+      fatalBody: 'Votre plan est en sécurité sur le serveur. Rechargez la page pour continuer; si cette page revient, rechargez tout (l’application est téléchargée de nouveau; les changements pas encore envoyés restent sur cet appareil).',
+      fatalReload: 'Recharger',
+      fatalReset: 'Tout recharger',
+      fatalDetails: 'Détails techniques',
     },
     connection: {
       lost: 'Connexion au serveur perdue',
@@ -2078,6 +2083,8 @@ export default function messages(f: Fmt): Messages {
       skip: 'Passer',
       finish: 'Compris',
       firstLine: 'Créer ma première ligne',
+      practiceStart: 'Commencer l’exercice',
+      notNow: 'Pas maintenant',
       steps: {
         welcome: {
           title: 'Bienvenue',
@@ -2086,6 +2093,15 @@ export default function messages(f: Fmt): Messages {
         add: {
           title: 'Ajouter',
           body: 'Ajoutez des étapes, des lignes et des onglets avec ce bouton. Depuis le menu du compte, vous pouvez aussi charger un fichier ou demander à un assistant IA d’écrire le plan.',
+        },
+        ai: {
+          title: 'Laissez une IA écrire votre plan',
+          body: 'Le bouton du robot prépare un document Word pour un assistant IA. Donnez-le à l’assistant, téléchargez le fichier .yaml qu’il vous renvoie et téléversez-le ici\u00a0: vous voyez chaque changement avant qu’il soit appliqué.',
+          points: [
+            'Des assistants qui renvoient des fichiers\u00a0: Claude (gratuit ou payant, avec la création de fichiers activée), ChatGPT (un abonnement payant, avec un modèle Thinking à effort moyen ou élevé) et Gemini (il peut exporter sa réponse sous forme de fichier).',
+            'Seulement du texte, sans fichier? Collez-le dans le Bloc-notes ou un autre éditeur de texte brut, enregistrez-le sous le nom plan.yaml et téléversez ce fichier.',
+            'Le nom importe peu, pourvu qu’il se termine par .yaml ou .yml\u00a0: c’est le contenu qui compte.',
+          ],
         },
         tabs: {
           title: 'Onglets',
@@ -2114,6 +2130,10 @@ export default function messages(f: Fmt): Messages {
         done: {
           title: 'C’est prêt!',
           body: 'C’est tout ce qu’il faut pour commencer. Ce que vous enregistrez est gardé sur le serveur et apparaît sur vos autres appareils.',
+        },
+        practice: {
+          title: 'Facultatif\u00a0: un exercice',
+          body: 'Si vous voulez, un exercice guidé vous montre comment construire un plan à la main\u00a0: deux lignes, sept étapes, une étape qui attend l’autre ligne, une plage horaire et une date limite. Il prend environ 10 minutes, il est facultatif et vous pouvez le refaire quand vous voulez à partir de Paramètres → À propos.',
         },
       },
     },

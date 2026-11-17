@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 
 /**
- * Nothing to show at start (AP2_OFFLINE_ABRIR, AP2_OFFLINE_CONEXION): it says why — no copy on
+ * Nothing to show at start (REQ_OFFLINE_OPEN, REQ_OFFLINE_CONNECTION): it says why — no copy on
  * this device yet, the browser deleted it, it cannot be read, it is from a newer version, the
  * server cannot be reached, a network portal answers instead, access denied, or no answer in time
  * — and offers to try again. It never replaces a copy on the screen (session.ts decides).

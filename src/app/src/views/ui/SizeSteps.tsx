@@ -10,7 +10,7 @@ import { Icon } from './Icon.tsx';
 /** Size of the glyph of each step in the chooser (em of the row), smallest to largest */
 const GLYPH_EM: Record<TextSize, number> = { xs: 0.8, s: 0.92, m: 1.05, l: 1.2, xl: 1.38 };
 
-/** The text size or the interface size (APP_UI_MOVIL_CINCO, APP_UI_PC_CINCO): chosen separately */
+/** The text size or the interface size (REQ_UI_MOBILE_FIVE, REQ_UI_PC_FIVE): chosen separately */
 export type SizeKind = 'text' | 'ui';
 
 /** The preference of a size for a kind of screen */
@@ -26,7 +26,7 @@ export function sizeValue(prefs: Prefs, what: SizeKind, kind: InterfaceKind): Te
 
 /**
  * The five steps of one size for one kind of screen. The step chosen is always marked (it is a
- * radio group: APP_SELECCION_ACTUAL), and choosing changes the screens of that kind at once.
+ * radio group: REQ_SELECTION_CURRENT), and choosing changes the screens of that kind at once.
  */
 export function SizeSteps({ what, kind, showLabel = true }: { what: SizeKind; kind: InterfaceKind; showLabel?: boolean }) {
   const { m } = useI18n();
@@ -77,11 +77,11 @@ function SizeBlock({ kind, here }: { kind: InterfaceKind; here: boolean }) {
 }
 
 /**
- * The sizes in Settings (APP_AJUSTES_MOVIL, APP_AJUSTES_PC). The screen in use comes first, with its
+ * The sizes in Settings (REQ_SETTINGS_MOBILE, REQ_SETTINGS_PC). The screen in use comes first, with its
  * text size and its interface size. On a computer the phone sizes are folded away (more hidden, as
  * asked); on a phone the computer sizes stay below, visible — the request about where the computer
  * sizes go is ambiguous and waits for an answer, so nothing was hidden there. Both kinds, with
- * previews, are one button away (APP_REABRIR_SELECCION).
+ * previews, are one button away (REQ_REOPEN_SELECTION).
  */
 export function SizesPanel() {
   const { m } = useI18n();

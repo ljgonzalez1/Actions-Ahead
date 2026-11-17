@@ -4,7 +4,7 @@ import { columnType } from '../db/ddl.ts';
 import { BACKUP_TABLE_NAMES, TABLES, type ColumnDef, type Database, type TableDef } from '../db/schema.ts';
 
 /**
- * The tables the backup copies (AP2_BACKUP_SYNC): every table of the app except the ones of the
+ * The tables the backup copies (REQ_BACKUP_SYNC): every table of the app except the ones of the
  * backup subsystem itself. A table another area adds to TABLES is copied automatically.
  *
  * The helpers here work on schema-qualified names, so the same definitions build the live copy and

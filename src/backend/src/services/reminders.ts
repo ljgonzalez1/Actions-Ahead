@@ -11,7 +11,7 @@ import type { PlanWriteContext, Plans } from './plans.ts';
 import { readStates } from './progress.ts';
 
 /**
- * Reminders of the occurrences of recurring steps (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR), sent by the
+ * Reminders of the occurrences of recurring steps (REQ_RECURRENCE_NOTIFY, REQ_PUSH_SEND), sent by the
  * server with the app closed.
  *
  *  · One durable job per occurrence + rule + channel: key `<series uid>@<occurrence>:<rule>:<channel>`
@@ -48,7 +48,7 @@ export interface ReminderJob {
 
 /**
  * The reminders a plan should have in [from, to): one per pending occurrence of every series that is
- * still on its way. A series cancelled (by itself or with its line, AP2_CANCELAR_NODO), marked as
+ * still on its way. A series cancelled (by itself or with its line, REQ_CANCEL_NODE), marked as
  * failed, left off the route by a decision, or in an archived line reminds of nothing: its pending
  * reminders are withdrawn by the next write, and one already claimed is dropped just before sending.
  */

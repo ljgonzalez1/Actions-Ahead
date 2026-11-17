@@ -1,7 +1,7 @@
 import { OFFLINE } from '@plan/config';
 
 /**
- * Lines folded in the list of steps of the side panel (APP_COMPACTAR): only that list, on this
+ * Lines folded in the list of steps of the side panel (REQ_COMPACT): only that list, on this
  * device; the diagram keeps its own folding (saved with the account).
  */
 

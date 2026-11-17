@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig, SECRET_FILE_VARIABLES, withFileSecrets } from '../src/config/env.ts';
 
-/** AP2_REPLICAS (Swarm secrets): NAME_FILE=/run/secrets/name instead of NAME in the environment */
+/** REQ_REPLICAS (Swarm secrets): NAME_FILE=/run/secrets/name instead of NAME in the environment */
 const dir = mkdtempSync(join(tmpdir(), 'ap-secrets-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const secret = (name: string, text: string): string => {
@@ -16,13 +16,13 @@ const BASE = { ADMIN_USERNAME: 'root', DATA_DIR: '/tmp/plan-test-data', IP_COUNT
 
 describe('secrets from files (Docker secrets)', () => {
   it('reads NAME_FILE into NAME, without the final line break, and leaves process.env alone', () => {
-    const env = { ADMIN_PASSWORD_FILE: secret('admin', 'Clave-de-prueba-1234\n'), DB_PASSWORD_FILE: secret('db', 'otra\r\n') };
+    const env = { ADMIN_PASSWORD_FILE: secret('admin', 'Key-de-prueba-1234\n'), DB_PASSWORD_FILE: secret('db', 'otra\r\n') };
     const out = withFileSecrets(env);
-    expect(out['ADMIN_PASSWORD']).toBe('Clave-de-prueba-1234');
+    expect(out['ADMIN_PASSWORD']).toBe('Key-de-prueba-1234');
     expect(out['DB_PASSWORD']).toBe('otra');
     expect(env).not.toHaveProperty('ADMIN_PASSWORD');
     const cfg = loadConfig({ ...BASE, ...env } as NodeJS.ProcessEnv);
-    expect(cfg.admin.password).toBe('Clave-de-prueba-1234');
+    expect(cfg.admin.password).toBe('Key-de-prueba-1234');
     expect(cfg.db.password).toBe('otra');
   });
 

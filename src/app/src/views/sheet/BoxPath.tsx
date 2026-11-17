@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { listStepBoxes } from '../editor/node/fields.tsx';
 
 /**
- * AP2_SUBOBJ_EDITOR (sheet): the boxes that contain the step, from the outermost, each one a way to
+ * REQ_SUBGOAL_EDITOR (sheet): the boxes that contain the step, from the outermost, each one a way to
  * its box editor (rename, move to another container with a preview, reorder, delete explicitly).
  */
 export function BoxPath({ plan, node, readOnly }: { plan: CompiledPlan; node: PlanNode; readOnly: boolean }) {

@@ -32,14 +32,19 @@ async function serve(): Promise<void> {
   const deps = await createServices(cfg, db, log);
   deps.locales.init();
   // Files need the storage, the rest does not: the API starts anyway and says so. The self-check
-  // (write, read, delete a probe) also finds out what the store supports (AP2_S3_CONFIG)
+  // (write, read, delete a probe) also finds out what the store supports (REQ_S3_CONFIG)
   void waitForStore(deps.attachments.objectStore, log).catch((e: unknown) => log.warn(`The file storage is not usable right now: files cannot be added or opened until it answers (S3_ENDPOINT): ${e instanceof Error ? e.message : String(e)}`));
   await deps.push.start();
-  // E-mails waiting in the outbox (AP2_CORREO_CUENTAS): every instance sends its share
+  // E-mails waiting in the outbox (REQ_MAIL_ACCOUNTS): every instance sends its share
   deps.outbox.start();
   deps.ipStats.start();
   const stopMaintenance = startMaintenance(deps);
   if (!deps.gatewayKey) log.warn('No gateway key: requests are not checked (set GATEWAY_SECRET or run «migrate» with the shared volume)');
+  // Nothing may fail unseen: exceptions and rejections nobody handled are critical (logged, e-mailed)
+  process.on('unhandledRejection', (e) => void deps.errorReports.report(e, 'critical', { source: 'process', extra: { kind: 'unhandledRejection' } }));
+  process.on('uncaughtException', (e) => {
+    void deps.errorReports.report(e, 'critical', { source: 'process', extra: { kind: 'uncaughtException' } }).finally(() => setTimeout(() => process.exit(1), SERVER.crashExitDelayMs).unref());
+  });
   const app = buildApp(deps);
   await app.listen({ host: cfg.host, port: cfg.port });
   log.info(`API ${cfg.version} listening on ${cfg.host}:${cfg.port} (database: ${db.describe})`);
@@ -119,7 +124,7 @@ function check(file?: string): void {
 }
 
 /**
- * mail:status [--sign-in] — the mail settings of the administration panel (AP2_CORREO_PANEL): whether
+ * mail:status [--sign-in] — the mail settings of the administration panel (REQ_MAIL_PANEL): whether
  * sending is enabled, the server, the sender, the revision and whether it is verified, and the outbox
  * by state. With --sign-in it also signs in to the SMTP server (nothing is sent). The password is
  * never printed. E-mail is configured and tested from the panel (Save, Test, Verify).
@@ -173,7 +178,7 @@ async function storageCheck(): Promise<void> {
 }
 
 /**
- * backup — the backup worker (AP2_BACKUP_SYNC): its own container with this image, like «migrate».
+ * backup — the backup worker (REQ_BACKUP_SYNC): its own container with this image, like «migrate».
  * It copies the committed changes of the main database to the backup PostgreSQL (BACKUP_*) and
  * carries out what the administrator asks in the panel (turn on/off, clone again, restore). Without
  * BACKUP_* it says so and ends (exit code 0: nothing to do, no restart loop).
@@ -218,9 +223,35 @@ async function backupWorker(): Promise<void> {
   process.on('SIGINT', () => void stop('SIGINT'));
 }
 
+/** The commands of «node server.mjs», with what each one does (help, -h, --help) */
+export const COMMANDS: ReadonlyArray<readonly [string, string]> = [
+  ['serve', 'the HTTP API (the default; several instances run behind the gateway)'],
+  ['migrate', 'schema, secrets, administrator, first user and the key of the gateway (once, before serve)'],
+  ['backup', 'the backup worker: copies every committed change to the backup PostgreSQL'],
+  ['check <file>', 'checks a plan file (tasks.yaml) and prints its problems'],
+  ['docs [folder]', 'rewrites the prompt.docx of the examples'],
+  ['uid [n]', 'prints n new identifiers (uids) for a plan file'],
+  ['mail:status [--sign-in]', 'the e-mail settings and the outbox; --sign-in also signs in to the mail server'],
+  ['storage:check', 'the self-check of the S3 storage (write, read, delete a probe) and its catalog'],
+  ['db:export', 'writes every table as JSON to stdout'],
+  ['db:import [file|-]', 'loads a db:export dump into an empty database'],
+  ['db:rollback', 'undoes the last migration'],
+  ['help', 'this list'],
+];
+
+export function usage(): string {
+  const width = Math.max(...COMMANDS.map(([c]) => c.length));
+  return ['Usage: node server.mjs [command]', '', ...COMMANDS.map(([c, d]) => `  ${c.padEnd(width)}  ${d}`)].join('\n');
+}
+
 export async function runCommand(args: string[]): Promise<void> {
   const [cmd = 'serve', arg] = args;
   switch (cmd) {
+    case 'help':
+    case '-h':
+    case '--help':
+      console.log(usage());
+      return;
     case 'serve':
       return serve();
     case 'migrate':
@@ -267,6 +298,6 @@ export async function runCommand(args: string[]): Promise<void> {
     case 'backup':
       return backupWorker();
     default:
-      throw new Error(`Unknown command «${cmd}»: use serve, migrate, backup, check, docs, uid, mail:status, storage:check, db:export, db:import or db:rollback`);
+      throw new Error(`Unknown command «${cmd}»\n${usage()}`);
   }
 }

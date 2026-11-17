@@ -9,9 +9,9 @@ import { announce } from '../../lib/announce.ts';
 import { focusKanbanColumn } from './KanbanView.tsx';
 
 /**
- * The owner's request «Agrega el hotkey correspondiente» (automatic Kanban): one command of the
+ * The owner's request «Add the matching hotkey» (automatic Kanban): one command of the
  * diagram area's registry (so it is in the key map, the help and Settings → Shortcuts, and can be
- * rebound): it opens the Kanban, a view of its own since v0.8.3, on the «Haciendo» column, with the
+ * rebound): it opens the Kanban, a view of its own, on the «Doing» column, with the
  * focus on the first card in progress. Default keys Alt+2 (top row and numpad): the views keep the
  * order of the side bar, Alt+1 diagram, Alt+2 Kanban, Alt+3 board by line, Alt+4 calendar.
  */

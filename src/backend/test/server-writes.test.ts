@@ -3,9 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/http/app.ts';
 import { createServices } from '../src/wiring.ts';
 import { ANA, Client, codeOf, quiet, startApp, uid, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * Server area · writes between replicas (AP2_DB_ESCRITURAS, AP2_API_CONTRATO, AP2_SYNC_CONTENIDO): two
+ * Server area · writes between replicas (REQ_DB_WRITES, REQ_API_CONTRACT, REQ_SYNC_CONTENT): two
  * API instances over the same database edit the same step and different steps; a failure before the
  * commit; a response lost after the commit (the answer kept in the same transaction is replayed); a
  * strong ETag with If-Match / If-None-Match; the content revision of the change channel.
@@ -15,8 +16,8 @@ let t: TestApp;
 let a: Client;
 let b: Client;
 let closeSecond: () => Promise<void>;
-const U = { plan: uid('planreplicas'), line: uid('lineareplicas'), s1: uid('pasouno'), s2: uid('pasodos') };
-const YAML = `format: 0.8.3\nplan:\n  uid: "${U.plan}"\n  title: Réplicas\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.s1}", id: S1, title: Uno }\n      - { uid: "${U.s2}", id: S2, title: Dos }\n`;
+const U = { plan: uid('planreplicas'), line: uid('linereplicas'), s1: uid('stepone'), s2: uid('steptwo') };
+const YAML = `format: ${FORMAT_VERSION}\nplan:\n  uid: "${U.plan}"\n  title: Replicas\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Line\n    steps:\n      - { uid: "${U.s1}", id: S1, title: One }\n      - { uid: "${U.s2}", id: S2, title: Two }\n`;
 const op = (id: string) => ({ 'x-op-id': id });
 
 beforeAll(async () => {
@@ -47,7 +48,7 @@ const edit = (c: Client, rev: number, ops: unknown[], headers: Record<string, st
 describe('two replicas editing at once', () => {
   it('the same step from the same revision: one wins, the other gets 409 with the current and base revisions', async () => {
     const base = (await plan()).rev;
-    const [r1, r2] = await Promise.all([edit(a, base, [{ op: 'step.update', uid: U.s1, set: { title: 'Uno (A)' } }]), edit(b, base, [{ op: 'step.update', uid: U.s1, set: { title: 'Uno (B)' } }])]);
+    const [r1, r2] = await Promise.all([edit(a, base, [{ op: 'step.update', uid: U.s1, set: { title: 'One (A)' } }]), edit(b, base, [{ op: 'step.update', uid: U.s1, set: { title: 'One (B)' } }])]);
     const codes = [r1.statusCode, r2.statusCode].sort();
     expect(codes).toEqual([200, 409]);
     const lost = r1.statusCode === 409 ? r1 : r2;
@@ -55,35 +56,35 @@ describe('two replicas editing at once', () => {
     expect((lost.json() as { error: { params: Record<string, number> } }).error.params).toEqual({ rev: base + 1, base });
     const after = await plan(b);
     expect(after.rev).toBe(base + 1);
-    expect(['Uno (A)', 'Uno (B)']).toContain(after.document.lines[0]?.steps[0]?.title);
+    expect(['One (A)', 'One (B)']).toContain(after.document.lines[0]?.steps[0]?.title);
   });
 
   it('different steps from the same revision: both are applied (the second is merged)', async () => {
     const base = (await plan()).rev;
-    const r1 = await a.ok<EditResponse>(edit(a, base, [{ op: 'step.update', uid: U.s1, set: { title: 'Uno bis' } }]));
-    const r2 = await b.ok<EditResponse>(edit(b, base, [{ op: 'step.update', uid: U.s2, set: { title: 'Dos bis' } }]));
+    const r1 = await a.ok<EditResponse>(edit(a, base, [{ op: 'step.update', uid: U.s1, set: { title: 'One bis' } }]));
+    const r2 = await b.ok<EditResponse>(edit(b, base, [{ op: 'step.update', uid: U.s2, set: { title: 'Two bis' } }]));
     expect([r1.merged, r2.merged]).toEqual([false, true]);
     const after = await plan(b);
     expect(after.rev).toBe(base + 2);
-    expect(after.document.lines[0]?.steps.map((s) => s.title)).toEqual(['Uno bis', 'Dos bis']);
+    expect(after.document.lines[0]?.steps.map((s) => s.title)).toEqual(['One bis', 'Two bis']);
   });
-  it('groups (AP2_SUBOBJ_MODELO): a group deleted on one device and a step put in it on the other never merge silently', async () => {
+  it('groups (REQ_SUBGOAL_MODEL): a group deleted on one device and a step put in it on the other never merge silently', async () => {
     let base = (await plan()).rev;
-    await a.ok<EditResponse>(edit(a, base, [{ op: 'group.create', group: { id: 'CAJA', name: 'Caja' } }]));
+    await a.ok<EditResponse>(edit(a, base, [{ op: 'group.create', group: { id: 'BOX', name: 'Box' } }]));
     const withGroup = await plan();
-    const groupUid = withGroup.document.groups?.find((g) => g.id === 'CAJA')?.uid ?? '';
+    const groupUid = withGroup.document.groups?.find((g) => g.id === 'BOX')?.uid ?? '';
     expect(groupUid).not.toBe('');
     base = withGroup.rev;
     // A deletes the group; B, still on the same revision, puts a step in it
     await a.ok<EditResponse>(edit(a, base, [{ op: 'group.delete', uid: groupUid }]));
-    const late = await edit(b, base, [{ op: 'step.update', uid: U.s1, set: { group: 'CAJA' } }]);
+    const late = await edit(b, base, [{ op: 'step.update', uid: U.s1, set: { group: 'BOX' } }]);
     expect(late.statusCode).toBe(409);
     expect(codeOf(late)).toBe('plan-conflict');
     const after = await plan(b);
     expect(after.document.groups ?? []).toEqual([]);
     expect(after.document.lines[0]?.steps[0]?.group).toBeUndefined();
     // A change elsewhere from the same old revision is still merged
-    const other = await b.ok<EditResponse>(edit(b, base, [{ op: 'step.update', uid: U.s2, set: { title: 'Dos, aparte' } }]));
+    const other = await b.ok<EditResponse>(edit(b, base, [{ op: 'step.update', uid: U.s2, set: { title: 'Two, aparte' } }]));
     expect(other.merged).toBe(true);
   });
 });
@@ -95,7 +96,7 @@ describe('failures around the commit', () => {
     t.deps.plans.addWriteHook(async (ctx) => {
       if (fail && ctx.reason === 'edit') throw new Error('simulated failure before the commit');
     });
-    const body = { rev: base, ops: [{ op: 'step.update', uid: U.s1, set: { title: 'Nunca' } }] };
+    const body = { rev: base, ops: [{ op: 'step.update', uid: U.s1, set: { title: 'Never' } }] };
     const r = await a.post('/api/plan/edit', body, op('op-before-commit-01'));
     expect(r.statusCode).toBe(500);
     expect((await plan()).rev).toBe(base);
@@ -108,7 +109,7 @@ describe('failures around the commit', () => {
 
   it('a response lost after the commit: the answer kept in the same transaction is replayed, never applied twice', async () => {
     const base = (await plan()).rev;
-    const body = { rev: base, ops: [{ op: 'step.update', uid: U.s2, set: { title: 'Dos, una vez' } }] };
+    const body = { rev: base, ops: [{ op: 'step.update', uid: U.s2, set: { title: 'Two, once' } }] };
     // The replica dies between the commit and keeping the answer (finish never runs)
     const finish = t.deps.ops.finish.bind(t.deps.ops);
     t.deps.ops.finish = async () => undefined;
@@ -125,29 +126,29 @@ describe('failures around the commit', () => {
     expect(again.json()).toEqual(first.json());
     expect((await plan()).rev).toBe(base + 1);
     // The same identifier with another body is another change: refused
-    const other = await b.post('/api/plan/edit', { ...body, ops: [{ op: 'step.update', uid: U.s2, set: { title: 'Otra' } }] }, op('op-after-commit-01'));
+    const other = await b.post('/api/plan/edit', { ...body, ops: [{ op: 'step.update', uid: U.s2, set: { title: 'Other' } }] }, op('op-after-commit-01'));
     expect(other.statusCode).toBe(409);
     expect(codeOf(other)).toBe('op-mismatch');
   });
 });
 
-describe('AP2_API_CONTRATO · strong ETag and preconditions', () => {
+describe('REQ_API_CONTRACT · strong ETag and preconditions', () => {
   it('GET /api/plan has an ETag; If-None-Match answers 304; If-Match guards an edit (412 when stale)', async () => {
     const r = await a.get('/api/plan');
     const etag = String(r.headers['etag']);
     const p = r.json() as PlanResponse;
     expect(etag).toBe(`"${p.rev}-${p.hash}"`);
     expect((await a.get('/api/plan', { 'if-none-match': etag })).statusCode).toBe(304);
-    const ok = await edit(a, p.rev, [{ op: 'step.update', uid: U.s1, set: { title: 'Con ETag' } }], { 'if-match': etag });
+    const ok = await edit(a, p.rev, [{ op: 'step.update', uid: U.s1, set: { title: 'With ETag' } }], { 'if-match': etag });
     expect(ok.statusCode).toBe(200);
-    const stale = await edit(a, p.rev + 1, [{ op: 'step.update', uid: U.s2, set: { title: 'Tarde' } }], { 'if-match': etag });
+    const stale = await edit(a, p.rev + 1, [{ op: 'step.update', uid: U.s2, set: { title: 'Late' } }], { 'if-match': etag });
     expect(stale.statusCode).toBe(412);
     expect(codeOf(stale)).toBe('precondition-failed');
     expect((stale.json() as { error: { params: Record<string, unknown> } }).error.params).toMatchObject({ rev: p.rev + 1, base: etag });
   });
 });
 
-describe('AP2_SYNC_CONTENIDO · the change channel carries the content revision; a gap asks for the snapshot', () => {
+describe('REQ_SYNC_CONTENT · the change channel carries the content revision; a gap asks for the snapshot', () => {
   it('reports rev with the head, resets on an unknown head, and device preferences never enter it', async () => {
     const p = await plan();
     const s = await a.ok<SyncResponse>(a.get(`/api/sync?seq=${p.seq}&hash=${p.seqHash}`));

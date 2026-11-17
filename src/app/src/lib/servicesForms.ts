@@ -4,12 +4,12 @@ import { cleanProfileText, profileProblems, type ProfileProblems } from '@plan/c
 import { cleanLine, cleanPassword, cleanText } from './sanitize.ts';
 
 /**
- * The forms of the v0.8.3 services, without React: what the administrator types becomes the request
+ * The forms of the services, without React: what the administrator types becomes the request
  * the API receives, cleaned and checked with the same rules the server applies (the server checks
  * again). Pure functions: the panels use them and the tests read them as tables.
  */
 
-/* ───────────── Mail settings (AP2_CORREO_PANEL) ───────────── */
+/* ───────────── Mail settings (REQ_MAIL_PANEL) ───────────── */
 
 export const MAIL_SECURITIES: readonly MailSecurity[] = ['starttls', 'tls', 'none'];
 
@@ -132,7 +132,7 @@ export function codeOf(v: string, digits: number = MAIL_SETTINGS.code.digits): s
   return new RegExp(`^\\d{${digits}}$`).test(c) ? c : null;
 }
 
-/* ───────────── Messages to a user (AP2_CORREO_MENSAJES) ───────────── */
+/* ───────────── Messages to a user (REQ_MAIL_MESSAGES) ───────────── */
 
 export interface MessageForm {
   userId: number | null;
@@ -154,7 +154,7 @@ export function sameMessage(a: AdminMessageRequest | null, b: AdminMessageReques
   return !!a && !!b && a.userId === b.userId && a.subject === b.subject && a.body === b.body;
 }
 
-/* ───────────── The administrator's profile (AP2_ADMIN_PERFIL) ───────────── */
+/* ───────────── The administrator's profile (REQ_ADMIN_PROFILE) ───────────── */
 
 export interface AdminProfileForm {
   firstNames: string;
@@ -177,7 +177,7 @@ export function adminProfileRequestOf(f: AdminProfileForm): AdminProfileRequest 
   return { firstNames: cleanProfileText(f.firstNames), lastNames: cleanProfileText(f.lastNames), phone: cleanProfileText(f.phone), email: cleanProfileText(f.email) };
 }
 
-/* ───────────── Storage purge (AP2_S3_RECORTAR) ───────────── */
+/* ───────────── Storage purge (REQ_S3_TRIM) ───────────── */
 
 /** A preview can be confirmed until it expires (the server checks it again) */
 export function previewExpired(p: Pick<StoragePurgePreview, 'expiresAt'>, nowMs: number): boolean {

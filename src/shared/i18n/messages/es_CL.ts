@@ -256,7 +256,7 @@ export default function messages(f: Fmt): Messages {
     'color-reserved': (p) => `El color ${q(p['value'])} de la línea ${q(p['line'])} es el verde de los objetivos, que solo usan los objetivos: la línea recibe un color cercano.`,
     'checklist-empty': (p) => `Un punto de la lista de ${q(p['step'])} no tiene texto: se omite.`,
     'checklist-ignored': (p) => `${q(p['step'])} se completa solo o es una decisión o una nota: no puede tener lista (se omite).`,
-    // v0.8.3 · archivos, partes y límites
+    // Archivos, partes y límites
     'yaml-bytes-exceeded': (p) => `El YAML de esta entrega tiene ${f.number(Number(p['bytes']))} bytes y el máximo es ${f.number(Number(p['max']))} bytes (64 MiB) sumando todos sus archivos${p['file'] ? ` (el más grande es ${q(p['file'])})` : ''}. Quita el contenido que no necesites o entrega un plan más pequeño.`,
     'file-nodes-exceeded': (p) => `${q(p['file'])} declara ${f.number(Number(p['count']))} nodos (pasos y grupos), y un archivo o parte puede tener como máximo ${f.number(Number(p['max']))}. Divídelo en más partes: una línea puede continuar en la parte siguiente con el mismo uid.`,
     'plan-nodes-exceeded': (p) => `El plan tendría ${f.number(Number(p['count']))} nodos contando cada repetición de ${q('repeat')}, y el máximo es ${f.number(Number(p['max']))}. Usa menos repeticiones o divide el plan.`,
@@ -270,11 +270,11 @@ export default function messages(f: Fmt): Messages {
     'part-name-mismatch': (p) => `${q(p['file'])} dice que es la parte ${s(p['index'])}, así que su nombre debería ser ${q(p['expected'])}. Cambia el nombre del archivo o revisa su encabezado.`,
     'part-version-mixed': (p) => `${q(p['file'])} es del formato ${q(p['found'])}, pero todas las partes deben ser del formato ${s(p['version'])}. Genera de nuevo las partes con la misma versión.`,
     'part-count-mismatch': (p) => `El pie de ${q(p['file'])} cuenta ${s(p['declared'])} ${p['what'] === 'lines' ? 'líneas' : 'pasos'}, pero el archivo tiene ${s(p['found'])}: la parte está incompleta o se cambió a mano. Vuelve a subir la parte completa.`,
-    // v0.8.3 · una actualización nunca elimina por ausencia
+    // Una actualización nunca elimina por ausencia
     'delete-unknown': (p) => (p['found'] ? `El uid ${q(p['uid'])} que quieres eliminar pertenece a ${deleteKind(p['found']).a}, no a ${deleteKind(p['kind']).a}: corrige su ${q('kind')}.` : `No hay ${deleteKind(p['kind']).none} con el uid ${q(p['uid'])} en el plan actual: revisa el uid que quieres eliminar.`),
     'delete-kept': (p) => `El uid ${q(p['uid'])} (${deleteKind(p['kind']).label}) aparece en el archivo y también en ${q('delete')}: mantenlo en solo uno de los dos lugares.`,
     'delete-mode': () => `${q('delete')} solo se usa con ${q('mode: update')}. Un plan completo (${q('mode: full')}) simplemente omite lo que no conserva.`,
-    // v0.8.3 · campos del formato 0.8.3
+    // Campos del formato
     'zone-invalid': (p) => `${q(p['value'])} no es una zona horaria. Usa un nombre IANA como ${q('Europe/Madrid')} o ${q('America/Mexico_City')}.`,
     'state-not-allowed': (p) => `${q(p['step'])} es de tipo ${kindLabels[s(p['type'])] ?? s(p['type'])}, así que no puede quedar ${q(p['status'])}. Usa un estado que su tipo admita.`,
     'decision-selection-incompatible': (p) => `${q(p['step'])} admite una sola ruta, pero tiene elegidas ${q(p['chosen'])}. Deja solo una o indica ${q('selection: multiple')}.`,
@@ -325,7 +325,6 @@ export default function messages(f: Fmt): Messages {
     'checklist-locked': (p) => `${s(p['title'])} está hecho: desmárcalo antes de cambiar su lista`,
     'checklist-saved': (p) => `${s(p['title'])}: ${f.number(Number(p['done']))} de ${f.number(Number(p['total']))} hechos`,
     'checklist-unknown': () => 'Ese punto de la lista ya no existe',
-    // v0.8.3
     started: (p) => `Iniciado: ${s(p['title'])}`,
     paused: (p) => `De vuelta a pendiente: ${s(p['title'])}`,
     cancelled: (p) => `Cancelado: ${s(p['title'])}`,
@@ -409,9 +408,9 @@ export default function messages(f: Fmt): Messages {
   };
 
   const errors: Sentences<ApiErrorCode> = {
-    // v0.8.3 services (storage, avatars, mail, password recovery)
+    // Services (storage, avatars, mail, password recovery)
     ...servicesErrors.es_CL(f),
-    // v0.8.3 API platform (identities, atomic rules, transitions, proposals, drafts)
+    // API platform (identities, atomic rules, transitions, proposals, drafts)
     ...serverErrors.es_CL(f),
     unauthorized: () => 'Tu sesión terminó. Vuelve a iniciar sesión.',
     forbidden: () => 'No tienes acceso a esto.',
@@ -1696,8 +1695,8 @@ export default function messages(f: Fmt): Messages {
       completeAction: 'Completar',
     },
     register: {
-      title: 'Solicitar una cuenta',
-      button: 'Solicitar una cuenta',
+      title: 'Solicitar una cuenta gratis',
+      button: 'Solicitar una cuenta gratis',
       hint: 'Completa tus datos. La administración revisa la solicitud; podrás iniciar sesión cuando la apruebe.',
       notes: 'Mensaje para la administración',
       notesHint: 'Lo que ayude a aprobar la solicitud.',
@@ -1908,6 +1907,12 @@ export default function messages(f: Fmt): Messages {
       title: 'Algo salió mal',
       body: 'Esta parte de la pantalla dejó de funcionar. Tu plan está a salvo en el servidor.',
       snack: 'Algo salió mal. Si vuelve a pasar, recarga la app.',
+      hint: 'Quedó registrado. Si vuelve a pasar, copia los detalles de abajo y envíaselos a quien administra este sitio.',
+      fatalTitle: 'Action Plan no pudo continuar',
+      fatalBody: 'Tu plan está a salvo en el servidor. Recarga la página para seguir; si esta página vuelve a aparecer, recarga todo (la app se descarga de nuevo; los cambios aún no enviados se quedan en este dispositivo).',
+      fatalReload: 'Recargar',
+      fatalReset: 'Recargar todo',
+      fatalDetails: 'Detalles técnicos',
     },
     connection: {
       lost: 'Se perdió la conexión con el servidor',
@@ -2078,6 +2083,8 @@ export default function messages(f: Fmt): Messages {
       skip: 'Omitir',
       finish: 'Entendido',
       firstLine: 'Crear mi primera línea',
+      practiceStart: 'Empezar la práctica',
+      notNow: 'Ahora no',
       steps: {
         welcome: {
           title: 'Te damos la bienvenida',
@@ -2086,6 +2093,15 @@ export default function messages(f: Fmt): Messages {
         add: {
           title: 'Agregar',
           body: 'Agrega pasos, líneas y pestañas con este botón. Desde el menú de la cuenta también puedes cargar un archivo o pedirle a un asistente de IA que escriba el plan.',
+        },
+        ai: {
+          title: 'Deja que una IA escriba tu plan',
+          body: 'El botón del robot prepara un documento de Word para un asistente de IA. Entrégaselo, descarga el archivo .yaml con que te responde y súbelo aquí: verás cada cambio antes de aplicarlo.',
+          points: [
+            'Asistentes que entregan archivos: Claude (gratis o pagado, con la creación de archivos activada), ChatGPT (una suscripción pagada, con un modelo Thinking en esfuerzo medio o alto) y Gemini (puede exportar su respuesta como archivo).',
+            '¿Solo texto, sin archivo? Pégalo en el Bloc de notas u otro editor de texto plano, guárdalo como plan.yaml y sube ese archivo.',
+            'El nombre no importa mientras termine en .yaml o .yml: lo que cuenta es el contenido.',
+          ],
         },
         tabs: {
           title: 'Pestañas',
@@ -2114,6 +2130,10 @@ export default function messages(f: Fmt): Messages {
         done: {
           title: '¡Listo!',
           body: 'Es todo lo que necesitas para empezar. Lo que guardas queda en el servidor y aparece en tus otros dispositivos.',
+        },
+        practice: {
+          title: 'Opcional: una práctica',
+          body: 'Si quieres, un ejercicio guiado te muestra cómo armar un plan a mano: dos líneas, siete pasos, un paso que espera a la otra línea, una ventana de tiempo y una fecha límite. Toma unos 10 minutos, es opcional y puedes repetirlo cuando quieras desde Configuración → Acerca de.',
         },
       },
     },

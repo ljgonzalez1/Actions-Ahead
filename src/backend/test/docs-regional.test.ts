@@ -1,13 +1,13 @@
-import { PRIORITY_LEVELS, PROGRESS_STATUSES, type LocaleCode } from '@plan/config';
+import { FORMAT_VERSION, type LocaleCode, PRIORITY_LEVELS, PROGRESS_STATUSES } from '@plan/config';
 import { findRegionalSlips } from '@plan/i18n/regional';
 import { describe, expect, it } from 'vitest';
 import { WORD_SETS, wordsFor } from '../src/docs/text/index.ts';
 import { TECH, type TechContext } from '../src/docs/text/tech.ts';
 
 /**
- * AP2_IDIOMAS_TRES and the v0.8.3 request on regional variants, for the document for assistants. The
+ * REQ_LANGUAGES_THREE and the owner's request on regional variants, for the document for assistants. The
  * instructions are English with American spelling, like the base locale (except the fixed value
- * «cancelled» of format 0.8.3, kept with its double «l» so it is never copied wrongly into a file); the
+ * «cancelled» of the plan format, kept with its double «l» so it is never copied wrongly into a file); the
  * words of the examples follow the region of the person: en-US, en-GB (its own variant), es-CL, fr-CA,
  * pt-BR. Part 0 lives in the interface messages (m.areas.docx) and is checked by shared/i18n.
  */
@@ -19,7 +19,7 @@ const CONTEXT: TechContext = {
   base: 'plan.2027-01-02_09.00',
   language: 'Spanish',
   l: {
-    format: '0.8.3',
+    format: FORMAT_VERSION,
     uid: 64,
     stepKeyMax: 48,
     lineKeyMin: 2,
@@ -63,7 +63,7 @@ const LOCALE_OF: Readonly<Record<string, LocaleCode>> = { 'en-US': 'en_US', 'en-
 
 const slips = (locale: LocaleCode, all: Array<[string, string]>) => all.filter(([, t]) => !KEPT_AS_TYPED.has(t)).flatMap(([path, t]) => findRegionalSlips(locale, t, 'doc').map((s) => `${path}: «${s.match}» (${s.rule}; write ${s.hint})`));
 
-describe('document for assistants: regional usage (AP2_IDIOMAS_TRES)', () => {
+describe('document for assistants: regional usage (REQ_LANGUAGES_THREE)', () => {
   it('the English instructions follow the base locale (American spelling), «cancelled» being the fixed value of the format', () => {
     const all = texts(TECH).map(([p, t]) => [p, t.replace(/\bcancelled\b/g, 'CANCELLED_VALUE')] as [string, string]);
     expect(all.length).toBeGreaterThan(250);

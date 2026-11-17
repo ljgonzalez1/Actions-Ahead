@@ -69,6 +69,7 @@ export const initialState = (): AppState => ({
   celebrate: null,
   admin: null,
   share: null,
+  practice: null,
 });
 
 export const store = new Store<AppState>(initialState());

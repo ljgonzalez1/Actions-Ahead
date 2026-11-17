@@ -1,7 +1,7 @@
 import { RENDER_PHASES, type RenderPhase } from '@plan/config';
 
 /**
- * AP2_RENDER_FASES: a big diagram is drawn in stages, the useful structure first — line boxes,
+ * REQ_RENDER_PHASES: a big diagram is drawn in stages, the useful structure first — line boxes,
  * sub-boxes (groups), node boxes, connections, titles, texts, thumbnails — each stage once its data is
  * ready, yielding to the browser between stages so the person can already pan, zoom, select and
  * open what is drawn. A new tab or a new plan starts again from the first stage and cancels the work

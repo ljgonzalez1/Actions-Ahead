@@ -26,8 +26,8 @@ import '../editor.css';
 import '../../ui/controls/controls.css';
 
 /**
- * AP2_EDITOR_BASE / _SIMPLE / _AVANZADO / _AJUSTE, AP2_NAVEGAR_AL_CREAR: the one node editor, to
- * create a step (from any context: the wizard, a menu, the calendar's «Crear evento») and to edit it.
+ * REQ_EDITOR_BASE / _SIMPLE / _AVANZADO / _AJUSTE, REQ_NAVIGATE_ON_CREATE: the one node editor, to
+ * create a step (from any context: the wizard, a menu, the calendar's «Create event») and to edit it.
  *
  * The draft lives here, outside both modes: the mode of this device (Settings → «advanced settings»,
  * also switchable from the editor itself) only decides how it is presented, so changing it keeps the
@@ -94,7 +94,7 @@ function NodeEditorBody({ target, onClose, ctx }: { target: NodeEditorTarget; on
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  // AP2_EDITOR_AJUSTE: the preference changed (here or in Settings) while editing: same draft, same place
+  // REQ_EDITOR_TUNING: the preference changed (here or in Settings) while editing: same draft, same place
   useEffect(() => {
     const d = draftRef.current;
     if (d) setSession((s) => switchMode(s, mode, d));
@@ -152,7 +152,7 @@ function NodeEditorBody({ target, onClose, ctx }: { target: NodeEditorTarget; on
     setSaveNote(null);
     setRetry(null);
     try {
-      // AP2_DEC_RUTAS_UI: keep the chosen route before the decision becomes single
+      // REQ_DECISION_ROUTES_UI: keep the chosen route before the decision becomes single
       for (const intent of command.intents) {
         await runIntent(intent, { quiet: true });
         const after = evaluationOf(getState());
@@ -185,7 +185,7 @@ function NodeEditorBody({ target, onClose, ctx }: { target: NodeEditorTarget; on
         if (draft.files.length) await addFiles(uid, 'step', draft.files);
         onClose();
         const back = target.request.returnTo;
-        // AP2_NAVEGAR_AL_CREAR: the new step, wherever it went (another tab, a collapsed line or box)
+        // REQ_NAVIGATE_ON_CREATE: the new step, wherever it went (another tab, a collapsed line or box)
         navigateToUid(uid, { sheet: true, keepView: !!back && back.view !== 'diagram' });
         back?.onCreated?.({ uid, key: planOf(getState())?.uidToId[uid] ?? null, lineUid: command.lineUid, queued: !!r.queued });
       } else {

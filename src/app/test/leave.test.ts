@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
- * APP_CIERRE, APP_CASOS_BORDE: the warnings before leaving switch on while something would be lost
+ * REQ_CLOSE, REQ_CASES_EDGE: the warnings before leaving switch on while something would be lost
  * (an edit, a confirmation, a draft, a change waiting for the server) and off as soon as it is not;
  * «back» asks before discarding a dialog, and a draft never blocks moving inside the app.
  */
@@ -107,7 +107,7 @@ describe('warnings before leaving', () => {
   });
 
   it('a change waiting for the server holds the page too', () => {
-    store.update({ working: 'Guardando' });
+    store.update({ working: 'Saving' });
     expect(leave.leaveRisk()).toBe('wait');
     expect(unloadBlocked()).toBe(true);
     store.update({ working: null, busy: { abc: 'edit' } });

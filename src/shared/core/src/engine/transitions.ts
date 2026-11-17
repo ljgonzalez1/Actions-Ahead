@@ -8,8 +8,8 @@ import { evaluatePlan, type Evaluation, type NodeEval } from './evaluate.ts';
 import { isStateAllowed } from './states.ts';
 
 /**
- * Transitions with a review of the rules (AP2_FORZAR_ESTADO, AP2_CANCELAR_NODO, AP2_TIMERS_FORZAR,
- * AP2_TIMERS_AUTO). Pure: the client shows the preview, the server re-validates the commit against
+ * Transitions with a review of the rules (REQ_FORCE_STATE, REQ_CANCEL_NODE, REQ_TIMERS_FORCE,
+ * REQ_TIMERS_AUTO). Pure: the client shows the preview, the server re-validates the commit against
  * the revision it holds and persists the audit (who, when, which rules, what changed).
  *
  *   previewTransition → what would change: the rules the step would break, which of them can be
@@ -207,7 +207,7 @@ export function validateTransitionCommit(plan: CompiledPlan, state: StateMap, no
   return { ok: true, preview, ops: preview.ops };
 }
 
-/* ───────────── Timers (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR) ───────────── */
+/* ───────────── Timers (REQ_TIMERS_AUTO, REQ_TIMERS_FORCE) ───────────── */
 
 export interface TimerDue {
   nodeId: string;

@@ -11,7 +11,7 @@ import { ADMIN_ACTOR, createHarness, noteUid, type Harness } from './harness.ts'
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_ALERTAS and AP2_BACKUP_CORREO: a stalled batch keeps the checkpoint, is shown and e-mailed per interval */
+/** REQ_BACKUP_ALERTS and REQ_BACKUP_MAIL: a stalled batch keeps the checkpoint, is shown and e-mailed per interval */
 
 let h: Harness;
 afterEach(async () => {
@@ -20,7 +20,7 @@ afterEach(async () => {
 
 const live = (table: string) => sql.id(BACKUP.schemas.live, table);
 
-describe('AP2_BACKUP_ALERTAS · incompatibilities', () => {
+describe('REQ_BACKUP_ALERTS · incompatibilities', () => {
   it('a schema mismatch keeps the checkpoint, records the stall without values, and a retry resumes from it', async () => {
     h = await createHarness();
     await h.enable();
@@ -134,7 +134,7 @@ describe('AP2_BACKUP_ALERTAS · incompatibilities', () => {
   });
 });
 
-describe('AP2_BACKUP_CORREO · one e-mail per 6-hour interval of the stall', () => {
+describe('REQ_BACKUP_MAIL · one e-mail per 6-hour interval of the stall', () => {
   it('counts intervals from the start of the stall (edges)', () => {
     const s = 1_000_000;
     expect(intervalIndexOf(s, s, 6 * HOUR_MS)).toBe(0);
@@ -159,8 +159,8 @@ describe('AP2_BACKUP_CORREO · one e-mail per 6-hour interval of the stall', () 
     const start = await stall();
     expect(h.sender.sent.length).toBe(1);
     expect(h.sender.sent[0]?.key).toMatch(/:0$/);
-    // In Spanish (the administrator's language), with what is stuck and since when
-    expect(h.sender.sent[0]?.subject).toBe('Respaldo atascado: los cambios no se están copiando');
+    // In the administrator's language (English here), with what is stuck and since when
+    expect(h.sender.sent[0]?.subject).toBe('Backup stuck: changes are not being copied');
     expect(h.sender.sent[0]?.text).toContain('notes');
     // Later in the same interval: nothing more
     h.clock.ms = start + 6 * HOUR_MS - 1;

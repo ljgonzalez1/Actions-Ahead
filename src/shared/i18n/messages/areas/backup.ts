@@ -2,9 +2,9 @@ import type { LocaleCode } from '@plan/config';
 import type { Fmt } from '../../src/types.ts';
 
 /**
- * v0.8.3 messages · backup: the PostgreSQL backup panel of the administration and the email about a
- * stalled copy (AP2_BACKUP_SYNC, AP2_BACKUP_RESTAURAR, AP2_BACKUP_ALERTAS,
- * AP2_BACKUP_CORREO, AP2_BACKUP_TOGGLE). Same keys in every locale (the base is en_US; the tests
+ * Messages · backup: the PostgreSQL backup panel of the administration and the email about a
+ * stalled copy (REQ_BACKUP_SYNC, REQ_BACKUP_RESTORE, REQ_BACKUP_ALERTS,
+ * REQ_BACKUP_MAIL, REQ_BACKUP_TOGGLE). Same keys in every locale (the base is en_US; the tests
  * compare every locale with it). Dates are passed as `date`, counts as `n` and hours as `h`.
  */
 

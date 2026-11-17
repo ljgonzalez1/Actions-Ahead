@@ -10,7 +10,7 @@ import { RateLimiter } from '../input.ts';
 const OP = { config: { op: true } } as const;
 
 /**
- * Forced states and timer actions (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR): preview, commit (re-checked
+ * Forced states and timer actions (REQ_FORCE_STATE, REQ_TIMERS_FORCE): preview, commit (re-checked
  * against the current revision inside the write) and the audit of a step.
  */
 export function transitionRoutes(app: FastifyInstance, deps: AppDeps): void {

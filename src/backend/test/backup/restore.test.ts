@@ -12,7 +12,7 @@ import { ADMIN_ACTOR, createHarness, noteUid, type Harness } from './harness.ts'
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_RESTAURAR: restore the main database from the verified backup, all or nothing */
+/** REQ_BACKUP_RESTORE: restore the main database from the verified backup, all or nothing */
 
 let h: Harness;
 afterEach(async () => {
@@ -53,7 +53,7 @@ async function prepare(): Promise<{ point: { generation: number; seq: number } }
   await h.addNote(noteUid(1), 'uno');
   await h.addNote(noteUid(2), 'dos');
   await h.store.put('users/BBBB/file1', Buffer.from('abc'), 'text/plain');
-  // v0.8.3 (AP2_UID_DB): a file belongs to an element of the plan (foreign key by uid)
+  // (REQ_UID_DB): a file belongs to an element of the plan (foreign key by uid)
   await h.main.kysely.insertInto('plan_elements').values({ user_id: 2, uid: 'S'.repeat(64), kind: 'step', element_key: 'S1', parent_uid: null }).onConflict((oc) => oc.doNothing()).execute();
   await h.main.kysely
     .insertInto('attachments')
@@ -65,7 +65,7 @@ async function prepare(): Promise<{ point: { generation: number; seq: number } }
   return { point: { generation: st.generation, seq: st.lastCopy.seq } };
 }
 
-describe('AP2_BACKUP_RESTAURAR · preview and confirmation', () => {
+describe('REQ_BACKUP_RESTORE · preview and confirmation', () => {
   it('shows the point and the changes that would be lost, and needs an explicit confirmation of that point', async () => {
     h = await createHarness();
     const { point } = await prepare();
@@ -84,7 +84,7 @@ describe('AP2_BACKUP_RESTAURAR · preview and confirmation', () => {
   });
 });
 
-describe('AP2_BACKUP_RESTAURAR · restore', () => {
+describe('REQ_BACKUP_RESTORE · restore', () => {
   it('replaces the main database with the backup, keeps a return point, rotates the epoch and resumes the copy', async () => {
     h = await createHarness();
     const { point } = await prepare();
@@ -222,7 +222,7 @@ describe('AP2_BACKUP_RESTAURAR · restore', () => {
   });
 });
 
-describe('AP2_S3_RECORTAR · retention of the objects the backup needs', () => {
+describe('REQ_S3_TRIM · retention of the objects the backup needs', () => {
   it('lists the keys of the enabled backup and of the return point; nothing while disabled; fails closed during a restore', async () => {
     h = await createHarness();
     const retention = new BackupRetention(h.main, () => h.backup);

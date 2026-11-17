@@ -8,7 +8,7 @@ import { objectBody } from '../input.ts';
 const OP = { config: { op: true } } as const;
 
 /**
- * Notes of the signed-in person (APP_NOTAS): listed when the app opens their section, created,
+ * Notes of the signed-in person (REQ_NOTES): listed when the app opens their section, created,
  * saved with the floppy-disk button (a POST with the text) and deleted. Changes are operations that
  * can be asked about (X-Op-Id), like every change of the app.
  */
@@ -18,7 +18,7 @@ export function noteRoutes(app: FastifyInstance, deps: AppDeps): void {
     return v;
   };
 
-  // v0.8.3: ?archived=1 lists the archived notes (archivedAt set)
+  // ?archived=1 lists the archived notes (archivedAt set)
   app.get<{ Querystring: { archived?: string } }>('/api/notes', async (req) => ({ notes: await deps.notes.list(userOf(req).id, req.query.archived === '1' || req.query.archived === 'true') }) satisfies NotesResponse);
 
   app.post<{ Params: { uid: string } }>('/api/notes/:uid/archive', OP, async (req) => ({ note: await deps.notes.setArchived(userOf(req).id, uidOf(req.params.uid), true) }) satisfies NoteResponse);

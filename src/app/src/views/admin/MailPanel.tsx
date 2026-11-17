@@ -1,5 +1,5 @@
-import { MAIL_SETTINGS, PROFILE_POLICY } from '@plan/config';
-import type { MailOutboxEntry, MailSettingsView, MailTestResponse } from '@plan/core';
+import { ERROR_REPORTS, MAIL_SETTINGS, PROFILE_POLICY } from '@plan/config';
+import type { ErrorMailLimitView, MailOutboxEntry, MailSettingsView, MailTestResponse } from '@plan/core';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../app/api.ts';
 import { servicesApi } from '../../app/servicesApi.ts';
@@ -15,8 +15,8 @@ import { deliveryOutcome, OUTBOX_TAGS, outboxKind, RETRYABLE, STATUS_TAGS } from
 import '../../styles/services.css';
 
 /**
- * The mail server of the app (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR): the administration is the
- * only place where it is set in v0.8.3. «Save» stores the settings (the password is never shown again);
+ * The mail server of the app (REQ_MAIL_PANEL, REQ_MAIL_VERIFY): the administration is the
+ * only place where it is set. «Save» stores the settings (the password is never shown again);
  * «Send test» sends a code with the saved settings to an address, and entering that code verifies
  * them. Any change of the server or of the sender needs a new verification; until then nothing
  * reaches people (tests excepted). What was typed is kept when something fails.
@@ -85,6 +85,112 @@ function Outbox({ entries, onReload }: { entries: MailOutboxEntry[] | null; onRe
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/**
+ * The daily limit of error e-mails to the administrator (ERROR_REPORTS): the value of the server
+ * (ERROR_MAIL_DAILY_MAX) until one is saved here; «Use the value of the server» restores it
+ */
+export function ErrorMails() {
+  const { m } = useI18n();
+  const t = m.areas.admin.mail.errorMails;
+  const email = useStore((s) => s.session?.profile.email ?? '');
+  const [view, setView] = useState<ErrorMailLimitView | null>(null);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const adopt = (v: ErrorMailLimitView) => {
+    setView(v);
+    setValue(String(v.dailyMax));
+    setError(null);
+  };
+  useEffect(() => {
+    let live = true;
+    servicesApi
+      .errorMailLimit()
+      .then((v) => live && adopt(v))
+      .catch((e: unknown) => live && setLoadError(`${t.loadFailed} ${errorText(e)}`));
+    return () => {
+      live = false;
+    };
+  }, [t.loadFailed]);
+  if (loadError)
+    return (
+      <p className="callout callout-error" role="alert">
+        <Icon name="error" />
+        {loadError}
+      </p>
+    );
+  if (!view) return <Busy />;
+  const typed = value.trim();
+  const n = /^\d{1,4}$/.test(typed) ? Number(typed) : Number.NaN;
+  const valid = Number.isInteger(n) && n >= ERROR_REPORTS.dailyMaxMin && n <= ERROR_REPORTS.dailyMaxMax;
+  const save = async (dailyMax: number | null) => {
+    if (dailyMax !== null && !valid) {
+      setError(t.invalid({ min: ERROR_REPORTS.dailyMaxMin, max: ERROR_REPORTS.dailyMaxMax }));
+      return;
+    }
+    setBusy(true);
+    try {
+      adopt(await servicesApi.saveErrorMailLimit({ dailyMax }));
+      showSnack(t.saved);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card stack" aria-labelledby="mail-errors-title">
+      <h3 id="mail-errors-title" className="form-section-title">
+        <Icon name="report" />
+        {t.title}
+      </h3>
+      <p className="field-hint">{t.hint}</p>
+      {!email && (
+        <p className="callout callout-warn" role="status">
+          <Icon name="warning" />
+          {t.noAddress}
+        </p>
+      )}
+      <form
+        className="admin-toolbar"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(n);
+        }}
+      >
+        <TextField
+          label={t.dailyMax}
+          hint={view.source === 'env' ? t.fromEnv({ n: view.envDailyMax }) : t.fromAdmin({ n: view.envDailyMax })}
+          value={value}
+          onChange={(v) => {
+            setValue(v);
+            setError(null);
+          }}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          error={error}
+        />
+        <button type="submit" className="btn btn-tonal" disabled={busy || typed === String(view.dailyMax)}>
+          {busy ? <Busy /> : <Icon name="save" />}
+          {t.save}
+        </button>
+        {view.source === 'admin' && (
+          <button type="button" className="btn btn-text" onClick={() => void save(null)} disabled={busy}>
+            <Icon name="undo" />
+            {t.restore}
+          </button>
+        )}
+      </form>
+      <p className="small muted" role="status">
+        {t.sentToday({ n: view.sentToday, max: view.dailyMax })}
+      </p>
     </section>
   );
 }
@@ -422,6 +528,8 @@ export function MailPanel() {
           </form>
         )}
       </section>
+
+      <ErrorMails />
 
       <Outbox entries={outbox} onReload={loadOutbox} />
     </section>

@@ -6,11 +6,11 @@ import { LottieIcon } from './LottieIcon.tsx';
 
 /**
  * A bar that may not fit (tabs, chips, the steps of the wizard, the rail): when part of it is
- * hidden, an arrow at that side scrolls it (APP_FLECHAS), and its scroll bar stays visible
- * (APP_SCROLLBARS). The arrows are for pointers; keyboards and screen readers reach every item
- * as before (focus scrolls it into view). Their chevron is an animation (APP_LOTTIES): one chevron,
+ * hidden, an arrow at that side scrolls it (REQ_ARROWS), and its scroll bar stays visible
+ * (REQ_SCROLLBARS). The arrows are for pointers; keyboards and screen readers reach every item
+ * as before (focus scrolls it into view). Their chevron is an animation (REQ_LOTTIES): one chevron,
  * turned for each side, that nudges towards the hidden part when it appears (now and then), when
- * the pointer reaches it and when it is pressed. With `elastic` (the tabs, APP_ANIMAR_TABS) the bar
+ * the pointer reaches it and when it is pressed. With `elastic` (the tabs, REQ_ANIMATE_TABS) the bar
  * gives a little when it is pushed past its ends, and springs back.
  */
 

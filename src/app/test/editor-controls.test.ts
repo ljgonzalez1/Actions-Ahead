@@ -5,12 +5,13 @@ import { isBusinessDayRule, listDescendants, makeBusinessDayRule, previewBusines
 import { dateFromDoc, dateToDoc } from '../src/views/editor/model.ts';
 import { amountAt, amountForKey, amountFromMinor, amountPosition, buildAmountScale, describeTarget, displayAmount, normalizeAmountText, readAmount, readQuantityText, typeAmount } from '../src/views/ui/controls/moneyModel.ts';
 import { buildScale, describeWall, endFromValue, marginOf, moveRangeEnd, positionOf, readWall, slideEnd, stepFrom, typeEnd, valueAt, valueForKey, windowAround, writeWall } from '../src/views/ui/controls/rangeModel.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 vi.mock('../src/i18n/index.ts', () => ({ t: () => ({}) }));
 
 /**
- * AP2_SLIDER_VISTA, AP2_SLIDER_EDITAR, AP2_SLIDER_SINCRONIZAR, AP2_DINERO_CONTROLES,
- * AP2_NUEVOS_CONTROLES_QA, AP2_FECHAS_HABILES_EDITOR: the models behind the sliders and the exact
+ * REQ_SLIDER_VIEW, REQ_SLIDER_EDIT, REQ_SLIDER_SYNC, REQ_MONEY_CONTROLS,
+ * REQ_NEW_CONTROLS_QA, REQ_DATES_BUSINESS_DAYS_EDITOR: the models behind the sliders and the exact
  * fields (edges just before / at / after), the money controls and the business-day rule.
  */
 
@@ -25,7 +26,7 @@ const day = (text: string): number => {
   return v.n;
 };
 
-describe('AP2_SLIDER_VISTA · wall-clock readings', () => {
+describe('REQ_SLIDER_VIEW · wall-clock readings', () => {
   it('a date without a time stays a day; with a time, a minute; round trip exact', () => {
     expect(readWall('2026-11-10')?.unit).toBe('day');
     expect(readWall('2026-11-10 17:30')?.unit).toBe('minute');
@@ -33,7 +34,7 @@ describe('AP2_SLIDER_VISTA · wall-clock readings', () => {
     for (const t of ['2026-11-10', '2026-11-10 17:32', '2026-12-31 23:59', '2027-01-01 00:00', '2028-02-29']) expect(writeWall(readWall(t) ?? { unit: 'day', n: 0 })).toBe(t);
     expect(readWall('2026-02-30')).toBeNull();
     expect(readWall('2026-11-10 24:00')).toBeNull();
-    expect(readWall('mañana')).toBeNull();
+    expect(readWall('tomorrow')).toBeNull();
   });
 
   it('«17:30 ± 1 h» is the window 16:30–18:30, never a duration', () => {
@@ -74,7 +75,7 @@ describe('AP2_SLIDER_VISTA · wall-clock readings', () => {
   });
 });
 
-describe('AP2_SLIDER_EDITAR · keyboard, drag and the ends', () => {
+describe('REQ_SLIDER_EDIT · keyboard, drag and the ends', () => {
   const s = buildScale('minute', [min('2026-11-10 16:30'), min('2026-11-10 18:30')]);
 
   it('the step follows the unit and the span', () => {
@@ -127,7 +128,7 @@ describe('AP2_SLIDER_EDITAR · keyboard, drag and the ends', () => {
   });
 });
 
-describe('AP2_SLIDER_SINCRONIZAR · the exact field and the thumb', () => {
+describe('REQ_SLIDER_SYNC · the exact field and the thumb', () => {
   it('an invalid text stays with its error and the last valid value is kept', () => {
     let e = endFromValue(readWall('2026-11-10 17:30'));
     e = typeEnd(e, '2026-11-10 17:3', 'minute');
@@ -154,7 +155,7 @@ describe('AP2_SLIDER_SINCRONIZAR · the exact field and the thumb', () => {
   });
 });
 
-describe('AP2_DINERO_CONTROLES · amounts', () => {
+describe('REQ_MONEY_CONTROLS · amounts', () => {
   it('reads exact amounts in the minor unit of the currency', () => {
     expect(readAmount('150000', 'CLP')).toEqual({ ok: true, minor: 150000 });
     expect(readAmount('150.000', 'CLP')).toEqual({ ok: true, minor: 150000 });
@@ -226,21 +227,21 @@ describe('AP2_DINERO_CONTROLES · amounts', () => {
   });
 });
 
-/* ───────────── AP2_FECHAS_HABILES_EDITOR ───────────── */
+/* ───────────── REQ_DATES_BUSINESS_DAYS_EDITOR ───────────── */
 
 const NOW = new Date(2026, 10, 10, 12, 0);
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
-  title: Trámites
+  title: Paperwork
   start: "2026-11-01"
   holidays: ["2026-11-16"]
 lines:
   - id: TRA
-    name: Trámites
+    name: Paperwork
     steps:
-      - { id: TRAMITE, title: Entregar los papeles }
-      - { id: RESPUESTA, title: Recibir la respuesta, requires: TRAMITE, due: "TRAMITE.done + 5 bd" }
-      - { id: FIRMA, title: Firmar, requires: RESPUESTA }
+      - { id: PAPERWORK, title: Hand in the papers }
+      - { id: ANSWER, title: Receive the answer, requires: PAPERWORK, due: "PAPERWORK.done + 5 bd" }
+      - { id: SIGNATURE, title: Sign, requires: ANSWER }
 `;
 function load(): CompiledPlan {
   const r = loadPlanText(YAML, { now: NOW });
@@ -250,17 +251,17 @@ function load(): CompiledPlan {
 const plan = load();
 const rec = (p: Partial<NodeRecord> = {}): NodeRecord => ({ checked: false, choice: null, value: null, iteration: 0, doneAt: null, failedAck: null, updatedAt: null, ...p });
 
-describe('AP2_FECHAS_HABILES_EDITOR · «N business days after completing X»', () => {
+describe('REQ_DATES_BUSINESS_DAYS_EDITOR · «N business days after completing X»', () => {
   it('the rule round-trips through the document, also with N = 0', () => {
-    const v = dateFromDoc('TRAMITE.done + 5 bd');
+    const v = dateFromDoc('PAPERWORK.done + 5 bd');
     expect(isBusinessDayRule(v)).toBe(true);
-    expect(dateToDoc(v)).toBe('TRAMITE.done + 5 bd');
-    const zero = makeBusinessDayRule('TRAMITE', '0');
-    expect(dateToDoc(zero)).toBe('TRAMITE.done + 0 bd');
-    expect(isBusinessDayRule(dateFromDoc('TRAMITE.done + 0 bd'))).toBe(true);
-    expect(isBusinessDayRule(dateFromDoc('TRAMITE.done + 5 d'))).toBe(false);
+    expect(dateToDoc(v)).toBe('PAPERWORK.done + 5 bd');
+    const zero = makeBusinessDayRule('PAPERWORK', '0');
+    expect(dateToDoc(zero)).toBe('PAPERWORK.done + 0 bd');
+    expect(isBusinessDayRule(dateFromDoc('PAPERWORK.done + 0 bd'))).toBe(true);
+    expect(isBusinessDayRule(dateFromDoc('PAPERWORK.done + 5 d'))).toBe(false);
     // The core reads it back as a date of the step (format check)
-    const r = loadPlanText(YAML.replace('TRAMITE.done + 5 bd', 'TRAMITE.done + 0 bd'), { now: NOW });
+    const r = loadPlanText(YAML.replace('PAPERWORK.done + 5 bd', 'PAPERWORK.done + 0 bd'), { now: NOW });
     expect(r.issues.filter((i) => i.severity === 'error')).toEqual([]);
   });
 
@@ -273,35 +274,35 @@ describe('AP2_FECHAS_HABILES_EDITOR · «N business days after completing X»', 
   });
 
   it('pending while the requirement is not done', () => {
-    const p = previewBusinessDayRule(plan, evaluatePlan(plan, {}, NOW), 'RESPUESTA', makeBusinessDayRule('TRAMITE', '5'));
+    const p = previewBusinessDayRule(plan, evaluatePlan(plan, {}, NOW), 'ANSWER', makeBusinessDayRule('PAPERWORK', '5'));
     expect(p.status).toBe('pending');
     expect(p.result).toBeNull();
   });
 
   it('done on a Friday with the Monday a holiday: counted from the day after, skipping both', () => {
     // Friday 2026-11-13; Saturday, Sunday and Monday 16 (holiday) do not count
-    const ev = evaluatePlan(plan, { TRAMITE: rec({ checked: true, doneAt: new Date(2026, 10, 13, 18, 0).toISOString() }) }, NOW);
-    const p = previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('TRAMITE', '1'));
+    const ev = evaluatePlan(plan, { PAPERWORK: rec({ checked: true, doneAt: new Date(2026, 10, 13, 18, 0).toISOString() }) }, NOW);
+    const p = previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('PAPERWORK', '1'));
     expect(p.status).toBe('computed');
     expect(p.result?.getDate()).toBe(17);
     expect(p.skipped).toEqual(['2026-11-14', '2026-11-15', '2026-11-16']);
     expect(p.holidays).toEqual(['2026-11-16']);
     // N = 0: the day of the completion
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('TRAMITE', '0')).result?.getDate()).toBe(13);
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('PAPERWORK', '0')).result?.getDate()).toBe(13);
     // The same as the engine computes for the step
-    const five = previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('TRAMITE', '5'));
-    expect(five.result?.getTime()).toBe(ev.nodes['RESPUESTA']?.timing.due?.date.getTime());
+    const five = previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('PAPERWORK', '5'));
+    expect(five.result?.getTime()).toBe(ev.nodes['ANSWER']?.timing.due?.date.getTime());
   });
 
   it('refuses itself, a later step (a circle), an unknown step and a bad N', () => {
     const ev = evaluatePlan(plan, {}, NOW);
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('RESPUESTA', '1')).problem).toBe('self');
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('FIRMA', '1')).problem).toBe('cycle');
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('NADA', '1')).problem).toBe('step-unknown');
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('', '1')).problem).toBe('step-missing');
-    expect(previewBusinessDayRule(plan, ev, 'RESPUESTA', makeBusinessDayRule('TRAMITE', '1.5')).problem).toBe('not-integer');
-    expect([...listDescendants(plan, 'TRAMITE')].sort()).toEqual(['FIRMA', 'RESPUESTA']);
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('ANSWER', '1')).problem).toBe('self');
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('SIGNATURE', '1')).problem).toBe('cycle');
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('NOTHING', '1')).problem).toBe('step-unknown');
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('', '1')).problem).toBe('step-missing');
+    expect(previewBusinessDayRule(plan, ev, 'ANSWER', makeBusinessDayRule('PAPERWORK', '1.5')).problem).toBe('not-integer');
+    expect([...listDescendants(plan, 'PAPERWORK')].sort()).toEqual(['ANSWER', 'SIGNATURE']);
     // A new step (no key yet) can refer to any step
-    expect(previewBusinessDayRule(plan, ev, null, makeBusinessDayRule('FIRMA', '1')).status).toBe('pending');
+    expect(previewBusinessDayRule(plan, ev, null, makeBusinessDayRule('SIGNATURE', '1')).status).toBe('pending');
   });
 });

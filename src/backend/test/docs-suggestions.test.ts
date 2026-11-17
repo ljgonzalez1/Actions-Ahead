@@ -4,12 +4,12 @@ import { DOC_SUGGESTIONS_PER_FLOW, pickSuggestion } from '@plan/i18n/messages/ar
 import { describe, expect, it } from 'vitest';
 
 /**
- * AP2_DOC_SUGERENCIAS: per language, 20 suggestions to create a plan and 20 to modify one; a pure random
+ * REQ_DOC_SUGGESTIONS: per language, 20 suggestions to create a plan and 20 to modify one; a pure random
  * picker with an injectable source. The suggestion is only a placeholder of the empty field (the UI shows
  * it): it never enters the draft, the Word (test/docs.test.ts) or the YAML.
  */
 
-describe('suggestions of the request field (AP2_DOC_SUGERENCIAS)', () => {
+describe('suggestions of the request field (REQ_DOC_SUGGESTIONS)', () => {
   it.each(LOCALES.map((l) => l.code))('%s has 20 different suggestions for each flow', (code) => {
     const s = localeSync(code).m.areas.docx.suggestions;
     for (const flow of [s.create, s.update]) {

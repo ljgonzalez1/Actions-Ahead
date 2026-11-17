@@ -23,18 +23,18 @@ import { calendarScrollOf, readCalendarPlace, rememberCalendarScroll, saveCalend
 import { openCreateNode } from '../editor/createNode.ts';
 
 /**
- * Calendar of the plan (section 4, AP2_REC_CALENDARIO, AP2_CALENDARIO_NODO, AP2_CALENDARIO_REAL,
- * AP2_CALENDARIO_CONVERGENCIA, AP2_PRIORIDAD_DESTACAR, AP2_HACIENDO_UI).
+ * Calendar of the plan (section 4, REQ_RECURRENCE_CALENDAR, REQ_CALENDAR_NODE, REQ_CALENDAR_REAL,
+ * REQ_CALENDAR_CONVERGENCE, REQ_PRIORITY_HIGHLIGHT, REQ_DOING_UI).
  *
  * Large screens: a month grid (ranges as bars), a week with hour slots, or a list. Phones: a week strip
  * (swipe to change the week) and the list of the chosen day and the next days. Any month can be
- * reached — previous / next, «Hoy», a jump to a month or a date — whether it has events or not; the
+ * reached — previous / next, «Today», a jump to a month or a date — whether it has events or not; the
  * occurrences of every series are worked out for the interval in view (calendarData.ts), also offline
- * from the cached copy. «Completo» shows every date; «Resumido real» only what is confirmed and still to
- * do on the current route, with «Decidir para E» for an open decision whose alternatives meet again.
+ * from the cached copy. «Complete» shows every date; «Summary real» only what is confirmed and still to
+ * do on the current route, with «Decide for E» for an open decision whose alternatives meet again.
  * Every event has core's category (the same filters and colours as the board and the lists) and core's
  * highlight by priority. A right click (or Shift+F10, or a long press) on a free day or hour offers
- * «Crear evento» there. Opening an event takes the person to its step in the diagram (its tab, line and
+ * «Create event» there. Opening an event takes the person to its step in the diagram (its tab, line and
  * group opened, the occurrence kept); coming back finds the same view, day, filters and scroll.
  */
 
@@ -108,7 +108,7 @@ export interface AgendaFilters {
 
 /**
  * The calendar. `filters`: hidden categories and how to change them (this device keeps them; a shared
- * view keeps its own). `outside`: lines not shown (the open tab: APP_FILTRAR). `simple`: the read-only
+ * view keeps its own). `outside`: lines not shown (the open tab: REQ_FILTER). `simple`: the read-only
  * calendar of a shared link (a list, nothing to create).
  */
 export default function AgendaView({
@@ -151,11 +151,11 @@ export default function AgendaView({
     [plan, ev, range, place.summary, outside, m],
   );
 
-  /* «Crear evento» and the menus of the cells and the events */
+  /* «Create event» and the menus of the cells and the events */
   const [menu, setMenu] = useState<{ target: MenuTarget; at: { x: number; y: number } | HTMLElement } | null>(null);
   const [focusUid, setFocusUid] = useState<string | null>(null);
   const preferredLine = useStore((s) => (s.selected ? (plan.lanes.find((l) => l.id === plan.nodes[s.selected ?? '']?.lane)?.uid ?? null) : null));
-  // «Crear evento» opens the common node editor (simple or advanced) with the date, time and context
+  // «Create event» opens the common node editor (simple or advanced) with the date, time and context
   // of the slot; after saving, the calendar shows that day and focuses the new entry (section 4)
   const openCreate = useCallback(
     (proposal: SlotProposal) =>
@@ -200,7 +200,7 @@ export default function AgendaView({
         if (id) openNode(id, { sheet: true });
         return;
       }
-      // AP2_CALENDARIO_NODO: uid + occurrence, then the diagram's navigation (tab, line, group, focus); «back» returns here
+      // REQ_CALENDAR_NODE: uid + occurrence, then the diagram's navigation (tab, line, group, focus); «back» returns here
       setSelectedOccurrence(target.occurrence ? { uid: target.uid, key: target.occurrence } : null);
       navigateToUid(target.uid, { sheet: true });
     },
@@ -231,7 +231,7 @@ export default function AgendaView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setHidden does the same whatever its identity
   }, [data, plan, ev, hidden, readOnly, simple, onOpen, focusKey]);
 
-  // Shift+F10 / the Menu key on a day or an hour slot: the same menu as a right click (AP2_MENU_ACCESIBLE)
+  // Shift+F10 / the Menu key on a day or an hour slot: the same menu as a right click (REQ_MENU_ACCESSIBLE)
   useEffect(
     () =>
       registerContextMenuProvider((target) => {
@@ -366,7 +366,7 @@ function AllHidden() {
   );
 }
 
-/** Resumido real: the «Decidir para E» without a date, apart (never at a fictitious time) */
+/** Summary real: the «Decide for E» without a date, apart (never at a fictitious time) */
 function UndatedDecisions({ plan }: { plan: CompiledPlan }) {
   const { m } = useI18n();
   const { data, onOpen } = useShown();

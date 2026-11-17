@@ -1,7 +1,7 @@
 import { DEVICES, EVENT_CATEGORIES, OFFLINE_SYNC, TAB_LIMITS, UID_PATTERN } from '@plan/config';
 
 /**
- * View preferences of one device for one plan (AP2_VISTA_DISPOSITIVO, AP2_TABLERO_MOVIL_MEMORIA):
+ * View preferences of one device for one plan (REQ_VIEW_DEVICE, REQ_BOARD_MOBILE_MEMORY):
  * what this installation shows, apart from the content of the plan that every device shares.
  * Changing a tab or a view on a device never changes another device of the same account.
  *
@@ -14,7 +14,7 @@ import { DEVICES, EVENT_CATEGORIES, OFFLINE_SYNC, TAB_LIMITS, UID_PATTERN } from
  * check to `CHECKS`; the client API (app/device.ts: getDevicePref / setDevicePref) picks it up.
  */
 
-/** The views of a plan, in the order of the side bar: the Kanban and the board by line are two views (v0.8.3) */
+/** The views of a plan, in the order of the side bar: the Kanban and the board by line are two views */
 export const DEVICE_VIEWS = ['diagram', 'kanban', 'board', 'calendar'] as const;
 export type DeviceView = (typeof DEVICE_VIEWS)[number];
 export const CALENDAR_MODES = ['month', 'week', 'list'] as const;
@@ -35,7 +35,7 @@ export interface DiagramCamera {
   y: number;
 }
 
-/** The board by line (the «Tablero» view) */
+/** The board by line (the «Board» view) */
 export interface BoardMemory {
   /** Filter of the board by lines: «todo», «all», «done»… */
   filter?: string;
@@ -43,7 +43,7 @@ export interface BoardMemory {
   lane?: string;
 }
 
-/** The Kanban (its own view since v0.8.3) */
+/** The Kanban (its own view) */
 export interface KanbanMemory {
   /** Column of the Kanban in view on phones («todo», «doing», «done», «closed») */
   column?: string;
@@ -55,9 +55,9 @@ export interface CalendarMemory {
   cursor?: string;
   /** Days of a custom range (list mode) */
   rangeDays?: number;
-  /** v0.8.3 views (AP2_CALENDARIO_REAL): «full» (Completo) or «real» (Resumido real) */
+  /** Views (REQ_CALENDAR_REAL): «full» (Complete) or «real» (Summary real) */
   summary?: CalendarSummary;
-  /** v0.8.3 views: categories of the classification the calendar hides on this device */
+  /** Views: categories of the classification the calendar hides on this device */
   hide?: string[];
 }
 

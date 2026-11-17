@@ -7,14 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { APP_VERSION } from '@plan/config';
 
 /**
  * The site server (serve/server.mjs, the «app» image) as a real process:
- *  · AP2_COMPARTIR_RUTA: /shr/{token} answers the page when opened directly or reloaded, never indexed,
+ *  · REQ_SHARE_PATH: /shr/{token} answers the page when opened directly or reloaded, never indexed,
  *    without Referer; robots.txt keeps crawlers out of /shr/.
- *  · AP2_URL_SERVICIOS, AP2_API_CADENA: the addresses of PUBLIC_API_URL and API_BASE_PATH are written
+ *  · REQ_URL_SERVICES, REQ_API_CHAIN: the addresses of PUBLIC_API_URL and API_BASE_PATH are written
  *    into the page and allowed by the CSP; malformed values are ignored (same origin, /api/).
- *  · AP2_RED_PANEL: with API_INTERNAL_URL the server asks the API for its identity, its addresses and the
+ *  · REQ_NETWORK_PANEL: with API_INTERNAL_URL the server asks the API for its identity, its addresses and the
  *    hosts it allows now.
  */
 
@@ -59,7 +60,7 @@ async function startSite(env: Record<string, string>): Promise<Site> {
       fallback: 'en_US',
       locales: {
         en_US: { bcp47: 'en-US', language: 'en', name: 'Action Plan', title: 'Action Plan', description: 'd', keywords: 'k', tagline: 't', hostTitle: 'h', hostBody: 'b {host}', calendar: 'c', noscript: 'n' },
-        es_CL: { bcp47: 'es-CL', language: 'es', name: 'Plan de acción', title: 'Plan de acción', description: 'd-es', keywords: 'k', tagline: 't-es', hostTitle: 'h', hostBody: 'b {host}', calendar: 'c', noscript: 'n' },
+        es_CL: { bcp47: 'es-CL', language: 'es', name: 'Action plan', title: 'Action plan', description: 'd-es', keywords: 'k', tagline: 't-es', hostTitle: 'h', hostBody: 'b {host}', calendar: 'c', noscript: 'n' },
       },
     }),
   );
@@ -85,7 +86,7 @@ async function startSite(env: Record<string, string>): Promise<Site> {
   };
 }
 
-describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
+describe('site server · REQ_SHARE_PATH and REQ_URL_SERVICES', () => {
   let same: Site;
   let split: Site;
   beforeAll(async () => {
@@ -128,7 +129,7 @@ describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
     expect(r.headers.get('content-security-policy')).toMatch(/connect-src 'self';/);
   });
 
-  it('AP2_API_CADENA: several addresses, in order and normalized, allowed by connect-src and img-src; API_BASE_PATH in the page', async () => {
+  it('REQ_API_CHAIN: several addresses, in order and normalized, allowed by connect-src and img-src; API_BASE_PATH in the page', async () => {
     const r = await fetch(`${split.base}/shr/abcdefghij012345`);
     const html = await r.text();
     expect(html).toContain('<meta name="ap-api-addresses" content="https://api.example.com" />');
@@ -147,16 +148,16 @@ describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
     }
   });
 
-  it('AP2_PORTADA_IDIOMA: the name and the description of the site follow the language of the visitor', async () => {
-    const site = await startSite({ SITE_NAME: 'Plan de acción', SITE_DESCRIPTION: 'Estructura tus tareas', SITE_NAME_EN: 'Action plan', SITE_DESCRIPTION_EN: 'Structure your tasks' });
+  it('REQ_LANDING_LANGUAGE: the name and the description of the site follow the language of the visitor', async () => {
+    const site = await startSite({ SITE_NAME: 'Action plan', SITE_DESCRIPTION: 'Structure your tasks', SITE_NAME_EN: 'Action plan', SITE_DESCRIPTION_EN: 'Structure your tasks' });
     try {
       const en = await (await fetch(`${site.base}/`, { headers: { 'accept-language': 'en-GB,en;q=0.9' } })).text();
       expect(en).toContain('<title>Action plan — t</title>');
       expect(en).toContain('<meta name="description" content="Structure your tasks" />');
       expect(en).toContain('<html lang="en-US"');
       const es = await (await fetch(`${site.base}/`, { headers: { 'accept-language': 'es-CL,es;q=0.9' } })).text();
-      expect(es).toContain('<title>Plan de acción — t-es</title>');
-      expect(es).toContain('<meta name="description" content="Estructura tus tareas" />');
+      expect(es).toContain('<title>Action plan — t-es</title>');
+      expect(es).toContain('<meta name="description" content="Structure your tasks" />');
       // The language chosen on the page (its cookie) wins over the browser's
       const chosen = await (await fetch(`${site.base}/`, { headers: { 'accept-language': 'es-CL', cookie: 'ap_locale=en_US' } })).text();
       expect(chosen).toContain('<title>Action plan — t</title>');
@@ -182,7 +183,7 @@ describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
     }
   });
 
-  it('AP2_RED_PANEL: asks the API (through API_INTERNAL_URL) for its identity, its addresses and the hosts it allows now', async () => {
+  it('REQ_NETWORK_PANEL: asks the API (through API_INTERNAL_URL) for its identity, its addresses and the hosts it allows now', async () => {
     const seen: string[] = [];
     const api = createHttpServer((req, res) => {
       const host = String(req.headers.host ?? '');
@@ -192,7 +193,7 @@ describe('site server · AP2_COMPARTIR_RUTA and AP2_URL_SERVICIOS', () => {
         return;
       }
       if (req.url === '/api/v2/ping') res.writeHead(204).end();
-      else if (req.url === '/api/v2/instance') res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ instance: 'Inst_0123456789abcdefgh', version: '0.8.3', path: '/api/v2/', addresses: ['https://api.example.com', 'self'] }));
+      else if (req.url === '/api/v2/instance') res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ instance: 'Inst_0123456789abcdefgh', version: APP_VERSION, path: '/api/v2/', addresses: ['https://api.example.com', 'self'] }));
       else res.writeHead(404).end();
     });
     await new Promise<void>((r) => api.listen(0, '127.0.0.1', () => r()));

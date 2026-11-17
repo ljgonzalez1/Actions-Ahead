@@ -12,10 +12,10 @@ import { ScreenPreview } from './ScreenPreview.tsx';
 
 /**
  * The sizes of the text and of the interface, for phones and for computers, each with a preview of
- * how it looks on a small iPhone SE with Safari and on a PC of 1366 × 720 (APP_PREVIAS_PANTALLA).
- * Step 1 is the text (APP_ALTA_TEXTO), step 2 the interface (APP_ALTA_UI). A new account sees it
- * right after choosing its language; Settings opens it again at any time (APP_REABRIR_SELECCION).
- * What is chosen is always marked (APP_SELECCION_ACTUAL) and applies at once.
+ * how it looks on a small iPhone SE with Safari and on a PC of 1366 × 720 (REQ_PREVIEWS_SCREEN).
+ * Step 1 is the text (REQ_SIGNUP_TEXT), step 2 the interface (REQ_SIGNUP_UI). A new account sees it
+ * right after choosing its language; Settings opens it again at any time (REQ_REOPEN_SELECTION).
+ * What is chosen is always marked (REQ_SELECTION_CURRENT) and applies at once.
  */
 export default function SizesDialog({ first }: { first: boolean }) {
   const { m } = useI18n();

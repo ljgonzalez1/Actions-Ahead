@@ -20,7 +20,7 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * AP2_INSERTAR_NODO, AP2_MENU_LINEA, AP2_MENU_FONDO: creating a step from the diagram, quickly.
+ * REQ_INSERT_NODE, REQ_MENU_LINE, REQ_MENU_BACKGROUND: creating a step from the diagram, quickly.
  *  · On a connection A → B («Add a node here»): the new step takes A's part of B's requirement (A,
  *    or A=«option»), and B gets the new step in place of that reference only. The dialog shows the
  *    proposal — B's requirement before and after — before anything is saved.
@@ -29,7 +29,7 @@ import { Modal } from '../ui/Modal.tsx';
  *    requirement, shown before saving and easy to untick.
  * Kinds: the usual ones plus an event (a step with a date). Everything is one edit (all or nothing,
  * checked with the same rules as the server); a refusal keeps the form with the field to fix. Once
- * saved, the person is taken to the new step (AP2_NAVEGAR_AL_CREAR) and the change can be undone.
+ * saved, the person is taken to the new step (REQ_NAVIGATE_ON_CREATE) and the change can be undone.
  */
 
 /** Insert: the connection by its ends (keys), so a new revision meanwhile is detected, not misapplied */

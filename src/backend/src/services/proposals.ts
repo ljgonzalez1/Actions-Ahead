@@ -8,8 +8,8 @@ import { nowIso, parseJson, sameSecret, sha256, type Q } from '../db/util.ts';
 import { AppError, badRequest } from './errors.ts';
 
 /**
- * Staged deliveries between their preview and their confirmation (AP2_DOCX_VALIDAR_CAMBIOS,
- * AP2_YAML_PARTES_IMPORTAR, AP2_IMPORTACION_QA). A preview stores the validated result of the delivery
+ * Staged deliveries between their preview and their confirmation (REQ_DOCX_VALIDATE_CHANGES,
+ * REQ_YAML_PARTS_IMPORT, REQ_IMPORT_QA). A preview stores the validated result of the delivery
  * (the document with every uid it assigned) and the canonical manifest of what it changes (by uid,
  * operation and field) in PostgreSQL, so any replica can apply it; the token the client gets back is
  * bound to the account, the target plan, the base revision, the digest of the bytes and the digest of

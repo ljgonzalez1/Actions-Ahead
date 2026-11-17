@@ -11,7 +11,7 @@ import { readStates } from './progress.ts';
 import { writeStateAudit } from './transitions.ts';
 
 /**
- * Timers completed by the server (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR, AP2_MATH_CADUCIDAD), with the
+ * Timers completed by the server (REQ_TIMERS_AUTO, REQ_TIMERS_FORCE, REQ_MATH_EXPIRY), with the
  * app closed and across replicas and restarts.
  *
  *  · Scheduling: every write of an account (a hook of Plans, inside its transaction) evaluates the plan

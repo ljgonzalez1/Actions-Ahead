@@ -46,6 +46,14 @@ export function initScript(): string {
   html.style.setProperty('--text-root', root);
   html.style.setProperty('--tx', String(Math.round((t / u) * 10000) / 10000));
   html.setAttribute('data-ui', kind);
+  // The on-screen keyboard resizes the page (Chromium, Firefox). Safari (and every browser of iOS, all
+  // WebKit) already does, and would log the key of the viewport as unknown: it never gets it
+  try {
+    var ua = navigator.userAgent;
+    var appleWebKit = (/AppleWebKit/.test(ua) && !/Chrome\\/|Chromium\\//.test(ua)) || /CriOS|FxiOS|EdgiOS/.test(ua);
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (!appleWebKit && vp) vp.setAttribute('content', vp.getAttribute('content') + ', interactive-widget=resizes-content');
+  } catch (e) {}
 })();
 `;
 }

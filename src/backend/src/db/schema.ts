@@ -30,7 +30,7 @@ export interface IndexDef {
 }
 
 /**
- * A foreign key (AP2_UID_DB): created by the migration and the start-up repair of the main database,
+ * A foreign key (REQ_UID_DB): created by the migration and the start-up repair of the main database,
  * DEFERRABLE INITIALLY DEFERRED (checked at commit, so a transaction may replace a parent and its
  * children in any order, and the portable import keeps its table order). Never ON DELETE CASCADE:
  * the services delete the children explicitly. The backup copy does not carry them (it replays rows).
@@ -69,21 +69,21 @@ export const OPS_NOTES_SHARES_TABLES: readonly TableDef[] = [
       opt('result', 'longtext'),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v0.8.3 (AP2_DB_ESCRITURAS): SHA-256 of the method, route and body; the same id with another body is refused */
+      /** (REQ_DB_WRITES): SHA-256 of the method, route and body; the same id with another body is refused */
       opt('fingerprint', 'key'),
     ],
     primaryKey: ['user_id', 'op_id'],
     indexes: [{ name: 'operations_created_idx', columns: ['created_at'] }],
   },
   {
-    /** Notes of a user (plain text), independent of the plan (APP_NOTAS) */
+    /** Notes of a user (plain text), independent of the plan (REQ_NOTES) */
     name: 'notes',
     columns: [c('uid', 'id'), c('user_id', 'bigint'), c('body', 'longtext'), c('position', 'int', { default: 0 }), c('created_at', 'ts'), c('updated_at', 'ts'), opt('archived_at', 'ts')],
     primaryKey: ['uid'],
     indexes: [{ name: 'notes_user_idx', columns: ['user_id', 'position'] }],
   },
   {
-    /** Read-only links to some tabs of a plan (APP_COMPARTIR, APP_REVOCAR) */
+    /** Read-only links to some tabs of a plan (REQ_SHARE, REQ_REVOKE) */
     name: 'shares',
     columns: [
       c('id', 'serial'),
@@ -107,7 +107,7 @@ export const OPS_NOTES_SHARES_TABLES: readonly TableDef[] = [
 ];
 
 /**
- * Offline (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO, AP2_OFFLINE_SINCRONIZAR):
+ * Offline (REQ_DEVICE_UUID, REQ_DEVICE_AUTH, REQ_VIEW_DEVICE, REQ_OFFLINE_SYNC):
  * the devices of every account, their own view preferences per plan, and the last confirmed point
  * of access of each device (the anchor of the six-hour rule).
  */
@@ -136,18 +136,18 @@ export const OFFLINE_TABLES: readonly TableDef[] = [
 ];
 
 /**
- * v0.8.3 backup subsystem (AP2_BACKUP_*, see backend/src/backup). These tables are never copied to the
+ * Backup subsystem (REQ_BACKUP_*, see backend/src/backup). These tables are never copied to the
  * backup nor replaced by a restore: they describe the copy itself.
- *  · backup_txn / backup_journal: the change capture. Triggers on every other table write one
- *    journal row per changed row and one marker per transaction; a deferred constraint trigger
- *    gives the marker its commit sequence at commit time (under a global advisory lock), so the
- *    sequence follows the real commit order and rolled-back transactions leave nothing.
- *  · backup_state: the state machine (disabled · rebuilding · available), the worker's lease and a
- *    mirror of the checkpoint (the authoritative checkpoint lives in the backup database).
- *  · backup_tasks: admin requests (enable: a full clone; restore) and their progress and result.
- *  · backup_incidents: stalls of the copy (code, checkpoint, affected table/record, diagnostic id).
- *  · backup_alerts: the durable queue of e-mails, one key per stall and 6-hour interval.
- *  · maintenance_barrier: the write barrier every API replica reads during a restore.
+ * Backup_txn / backup_journal: the change capture. Triggers on every other table write one
+ * Journal row per changed row and one marker per transaction; a deferred constraint trigger
+ * Gives the marker its commit sequence at commit time (under a global advisory lock), so the
+ * Sequence follows the real commit order and rolled-back transactions leave nothing.
+ * Backup_state: the state machine (disabled · rebuilding · available), the worker's lease and a
+ * Mirror of the checkpoint (the authoritative checkpoint lives in the backup database).
+ * Backup_tasks: admin requests (enable: a full clone; restore) and their progress and result.
+ * Backup_incidents: stalls of the copy (code, checkpoint, affected table/record, diagnostic id).
+ * Backup_alerts: the durable queue of e-mails, one key per stall and 6-hour interval.
+ * Maintenance_barrier: the write barrier every API replica reads during a restore.
  */
 export const BACKUP_TABLES: readonly TableDef[] = [
   {
@@ -271,13 +271,13 @@ export const BACKUP_TABLES: readonly TableDef[] = [
 export const BACKUP_TABLE_NAMES: ReadonlySet<string> = new Set(BACKUP_TABLES.map((t) => t.name));
 
 /**
- * Tables of the services (AP2_S3_*, AP2_AVATAR_*, AP2_CORREO_*): the catalog of stored objects and
+ * Tables of the services (REQ_S3_*, REQ_AVATAR_*, REQ_MAIL_*): the catalog of stored objects and
  * their references, the deletion queue and log, avatars, the mail settings of the panel, their
  * verification codes and the durable outbox of e-mails.
  */
 export const SERVICES_TABLES: readonly TableDef[] = [
   {
-    /** Every object of the file storage (S3), identified by its store and key (AP2_S3_REFERENCIAS) */
+    /** Every object of the file storage (S3), identified by its store and key (REQ_S3_REFERENCES) */
     name: 'storage_objects',
     columns: [
       c('id', 'serial'),
@@ -310,14 +310,14 @@ export const SERVICES_TABLES: readonly TableDef[] = [
     ],
   },
   {
-    /** Who uses each object: an attachment (file or thumbnail), an avatar… (AP2_S3_REFERENCIAS) */
+    /** Who uses each object: an attachment (file or thumbnail), an avatar… (REQ_S3_REFERENCES) */
     name: 'storage_refs',
     columns: [c('object_id', 'bigint'), c('entity_kind', 'short'), c('entity_uid', 'id'), c('role', 'short'), opt('user_id', 'bigint'), c('created_at', 'ts')],
     primaryKey: ['object_id', 'entity_kind', 'entity_uid', 'role'],
     indexes: [{ name: 'storage_refs_entity_idx', columns: ['entity_kind', 'entity_uid'] }],
   },
   {
-    /** Deletions of stored objects: the queue (pending, retried) and the log of their results (AP2_S3_RECORTAR) */
+    /** Deletions of stored objects: the queue (pending, retried) and the log of their results (REQ_S3_TRIM) */
     name: 'storage_deletions',
     columns: [
       c('id', 'serial'),
@@ -344,7 +344,7 @@ export const SERVICES_TABLES: readonly TableDef[] = [
     ],
   },
   {
-    /** Purges of the administration (AP2_S3_RECORTAR): the previewed candidates a confirmation applies */
+    /** Purges of the administration (REQ_S3_TRIM): the previewed candidates a confirmation applies */
     name: 'storage_purge_runs',
     columns: [
       c('run_id', 'key'),
@@ -363,21 +363,21 @@ export const SERVICES_TABLES: readonly TableDef[] = [
     indexes: [{ name: 'storage_purge_runs_created_idx', columns: ['created_at'] }],
   },
   {
-    /** The single active avatar of an account (AP2_AVATAR_REEMPLAZAR): rev grows with every change */
+    /** The single active avatar of an account (REQ_AVATAR_REPLACE): rev grows with every change */
     name: 'user_avatars',
     /** object_key repeats the key of the object (the backup's retention and restore checks read key columns) */
     columns: [c('user_id', 'bigint'), opt('object_id', 'bigint'), opt('object_key', 'name'), c('rev', 'int', { default: 0 }), c('updated_at', 'ts')],
     primaryKey: ['user_id'],
   },
   {
-    /** Pictures uploaded with a request for an account, used once by the request (AP2_AVATAR_ALTA) */
+    /** Pictures uploaded with a request for an account, used once by the request (REQ_AVATAR_SIGNUP) */
     name: 'registration_avatars',
     columns: [c('token_hash', 'key'), c('user_uid', 'id'), c('object_id', 'bigint'), c('created_at', 'ts'), c('expires_at', 'ts'), opt('used_at', 'ts')],
     primaryKey: ['token_hash'],
     indexes: [{ name: 'registration_avatars_expires_idx', columns: ['expires_at'] }],
   },
   {
-    /** The SMTP server and sender set in the administration (AP2_CORREO_PANEL): one row (id 1) */
+    /** The SMTP server and sender set in the administration (REQ_MAIL_PANEL): one row (id 1) */
     name: 'mail_settings',
     columns: [
       c('id', 'int'),
@@ -404,7 +404,7 @@ export const SERVICES_TABLES: readonly TableDef[] = [
     primaryKey: ['id'],
   },
   {
-    /** Codes sent by «Test» (AP2_CORREO_VERIFICAR): only their hash, bound to a revision of the settings */
+    /** Codes sent by «Test» (REQ_MAIL_VERIFY): only their hash, bound to a revision of the settings */
     name: 'mail_tests',
     columns: [
       c('attempt_id', 'key'),
@@ -421,12 +421,12 @@ export const SERVICES_TABLES: readonly TableDef[] = [
     indexes: [{ name: 'mail_tests_created_idx', columns: ['created_at'] }],
   },
   {
-    /** Every logical e-mail, once (a unique key per transition or operation), with its delivery state (AP2_CORREO_CUENTAS) */
+    /** Every logical e-mail, once (a unique key per transition or operation), with its delivery state (REQ_MAIL_ACCOUNTS) */
     name: 'mail_outbox',
     columns: [
       c('id', 'serial'),
       c('dedupe_key', 'name'),
-      /** request-received · admin-request · approved · created · test · password-reset · message · alert */
+      /** request-received · admin-request · approved · created · test · password-reset · message · alert · error */
       c('kind', 'short'),
       c('to_address', 'name'),
       /** The address in lower case (the daily limit per address) */
@@ -457,15 +457,15 @@ export const SERVICES_TABLES: readonly TableDef[] = [
   },
 ];
 
-/** A foreign key by uid to the projection of the plan elements (AP2_UID_DB) */
+/** A foreign key by uid to the projection of the plan elements (REQ_UID_DB) */
 const toElement = (table: string, column: string): ForeignKeyDef => ({ name: `${table}_${column}_fk`, columns: ['user_id', column], references: { table: 'plan_elements', columns: ['user_id', 'uid'] } });
 
 /**
- * API platform (server area): the identity projection of the plan (AP2_UID_DB), progress
- * history (AP2_FORZAR_ESTADO, AP2_REC_CUMPLIMIENTO, AP2_MATH_CADUCIDAD), atomic XOR occupancy
- * (AP2_BLOQUEO_EVAL), durable timer and reminder jobs (AP2_TIMERS_AUTO, AP2_REC_NOTIFICAR), staged
- * proposals of uploads and assistants (AP2_DOCX_VALIDAR_CAMBIOS), search documents
- * (AP2_BUSCADOR_INDICE) and drafts of the assistant document (AP2_DOC_BORRADORES).
+ * API platform (server area): the identity projection of the plan (REQ_UID_DB), progress
+ * history (REQ_FORCE_STATE, REQ_RECURRENCE_COMPLETION, REQ_MATH_EXPIRY), atomic XOR occupancy
+ * (REQ_BLOCKING_EVAL), durable timer and reminder jobs (REQ_TIMERS_AUTO, REQ_RECURRENCE_NOTIFY), staged
+ * proposals of uploads and assistants (REQ_DOCX_VALIDATE_CHANGES), search documents
+ * (REQ_SEARCH_INDEX) and drafts of the assistant document (REQ_DOC_DRAFTS).
  */
 export const SERVER_TABLES: readonly TableDef[] = [
   {
@@ -481,21 +481,21 @@ export const SERVER_TABLES: readonly TableDef[] = [
     indexes: [{ name: 'plan_elements_key_uq', columns: ['user_id', 'kind', 'element_key'], unique: true }],
   },
   {
-    /** One result per occurrence of a recurring step (AP2_REC_CUMPLIMIENTO): a retry never makes a second row */
+    /** One result per occurrence of a recurring step (REQ_RECURRENCE_COMPLETION): a retry never makes a second row */
     name: 'occurrence_results',
     columns: [c('user_id', 'bigint'), c('node_uid', 'id'), c('occ_key', 'short'), c('status', 'short'), opt('at', 'ts'), c('updated_at', 'ts')],
     primaryKey: ['user_id', 'node_uid', 'occ_key'],
     foreignKeys: [toElement('occurrence_results', 'node_uid')],
   },
   {
-    /** The final result of a closed period of an n-of-m goal (AP2_MATH_CADUCIDAD), apart from the occurrences */
+    /** The final result of a closed period of an n-of-m goal (REQ_MATH_EXPIRY), apart from the occurrences */
     name: 'goal_periods',
     columns: [c('user_id', 'bigint'), c('node_uid', 'id'), c('period_key', 'short'), c('status', 'short'), c('successes', 'int'), c('opportunities', 'int'), c('closed_at', 'ts'), c('created_at', 'ts')],
     primaryKey: ['user_id', 'node_uid', 'period_key'],
     foreignKeys: [toElement('goal_periods', 'node_uid')],
   },
   {
-    /** Audit of forced transitions, timer actions and automatic completions (AP2_FORZAR_ESTADO, AP2_TIMERS_*) */
+    /** Audit of forced transitions, timer actions and automatic completions (REQ_FORCE_STATE, REQ_TIMERS_*) */
     name: 'state_audit',
     columns: [
       c('id', 'serial'),
@@ -520,14 +520,14 @@ export const SERVER_TABLES: readonly TableDef[] = [
     foreignKeys: [toElement('state_audit', 'node_uid')],
   },
   {
-    /** The single active occupant of an XOR group (AP2_BLOQUEO_EVAL): the primary key forbids a second one */
+    /** The single active occupant of an XOR group (REQ_BLOCKING_EVAL): the primary key forbids a second one */
     name: 'xor_occupancy',
     columns: [c('user_id', 'bigint'), c('group_key', 'key'), c('occupant_uid', 'id'), c('since', 'ts')],
     primaryKey: ['user_id', 'group_key'],
     foreignKeys: [toElement('xor_occupancy', 'occupant_uid')],
   },
   {
-    /** One durable job per timer cycle (AP2_TIMERS_AUTO): key «<uid>:<iteration>», claimed with FOR UPDATE SKIP LOCKED */
+    /** One durable job per timer cycle (REQ_TIMERS_AUTO): key «<uid>:<iteration>», claimed with FOR UPDATE SKIP LOCKED */
     name: 'timer_jobs',
     columns: [
       c('user_id', 'bigint'),
@@ -549,7 +549,7 @@ export const SERVER_TABLES: readonly TableDef[] = [
     foreignKeys: [toElement('timer_jobs', 'node_uid')],
   },
   {
-    /** One durable reminder per occurrence + rule + channel (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR): a unique logical delivery */
+    /** One durable reminder per occurrence + rule + channel (REQ_RECURRENCE_NOTIFY, REQ_PUSH_SEND): a unique logical delivery */
     name: 'reminder_jobs',
     columns: [
       c('user_id', 'bigint'),
@@ -575,7 +575,7 @@ export const SERVER_TABLES: readonly TableDef[] = [
   },
   {
     /**
-     * A staged delivery between its preview and its confirmation (AP2_DOCX_VALIDAR_CAMBIOS, AP2_IMPORTACION_QA):
+     * A staged delivery between its preview and its confirmation (REQ_DOCX_VALIDATE_CHANGES, REQ_IMPORT_QA):
      * bound to the account, the plan, the base revision and the digest of the bytes; the validated
      * document (with the uids the preview assigned) is what an apply writes, and the canonical manifest
      * of the changes is what the person approves. Used once, then its payload is dropped.
@@ -610,7 +610,7 @@ export const SERVER_TABLES: readonly TableDef[] = [
     ],
   },
   {
-    /** One search document per step (AP2_BUSCADOR_INDICE): normalized texts (no accents, lower case), rewritten with the plan */
+    /** One search document per step (REQ_SEARCH_INDEX): normalized texts (no accents, lower case), rewritten with the plan */
     name: 'search_docs',
     columns: [
       c('user_id', 'bigint'),
@@ -624,7 +624,7 @@ export const SERVER_TABLES: readonly TableDef[] = [
       c('title_n', 'text'),
       c('line_n', 'text'),
       c('tabs_n', 'text'),
-      /** Tags between «|», normalized: «|casa|banco|» */
+      /** Tags between «|», normalized: «|home|bank|» */
       c('tags_n', 'text'),
       c('desc_n', 'longtext'),
       c('type_n', 'short'),
@@ -637,7 +637,7 @@ export const SERVER_TABLES: readonly TableDef[] = [
     foreignKeys: [toElement('search_docs', 'node_uid'), toElement('search_docs', 'line_uid')],
   },
   {
-    /** The text being written for the assistant document, per account + flow (+ plan for an update) (AP2_DOC_BORRADORES) */
+    /** The text being written for the assistant document, per account + flow (+ plan for an update) (REQ_DOC_DRAFTS) */
     name: 'assistant_drafts',
     columns: [c('user_id', 'bigint'), c('flow', 'short'), c('plan_uid', 'key', { default: '' }), c('text', 'longtext'), c('revision', 'int', { default: 1 }), c('created_at', 'ts'), c('updated_at', 'ts')],
     primaryKey: ['user_id', 'flow', 'plan_uid'],
@@ -727,7 +727,7 @@ export const TABLES: readonly TableDef[] = [
       c('seq', 'bigint', { default: 0 }),
       c('seq_hash', 'key', { default: '' }),
       c('updated_at', 'ts'),
-      /** v0.8.3 (AP2_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
+      /** (REQ_UID_DB): the revision plan_elements was last rewritten for (another value: rebuilt on the next write) */
       c('elements_rev', 'bigint', { default: -1 }),
     ],
     primaryKey: ['user_id'],
@@ -753,7 +753,7 @@ export const TABLES: readonly TableDef[] = [
       c('version', 'int', { default: 1 }),
       c('updated_at', 'ts'),
       opt('checklist', 'longtext'),
-      /** v0.8.3 progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
+      /** Progress fields of NodeRecord (JSON: phase, startedAt, phaseAt, chosen, discarded, closed, contributions, money, attempts, exception); occurrences live in occurrence_results */
       opt('progress_json', 'longtext'),
     ],
     primaryKey: ['user_id', 'node_uid'],
@@ -848,7 +848,7 @@ export const TABLES: readonly TableDef[] = [
       c('failures', 'int', { default: 0 }),
       c('created_at', 'ts'),
       c('updated_at', 'ts'),
-      /** v0.8.3 (AP2_PUSH_SUSCRIPCION): the device the subscription belongs to (one per account + device) */
+      /** (REQ_PUSH_SUBSCRIPTION): the device the subscription belongs to (one per account + device) */
       opt('device_uuid', 'key'),
     ],
     primaryKey: ['id'],
@@ -1001,7 +1001,7 @@ export interface Database {
   devices: { uuid: string; user_id: number; label: string | null; platform: string | null; created_at: Ts; last_seen_at: Ts | null };
   device_prefs: { user_id: number; device_uuid: string; plan_uid: string; version: ColumnType<number, number | undefined, number>; data: string; updated_at: Ts };
   sync_anchors: { user_id: number; device_uuid: string; plan_uid: string; server_time: Ts; rev: Big; epoch: string; updated_at: Ts };
-  /* v0.8.3 backup subsystem (AP2_BACKUP_*) */
+  /* Backup subsystem (REQ_BACKUP_*) */
   backup_txn: { txid: number; commit_seq: number | null; created_at: Ts; committed_at: Ts | null };
   backup_journal: { id: Generated<number>; txid: number; tbl: string; op: string; old_key: string | null; new_key: string | null; image: string | null };
   backup_state: {
@@ -1150,7 +1150,7 @@ export interface Database {
     updated_at: Ts;
     sent_at: Ts | null;
   };
-  /* v0.8.3 · API platform (server area) */
+  /* API platform (server area) */
   plan_elements: { user_id: number; uid: string; kind: string; element_key: string; parent_uid: string | null };
   occurrence_results: { user_id: number; node_uid: string; occ_key: string; status: string; at: Ts | null; updated_at: Ts };
   goal_periods: { user_id: number; node_uid: string; period_key: string; status: string; successes: number; opportunities: number; closed_at: Ts; created_at: Ts };

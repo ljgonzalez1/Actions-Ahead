@@ -4,7 +4,7 @@ import { cleanLine } from '../lib/sanitize.ts';
 import { json } from './api.ts';
 
 /**
- * The PostgreSQL backup panel of the administration (AP2_BACKUP_*): its calls to the API and the
+ * The PostgreSQL backup panel of the administration (REQ_BACKUP_*): its calls to the API and the
  * small decisions the panel makes from the state (what to show, which buttons, how often to ask
  * again). The state lives on the server; the panel only asks for it and sends the requests.
  */

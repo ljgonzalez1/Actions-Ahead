@@ -222,7 +222,7 @@
     /*
      * The interface is measured in rem: this size is the interface size (UI_SIZES: bars, buttons,
      * spacing, icons). Every font size is multiplied by --tx, the text size over the interface size
-     * (TEXT_SIZES), so the text keeps the size chosen whatever the interface size (APP_UI_*).
+     * (TEXT_SIZES), so the text keeps the size chosen whatever the interface size (REQ_UI_*).
      * theme-init.js sets both before the first paint (the steps the person chose for phones or for
      * computers, over the size of their browser or of iOS Dynamic Type); the app keeps them updated.
      */
@@ -771,7 +771,7 @@
     resize: vertical;
     line-height: 1.5;
   }
-  /* Long suggestions in light text (APP_PLACEHOLDER_*): ideas that never look like content */
+  /* Long suggestions in light text (REQ_PLACEHOLDER_*): ideas that never look like content */
   .field-ideas textarea::placeholder {
     color: color-mix(in oklab, var(--md-on-surface-variant) 52%, transparent);
     font-size: calc(0.875rem * var(--tx));
@@ -1179,6 +1179,26 @@
     max-height: 16rem;
     overflow: auto;
   }
+  /* The technical details of a part of the screen that failed (ErrorBoundary) */
+  .crash-details {
+    align-self: stretch;
+    border-radius: 1rem;
+    border: 1px solid var(--md-outline-variant);
+    padding: 0.25rem 0.5rem 0.5rem;
+  }
+  .crash-details summary {
+    cursor: pointer;
+    min-height: 2.5rem;
+    display: flex;
+    align-items: center;
+    padding: 0 0.25rem;
+    color: var(--md-on-surface-variant);
+    font-size: calc(0.875rem * var(--tx));
+    font-weight: 600;
+  }
+  .crash-details .pre {
+    margin: 0.25rem 0 0.5rem;
+  }
   .details summary {
     cursor: pointer;
     color: var(--md-on-surface-variant);
@@ -1290,7 +1310,7 @@
   .file-names.compact {
     max-height: 7rem;
   }
-  /* ───── Checklists (APP_CHECKLIST) ───── */
+  /* ───── Checklists (REQ_CHECKLIST) ───── */
   .checklist-box .sheet-section-title {
     display: flex;
     align-items: baseline;
@@ -2452,7 +2472,7 @@
   animation: busy-spin 0.9s linear infinite;
 }
 
-/* Notice of the connection with the server (APP_AVISO_CONEXION): small, never in the way */
+/* Notice of the connection with the server (REQ_NOTICE_CONNECTION): small, never in the way */
 .conn-notice-slot {
   position: fixed;
   inset-inline: 0;
@@ -2693,7 +2713,7 @@
   overflow: clip;
 }
 /*
- * Layers of the diagram (APP_DIAGRAMA_RENDIMIENTO): tracks, the canvas of effects, stations and
+ * Layers of the diagram (REQ_DIAGRAM_PERFORMANCE): tracks, the canvas of effects, stations and
  * labels, the step numbers. The stages are larger than the screen (their inset is set by
  * usePanZoom) and are moved by the compositor during gestures.
  */
@@ -3356,7 +3376,7 @@
   font-size: calc(0.9375rem * var(--tx));
   color: var(--md-on-surface);
 }
-/* Descriptions in Markdown (APP_MARKDOWN): compact, inside the sheet and the editors */
+/* Descriptions in Markdown (REQ_MARKDOWN): compact, inside the sheet and the editors */
 .markdown.sheet-description,
 .markdown.markdown-preview,
 .markdown.share-description {
@@ -5005,7 +5025,7 @@
   gap: 0.75rem;
 }
 /*
- * Phones: the columns share the width there is (APP_MOVIL_ADAPTAR): one column on a phone held
+ * Phones: the columns share the width there is (REQ_MOBILE_ADAPT): one column on a phone held
  * upright, two side by side once there is room for two readable columns (wide phones, landscape,
  * small tablets), whatever the sizes chosen. The board measures its own width (container query).
  */
@@ -5567,7 +5587,7 @@
   font-weight: 800;
   line-height: 1.25;
 }
-/* Questions with something to fix (APP_CREAR_ERRORES) */
+/* Questions with something to fix (REQ_CREATE_ERRORS) */
 .wizard-step.has-error .wizard-dot {
   background: var(--md-error-container);
   color: var(--md-on-error-container);
@@ -6246,7 +6266,7 @@
 .diagram .stub-group {
   cursor: pointer;
 }
-/* A track from another tab: solid, with the name of that tab (APP_CONEXIONES) */
+/* A track from another tab: solid, with the name of that tab (REQ_CONNECTIONS) */
 .diagram .stub-group.stub-tab .stub {
   stroke-dasharray: none;
   opacity: 0.9;
@@ -6325,7 +6345,7 @@ html:not([data-motion]) #splash * {
 }
 
 /* ───────────── Motion ───────────── */
-/* Icons that move (APP_LOTTIES): the still icon until the animation is ready */
+/* Icons that move (REQ_LOTTIES): the still icon until the animation is ready */
 .lottie-icon {
   display: inline-grid;
   flex: none;
@@ -6346,7 +6366,7 @@ html:not([data-motion]) #splash * {
 .lottie-icon.is-ready > .lottie-icon-still {
   opacity: 0;
 }
-/* Menus (APP_ANIMAR_MENUS): out of where they come from, a few pixels, and back the same way */
+/* Menus (REQ_ANIMATE_MENUS): out of where they come from, a few pixels, and back the same way */
 .menu.menu-down {
   --menu-from: -0.375rem;
   transform-origin: top;
@@ -6394,7 +6414,7 @@ html:not([data-motion]) #splash * {
     opacity: 0;
   }
 }
-/* Elastic ends of the tabs (APP_ANIMAR_TABS): the page's own overscroll would add to it */
+/* Elastic ends of the tabs (REQ_ANIMATE_TABS): the page's own overscroll would add to it */
 .scroll-row-elastic.scroll-row-x > .scroll-row-inner {
   overscroll-behavior-x: none;
 }
@@ -6593,7 +6613,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* ───────── Bars that may not fit: arrows at the hidden side (APP_FLECHAS, APP_SCROLLBARS) ───────── */
+/* ───────── Bars that may not fit: arrows at the hidden side (REQ_ARROWS, REQ_SCROLLBARS) ───────── */
 .scroll-row {
   position: relative;
   display: flex;
@@ -6870,7 +6890,7 @@ html:not([data-motion]) #splash * {
   margin-inline-start: -0.375rem;
 }
 
-/* ───────── Shared links: the read-only view (APP_LECTURA) and the dialog of the owner ───────── */
+/* ───────── Shared links: the read-only view (REQ_READ) and the dialog of the owner ───────── */
 .share-app {
   position: fixed;
   inset: 0;
@@ -7013,7 +7033,7 @@ html:not([data-motion]) #splash * {
   text-align: right;
 }
 
-/* ───────── Text and interface sizes, previews of the screens, languages (APP_UI_*, APP_PREVIAS_PANTALLA, APP_IDIOMAS) ───────── */
+/* ───────── Text and interface sizes, previews of the screens, languages (REQ_UI_*, REQ_PREVIEWS_SCREEN, REQ_LANGUAGES) ───────── */
 .size-steps-row {
   display: grid;
   gap: 0.25rem;
@@ -7277,7 +7297,7 @@ html:not([data-motion]) #splash * {
   rotate: 180deg;
 }
 
-/* ───────── Landscape phones: the tabs go beside the top bar, so the plan keeps the height (APP_MOVIL_ADAPTAR) ───────── */
+/* ───────── Landscape phones: the tabs go beside the top bar, so the plan keeps the height (REQ_MOBILE_ADAPT) ───────── */
 @media (max-height: 520px) and (min-width: 560px) {
   .is-compact .topbar-wrap {
     flex-direction: row;
@@ -7294,7 +7314,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* ───────── Notes (APP_NOTAS) ───────── */
+/* ───────── Notes (REQ_NOTES) ───────── */
 .notes-list {
   display: flex;
   flex-direction: column;
@@ -7357,7 +7377,7 @@ html:not([data-motion]) #splash * {
   font-weight: 650;
 }
 
-/* ───────── Tutorial: a tour that points at the parts of the screen (APP_TUTORIAL) ───────── */
+/* ───────── Tutorial: a tour that points at the parts of the screen (REQ_TUTORIAL) ───────── */
 .tour-layer {
   position: fixed;
   inset: 0;
@@ -7473,14 +7493,260 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* ───────────── v0.8.3 · diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
+/* The points of a step of the tour (the AI step: which assistants, what to do with plain text) */
+.tour-points {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: calc(0.875rem * var(--tx));
+  line-height: 1.45;
+  color: var(--md-on-surface-variant);
+}
 
-/* AP2_MENU_PULSACION: a long press on the diagram opens its menu, never the system's callout */
+/* ───────────── The guided practice (views/tutorial/Practice.tsx) ───────────── */
+.practice {
+  position: fixed;
+  z-index: 74;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(70dvh, 34rem);
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.25rem;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  box-shadow: var(--shadow-3);
+  border: 1px solid color-mix(in oklab, var(--md-primary) 30%, transparent);
+  overflow: hidden;
+  animation: pop-in var(--dur-m) var(--ease-spring);
+  transition: box-shadow var(--dur-m) var(--ease-emph);
+}
+.practice.is-compact {
+  left: 0.5rem;
+  right: 0.5rem;
+  width: auto;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  max-height: 55dvh;
+}
+.practice.is-flash {
+  box-shadow:
+    var(--shadow-3),
+    0 0 0 3px color-mix(in oklab, var(--st-done, var(--md-primary)) 70%, transparent);
+}
+.practice-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
+}
+.practice-head > .icon {
+  color: var(--md-primary);
+  flex: none;
+}
+.practice-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  text-align: start;
+  color: inherit;
+}
+.practice-title {
+  font-weight: 750;
+  font-size: calc(0.9375rem * var(--tx));
+}
+.practice-count {
+  font-size: calc(0.75rem * var(--tx));
+  font-weight: 700;
+  color: var(--md-primary);
+  white-space: nowrap;
+}
+.practice-peek {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(0.8125rem * var(--tx));
+  color: var(--md-on-surface-variant);
+}
+.practice-progress {
+  height: 0.25rem;
+  margin: 0 0.875rem;
+  border-radius: 999px;
+  background: var(--md-surface-container);
+  overflow: hidden;
+}
+.practice-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--md-primary);
+  transition: width var(--dur-m) var(--ease-emph);
+}
+.practice-body {
+  overflow: auto;
+  padding: 0.625rem 0.875rem 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.practice-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.practice-stage-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 750;
+  font-size: calc(1rem * var(--tx));
+  line-height: 1.35;
+}
+.practice-stage-body,
+.practice-note {
+  margin: 0;
+  font-size: calc(0.875rem * var(--tx));
+  line-height: 1.5;
+  color: var(--md-on-surface-variant);
+}
+.practice-warn {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--st-warn, #b26a00) 14%, transparent);
+  font-size: calc(0.8125rem * var(--tx));
+  line-height: 1.45;
+}
+.practice-warn > .icon {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.practice-suggest {
+  margin: 0.125rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.practice-suggest-row {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.375rem 0.25rem 0.375rem 0.625rem;
+  border-radius: 0.75rem;
+  background: var(--md-surface-container);
+}
+.practice-suggest dt {
+  font-size: calc(0.6875rem * var(--tx));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-on-surface-variant);
+}
+.practice-suggest dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.practice-suggest-text {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(0.875rem * var(--tx));
+  overflow-wrap: anywhere;
+}
+.practice-all summary {
+  cursor: pointer;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  font-size: calc(0.8125rem * var(--tx));
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+.practice-all ol {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: calc(0.8125rem * var(--tx));
+}
+.practice-all li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--md-on-surface-variant);
+}
+.practice-all li > .icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
+}
+.practice-all li.is-done {
+  color: var(--md-on-surface);
+}
+.practice-all li.is-done > .icon {
+  color: var(--st-done, var(--md-primary));
+}
+.practice-all li.is-current {
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+/* The same instruction at the top of the windows that hide the panel */
+.practice-hint {
+  margin: 0 0 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--md-primary) 35%, transparent);
+  background: color-mix(in oklab, var(--md-primary) 7%, var(--md-surface-high));
+}
+.editor .practice-hint {
+  margin: 0.25rem 1.25rem 0.5rem;
+}
+.practice-hint-kicker {
+  margin: 0 0 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: calc(0.75rem * var(--tx));
+  font-weight: 700;
+  color: var(--md-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice,
+  .practice-progress > span {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ───────────── Diagram area: menus, selection, key map, labels zoomed out, connections ───────────── */
+
+/* REQ_MENU_LONG_PRESS: a long press on the diagram opens its menu, never the system's callout */
 .diagram {
   -webkit-touch-callout: none;
 }
 
-/* AP2_MENU_ACCESIBLE: an item that cannot be used now stays readable and says why */
+/* REQ_MENU_ACCESSIBLE: an item that cannot be used now stays readable and says why */
 .menu button.is-disabled {
   opacity: 0.55;
   cursor: default;
@@ -7501,7 +7767,7 @@ html:not([data-motion]) #splash * {
   white-space: normal;
 }
 
-/* AP2_TIPOGRAFIA_ZOOM: vector text drawn at its exact size whatever the zoom (no snapping to hinted sizes) */
+/* REQ_TYPOGRAPHY_ZOOM: vector text drawn at its exact size whatever the zoom (no snapping to hinted sizes) */
 .diagram text {
   text-rendering: geometricPrecision;
 }
@@ -7538,7 +7804,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.3: the circle of a step completes it */
+/* The circle of a step completes it */
 .diagram .check-hit {
   fill: transparent;
   cursor: pointer;
@@ -7550,7 +7816,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.3: several steps selected (Ctrl-click) */
+/* Several steps selected (Ctrl-click) */
 .diagram .multi-ring {
   fill: color-mix(in oklab, var(--md-primary) 10%, transparent);
   stroke: var(--md-primary);
@@ -7594,7 +7860,7 @@ html:not([data-motion]) #splash * {
   list-style: none;
 }
 
-/* AP2_HERRAMIENTAS: the connections of a step stand out, the rest is dimmed */
+/* REQ_TOOLS: the connections of a step stand out, the rest is dimmed */
 .diagram.has-highlight .station.hl-dim {
   opacity: 0.32;
 }
@@ -7629,7 +7895,7 @@ html:not([data-motion]) #splash * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* AP2_CARGA_FLUIDA: the layout of a big plan is being prepared (nothing drawn yet) or updated */
+/* REQ_LOAD_SMOOTH: the layout of a big plan is being prepared (nothing drawn yet) or updated */
 .diagram-layout-status {
   position: absolute;
   z-index: 24;
@@ -7666,7 +7932,7 @@ html:not([data-motion]) #splash * {
   color: var(--md-primary);
 }
 
-/* AP2_ATAJOS_CTRL: the key map (shown while Ctrl is held; it never takes the pointer nor the focus) */
+/* REQ_SHORTCUTS_CTRL: the key map (shown while Ctrl is held; it never takes the pointer nor the focus) */
 .keymap {
   position: fixed;
   inset: 0;
@@ -7771,7 +8037,7 @@ html:not([data-motion]) #splash * {
   }
 }
 
-/* v0.8.3 request: the shortcuts of this device, in Settings */
+/* Owner's request: the shortcuts of this device, in Settings */
 .shortcut-list {
   padding: 0;
 }
@@ -7803,7 +8069,7 @@ html:not([data-motion]) #splash * {
   text-align: left;
 }
 
-/* AP2_GRAFO_VECINOS: requirements and next steps of a step, bounded (the sheet never overflows) */
+/* REQ_GRAPH_NEIGHBORS: requirements and next steps of a step, bounded (the sheet never overflows) */
 .neighbours .neighbour-group + .neighbour-group {
   margin-top: 0.5rem;
 }
@@ -7852,7 +8118,7 @@ html:not([data-motion]) #splash * {
   color: var(--md-on-surface-variant);
 }
 
-/* AP2_INSERTAR_NODO: the proposal shown before a step is created between two others */
+/* REQ_INSERT_NODE: the proposal shown before a step is created between two others */
 .quick-kinds .chip-row {
   flex-wrap: wrap;
 }

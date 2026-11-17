@@ -10,7 +10,7 @@ import { markDom } from './snapshot.ts';
 import { scopeKey, vault, VaultError, type QueueEntry, type ReviewReason } from './vault.ts';
 
 /**
- * The changes made without a connection (AP2_OFFLINE_COLA). Each one is checked here with the same
+ * The changes made without a connection (REQ_OFFLINE_QUEUE). Each one is checked here with the same
  * engine as the server, written to IndexedDB (with its identifier, account, plan, device, target,
  * base revision and epoch, format version and order) and only THEN shown, as a local change on top
  * of the confirmed copy. A write that fails (the device is full) throws: the editor stays open and

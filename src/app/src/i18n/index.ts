@@ -11,17 +11,17 @@ import { apiFetch } from '../app/http.ts';
  * this browser (storage + cookie) and, once signed in, in the account (any device).
  */
 
-/** The IP hint is only awaited this long (the device languages usually decide before; AP2_TIMEOUT_AUMENTAR: 1.95 s) */
+/** The IP hint is only awaited this long (the device languages usually decide before; REQ_TIMEOUT_INCREASE: 1.95 s) */
 const HINT_TIMEOUT_MS = UI_TIMING.localeHintTimeoutMs;
 
 let current: LoadedLocale | null = null;
-/** 12 or 24 hours of the times (APP_RELOJ): the person's choice, or this device's format */
+/** 12 or 24 hours of the times (REQ_CLOCK): the person's choice, or this device's format */
 let hourPref: HourCyclePref = 'auto';
 const hourCycle = (): HourCycle => (hourPref === 'auto' ? deviceHourCycle() : hourPref);
 const listeners = new Set<() => void>();
 
 /**
- * AP2_UI_IDIOMAS: the optional presentation values of a language (shared/config LOCALE_LAYOUT) as CSS
+ * REQ_UI_LANGUAGES: the optional presentation values of a language (shared/config LOCALE_LAYOUT) as CSS
  * variables, so no component branches per language; a language without values uses the defaults
  */
 export function applyLocaleLayout(code: LocaleCode, root: HTMLElement = document.documentElement): void {

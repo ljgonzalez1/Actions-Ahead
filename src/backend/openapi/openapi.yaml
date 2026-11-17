@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Action Plan API
-  version: 0.8.3
+  version: 0.8.4
   description: >-
-    HTTP API of Action Plan v0.8.3, independent of the web app (AP2_API_CONTRATO, AP2_API_GUIA). The guide
+    HTTP API of Action Plan, independent of the web app (REQ_API_CONTRACT, REQ_API_GUIDE). The guide
     with the protocol (sessions, revisions, idempotency, conflicts, limits, retries, maintenance) is
     docs/api/README.md. Every identifier of a plan element is a uid of 64 characters [A-Za-z0-9]. Every
     error answers the same shape (Error). This file is checked by backend/test/openapi.test.ts against
@@ -11,7 +11,7 @@ info:
     paths are shown with the default API_BASE_PATH «/api/»; an installation with another one (for
     example API_BASE_PATH=/api/beta/v1/, set only in .env) serves every path below it instead
     («/api/beta/v1/plan»), and «/api/» alone then answers 404. The API may be reachable at several
-    addresses (PUBLIC_API_URL, tried in order by the app, AP2_API_CADENA): GET /api/instance tells
+    addresses (PUBLIC_API_URL, tried in order by the app, REQ_API_CHAIN): GET /api/instance tells
     them apart.
 servers:
   - url: https://plan.example.com
@@ -144,6 +144,20 @@ components:
             uid: { type: string }
             username: { type: string }
             role: { type: string, enum: [user, admin] }
+    SessionProbe:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, uid, username, role]
+              properties:
+                id: { type: integer }
+                uid: { type: string }
+                username: { type: string }
+                role: { type: string, enum: [user, admin] }
     LoginRequest:
       type: object
       required: [username, password]
@@ -181,7 +195,7 @@ components:
           type: object
           required: [format, plan, lines]
           properties:
-            format: { type: string, const: '0.8.3' }
+            format: { type: string, const: '0.8.4' }
             plan: { type: object, required: [uid, title], properties: { uid: { $ref: '#/components/schemas/Uid' }, title: { type: string } } }
             lines: { type: array, items: { type: object, required: [uid, id, name, steps] } }
         rev: { type: integer }
@@ -548,6 +562,37 @@ components:
         allowedHosts: { type: [array, 'null'], items: { type: string } }
         apiAddresses: { type: [array, 'null'], items: { type: string } }
         corsOrigins: { type: [array, 'null'], items: { type: string } }
+    ClientErrorReport:
+      type: object
+      description: An error of the site in a browser. Every field is optional and cut to its maximum; the page is kept without its query string. scope «fatal» (the site showed its error page) is critical, «app» (the whole screen failed) or «start» (it could not start) important; both are e-mailed to the administrator within the daily limit. Anything else is only logged.
+      properties:
+        name: { type: string, maxLength: 80 }
+        message: { type: string, maxLength: 2000 }
+        stack: { type: string, maxLength: 8000 }
+        scope: { type: string, enum: [app, area, window, global, promise, preload, start, fatal] }
+        where: { type: string, maxLength: 200 }
+        page: { type: string, maxLength: 300 }
+        build: { type: string, maxLength: 60 }
+        version: { type: string, maxLength: 40 }
+    ClientErrorAccepted:
+      type: object
+      required: [ref]
+      properties:
+        ref: { type: string, description: 'The reference of the report in the log of the API' }
+    ErrorMailLimit:
+      type: object
+      required: [dailyMax, source, envDailyMax, sentToday, day]
+      properties:
+        dailyMax: { type: integer, minimum: 0, maximum: 1000, description: 'Error e-mails allowed per UTC day (0: none)' }
+        source: { type: string, enum: [env, admin], description: 'ERROR_MAIL_DAILY_MAX of .env (or its default), or the value saved by the administration' }
+        envDailyMax: { type: integer, minimum: 0, maximum: 1000 }
+        sentToday: { type: integer, minimum: 0 }
+        day: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+    ErrorMailLimitSave:
+      type: object
+      required: [dailyMax]
+      properties:
+        dailyMax: { type: [integer, 'null'], minimum: 0, maximum: 1000, description: 'null: back to the value of .env' }
 
 paths:
   /api/health:
@@ -576,7 +621,7 @@ paths:
     get:
       tags: [session]
       security: []
-      summary: Who this API is (AP2_API_CADENA) — identity, version, path and addresses in force; with nonce and user, a proof only this installation can make
+      summary: Who this API is (REQ_API_CHAIN) — identity, version, path and addresses in force; with nonce and user, a proof only this installation can make
       parameters:
         - { name: nonce, in: query, schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' } }
         - { name: user, in: query, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
@@ -615,10 +660,17 @@ paths:
       responses:
         '200': { description: 'The account', content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /api/auth/session:
+    get:
+      tags: [session]
+      security: []
+      summary: The session of this browser, or none (always 200; the start of the app asks it, so a visit before signing in leaves no failed request)
+      responses:
+        '200': { description: 'The account, or { user: null } without a valid session (a stale cookie is cleared)', content: { application/json: { schema: { $ref: '#/components/schemas/SessionProbe' } } } }
   /api/me/activity:
     get:
       tags: [session]
-      summary: The latest actions of the account, newest first (AP2_LOG_RODANTE; up to ACTIVITY_LOG_USER_MAX)
+      summary: The latest actions of the account, newest first (REQ_LOG_ROLLING; up to ACTIVITY_LOG_USER_MAX)
       responses:
         '200': { description: 'The history', content: { application/json: { schema: { $ref: '#/components/schemas/ActivityResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
@@ -640,7 +692,7 @@ paths:
       tags: [sync]
       summary: Reconciliation hello of a device (six-hour rule, server time, epoch)
       responses:
-        '200': { description: 'SyncHelloResponse (docs/v0.8.3/contracts/offline.md)' }
+        '200': { description: 'SyncHelloResponse (docs/design/contracts/offline.md)' }
   /api/plan:
     get:
       tags: [plan]
@@ -742,7 +794,7 @@ paths:
   /api/plan/yaml:
     get:
       tags: [yaml]
-      summary: The whole plan as one format 0.8.3 file (streamed); private=1 adds the owner's private sections
+      summary: The whole plan as one plan-format file (streamed); private=1 adds the owner's private sections
       parameters:
         - { name: private, in: query, schema: { type: string, enum: ['1'] } }
         - { name: stamp, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}$' } }
@@ -931,15 +983,43 @@ paths:
   /api/admin/audit:
     get:
       tags: [admin]
-      summary: The administration's actions and the latest of every account, together, newest first (AP2_LOG_RODANTE)
+      summary: The administration's actions and the latest of every account, together, newest first (REQ_LOG_ROLLING)
       responses:
         '200': { description: 'The activity log', content: { application/json: { schema: { $ref: '#/components/schemas/AdminActivityResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /api/client-errors:
+    post:
+      tags: [session]
+      security: []
+      summary: Report an error of the site in a browser (written to the log; e-mailed when the whole site failed). Limited per address and hour
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ClientErrorReport' } } } }
+      responses:
+        '202': { description: 'Logged', content: { application/json: { schema: { $ref: '#/components/schemas/ClientErrorAccepted' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/admin/error-reports:
+    get:
+      tags: [admin]
+      summary: The daily limit of error e-mails to the administrator, where it comes from and how many went out today (UTC)
+      responses:
+        '200': { description: 'The limit', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorMailLimit' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [admin]
+      summary: Save the daily limit of error e-mails (null restores ERROR_MAIL_DAILY_MAX of .env)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorMailLimitSave' } } } }
+      responses:
+        '200': { description: 'The limit now in force', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorMailLimit' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/admin/network:
     get:
       tags: [admin]
-      summary: The allowed hosts, the addresses of the API and the CORS origins (.env, saved, in force) (AP2_RED_PANEL)
+      summary: The allowed hosts, the addresses of the API and the CORS origins (.env, saved, in force) (REQ_NETWORK_PANEL)
       responses:
         '200': { description: 'The network settings', content: { application/json: { schema: { $ref: '#/components/schemas/NetworkSettings' } } } }
         '401': { $ref: '#/components/responses/Error' }
@@ -956,7 +1036,7 @@ paths:
   /api/admin/users/{id}/plan/yaml:
     get:
       tags: [admin, yaml]
-      summary: The plan of any account as one format 0.8.3 file, without asking the account (AP2_ADMIN_YAML); written in the activity log
+      summary: The plan of any account as one plan-format file, without asking the account (REQ_ADMIN_YAML); written in the activity log
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
         - { name: private, in: query, schema: { type: string, enum: ['1', 'true'] } }

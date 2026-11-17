@@ -21,8 +21,13 @@ const cache = new Map<LottieName, Promise<string>>();
 export function lottieData(name: LottieName): Promise<string> {
   let p = cache.get(name);
   if (!p) {
-    p = DATA[name]();
-    cache.set(name, p);
+    const loading = DATA[name]();
+    cache.set(name, loading);
+    // A failed load is forgotten, so the next animation tries again (e.g. once back online)
+    loading.catch(() => {
+      if (cache.get(name) === loading) cache.delete(name);
+    });
+    p = loading;
   }
   return p;
 }
@@ -31,7 +36,8 @@ let player: Promise<typeof DotLottieWorker> | null = null;
 
 /** The worker-based player, configured to load its files from this site */
 export function lottiePlayer(): Promise<typeof DotLottieWorker> {
-  player ??= Promise.all([
+  if (player) return player;
+  const loading = Promise.all([
     import('@lottiefiles/dotlottie-web'),
     import('@lottiefiles/dotlottie-web/dotlottie-player.wasm?url'),
     import('@lottiefiles/dotlottie-web/dotlottie.worker.js?url'),
@@ -40,5 +46,10 @@ export function lottiePlayer(): Promise<typeof DotLottieWorker> {
     lib.DotLottieWorker.setWorkerUrl(worker.default);
     return lib.DotLottieWorker;
   });
-  return player;
+  player = loading;
+  // A failed load is forgotten, so the next animation tries again (e.g. once back online)
+  loading.catch(() => {
+    if (player === loading) player = null;
+  });
+  return loading;
 }

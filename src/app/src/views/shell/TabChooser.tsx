@@ -8,7 +8,7 @@ import { Modal } from '../ui/Modal.tsx';
 import { FreshLoginWatcher } from './freshLogin.ts';
 
 /**
- * AP2_TABS_INICIO: after a NEW sign-in (not a reload, not opening the cached copy offline) a separate
+ * REQ_TABS_START: after a NEW sign-in (not a reload, not opening the cached copy offline) a separate
  * screen asks which tab to open: the implicit view of the whole plan and every tab the account can
  * see. Nothing opens until a choice is made; the chooser is not a tab and never shows in the tab bar.
  * The choice is the device's preference (`tab`), so a reload or an offline start afterwards restores

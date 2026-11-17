@@ -12,19 +12,19 @@ import type { SmtpConfig } from '../mailer.ts';
 import { SecretUnreadable, type SecretBox } from './secrets.ts';
 
 /**
- * The mail settings of the administration (AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR): the only way to
- * configure e-mail in v0.8.3. One row (id 1) in PostgreSQL:
+ * The mail settings of the administration (REQ_MAIL_PANEL, REQ_MAIL_VERIFY): the only way to
+ * configure e-mail. One row (id 1) in PostgreSQL:
  *
- *  · `revision` counts the changes of the SMTP and sender data; `version` counts every save (the panel
- *    sends it back: a save made elsewhere meanwhile is refused with «mail-conflict»).
- *  · The password is encrypted (secrets.ts) and never leaves the server: the panel only learns
- *    whether one is stored.
- *  · «Save» and «Test» are separate. A test sends a random code (only its hash is kept) to an address
- *    the administrator types, bound to the revision tested; entering it verifies that revision. Any
- *    change of the SMTP or sender data starts a new revision: the verification no longer applies and
- *    the codes sent before are void. Codes expire, have a limited number of tries and are used once.
- *  · E-mails to users and applicants need sending enabled AND the current revision verified (and the
- *    password readable with this server's key); the test itself is allowed meanwhile.
+ * `revision` counts the changes of the SMTP and sender data; `version` counts every save (the panel
+ * Sends it back: a save made elsewhere meanwhile is refused with «mail-conflict»).
+ * The password is encrypted (secrets.ts) and never leaves the server: the panel only learns
+ * Whether one is stored.
+ * «Save» and «Test» are separate. A test sends a random code (only its hash is kept) to an address
+ * The administrator types, bound to the revision tested; entering it verifies that revision. Any
+ * Change of the SMTP or sender data starts a new revision: the verification no longer applies and
+ * The codes sent before are void. Codes expire, have a limited number of tries and are used once.
+ * E-mails to users and applicants need sending enabled AND the current revision verified (and the
+ * Password readable with this server's key); the test itself is allowed meanwhile.
  */
 
 type Row = Selectable<Database['mail_settings']>;
@@ -187,7 +187,7 @@ export class MailSettings {
     };
   }
 
-  /** «Save» (AP2_CORREO_PANEL): validated; a change of the SMTP or sender data starts a new revision */
+  /** «Save» (REQ_MAIL_PANEL): validated; a change of the SMTP or sender data starts a new revision */
   async save(admin: Actor, body: Record<string, unknown>, ip: string): Promise<MailSettingsView> {
     const version = body['version'];
     if (typeof version !== 'number' || !Number.isInteger(version)) throw mailInvalid('version');
@@ -294,7 +294,7 @@ export class MailSettings {
   }
 
   /**
-   * The code of a test (AP2_CORREO_VERIFICAR): verifies the revision it was sent for, only if that is
+   * The code of a test (REQ_MAIL_VERIFY): verifies the revision it was sent for, only if that is
    * still the current one (checked under the lock of the settings: a save made meanwhile wins).
    */
   async verify(admin: Actor, attemptId: unknown, code: unknown, ip: string): Promise<MailSettingsView> {
@@ -331,7 +331,7 @@ export class MailSettings {
     return this.view();
   }
 
-  /** The e-mail address alerts of the administration go to: the administrator's own profile (AP2_ADMIN_PERFIL) */
+  /** The e-mail address alerts of the administration go to: the administrator's own profile (REQ_ADMIN_PROFILE) */
   async adminAddress(q: Q = this.db.kysely): Promise<{ email: string | null; locale: string | null }> {
     const r = await q.selectFrom('users').select(['email', 'locale']).where('role', '=', 'admin').executeTakeFirst();
     return { email: r?.email ?? null, locale: r?.locale ?? null };

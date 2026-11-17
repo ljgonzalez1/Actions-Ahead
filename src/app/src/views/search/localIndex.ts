@@ -2,7 +2,7 @@ import { SEARCH_UI } from '@plan/config';
 import type { AttachmentMeta, CompiledPlan, SearchResponse, SearchResult, TabInfo } from '@plan/core';
 
 /**
- * AP2_BUSCADOR_UI · the local index behind the same interface as `GET /api/search` (server-api
+ * REQ_SEARCH_UI · the local index behind the same interface as `GET /api/search` (server-api
  * contract): it answers from the plan on the screen (the cached copy offline), so the search works
  * without a connection, before the server engineer's index is deployed, and when the server is slow.
  * One document per step with separate fields — title, tags, line, tabs, description, names of its
@@ -60,7 +60,7 @@ export function plainWords(md: string): string {
     .trim();
 }
 
-/** Lower case, without accents or other marks («Mudánza» → «mudanza») */
+/** Lower case, without accents or other marks («Café» → «cafe») */
 export const foldSearch = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /**
@@ -75,7 +75,7 @@ export interface IndexInput {
   tabs: readonly TabInfo[];
   lineTabs: Readonly<Record<string, readonly string[]>>;
   attachments: readonly AttachmentMeta[];
-  /** The name of a kind of step in the interface language («Decisión», «Espera»…) */
+  /** The name of a kind of step in the interface language («Decision», «Wait»…) */
   kindName: (kind: string) => string;
 }
 
@@ -98,7 +98,7 @@ export function buildLocalIndex(input: IndexInput): LocalIndex {
     add('title', n.title);
     for (const t of n.tags) add('tags', t);
     add('line', lane.name);
-    // The key of the line too, as the server matches it («BANCO» finds the steps of «Trámites del banco»)
+    // The key of the line too, as the server matches it («BANK» finds the steps of «Bank paperwork»)
     if (foldSearch(lane.id) !== foldSearch(lane.name)) add('line', lane.id);
     for (const t of tabUids) add('tab', tabName.get(t) ?? '');
     if (n.description) add('description', plainWords(n.description));

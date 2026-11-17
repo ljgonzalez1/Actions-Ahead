@@ -27,7 +27,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   const list = patch.checklist !== undefined ? patch.checklist : base.checklist;
   if (list?.length) next.checklist = [...new Set(list)];
 
-  /* ── v0.8.3 progress (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO): only kept when used ── */
+  /* ── progress (REQ_DOING_MODEL, REQ_CANCEL_NODE, REQ_FORCE_STATE): only kept when used ── */
   let phase = patch.phase !== undefined ? patch.phase : (base.phase ?? null);
   // Done ends «doing»; a cancelled or failed step is not done
   if (patch.checked === true && patch.phase === undefined) phase = null;
@@ -49,7 +49,7 @@ export function applyPatch(prev: NodeRecord | undefined, patch: NodePatch, nowIs
   if (money?.length) next.money = [...money];
   // Occurrences are merged by key (one record per occurrence: a retry or a correction updates it)
   if (patch.occurrences !== undefined || base.occurrences) {
-    const merged = { ...(base.occurrences ?? {}) };
+    const merged = { ...base.occurrences };
     for (const [k, r] of Object.entries(patch.occurrences ?? {})) {
       if (r.status === 'pending' && !r.at) delete merged[k];
       else merged[k] = { ...r, updatedAt: nowIso };
@@ -86,30 +86,30 @@ export type Intent =
   | { type: 'ack'; nodeId: string; value: boolean }
   /** Tick or untick an item of the checklist (an item with sub-items: all of them) */
   | { type: 'checklist'; nodeId: string; item: string; done: boolean }
-  /* ── v0.8.3 ── */
-  /** Enter «doing» (AP2_HACIENDO_MODELO) */
+  /* ──  */
+  /** Enter «doing» (REQ_DOING_MODEL) */
   | { type: 'start'; nodeId: string }
   /** Leave «doing» back to pending */
   | { type: 'pause'; nodeId: string }
-  /** Cancel a step (AP2_CANCELAR_NODO; show previewTransition first) / undo the cancellation */
+  /** Cancel a step (REQ_CANCEL_NODE; show previewTransition first) / undo the cancellation */
   | { type: 'cancel'; nodeId: string }
   | { type: 'uncancel'; nodeId: string }
   /** Mark as failed (forced) */
   | { type: 'fail'; nodeId: string }
-  /** Decisions with several routes: the chosen set, and whether the selection is complete (AP2_DEC_RUTAS_MODELO) */
+  /** Decisions with several routes: the chosen set, and whether the selection is complete (REQ_DECISION_ROUTES_MODEL) */
   | { type: 'choose-many'; nodeId: string; options: string[]; close?: boolean }
-  /** Discard an option (never closes the decision) / restore it (AP2_DEC_DESCARTAR_MODELO) */
+  /** Discard an option (never closes the decision) / restore it (REQ_DECISION_DISCARD_MODEL) */
   | { type: 'discard'; nodeId: string; option: string }
   | { type: 'restore'; nodeId: string; option: string }
-  /** Quantities: add or correct a contribution by id, or remove one (AP2_PARCIAL_MODELO) */
+  /** Quantities: add or correct a contribution by id, or remove one (REQ_PARTIAL_MODEL) */
   | { type: 'contribute'; nodeId: string; contribution: Contribution }
   | { type: 'uncontribute'; nodeId: string; id: string }
-  /** Money: add or correct a ledger entry by id, or remove one (AP2_DINERO_MODELO) */
+  /** Money: add or correct a ledger entry by id, or remove one (REQ_MONEY_MODEL) */
   | { type: 'money'; nodeId: string; entry: MoneyEntry }
   | { type: 'unmoney'; nodeId: string; id: string }
-  /** Result of one occurrence of a recurring step (AP2_REC_CUMPLIMIENTO); key omitted = today's or the next one */
+  /** Result of one occurrence of a recurring step (REQ_RECURRENCE_COMPLETION); key omitted = today's or the next one */
   | { type: 'occurrence'; nodeId: string; key?: string; status: OccurrenceStatus; at?: string }
-  /** A failed attempt of a retry loop: the step stays pending for the next attempt (AP2_BUCLE_SALIDA) */
+  /** A failed attempt of a retry loop: the step stays pending for the next attempt (REQ_LOOP_EXIT) */
   | { type: 'attempt-failed'; nodeId: string };
 
 /** Result codes of an intent: the interface turns them into localized messages (`intent.<code>`) */
@@ -142,7 +142,6 @@ export const INTENT_CODES = [
   'checklist-locked',
   'checklist-saved',
   'checklist-unknown',
-  // v0.8.3
   'started',
   'paused',
   'cancelled',
@@ -269,10 +268,10 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
 
   if (node.kind === 'decision') return { ops: [], msg: say('choose-needed', { title }), rejected: true };
   if (!node.checkable) return { ops: [], msg: say('auto-step', { title }), rejected: true };
-  // v0.8.3: a quantity or money step completes with its contributions or its confirmed payment
+  // A quantity or money step completes with its contributions or its confirmed payment
   if (node.quantity && intent.type !== 'uncheck') return { ops: [], msg: say('quantity-pending', { title, missing: ne.quantity?.missingText ?? '', unit: node.quantity.unit }), rejected: true };
   if (node.money && intent.type !== 'uncheck') return { ops: [], msg: say('payment-pending', { title, currency: node.money.currency }), rejected: true };
-  // v0.8.3: checking a recurring step marks today's (or the next) occurrence
+  // Checking a recurring step marks today's (or the next) occurrence
   if (node.recurrence && (intent.type === 'check' || intent.type === 'toggle')) return planExtendedIntent(plan, ev, { type: 'occurrence', nodeId: node.id, status: 'done' }) ?? { ops: [], msg: say('occurrence-unknown', { title }), rejected: true };
 
   const wantChecked = intent.type === 'toggle' ? !ne.record.checked : intent.type === 'check';
@@ -284,7 +283,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
   if (ne.status !== 'available' && !lateButPossible) return { ops: [], msg: rejection(ne), rejected: true };
   // …but only when the person confirms it (every client asks: «more than 48 h have passed…»)
   if (lateButPossible && !('confirmLate' in intent && intent.confirmLate)) return { ops: [], msg: say('late-confirm', { title }), rejected: true, needsLateConfirm: true };
-  // Every item of its checklist first (APP_CHECKLIST)
+  // Every item of its checklist first (REQ_CHECKLIST)
   if (ne.checklist && ne.checklist.done < ne.checklist.total) {
     const n = ne.checklist.total - ne.checklist.done;
     return { ops: [], msg: say('checklist-pending', { title, n }), rejected: true };
@@ -326,7 +325,7 @@ export function planIntent(plan: CompiledPlan, ev: Evaluation, intent: Intent): 
 const labelsOf = (plan: CompiledPlan, id: string): string[] => (plan.decisions[id] ?? []).map((o) => o.label);
 
 /**
- * v0.8.3 intents (doing, cancel, forced failure, decisions with several routes and discards, quantities,
+ * Intents (doing, cancel, forced failure, decisions with several routes and discards, quantities,
  * money, occurrences, retry attempts). Every one goes through the same evaluation as the rest:
  * forcing a state against the rules is previewTransition / validateTransitionCommit (transitions.ts).
  */
@@ -462,7 +461,7 @@ export function isTerminalLine(plan: CompiledPlan, laneId: string): boolean {
 }
 
 /**
- * The record a declared progress («state» of a file) leaves in the database (v0.8.3: phase, started_at,
+ * The record a declared progress («state» of a file) leaves in the database (phase, started_at,
  * chosen and discarded options, contributions, money, occurrences, attempts). Fields the file does
  * not declare keep their previous value. `now` is the instant used when the file gives none.
  */
@@ -497,7 +496,7 @@ export function applyDeclaredState(prev: NodeRecord | undefined, d: DeclaredStat
   if (contributions?.length) rec.contributions = [...contributions];
   const money = d.money ?? base.money;
   if (money?.length) rec.money = [...money];
-  const occurrences = d.occurrences ? { ...(base.occurrences ?? {}), ...d.occurrences } : base.occurrences;
+  const occurrences = d.occurrences ? { ...base.occurrences, ...d.occurrences } : base.occurrences;
   if (occurrences && Object.keys(occurrences).length) rec.occurrences = occurrences;
   const attempts = d.attempts ?? base.attempts;
   if (attempts?.length) rec.attempts = [...attempts];

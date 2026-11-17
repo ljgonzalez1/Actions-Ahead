@@ -5,7 +5,7 @@ import { getState } from './store.ts';
 import { closeDialog, closeEditor } from './ui.ts';
 
 /**
- * Not losing changes by leaving (APP_CIERRE). While an edit with unsaved changes or a confirmation
+ * Not losing changes by leaving (REQ_CLOSE). While an edit with unsaved changes or a confirmation
  * is open, or a change waits for the server's confirmation:
  *  · closing or reloading the page asks first (the browser's own warning, where it allows it);
  *  · «back» (the button of the phone or of the browser) asks before discarding the dialog, instead
@@ -65,14 +65,14 @@ export function leaveRisk(): 'edit' | 'confirm' | 'wait' | null {
   if (kinds.includes('edit') || kinds.includes('draft')) return 'edit';
   if (kinds.includes('confirm')) return 'confirm';
   const s = getState();
-  // v0.8.3: changes saved offline survive a reload, except when this browser keeps nothing (memory only)
+  // Changes saved offline survive a reload, except when this browser keeps nothing (memory only)
   if (s.offline.storage === 'memory' && s.offline.pending > 0) return 'edit';
   if (Object.keys(s.busy).length > 0 || s.working || unresolvedOps() > 0) return 'wait';
   return null;
 }
 
 /**
- * Dialogs that ask their own question when «back» is pressed (AP2_SUBIDA_SALIR: the create/update
+ * Dialogs that ask their own question when «back» is pressed (REQ_UPLOAD_LEAVE: the create/update
  * flows of a plan ask inside the dialog, with the same question as their close button). The newest
  * one answers first; true means it took the gesture (the page stays, the dialog asks).
  */

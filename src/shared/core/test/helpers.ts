@@ -3,16 +3,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlanText, type LoadResult } from '../src/file/index.ts';
 import { applyOps, evaluatePlan, planIntent, type CompiledPlan, type Intent, type LineStateMap, type NodeRecord, type StateMap } from '../src/index.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 const here = dirname(fileURLToPath(import.meta.url));
-/** Folders above the tests where the project's data/ folder may be */
+/** Folders above the tests where the root of the repository (with examples/) may be */
 const SEARCH_DEPTH = 6;
 
-/** The project's data/ folder (when present: inside the Docker image the tests do not need it) */
-export function dataDir(): string | null {
+/**
+ * The root of the repository: the folder that holds examples/, schema/ and docs/format.md (when
+ * present: a build that copies only the code has none, and the tests that need it are skipped).
+ */
+export function repoRoot(): string | null {
   if (process.env['PLAN_DATA_DIR']) return process.env['PLAN_DATA_DIR'];
   let dir = here;
-  for (let i = 0; i < SEARCH_DEPTH; i++, dir = dirname(dir)) if (existsSync(join(dir, 'data', 'examples'))) return join(dir, 'data');
+  for (let i = 0; i < SEARCH_DEPTH; i++, dir = dirname(dir)) if (existsSync(join(dir, 'examples')) && existsSync(join(dir, 'schema'))) return dir;
   return null;
 }
 
@@ -38,7 +42,7 @@ export function loadYaml(text: string, now?: Date): LoadResult {
 
 /** Smallest plan with the given lines (YAML text of the «lines» list) */
 export function planWith(lines: string, extra = ''): string {
-  return `format: 0.8.3\nplan:\n  title: Test\n  start: "2026-11-04"\n${extra}lines:\n${lines}`;
+  return `format: ${FORMAT_VERSION}\nplan:\n  title: Test\n  start: "2026-11-04"\n${extra}lines:\n${lines}`;
 }
 
 export function run(plan: CompiledPlan, state: StateMap, now: Date, intents: Intent[], lines: LineStateMap = {}): Record<string, NodeRecord> {

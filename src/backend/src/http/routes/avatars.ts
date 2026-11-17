@@ -7,7 +7,7 @@ import { userOf, type AppDeps } from '../context.ts';
 import { RateLimiter } from '../input.ts';
 
 /**
- * Profile pictures (AP2_AVATAR_SUBIR, AP2_AVATAR_ALTA, AP2_AVATAR_AJUSTES, AP2_AVATAR_REEMPLAZAR).
+ * Profile pictures (REQ_AVATAR_UPLOAD, REQ_AVATAR_SIGNUP, REQ_AVATAR_SETTINGS, REQ_AVATAR_REPLACE).
  * Uploads are raw bodies (the picture itself, any image type: the server recognises it by its
  * content); the square chosen in the preview travels as «?x=&y=&size=» (fractions, see AvatarCrop)
  * and the revision the screen shows as «?rev=» (a change made elsewhere meanwhile is refused).
@@ -77,7 +77,7 @@ export function avatarRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
 
   app.post<{ Querystring: CropQuery }>('/api/auth/register/avatar', { config: { public: true }, bodyLimit: AVATAR.maxInputBytes + BODY_SLACK }, async (req) => {
-    if (!deps.cfg.registration) throw new AppError(403, 'registration-closed', 'New accounts cannot be requested on this server');
+    if (!(await deps.accounts.registrationOpen(true))) throw new AppError(403, 'registration-closed', 'New accounts cannot be requested on this server');
     registrations.take(req.ip);
     return deps.avatars.uploadForRegistration(body(req), cropOf(req.query)) satisfies Promise<RegistrationAvatarResponse>;
   });

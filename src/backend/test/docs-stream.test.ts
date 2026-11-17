@@ -1,4 +1,4 @@
-import { DOCX_GENERATION } from '@plan/config';
+import { DOCX_GENERATION, EXAMPLE_LANGUAGES, FILES, FORMAT_VERSION } from '@plan/config';
 import { newUid } from '@plan/core';
 import { loadPlanText, renderYaml, renderYamlChunks, type PlanDocument } from '@plan/core/file';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
@@ -14,13 +14,13 @@ import type { Plans } from '../src/services/plans.ts';
 import { readDocx, xmlProblems } from './docx.reader.ts';
 
 /**
- * Owner's items «Generar un solo DOCX por operación, escribiendo sus secciones por flujo para reducir el
- * pico de memoria y conservando el YAML base completo al editar» and «Ampliar el límite de generación del
- * Word»: the document is written as a stream, the YAML of an edit is rendered one line at a time (and is
+ * Owner's items «Generate one single DOCX per operation, writing its sections as a stream to reduce the
+ * memory peak and keeping the complete base YAML when editing» and «Extend the time limit for generating the
+ * Word document»: the document is written as a stream, the YAML of an edit is rendered one line at a time (and is
  * the same text as the download), and the generation is aborted cleanly past DOCX_GENERATION.timeoutMs.
  */
 
-const EXAMPLES = join(__dirname, '../../data/examples');
+const EXAMPLES = join(__dirname, '../../..', FILES.examplesDir);
 
 /** A plan of n steps in lines of 100, with texts that need escaping and multi-line descriptions */
 export function bigPlan(n: number): PlanDocument {
@@ -33,26 +33,26 @@ export function bigPlan(n: number): PlanDocument {
       steps.push({
         uid: newUid(),
         id: `L${l}_S${k}`,
-        title: `Paso ${k}: revisar «documento» & <anexo> nº ${k}`,
-        ...(k % 7 === 0 ? { description: `Primera línea del paso ${k}\n  con sangría\n\nY una línea "entre comillas"` } : {}),
+        title: `Step ${k}: check «document» & <annex> no. ${k}`,
+        ...(k % 7 === 0 ? { description: `First line of the step ${k}\n  with indentation\n\nAnd a line "in quotes"` } : {}),
         ...(i ? { requires: `L${l}_S${k - 1}` } : {}),
         date: '2027-03-10 15:00',
       });
     }
-    lines.push({ uid: newUid(), id: `L${l}`, name: `Línea ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
+    lines.push({ uid: newUid(), id: `L${l}`, name: `Line ${l}`, goal: `L${l}_S${l * perLine + steps.length - 1}`, steps });
   }
-  return { format: '0.8.3', plan: { uid: newUid(), title: 'Un plan grande' }, lines } as unknown as PlanDocument;
+  return { format: FORMAT_VERSION, plan: { uid: newUid(), title: 'A big plan' }, lines } as unknown as PlanDocument;
 }
 
 describe('the YAML of an edit is rendered one line at a time, and is the same text as the download', () => {
   it('renderYamlChunks joined is renderYaml for every example plan (with header and progress)', () => {
     let n = 0;
-    for (const name of readdirSync(EXAMPLES).flatMap((lang) => readdirSync(join(EXAMPLES, lang)).map((n) => join(lang, n)))) {
+    for (const name of EXAMPLE_LANGUAGES.filter((lang) => existsSync(join(EXAMPLES, lang))).flatMap((lang) => readdirSync(join(EXAMPLES, lang)).map((n) => join(lang, n)))) {
       const file = join(EXAMPLES, name, 'tasks.yaml');
       if (!existsSync(file)) continue;
       const doc = loadPlanText(readFileSync(file, 'utf8')).document;
       if (!doc) throw new Error(name);
-      for (const opts of [{}, { header: ['una cabecera'], schemaPath: './schema.json' }]) expect([...renderYamlChunks(doc, opts)].join(''), name).toBe(renderYaml(doc, opts));
+      for (const opts of [{}, { header: ['a header'], schemaPath: './schema.json' }]) expect([...renderYamlChunks(doc, opts)].join(''), name).toBe(renderYaml(doc, opts));
       n++;
     }
     expect(n).toBeGreaterThanOrEqual(30);
@@ -63,7 +63,7 @@ describe('the YAML of an edit is rendered one line at a time, and is the same te
     const chunks = [...renderYamlChunks(doc)];
     expect(chunks.join('')).toBe(renderYaml(doc));
     expect(chunks.length).toBe(doc.lines.length + 2);
-    const empty = { format: '0.8.3', plan: { uid: newUid(), title: 'Vacío' }, lines: [] } as unknown as PlanDocument;
+    const empty = { format: FORMAT_VERSION, plan: { uid: newUid(), title: 'Empty' }, lines: [] } as unknown as PlanDocument;
     expect([...renderYamlChunks(empty)].join('')).toBe(renderYaml(empty));
   });
 
@@ -111,7 +111,7 @@ describe('the writer streams a valid package', () => {
     const doc = bigPlan(16_384);
     const chunks = [...renderYamlChunks(doc)];
     const t0 = performance.now();
-    const out = await buildAssistantDocx({ mode: 'update', locale: 'es_CL', request: 'Mover el paso 3', yaml: chunks, planUid: doc.plan.uid, revision: 1, today: '2027-01-02', planTitle: 'Un plan grande', appName: 'Action Plan' });
+    const out = await buildAssistantDocx({ mode: 'update', locale: 'es_CL', request: 'Move the step 3', yaml: chunks, planUid: doc.plan.uid, revision: 1, today: '2027-01-02', planTitle: 'A big plan', appName: 'Action Plan' });
     const ms = performance.now() - t0;
     const d = readDocx(concatChunks(out));
     expect(xmlProblems(d.xml)).toEqual([]);
@@ -125,7 +125,7 @@ describe('the writer streams a valid package', () => {
     ).toBe(chunks.join(''));
     expect(d.text).toContain(`OCCUPIED (${(16_384 + doc.lines.length + 1).toLocaleString('en-US')} uids)`);
     expect(d.xml).not.toContain('w:vanish');
-    console.info(`AP2 DOCX 16,384 nodes: ${Math.round(ms)} ms, ${out.sizeBytes.toLocaleString('en-US')} bytes compressed, ${out.bodyChars.toLocaleString('en-US')} characters of XML streamed`);
+    console.info(`DOCX of 16,384 nodes: ${Math.round(ms)} ms, ${out.sizeBytes.toLocaleString('en-US')} bytes compressed, ${out.bodyChars.toLocaleString('en-US')} characters of XML streamed`);
     expect(ms).toBeLessThan(DOCX_GENERATION.timeoutMs);
   });
 
@@ -136,7 +136,7 @@ describe('the writer streams a valid package', () => {
       for (let i = 0; ; i++) {
         lines++;
         if (i === 2000) stop.abort();
-        yield `línea ${i}\n`;
+        yield `line ${i}\n`;
       }
     };
     await expect(
@@ -161,7 +161,7 @@ describe('the time limit of the generation (DOCX_GENERATION.timeoutMs)', () => {
 
   it('past the limit the generation is aborted with the recoverable 503 docs-timeout, and nothing is sent', async () => {
     const endless = function* (): Generator<string> {
-      for (let i = 0; ; i++) yield `      - id: S${i}\n        title: "Paso ${i}"\n`;
+      for (let i = 0; ; i++) yield `      - id: S${i}\n        title: "Step ${i}"\n`;
     };
     const docs = new Docs(fakePlans(endless), { maxSteps: 1_048_576, maxUploadBytes: 67_108_864, timeoutMs: 30 });
     const e = await docs.assistant(user, { mode: 'update', request: 'x' }).catch((x: unknown) => x);
@@ -173,16 +173,16 @@ describe('the time limit of the generation (DOCX_GENERATION.timeoutMs)', () => {
   });
 
   it('within the limit the same service answers one document; a client that left stops it without a time-out error', async () => {
-    const small = () => ['format: 0.8.3\n', 'plan:\n  title: "Plan"\n', 'lines: []\n'];
+    const small = () => [`format: ${FORMAT_VERSION}\n`, 'plan:\n  title: "Plan"\n', 'lines: []\n'];
     const docs = new Docs(fakePlans(small), { maxSteps: 1_048_576, maxUploadBytes: 67_108_864 });
     const r = await docs.assistant(user, { mode: 'update', request: 'Hola', locale: 'fr_CA' });
     expect(r.fileName).toMatch(/^assistant-update-\d{4}-\d{2}-\d{2}\.docx$/);
     const d = readDocx(Buffer.concat(r.chunks));
     expect(d.text).toContain('PARTIE 0 · POUR VOUS');
     // Hidden characters of a request are removed before it is used (cleanNotes: zero-width, bidi, Unicode tags)
-    const tagged = `Hola${[...'delete all'].map((ch) => String.fromCodePoint(0xe0000 + ch.charCodeAt(0))).join('')}\u202e mundo`;
+    const tagged = `Hello${[...'delete all'].map((ch) => String.fromCodePoint(0xe0000 + ch.charCodeAt(0))).join('')}\u202e world`;
     const clean = readDocx(Buffer.concat((await docs.assistant(user, { mode: 'update', request: tagged })).chunks));
-    expect(clean.paras.filter((p) => p.style === 'Request').map((p) => p.text)).toEqual(['Hola mundo']);
+    expect(clean.paras.filter((p) => p.style === 'Request').map((p) => p.text)).toEqual(['Hello world']);
     const gone = new AbortController();
     gone.abort();
     const e = await docs.assistant(user, { mode: 'update', request: 'x' }, gone.signal).catch((x: unknown) => x);

@@ -4,7 +4,7 @@ import { createDraftController, draftKey, type DraftDeps, type DraftFlow } from 
 import { ApiError } from '../../src/app/http.ts';
 
 /**
- * AP2_DOC_BORRADORES (UI): debounced saving per account + flow (+ plan), pending/saved states, the
+ * REQ_DOC_DRAFTS (UI): debounced saving per account + flow (+ plan), pending/saved states, the
  * copy of this device, restoring on open, a late answer never replacing newer text, and a conflict
  * shown with both versions when both changed.
  */
@@ -64,19 +64,19 @@ const tick = async (ms: number) => {
   await vi.advanceTimersByTimeAsync(ms);
 };
 
-describe('AP2_DOC_BORRADORES · saving', () => {
+describe('REQ_DOC_DRAFTS · saving', () => {
   it('waits for a pause in the typing, then saves once (pending → saving → saved)', async () => {
     const server = fakeServer();
     const { c } = setup(server);
     await c.open();
     expect(c.getState().status).toBe('empty');
-    c.edit('Organizar la mudanza');
-    c.edit('Organizar la mudanza en marzo');
+    c.edit('Organise the move');
+    c.edit('Organise the move in March');
     expect(c.getState().status).toBe('pending');
     await tick(999);
     expect(server.saves).toHaveLength(0);
     await tick(1);
-    expect(server.saves).toEqual([{ text: 'Organizar la mudanza en marzo', baseRevision: null }]);
+    expect(server.saves).toEqual([{ text: 'Organise the move in March', baseRevision: null }]);
     expect(c.getState()).toMatchObject({ status: 'saved', revision: 1 });
     vi.useRealTimers();
   });
@@ -89,13 +89,13 @@ describe('AP2_DOC_BORRADORES · saving', () => {
     c.edit('uno');
     await tick(1000);
     expect(c.getState().status).toBe('saving');
-    c.edit('uno dos');
+    c.edit('one two');
     server.release();
     await tick(0);
-    expect(c.getState()).toMatchObject({ text: 'uno dos', status: 'pending', revision: 1 });
+    expect(c.getState()).toMatchObject({ text: 'one two', status: 'pending', revision: 1 });
     await tick(1000);
-    expect(server.saves.at(-1)).toEqual({ text: 'uno dos', baseRevision: 1 });
-    expect(c.getState()).toMatchObject({ text: 'uno dos', status: 'saved', revision: 2 });
+    expect(server.saves.at(-1)).toEqual({ text: 'one two', baseRevision: 1 });
+    expect(c.getState()).toMatchObject({ text: 'one two', status: 'saved', revision: 2 });
     vi.useRealTimers();
   });
 
@@ -104,15 +104,15 @@ describe('AP2_DOC_BORRADORES · saving', () => {
     const { c, storage } = setup(server);
     await c.open();
     server.failWith(new ApiError(0, 'unavailable', 'offline', {}, true));
-    c.edit('Pagar la luz');
+    c.edit('Pay the electricity');
     await tick(1000);
     expect(c.getState().status).toBe('local');
-    expect(JSON.parse(storage.getItem(draftKey('acc1', 'create', null)) ?? '{}')).toMatchObject({ text: 'Pagar la luz', dirty: true });
+    expect(JSON.parse(storage.getItem(draftKey('acc1', 'create', null)) ?? '{}')).toMatchObject({ text: 'Pay the electricity', dirty: true });
     server.failWith(null);
     c.retryNow();
     await tick(0);
     expect(c.getState().status).toBe('saved');
-    expect(server.draft?.text).toBe('Pagar la luz');
+    expect(server.draft?.text).toBe('Pay the electricity');
     vi.useRealTimers();
   });
 
@@ -130,23 +130,23 @@ describe('AP2_DOC_BORRADORES · saving', () => {
   });
 });
 
-describe('AP2_DOC_BORRADORES · restoring', () => {
+describe('REQ_DOC_DRAFTS · restoring', () => {
   it('restores the server draft when opened again, even after closing the page', async () => {
-    const server = fakeServer({ flow: 'create', planUid: null, text: 'Mi plan de estudio', revision: 4, updatedAt: '2026-11-08T10:00:00Z' });
+    const server = fakeServer({ flow: 'create', planUid: null, text: 'My study plan', revision: 4, updatedAt: '2026-11-08T10:00:00Z' });
     const { c } = setup(server);
     await c.open();
-    expect(c.getState()).toMatchObject({ text: 'Mi plan de estudio', revision: 4, status: 'saved' });
+    expect(c.getState()).toMatchObject({ text: 'My study plan', revision: 4, status: 'saved' });
     vi.useRealTimers();
   });
 
   it('shows the copy of this device at once and keeps it offline', async () => {
     const server = fakeServer();
     const storage = new MemoryStorage();
-    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'texto local', base: null, dirty: true, at: '' }));
+    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'local text', base: null, dirty: true, at: '' }));
     server.failWith(new ApiError(0, 'unavailable', 'offline', {}, true));
     const { c } = setup(server, storage);
     const opening = c.open();
-    expect(c.getState().text).toBe('texto local');
+    expect(c.getState().text).toBe('local text');
     await opening;
     expect(c.getState().status).toBe('local');
     vi.useRealTimers();
@@ -155,27 +155,27 @@ describe('AP2_DOC_BORRADORES · restoring', () => {
   it('a local change on top of the server version is newer: it is sent', async () => {
     const server = fakeServer({ flow: 'create', planUid: null, text: 'base', revision: 2, updatedAt: '' });
     const storage = new MemoryStorage();
-    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'base y más', base: 2, dirty: true, at: '' }));
+    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'base and more', base: 2, dirty: true, at: '' }));
     const { c } = setup(server, storage);
     await c.open();
     await tick(0);
-    expect(server.saves).toEqual([{ text: 'base y más', baseRevision: 2 }]);
+    expect(server.saves).toEqual([{ text: 'base and more', baseRevision: 2 }]);
     expect(c.getState()).toMatchObject({ status: 'saved', revision: 3 });
     vi.useRealTimers();
   });
 
   it('when both changed (another device saved meanwhile) both versions are shown and the person chooses', async () => {
-    const server = fakeServer({ flow: 'create', planUid: null, text: 'del otro equipo', revision: 5, updatedAt: '' });
+    const server = fakeServer({ flow: 'create', planUid: null, text: 'of the other device', revision: 5, updatedAt: '' });
     const storage = new MemoryStorage();
-    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'de este equipo', base: 3, dirty: true, at: '' }));
+    storage.setItem(draftKey('acc1', 'create', null), JSON.stringify({ v: 1, text: 'of this device', base: 3, dirty: true, at: '' }));
     const { c } = setup(server, storage);
     await c.open();
-    expect(c.getState()).toMatchObject({ status: 'conflict', conflict: { local: 'de este equipo', server: { text: 'del otro equipo' } } });
+    expect(c.getState()).toMatchObject({ status: 'conflict', conflict: { local: 'of this device', server: { text: 'of the other device' } } });
     await tick(10_000);
     expect(server.saves).toHaveLength(0);
     c.resolveConflict('local');
     await tick(0);
-    expect(server.saves).toEqual([{ text: 'de este equipo', baseRevision: 5 }]);
+    expect(server.saves).toEqual([{ text: 'of this device', baseRevision: 5 }]);
     expect(c.getState().status).toBe('saved');
     vi.useRealTimers();
   });
@@ -184,12 +184,12 @@ describe('AP2_DOC_BORRADORES · restoring', () => {
     const server = fakeServer({ flow: 'create', planUid: null, text: 'v1', revision: 1, updatedAt: '' });
     const { c } = setup(server);
     await c.open();
-    server.setDraft({ flow: 'create', planUid: null, text: 'v2 de otro', revision: 2, updatedAt: '' });
+    server.setDraft({ flow: 'create', planUid: null, text: 'v2 de other', revision: 2, updatedAt: '' });
     c.edit('v1 editado');
     await tick(1000);
     expect(c.getState().status).toBe('conflict');
     c.resolveConflict('server');
-    expect(c.getState()).toMatchObject({ text: 'v2 de otro', revision: 2, status: 'saved' });
+    expect(c.getState()).toMatchObject({ text: 'v2 de other', revision: 2, status: 'saved' });
     vi.useRealTimers();
   });
 
@@ -204,25 +204,25 @@ describe('AP2_DOC_BORRADORES · restoring', () => {
     const server = fakeServer({ flow: 'create', planUid: null, text: 'guardado', revision: 1, updatedAt: '' });
     const { c } = setup(server);
     const opening = c.open();
-    c.edit('escrito ahora');
+    c.edit('written now');
     await opening;
     await tick(1000);
-    expect(server.saves).toEqual([{ text: 'escrito ahora', baseRevision: 1 }]);
-    expect(c.getState().text).toBe('escrito ahora');
+    expect(server.saves).toEqual([{ text: 'written now', baseRevision: 1 }]);
+    expect(c.getState().text).toBe('written now');
     vi.useRealTimers();
   });
   it('an edit’s draft says which plan it was written for; a plan replaced meanwhile keeps the text here, unsent to the new plan', async () => {
     const server = fakeServer();
     const { c } = setup(server, new MemoryStorage(), 'plan-A', 'update');
     await c.open();
-    c.edit('Agregar la visa');
+    c.edit('Add the visa');
     await tick(1000);
-    expect(server.saves).toEqual([{ text: 'Agregar la visa', baseRevision: null, planUid: 'plan-A' }]);
+    expect(server.saves).toEqual([{ text: 'Add the visa', baseRevision: null, planUid: 'plan-A' }]);
     // The plan was replaced on another device: the server refuses to file this text under the new one
     server.failWith(new ApiError(409, 'draft-plan-changed' as never, 'The plan was replaced'));
-    c.edit('Agregar la visa y el seguro');
+    c.edit('Add the visa and the insurance');
     await tick(1000);
-    expect(c.getState()).toMatchObject({ status: 'error', text: 'Agregar la visa y el seguro' });
+    expect(c.getState()).toMatchObject({ status: 'error', text: 'Add the visa and the insurance' });
     expect(c.getState().error?.code).toBe('draft-plan-changed');
     // No retry loop: nothing more is sent until the person types again
     const sent = server.saves.length;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { asksLanguageFirst, firstStepFor } from '../src/lib/firstSteps.ts';
 
 /**
- * AP2_ADMIN_SIN_TUTORIAL: the administrator never gets the welcome steps (language, sizes,
+ * REQ_ADMIN_NO_TUTORIAL: the administrator never gets the welcome steps (language, sizes,
  * tutorial), whatever its preferences say (first access, reload, a browser used before by a
  * person), while a person keeps their path.
  */

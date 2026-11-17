@@ -21,6 +21,6 @@ export function errorAnswer(raw: unknown, req: FastifyRequest): { status: number
   if (e.validation) return { status: 400, body: body('invalid-body', 'Invalid request', { field: 'validation' }) };
   const status = typeof e.statusCode === 'number' ? e.statusCode : 500;
   if (status >= 400 && status < 500) return { status, body: body(status === 404 ? 'not-found' : 'invalid-body', status === 404 ? 'Not found' : 'Invalid request') };
-  req.log.error({ err }, 'Unhandled error');
+  // Logged (and e-mailed when it matters) by the error handler, with the same reference
   return { status: 500, body: { error: { ...GENERIC_ERROR.error, detail: `Reference: ${req.id}` } } };
 }

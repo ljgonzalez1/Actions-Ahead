@@ -30,7 +30,7 @@ import { FileProblem } from './FileProblem.tsx';
 /** Zoom steps of photos */
 const IMAGE_ZOOM = { min: 1, max: 4, step: 0.5 };
 
-/** A stored file (AP2_S3_RECUPERAR: temporary failures are retried a few times; then the reason is shown) */
+/** A stored file (REQ_S3_RECOVER: temporary failures are retried a few times; then the reason is shown) */
 function fetchFile(uid: string): Promise<Response> {
   return fetchStoredFile(api.attachmentUrl(uid));
 }

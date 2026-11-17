@@ -10,8 +10,8 @@ import { buildObjectKey, ownerUidOfKey, type KeyedKind } from './keys.ts';
 import { StorageError, type ObjectStore } from './objectStore.ts';
 
 /**
- * The catalog of stored objects and their references (AP2_S3_REFERENCIAS, AP2_S3_CLAVES_USUARIO,
- * AP2_S3_RECORTAR). PostgreSQL knows every object the app wrote (storage_objects, by store and key),
+ * The catalog of stored objects and their references (REQ_S3_REFERENCES, REQ_S3_KEYS_USER,
+ * REQ_S3_TRIM). PostgreSQL knows every object the app wrote (storage_objects, by store and key),
  * who uses it (storage_refs: an attachment, an avatar…) and the deletions still to do or done
  * (storage_deletions, the queue and its log). States of an object:
  *
@@ -41,7 +41,7 @@ export interface StorageEntity {
 
 /**
  * Something outside the main database that still needs some objects, such as a restorable backup
- * (AP2_S3_RECORTAR: «objects still needed by a restorable backup»). The backup service registers one;
+ * (REQ_S3_TRIM: «objects still needed by a restorable backup»). The backup service registers one;
  * while it returns a key, that object is never deleted. It must answer quickly and may throw: a
  * provider that fails protects every key asked about (nothing is deleted on a guess).
  */
@@ -157,7 +157,7 @@ export class StorageCatalog {
     return out;
   }
 
-  /* ───────── publishing (AP2_S3_CLAVES_USUARIO) ───────── */
+  /* ───────── publishing (REQ_S3_KEYS_USER) ───────── */
 
   /**
    * Reserves a key that nothing else uses (the next millisecond on a collision, `reserveAttempts`
@@ -242,7 +242,7 @@ export class StorageCatalog {
     }
   }
 
-  /* ───────── references (AP2_S3_REFERENCIAS) ───────── */
+  /* ───────── references (REQ_S3_REFERENCES) ───────── */
 
   /**
    * A new reference to an object (it becomes available). Refused when the object is being deleted:
@@ -505,7 +505,7 @@ export class StorageCatalog {
     return Number(r.numDeletedRows ?? 0n);
   }
 
-  /* ───────── reconciliation (AP2_S3_REFERENCIAS) ───────── */
+  /* ───────── reconciliation (REQ_S3_REFERENCES) ───────── */
 
   /**
    * Finds what a crash or a lost answer left behind, without touching anything in use:

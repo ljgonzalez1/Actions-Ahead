@@ -11,8 +11,8 @@ import { Busy } from '../ui/Lottie.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 /**
- * The PostgreSQL backup (AP2_BACKUP_SYNC, AP2_BACKUP_RESTAURAR,
- * AP2_BACKUP_ALERTAS, AP2_BACKUP_TOGGLE): its state at a glance, the last good copy and what is
+ * The PostgreSQL backup (REQ_BACKUP_SYNC, REQ_BACKUP_RESTORE,
+ * REQ_BACKUP_ALERTS, REQ_BACKUP_TOGGLE): its state at a glance, the last good copy and what is
  * waiting, a stalled batch with what to do, the running task with its progress, and the actions.
  * Deleting or recreating the backup tables asks for the name of the backup database; a restore
  * shows the point and what is lost and asks for an explicit confirmation. If the state cannot be

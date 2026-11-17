@@ -11,8 +11,8 @@ import { ADMIN, ANA, codeOf, profile, quiet, SECRETS_KEY, startApp, type Client,
 import { decodedMail, sinkTransport, startSmtpSink, type SmtpSink } from './smtpSink.ts';
 
 /**
- * AP2_CORREO_PANEL, AP2_CORREO_VERIFICAR, AP2_CORREO_CUENTAS, AP2_CORREO_MENSAJES, AP2_ADMIN_PERFIL
- * (alerts): e-mail is configured from the administration (v0.8.3 has no SMTP settings in .env). Every
+ * REQ_MAIL_PANEL, REQ_MAIL_VERIFY, REQ_MAIL_ACCOUNTS, REQ_MAIL_MESSAGES, REQ_ADMIN_PROFILE
+ * (alerts): e-mail is configured from the administration (has no SMTP settings in .env). Every
  * e-mail goes to a small SMTP server on this machine (no e-mail leaves the tests); a real SMTP2Go
  * account is NOT exercised here (not verified).
  */
@@ -24,7 +24,7 @@ let clock = Date.now();
 const now = () => clock;
 const SMTP_PASSWORD = 'smtp-Secret-Pass-77';
 
-const base = { enabled: true, host: 'mail.smtp2go.com', port: 2525, security: 'starttls' as const, authUser: 'plan-app', fromAddress: 'no-reply@plan.example.com', fromName: 'Plan de prueba' };
+const base = { enabled: true, host: 'mail.smtp2go.com', port: 2525, security: 'starttls' as const, authUser: 'plan-app', fromAddress: 'no-reply@plan.example.com', fromName: 'Test plan' };
 
 async function settings(): Promise<MailSettingsView> {
   return admin.ok<MailSettingsView>(admin.get('/api/admin/mail'));
@@ -58,7 +58,7 @@ beforeAll(async () => {
   sink = await startSmtpSink();
   t = await startApp({ PUBLIC_APP_URL: 'https://plan.example.com', ALLOWED_HOSTS: 'localhost,plan.example.com' }, undefined, { transport: sinkTransport(sink), now });
   admin = await t.login(ADMIN);
-  // The administrator's own address receives the requests and the alerts (AP2_ADMIN_PERFIL)
+  // The administrator's own address receives the requests and the alerts (REQ_ADMIN_PROFILE)
   await admin.ok(admin.put('/api/admin/profile', { email: 'jefa@example.com', firstNames: 'Marta' }));
 });
 afterAll(async () => {
@@ -69,7 +69,7 @@ beforeEach(() => {
   sink.plan.length = 0;
 });
 
-describe('AP2_CORREO_PANEL · the mail settings of the administration', () => {
+describe('REQ_MAIL_PANEL · the mail settings of the administration', () => {
   it('start with the SMTP2Go defaults, off, and only the administrator reads or writes them', async () => {
     const fresh = await startApp();
     try {
@@ -100,7 +100,7 @@ describe('AP2_CORREO_PANEL · the mail settings of the administration', () => {
     // Without TLS only to a relay on this machine (the password would travel in clear)
     await bad({ security: 'none' }, 'security');
     await bad({ security: 'ssl' }, 'security');
-    await bad({ fromAddress: 'no es un correo' }, 'fromAddress');
+    await bad({ fromAddress: 'is not an email' }, 'fromAddress');
     // Sending cannot be enabled without a sender, nor with a user and no password
     await bad({ fromAddress: '' }, 'fromAddress');
     await bad({ password: undefined }, 'password');
@@ -126,16 +126,16 @@ describe('AP2_CORREO_PANEL · the mail settings of the administration', () => {
   });
 
   it('survive a restart (new services over the same database) and refuse a save made on an old version', async () => {
-    const v = await save({ fromName: 'Plan después del reinicio' });
+    const v = await save({ fromName: 'Plan after the restart' });
     const again = new MailSettings(t.db, new SecretBox(SECRETS_KEY), quiet, t.deps.audit);
-    expect(await again.view()).toMatchObject({ fromName: 'Plan después del reinicio', passwordSet: true, revision: v.revision });
+    expect(await again.view()).toMatchObject({ fromName: 'Plan after the restart', passwordSet: true, revision: v.revision });
     // Two administrators: the second save, made on the version both read, is refused
-    const first = await admin.put('/api/admin/mail', { ...base, version: v.version, fromName: 'Uno' });
+    const first = await admin.put('/api/admin/mail', { ...base, version: v.version, fromName: 'One' });
     expect(first.statusCode).toBe(200);
-    const second = await admin.put('/api/admin/mail', { ...base, version: v.version, fromName: 'Dos' });
+    const second = await admin.put('/api/admin/mail', { ...base, version: v.version, fromName: 'Two' });
     expect(second.statusCode).toBe(409);
     expect(codeOf(second)).toBe('mail-conflict');
-    expect((await settings()).fromName).toBe('Uno');
+    expect((await settings()).fromName).toBe('One');
   });
 
   it('refuse to store a password without a key for secrets (SECRETS_KEY), but keep the rest', async () => {
@@ -156,18 +156,19 @@ describe('AP2_CORREO_PANEL · the mail settings of the administration', () => {
   });
 });
 
-describe('AP2_CORREO_VERIFICAR · separate Save and Test, a code bound to the revision', () => {
-  it('saving does not verify: e-mails to users are blocked until the code of a test is entered', async () => {
-    const v = await save({ password: SMTP_PASSWORD, fromName: 'Plan sin verificar' });
+describe('REQ_MAIL_VERIFY · separate Save and Test, a code bound to the revision', () => {
+  it('saving does not verify: nothing is sent and no account can be requested until the code of a test is entered', async () => {
+    const v = await save({ password: SMTP_PASSWORD, fromName: 'Unverified plan' });
     expect(v).toMatchObject({ status: 'unverified', verified: false });
     const before = sink.inbox.length;
     const c = t.client('10.9.1.1');
-    await c.ok(c.post('/api/auth/register', { ...profile(31), username: 'bloqueada', password: 'Bloq-p4ss-w0rd', locale: 'es_CL' }));
+    t.deps.accounts.forgetRegistrationCache();
+    // The sign-in page does not offer the form, and the API refuses a request sent anyway
+    expect((await c.ok<{ registration: boolean }>(c.get('/api/config'))).registration).toBe(false);
+    expect(codeOf(await c.post('/api/auth/register', { ...profile(31), username: 'blocked', password: 'Bloc-p4ss-w0rd', locale: 'es_CL' }))).toBe('registration-closed');
     await t.deps.outbox.settle();
     expect(sink.inbox.length).toBe(before);
-    const rows = await t.db.kysely.selectFrom('mail_outbox').select(['kind', 'status']).where('dedupe_key', 'like', '%:%').where('kind', 'in', ['request-received', 'admin-request']).execute();
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((r) => r.status === 'blocked')).toBe(true);
+    expect(await t.db.kysely.selectFrom('users').select('id').where('username', '=', 'blocked').executeTakeFirst()).toBeUndefined();
   });
 
   it('a test sends a code (only its hash is kept) to the address typed; a wrong code counts, the right one verifies', async () => {
@@ -214,7 +215,7 @@ describe('AP2_CORREO_VERIFICAR · separate Save and Test, a code bound to the re
   });
 
   it('an expired code and too many wrong codes do not verify', async () => {
-    const v = await save({ fromName: 'Plan códigos' });
+    const v = await save({ fromName: 'Codes plan' });
     const test = await admin.ok<MailTestResponse>(admin.post('/api/admin/mail/test', { to: testAddress(), revision: v.revision }));
     const code = lastCode();
     const wrong = code === '123456' ? '654321' : '123456';
@@ -234,7 +235,7 @@ describe('AP2_CORREO_VERIFICAR · separate Save and Test, a code bound to the re
   });
 
   it('a test runs while sending is off or unverified, and its failure is told with an actionable error (no password)', async () => {
-    const v = await save({ enabled: false, password: SMTP_PASSWORD, fromName: 'Plan apagado' });
+    const v = await save({ enabled: false, password: SMTP_PASSWORD, fromName: 'Plan switched off' });
     sink.plan.push('definitive');
     const r = await admin.ok<MailTestResponse>(admin.post('/api/admin/mail/test', { to: testAddress(), revision: v.revision }));
     expect(r.delivery).toMatchObject({ status: 'failed', errorKind: 'definitive' });
@@ -243,14 +244,14 @@ describe('AP2_CORREO_VERIFICAR · separate Save and Test, a code bound to the re
   });
 });
 
-describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outbox', () => {
+describe('REQ_MAIL_ACCOUNTS · e-mails of requests and approvals, from the outbox', () => {
   let carlaId = 0;
 
   it('a request sends «we received it» to the person and the request to the administrator’s own address, once', async () => {
     await makeReady();
     const before = sink.inbox.length;
     const c = t.client('10.9.0.1');
-    const r = await c.post('/api/auth/register', { ...profile(21, { firstNames: "Carla D'Ángelo" }), username: 'carla', password: 'Carla-p4ss-w0rd', locale: 'es_CL' });
+    const r = await c.post('/api/auth/register', { ...profile(21, { firstNames: "Carla D'Ángelo" }), username: 'carla', password: 'Carla-p4ss-w0rd', locale: 'en_US' });
     expect(r.statusCode).toBe(202);
     await t.deps.outbox.settle();
     const toCarla = mailsTo('persona21@example.com');
@@ -258,11 +259,11 @@ describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outb
     expect(toCarla).toHaveLength(1);
     expect(toBoss).toHaveLength(1);
     const text = decodedMail(toCarla[0] as NonNullable<(typeof toCarla)[0]>);
-    expect(text).toContain('Recibimos tu solicitud');
+    expect(text).toContain('We received your request');
     expect(text).toContain('«carla»');
     // What the person wrote is escaped in the HTML (and as written in the text part)
-    expect(text).toContain('Hola, Carla D&#39;Ángelo:');
-    expect(text).toContain("Hola, Carla D'Ángelo:");
+    expect(text).toContain('Hello Carla D&#39;Ángelo,');
+    expect(text).toContain("Hello Carla D'Ángelo,");
     expect(toCarla[0]?.from).toContain('no-reply@plan.example.com');
     // No password, ever
     expect(sink.inbox.map(decodedMail).join('\n')).not.toContain('Carla-p4ss-w0rd');
@@ -279,7 +280,7 @@ describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outb
     const m = sink.inbox.slice(before).filter((x) => x.to.some((y) => y.includes('persona21@example.com')));
     expect(m).toHaveLength(1);
     const text = decodedMail(m[0] as NonNullable<(typeof m)[0]>);
-    expect(text).toContain('aprobó tu cuenta');
+    expect(text).toContain('approved your account');
     expect(text).toContain('https://plan.example.com');
     const rows = await t.db.kysely.selectFrom('mail_outbox').select('id').where('dedupe_key', 'like', 'approved:%').execute();
     expect(rows).toHaveLength(1);
@@ -340,7 +341,7 @@ describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outb
   it('an address gets at most five e-mails a day , counted in the database', async () => {
     const addr = 'limite@example.com';
     for (let i = 0; i < MAIL_OUTBOX.perAddressPerDay + 1; i++) {
-      await t.deps.outbox.enqueue(t.db.kysely, { dedupeKey: `limit-test:${i}`, kind: 'alert', to: i % 2 ? addr.toUpperCase() : addr, locale: null, gate: 'users', message: { subject: 'Límite', text: 'x', html: '<p>x</p>' } });
+      await t.deps.outbox.enqueue(t.db.kysely, { dedupeKey: `limit-test:${i}`, kind: 'alert', to: i % 2 ? addr.toUpperCase() : addr, locale: null, gate: 'users', message: { subject: 'Limit', text: 'x', html: '<p>x</p>' } });
     }
     t.deps.outbox.kick();
     await t.deps.outbox.settle();
@@ -350,54 +351,55 @@ describe('AP2_CORREO_CUENTAS · e-mails of requests and approvals, from the outb
   });
 
   it('a subject never adds headers', async () => {
-    const q = await t.deps.outbox.enqueue(t.db.kysely, { dedupeKey: 'header-test', kind: 'alert', to: 'cabecera@example.com', locale: null, gate: 'users', message: { subject: 'Prueba\r\nBcc: evil@example.com', text: 'hola', html: '<p>hola</p>' } });
+    const q = await t.deps.outbox.enqueue(t.db.kysely, { dedupeKey: 'header-test', kind: 'alert', to: 'cabecera@example.com', locale: null, gate: 'users', message: { subject: 'Test\r\nBcc: evil@example.com', text: 'hola', html: '<p>hola</p>' } });
     expect((await t.deps.outbox.deliverNow(q.id)).status).toBe('sent');
     const m = sink.inbox.at(-1);
     expect(m?.to).toEqual(['<cabecera@example.com>']);
     expect(m?.data).not.toMatch(/^Bcc:/im);
   });
 
-  it('sending turned off: requests still work, their e-mails end «blocked»', async () => {
+  it('sending turned off: the form to ask for an account disappears and the API refuses it', async () => {
     await save({ enabled: false });
+    t.deps.accounts.forgetRegistrationCache();
     const before = sink.inbox.length;
     const c = t.client('10.9.0.4');
-    expect((await c.post('/api/auth/register', { ...profile(25), username: 'apagada', password: 'Apag-p4ss-w0rd' })).statusCode).toBe(202);
+    expect((await c.ok<{ registration: boolean }>(c.get('/api/config'))).registration).toBe(false);
+    expect(codeOf(await c.post('/api/auth/register', { ...profile(25), username: 'switchedoff', password: 'Swit-p4ss-w0rd' }))).toBe('registration-closed');
     await t.deps.outbox.settle();
     expect(sink.inbox.length).toBe(before);
-    expect((await t.db.kysely.selectFrom('mail_outbox').select('status').where('to_key', '=', 'persona25@example.com').executeTakeFirstOrThrow()).status).toBe('blocked');
     await save({ enabled: true });
   });
 });
 
-describe('AP2_CORREO_MENSAJES · messages of the administrator to a user', () => {
+describe('REQ_MAIL_MESSAGES · messages of the administrator to a user', () => {
   let anaId = 0;
   beforeAll(async () => {
     anaId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
-    await t.db.kysely.updateTable('users').set({ email: 'ana@example.com', email_key: 'ana@example.com', first_names: 'Ana', locale: 'es_CL' }).where('id', '=', anaId).execute();
+    await t.db.kysely.updateTable('users').set({ email: 'ana@example.com', email_key: 'ana@example.com', first_names: 'Ana', locale: 'en_US' }).where('id', '=', anaId).execute();
     t.deps.accounts.forget(anaId);
   });
 
   it('shows the recipient before sending and the result after; a double send with the same id sends once', async () => {
-    const v = await makeReady({ fromName: 'Plan mensajes' });
-    const p = await admin.ok<AdminMessagePreview>(admin.post('/api/admin/mail/messages/preview', { userId: anaId, subject: 'Hola Ana', body: 'Primer párrafo.\n\nSegundo párrafo con <b>etiquetas</b>.' }));
-    expect(p).toMatchObject({ recipient: { id: anaId, username: ANA.username, email: 'ana@example.com' }, ready: true, mailRevision: v.revision, subject: 'Hola Ana' });
-    expect(p.text).toContain('Segundo párrafo');
-    const body = { userId: anaId, subject: 'Hola Ana', body: 'Primer párrafo.\n\nSegundo párrafo con <b>etiquetas</b>.', opId: 'msg-0001-abcdef', expectedEmail: 'ana@example.com', expectedRevision: v.revision };
+    const v = await makeReady({ fromName: 'Messages plan' });
+    const p = await admin.ok<AdminMessagePreview>(admin.post('/api/admin/mail/messages/preview', { userId: anaId, subject: 'Hello Ana', body: 'First paragraph.\n\nSecond paragraph with <b>tags</b>.' }));
+    expect(p).toMatchObject({ recipient: { id: anaId, username: ANA.username, email: 'ana@example.com' }, ready: true, mailRevision: v.revision, subject: 'Hello Ana' });
+    expect(p.text).toContain('Second paragraph');
+    const body = { userId: anaId, subject: 'Hello Ana', body: 'First paragraph.\n\nSecond paragraph with <b>tags</b>.', opId: 'msg-0001-abcdef', expectedEmail: 'ana@example.com', expectedRevision: v.revision };
     const before = mailsTo('ana@example.com').length;
     const [a, b] = await Promise.all([admin.ok<AdminMessageSendResponse>(admin.post('/api/admin/mail/messages', body)), admin.ok<AdminMessageSendResponse>(admin.post('/api/admin/mail/messages', body))]);
     await t.deps.outbox.settle();
     expect(a.entryId).toBe(b.entryId);
     expect(mailsTo('ana@example.com').length).toBe(before + 1);
     const text = decodedMail(mailsTo('ana@example.com').at(-1) as NonNullable<ReturnType<typeof mailsTo>[0]>);
-    expect(text).toContain('&lt;b&gt;etiquetas&lt;/b&gt;');
-    expect(text).toContain('administrador de Plan mensajes');
+    expect(text).toContain('&lt;b&gt;tags&lt;/b&gt;');
+    expect(text).toContain('administrator of Messages plan');
     // The same id with another message is refused (never a second e-mail under one id)
-    expect((await admin.post('/api/admin/mail/messages', { ...body, subject: 'Otro asunto' })).statusCode).toBe(409);
+    expect((await admin.post('/api/admin/mail/messages', { ...body, subject: 'Another matter' })).statusCode).toBe(409);
   });
 
   it('stops when the recipient or the settings changed after the preview, when sending is off, and tells a provider failure', async () => {
     const v = await settings();
-    const body = { userId: anaId, subject: 'Aviso', body: 'Texto', expectedEmail: 'otra@example.com', expectedRevision: v.revision };
+    const body = { userId: anaId, subject: 'Notice', body: 'Text', expectedEmail: 'otra@example.com', expectedRevision: v.revision };
     expect(codeOf(await admin.post('/api/admin/mail/messages', { ...body, opId: 'msg-0002-abcdef' }))).toBe('mail-recipient-changed');
     expect(codeOf(await admin.post('/api/admin/mail/messages', { ...body, expectedEmail: 'ana@example.com', expectedRevision: v.revision - 1, opId: 'msg-0003-abcdef' }))).toBe('mail-config-changed');
     sink.plan.push('definitive');
@@ -416,17 +418,17 @@ describe('AP2_CORREO_MENSAJES · messages of the administrator to a user', () =>
   });
 });
 
-describe('AP2_ADMIN_PERFIL · alerts to the administrator’s own address', () => {
+describe('REQ_ADMIN_PROFILE · alerts to the administrator’s own address', () => {
   it('go to the address saved in the profile, once per key, and only when e-mail is ready', async () => {
-    await makeReady({ fromName: 'Plan alertas' });
+    await makeReady({ fromName: 'Alerts plan' });
     await admin.ok<SessionResponse>(admin.put('/api/admin/profile', { email: 'nueva-jefa@example.com' }));
-    const first = await sendAdminAlert(t.deps, 'backup-stuck:2026-11-09T00', { subject: 'Respaldo detenido', text: 'El respaldo lleva 6 horas detenido.' });
-    const again = await sendAdminAlert(t.deps, 'backup-stuck:2026-11-09T00', { subject: 'Respaldo detenido', text: 'Otra vez' });
+    const first = await sendAdminAlert(t.deps, 'backup-stuck:2026-11-09T00', { subject: 'Backup stopped', text: 'The backup takes 6 hours stopped.' });
+    const again = await sendAdminAlert(t.deps, 'backup-stuck:2026-11-09T00', { subject: 'Backup stopped', text: 'Again' });
     await t.deps.outbox.settle();
     expect(first).toEqual({ queued: true, reason: 'queued' });
     expect(again).toEqual({ queued: false, reason: 'duplicate' });
     expect(mailsTo('nueva-jefa@example.com')).toHaveLength(1);
-    expect(decodedMail(mailsTo('nueva-jefa@example.com')[0] as NonNullable<ReturnType<typeof mailsTo>[0]>)).toContain('Respaldo detenido');
+    expect(decodedMail(mailsTo('nueva-jefa@example.com')[0] as NonNullable<ReturnType<typeof mailsTo>[0]>)).toContain('Backup stopped');
     await save({ enabled: false });
     expect(await sendAdminAlert(t.deps, 'backup-stuck:other', { subject: 's', text: 't' })).toEqual({ queued: false, reason: 'not-ready' });
     await save({ enabled: true });
@@ -434,7 +436,7 @@ describe('AP2_ADMIN_PERFIL · alerts to the administrator’s own address', () =
 });
 
 describe('the outbox: one e-mail per claim, and a bounded wait for the result', () => {
-  const message = { subject: 'Aviso', text: 'hola', html: '<p>hola</p>' };
+  const message = { subject: 'Notice', text: 'hola', html: '<p>hola</p>' };
   const okMailer = { send: async () => ({ ok: true as const, id: 'local' }) } as unknown as Mailer;
 
   it('a run claims one row at a time: the rows after its limit stay pending, without a lease running', async () => {
@@ -460,7 +462,7 @@ describe('the outbox: one e-mail per claim, and a bounded wait for the result', 
     const mailer = { send: async (_cfg: unknown, msg: { to: string }) => (msg.to === 'retenido@example.com' ? { ok: false as const, kind: 'transient' as const, error: 'busy' } : { ok: true as const, id: 'local' }) } as unknown as Mailer;
     const outbox = new MailOutbox(t.db, t.deps.mailSettings, mailer, quiet, Date.now, Math.random, sleep);
     // An e-mail with a secret, held by this instance: after a passing failure it waits for its retry
-    await outbox.enqueue(t.db.kysely, { dedupeKey: 'held-for-retry', kind: 'alert', to: 'retenido@example.com', locale: null, gate: 'admin', secret: '424242', message: { subject: 'Código {{secret}}', text: '{{secret}}', html: '<p>{{secret}}</p>' } });
+    await outbox.enqueue(t.db.kysely, { dedupeKey: 'held-for-retry', kind: 'alert', to: 'retenido@example.com', locale: null, gate: 'admin', secret: '424242', message: { subject: 'Code {{secret}}', text: '{{secret}}', html: '<p>{{secret}}</p>' } });
     const q = await outbox.enqueue(t.db.kysely, { dedupeKey: 'send-now-bounded', kind: 'alert', to: 'pronto@example.com', locale: null, gate: 'admin', message });
     const started = Date.now();
     const d = await outbox.deliverNow(q.id, 400);

@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { buildDraftCommand, canPlaceGroup, createDraft, draftFromStep, readEditorMode, suggestGroupKey, updateDraft, validateDraft, type DraftContext, type NodeDraft } from '../src/views/editor/draft/draft.ts';
 import { listSections, orderFields, placeOfFirstError, startSession, switchMode, visibleProblems, goToStage, type EditorSession } from '../src/views/editor/draft/session.ts';
 import { EMPTY_DATE } from '../src/views/editor/model.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_EDITOR_BASE, AP2_EDITOR_SIMPLE, AP2_EDITOR_AVANZADO, AP2_EDITOR_AJUSTE, AP2_EDITOR_QA,
- * AP2_SUBOBJ_EDITOR, AP2_PRIORIDAD_EDITAR, AP2_BLOQUEO_UI (editor part): one typed draft and one
+ * REQ_EDITOR_BASE, REQ_EDITOR_SIMPLE, REQ_EDITOR_ADVANCED, REQ_EDITOR_TUNING, REQ_EDITOR_QA,
+ * REQ_SUBGOAL_EDITOR, REQ_PRIORITY_EDIT, REQ_BLOCKING_UI (editor part): one typed draft and one
  * command for both modes; the parity matrix applies the same answers in the order of each mode
  * (guided stages with going back, direct sections, a mode change halfway) and compares the command,
  * its validation and the plan check.
@@ -16,26 +17,26 @@ import { EMPTY_DATE } from '../src/views/editor/model.ts';
 
 const NOW = new Date(2026, 10, 10, 12, 0);
 
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
-  title: Mudanza
+  title: Moving
   start: "2026-11-01"
 groups:
-  - { id: PAPELES, name: Papeles }
-  - { id: BANCO, name: Banco, parent: PAPELES }
+  - { id: PAPERS, name: Papers }
+  - { id: BANK, name: Bank, parent: PAPERS }
 lines:
   - id: MUD
-    name: Mudanza
+    name: Moving
     priority: high
     steps:
-      - { id: CAJAS, title: Comprar cajas }
-      - { id: CAMION, title: Reservar el camión, date: "2026-11-20", group: BANCO }
-      - { id: TRAMITE, title: Firmar el contrato, priority: low }
-      - { id: DEC, type: decision, title: ¿Qué llevamos?, selection: multiple, options: [Libros, Plantas, Bicicleta] }
-  - id: CASA
-    name: Casa nueva
+      - { id: BOXES, title: Buy boxes }
+      - { id: TRUCK, title: Book the truck, date: "2026-11-20", group: BANK }
+      - { id: PAPERWORK, title: Sign the contract, priority: low }
+      - { id: DEC, type: decision, title: What do we take?, selection: multiple, options: [Books, Plants, Bicycle] }
+  - id: HOUSE
+    name: New house
     steps:
-      - { id: PINTAR, title: Pintar, requires: CAJAS }
+      - { id: PAINT, title: Paint, requires: BOXES }
 `;
 
 function load(): { plan: CompiledPlan; doc: PlanDocument } {
@@ -50,7 +51,7 @@ const groupUid = (key: string): string => doc.groups?.find((g) => g.id === key)?
 const stepUid = (key: string): string => plan.nodes[key]?.uid ?? '';
 const rec = (p: Partial<NodeRecord> = {}): NodeRecord => ({ checked: false, choice: null, value: null, iteration: 0, doneAt: null, failedAck: null, updatedAt: null, ...p });
 
-describe('AP2_EDITOR_AJUSTE · the mode preference', () => {
+describe('REQ_EDITOR_TUNING · the mode preference', () => {
   it('simple by default; only «advanced» selects the advanced mode', () => {
     expect(readEditorMode(null)).toBe('simple');
     expect(readEditorMode(undefined)).toBe('simple');
@@ -67,7 +68,7 @@ describe('a new draft', () => {
     expect(d.priority).toBe('inherit');
     expect(d.line).toBe('');
     expect(d.uid).toMatch(/^[A-Za-z0-9]{64}$/);
-    expect(createDraft(ctx, { line: lane('CASA') }).line).toBe(lane('CASA'));
+    expect(createDraft(ctx, { line: lane('HOUSE') }).line).toBe(lane('HOUSE'));
     // An unknown line is not taken
     expect(createDraft(ctx, { line: 'x'.repeat(64) }).line).toBe('');
   });
@@ -85,11 +86,11 @@ describe('a new draft', () => {
 describe('the command of a new step', () => {
   it('step.create with a suggested key, dependents and the goal of its line, in one batch', () => {
     let d = createDraft(ctx, { line: lane('MUD') });
-    d = updateDraft(d, { title: 'Embalar la cocina', dependents: ['PINTAR'], goal: true });
+    d = updateDraft(d, { title: 'Pack the kitchen', dependents: ['PAINT'], goal: true });
     const c = buildDraftCommand(d, null, ctx);
-    expect(c?.key).toBe('EMBALAR_LA_COCINA');
+    expect(c?.key).toBe('PACK_THE_KITCHEN');
     expect(c?.ops.map((o) => o.op)).toEqual(['step.create', 'step.update', 'line.update']);
-    expect(c?.ops[1]).toEqual({ op: 'step.update', uid: stepUid('PINTAR'), set: { requires: ['CAJAS', 'EMBALAR_LA_COCINA'] } });
+    expect(c?.ops[1]).toEqual({ op: 'step.update', uid: stepUid('PAINT'), set: { requires: ['BOXES', 'PACK_THE_KITCHEN'] } });
     expect(planEdit(doc, c?.ops ?? [], { now: NOW }).ok).toBe(true);
   });
 
@@ -98,68 +99,68 @@ describe('the command of a new step', () => {
     expect(buildDraftCommand(updateDraft(createDraft(ctx), { title: 'X' }), null, ctx)).toBeNull();
   });
 
-  it('AP2_SUBOBJ_EDITOR: a new box inside another one, and the step inside it', () => {
-    const d = updateDraft(createDraft(ctx, { line: lane('MUD') }), { title: 'Pedir la cartola', newGroup: { on: true, name: 'Cuenta corriente', parent: groupUid('BANCO'), uid: 'g'.repeat(64) } });
+  it('REQ_SUBGOAL_EDITOR: a new box inside another one, and the step inside it', () => {
+    const d = updateDraft(createDraft(ctx, { line: lane('MUD') }), { title: 'Ask for the bank statement', newGroup: { on: true, name: 'Current account', parent: groupUid('BANK'), uid: 'g'.repeat(64) } });
     const c = buildDraftCommand(d, null, ctx);
-    expect(c?.ops[0]).toEqual({ op: 'group.create', uid: 'g'.repeat(64), group: { id: 'CUENTA_CORRIENTE', name: 'Cuenta corriente', parent: 'BANCO' } });
-    expect(c?.ops[1]).toMatchObject({ op: 'step.create', step: { group: 'CUENTA_CORRIENTE' } });
+    expect(c?.ops[0]).toEqual({ op: 'group.create', uid: 'g'.repeat(64), group: { id: 'CURRENT_ACCOUNT', name: 'Current account', parent: 'BANK' } });
+    expect(c?.ops[1]).toMatchObject({ op: 'step.create', step: { group: 'CURRENT_ACCOUNT' } });
     const r = planEdit(doc, c?.ops ?? [], { now: NOW });
     expect(r.ok).toBe(true);
-    expect(r.load?.plan?.nodes['PEDIR_LA_CARTOLA']?.group).toBe('CUENTA_CORRIENTE');
+    expect(r.load?.plan?.nodes[c?.key ?? '']?.group).toBe('CURRENT_ACCOUNT');
   });
 
   it('box keys never collide', () => {
-    expect(suggestGroupKey(doc, 'Papeles')).toBe('PAPELES_2');
+    expect(suggestGroupKey(doc, 'Papers')).toBe('PAPERS_2');
     expect(suggestGroupKey(doc, '2026')).toMatch(/^[A-Z]/);
   });
 });
 
 describe('editing a step', () => {
   it('an unchanged draft sends nothing; only what changed is sent', () => {
-    const base = draftFromStep(ctx, stepUid('CAMION'));
+    const base = draftFromStep(ctx, stepUid('TRUCK'));
     expect(base).not.toBeNull();
     if (!base) return;
     expect(buildDraftCommand(base, base, ctx)).toBeNull();
-    const c = buildDraftCommand(updateDraft(base, { title: 'Reservar el camión grande' }), base, ctx);
-    expect(c?.ops).toEqual([{ op: 'step.update', uid: stepUid('CAMION'), set: { title: 'Reservar el camión grande' } }]);
+    const c = buildDraftCommand(updateDraft(base, { title: 'Book the big truck' }), base, ctx);
+    expect(c?.ops).toEqual([{ op: 'step.update', uid: stepUid('TRUCK'), set: { title: 'Book the big truck' } }]);
   });
 
-  it('AP2_PRIORIDAD_EDITAR: own priority, and back to the line’s (null removes it)', () => {
-    const base = draftFromStep(ctx, stepUid('TRAMITE'));
+  it('REQ_PRIORITY_EDIT: own priority, and back to the line’s (null removes it)', () => {
+    const base = draftFromStep(ctx, stepUid('PAPERWORK'));
     if (!base) throw new Error('missing');
     expect(base.priority).toBe('low');
-    expect(buildDraftCommand(updateDraft(base, { priority: 'inherit' }), base, ctx)?.ops).toEqual([{ op: 'step.update', uid: stepUid('TRAMITE'), set: { priority: null } }]);
+    expect(buildDraftCommand(updateDraft(base, { priority: 'inherit' }), base, ctx)?.ops).toEqual([{ op: 'step.update', uid: stepUid('PAPERWORK'), set: { priority: null } }]);
     const own = buildDraftCommand(updateDraft(base, { priority: 'very_high' }), base, ctx);
     expect(own?.ops[0]).toMatchObject({ set: { priority: 'very_high' } });
     // Restoring inheritance makes the step follow its line again
     const r = planEdit(doc, buildDraftCommand(updateDraft(base, { priority: 'inherit' }), base, ctx)?.ops ?? [], { now: NOW });
-    expect(r.load?.plan?.nodes['TRAMITE']?.priority ?? null).toBeNull();
+    expect(r.load?.plan?.nodes['PAPERWORK']?.priority ?? null).toBeNull();
   });
 
   it('the box is chosen by uid and written as its key; moving it out removes the field', () => {
-    const base = draftFromStep(ctx, stepUid('CAMION'));
+    const base = draftFromStep(ctx, stepUid('TRUCK'));
     if (!base) throw new Error('missing');
-    expect(base.group).toBe(groupUid('BANCO'));
-    expect(buildDraftCommand(updateDraft(base, { group: groupUid('PAPELES') }), base, ctx)?.ops[0]).toMatchObject({ set: { group: 'PAPELES' } });
+    expect(base.group).toBe(groupUid('BANK'));
+    expect(buildDraftCommand(updateDraft(base, { group: groupUid('PAPERS') }), base, ctx)?.ops[0]).toMatchObject({ set: { group: 'PAPERS' } });
     expect(buildDraftCommand(updateDraft(base, { group: '' }), base, ctx)?.ops[0]).toMatchObject({ set: { group: null } });
   });
 
-  it('AP2_BLOQUEO_UI: blocking targets chosen by uid are written as keys; an XOR key', () => {
-    const base = draftFromStep(ctx, stepUid('CAJAS'));
+  it('REQ_BLOCKING_UI: blocking targets chosen by uid are written as keys; an XOR key', () => {
+    const base = draftFromStep(ctx, stepUid('BOXES'));
     if (!base) throw new Error('missing');
-    const d = updateDraft(base, { blocks: { on: true, targets: [lane('CASA'), stepUid('TRAMITE')], reason: 'Mudanza en curso', when: 'doing' }, exclusive: 'camion' });
+    const d = updateDraft(base, { blocks: { on: true, targets: [lane('HOUSE'), stepUid('PAPERWORK')], reason: 'Move in progress', when: 'doing' }, exclusive: 'truck' });
     const c = buildDraftCommand(d, base, ctx);
-    expect(c?.ops[0]).toMatchObject({ set: { blocks: { targets: ['CASA', 'TRAMITE'], reason: 'Mudanza en curso', when: 'doing' }, exclusive: 'CAMION' } });
+    expect(c?.ops[0]).toMatchObject({ set: { blocks: { targets: ['HOUSE', 'PAPERWORK'], reason: 'Move in progress', when: 'doing' }, exclusive: 'TRUCK' } });
     expect(planEdit(doc, c?.ops ?? [], { now: NOW }).ok).toBe(true);
     // Read back: the same uids
-    const back = draftFromStep({ ...ctx, doc: planEdit(doc, c?.ops ?? [], { now: NOW }).edit.document }, stepUid('CAJAS'));
-    expect(back?.blocks.targets).toEqual([lane('CASA'), stepUid('TRAMITE')]);
+    const back = draftFromStep({ ...ctx, doc: planEdit(doc, c?.ops ?? [], { now: NOW }).edit.document }, stepUid('BOXES'));
+    expect(back?.blocks.targets).toEqual([lane('HOUSE'), stepUid('PAPERWORK')]);
     // Removing the rule
     expect(buildDraftCommand(updateDraft(d, { blocks: { ...d.blocks, on: false }, exclusive: '' }), d, ctx)?.ops[0]).toMatchObject({ set: { blocks: null, exclusive: null } });
   });
 
   it('money is written exactly in the currency’s minor unit', () => {
-    const base = draftFromStep(ctx, stepUid('CAJAS'));
+    const base = draftFromStep(ctx, stepUid('BOXES'));
     if (!base) throw new Error('missing');
     const c = buildDraftCommand(updateDraft(base, { money: { on: true, currency: 'clp', amount: '150 000', mode: 'payment' } }), base, ctx);
     expect(c?.ops[0]).toMatchObject({ set: { money: { currency: 'CLP', amount: '150000', mode: 'payment' } } });
@@ -171,15 +172,15 @@ describe('editing a step', () => {
     const base = draftFromStep(ctx, stepUid('DEC'));
     if (!base) throw new Error('missing');
     const asTask = updateDraft(base, { type: 'task' });
-    expect(asTask.options.map((o) => o.name)).toEqual(['Libros', 'Plantas', 'Bicicleta']);
+    expect(asTask.options.map((o) => o.name)).toEqual(['Books', 'Plants', 'Bicycle']);
     expect(buildDraftCommand(asTask, base, ctx)?.ops[0]).toMatchObject({ set: { type: 'task', options: null, selection: null } });
     // Back to a decision: everything is as it was (nothing to send)
     expect(buildDraftCommand(updateDraft(asTask, { type: 'decision' }), base, ctx)).toBeNull();
   });
 });
 
-describe('AP2_DEC_RUTAS_UI · reducing the cardinality in the editor', () => {
-  const state: StateMap = { DEC: rec({ chosen: ['Libros', 'Plantas'] }) };
+describe('REQ_DECISION_ROUTES_UI · reducing the cardinality in the editor', () => {
+  const state: StateMap = { DEC: rec({ chosen: ['Books', 'Plants'] }) };
   const withState: DraftContext = { ...ctx, ev: evaluatePlan(plan, state, NOW) };
 
   it('multiple → single with two routes chosen needs the route that stays', () => {
@@ -187,10 +188,10 @@ describe('AP2_DEC_RUTAS_UI · reducing the cardinality in the editor', () => {
     if (!base) throw new Error('missing');
     const single = updateDraft(base, { selection: 'single' });
     expect(validateDraft(single, withState).map((p) => p.code)).toContain('route-to-keep');
-    const kept = updateDraft(single, { keepRoute: 'Plantas' });
+    const kept = updateDraft(single, { keepRoute: 'Plants' });
     expect(validateDraft(kept, withState).map((p) => p.code)).not.toContain('route-to-keep');
     const c = buildDraftCommand(kept, base, withState);
-    expect(c?.intents).toEqual([{ type: 'choose-many', nodeId: 'DEC', options: ['Plantas'], close: false }]);
+    expect(c?.intents).toEqual([{ type: 'choose-many', nodeId: 'DEC', options: ['Plants'], close: false }]);
     expect(c?.ops).toEqual([{ op: 'step.update', uid: stepUid('DEC'), set: { selection: null } }]);
   });
 
@@ -213,7 +214,7 @@ describe('the draft’s own checks', () => {
   });
 
   it('a decision without options, and an option typed but not added', () => {
-    const d = updateDraft(blank(), { title: 'X', type: 'decision', pending: { option: 'Sí', tag: '' } });
+    const d = updateDraft(blank(), { title: 'X', type: 'decision', pending: { option: 'Yes', tag: '' } });
     expect(codes(d)).toEqual(['options-missing', 'option-pending']);
   });
 
@@ -238,24 +239,24 @@ describe('the draft’s own checks', () => {
     const d = updateDraft(blank(), { title: 'X' });
     expect(codes(updateDraft(d, { blocks: { on: true, targets: [], reason: '', when: '' } }))).toEqual(['blocks-targets']);
     expect(codes(updateDraft(d, { blocks: { on: true, targets: [d.uid], reason: '', when: '' } }))).toEqual(['blocks-self']);
-    expect(codes(updateDraft(d, { exclusive: '1 sala' }))).toEqual(['exclusive-key']);
-    expect(codes(updateDraft(d, { exclusive: 'sala' }))).toEqual([]);
+    expect(codes(updateDraft(d, { exclusive: '1 room' }))).toEqual(['exclusive-key']);
+    expect(codes(updateDraft(d, { exclusive: 'room' }))).toEqual([]);
   });
 
   it('a step that is both a requirement and a dependent', () => {
-    const d = updateDraft(blank(), { title: 'X', req: { mode: 'all', items: [{ step: 'CAJAS', option: '', label: '', strong: false }], text: '' }, dependents: ['CAJAS'] });
+    const d = updateDraft(blank(), { title: 'X', req: { mode: 'all', items: [{ step: 'BOXES', option: '', label: '', strong: false }], text: '' }, dependents: ['BOXES'] });
     expect(codes(d)).toEqual(['dependent-also-required']);
   });
 
-  it('AP2_SUBOBJ_EDITOR: a box never goes into itself or one of its descendants', () => {
-    expect(canPlaceGroup(ctx, groupUid('PAPELES'), groupUid('BANCO'))).toBe(false);
-    expect(canPlaceGroup(ctx, groupUid('PAPELES'), groupUid('PAPELES'))).toBe(false);
-    expect(canPlaceGroup(ctx, groupUid('BANCO'), '')).toBe(true);
+  it('REQ_SUBGOAL_EDITOR: a box never goes into itself or one of its descendants', () => {
+    expect(canPlaceGroup(ctx, groupUid('PAPERS'), groupUid('BANK'))).toBe(false);
+    expect(canPlaceGroup(ctx, groupUid('PAPERS'), groupUid('PAPERS'))).toBe(false);
+    expect(canPlaceGroup(ctx, groupUid('BANK'), '')).toBe(true);
     expect(canPlaceGroup(ctx, 'z'.repeat(64), '')).toBe(false);
   });
 });
 
-/* ───────────── The parity matrix (AP2_EDITOR_QA) ───────────── */
+/* ───────────── The parity matrix (REQ_EDITOR_QA) ───────────── */
 
 type Answers = Array<Partial<NodeDraft>>;
 
@@ -290,40 +291,40 @@ function switchedFlow(start: NodeDraft, answers: Answers): { draft: NodeDraft; s
   return { draft: d, session: s };
 }
 
-const relDate = { ...EMPTY_DATE, mode: 'relative' as const, step: 'TRAMITE', field: 'done', sign: '+' as const, amount: '3', unit: 'bd' as const };
+const relDate = { ...EMPTY_DATE, mode: 'relative' as const, step: 'PAPERWORK', field: 'done', sign: '+' as const, amount: '3', unit: 'bd' as const };
 
 const MATRIX: Array<{ name: string; edit?: string; answers: Answers }> = [
   {
     name: 'a multiple decision inside a sub-box, with a relative date (business days after a requirement)',
     answers: [
-      { title: 'Elegir mudanza', type: 'decision' },
-      { line: lane('MUD'), group: groupUid('BANCO') },
-      { options: ['Camión', 'Flete', 'Amigos'].map((name) => ({ name, note: '', expires: { ...EMPTY_DATE }, detour: false })), selection: 'multiple', date: relDate, priority: 'very_high' },
-      { req: { mode: 'all', items: [{ step: 'TRAMITE', option: '', label: '', strong: false }], text: '' } },
+      { title: 'Choose a move', type: 'decision' },
+      { line: lane('MUD'), group: groupUid('BANK') },
+      { options: ['Truck', 'Movers', 'Friends'].map((name) => ({ name, note: '', expires: { ...EMPTY_DATE }, detour: false })), selection: 'multiple', date: relDate, priority: 'very_high' },
+      { req: { mode: 'all', items: [{ step: 'PAPERWORK', option: '', label: '', strong: false }], text: '' } },
     ],
   },
   {
     name: 'a payment that blocks another line while it is being done',
     answers: [
-      { title: 'Pagar el arriendo', type: 'task' },
-      { line: lane('CASA'), newGroup: { on: true, name: 'Pagos', parent: '', uid: 'p'.repeat(64) } },
+      { title: 'Pay the rent', type: 'task' },
+      { line: lane('HOUSE'), newGroup: { on: true, name: 'Payments', parent: '', uid: 'p'.repeat(64) } },
       { money: { on: true, currency: 'CLP', amount: '450000', mode: 'payment' }, due: { ...EMPTY_DATE, mode: 'day', day: '2026-12-05' } },
-      { blocks: { on: true, targets: [lane('MUD')], reason: 'Sin fondos', when: 'doing' }, exclusive: 'CAJA' },
+      { blocks: { on: true, targets: [lane('MUD')], reason: 'No funds', when: 'doing' }, exclusive: 'BOX' },
     ],
   },
   {
     name: 'editing a step: dates as a range, a new requirement and back to the line’s priority',
-    edit: 'TRAMITE',
+    edit: 'PAPERWORK',
     answers: [
-      { title: 'Firmar el contrato de arriendo' },
-      { line: lane('CASA') },
+      { title: 'Sign the rental contract' },
+      { line: lane('HOUSE') },
       { priority: 'inherit', dateRange: true, date: { ...EMPTY_DATE, mode: 'time', day: '2026-11-30', time: '23:00' }, dateTo: { ...EMPTY_DATE, mode: 'time', day: '2026-12-01', time: '01:00' } },
-      { req: { mode: 'any', items: ['CAJAS', 'CAMION'].map((step) => ({ step, option: '', label: '', strong: false })), text: '' } },
+      { req: { mode: 'any', items: ['BOXES', 'TRUCK'].map((step) => ({ step, option: '', label: '', strong: false })), text: '' } },
     ],
   },
 ];
 
-describe('AP2_EDITOR_QA · both modes produce the same command and the same checks', () => {
+describe('REQ_EDITOR_QA · both modes produce the same command and the same checks', () => {
   for (const row of MATRIX) {
     it(row.name, () => {
       const start = row.edit ? draftFromStep(ctx, stepUid(row.edit)) : createDraft(ctx);
@@ -349,7 +350,7 @@ describe('AP2_EDITOR_QA · both modes produce the same command and the same chec
   }
 });
 
-describe('AP2_EDITOR_SIMPLE / AVANZADO · the place when the mode changes', () => {
+describe('REQ_EDITOR_SIMPLE / ADVANCED · the place when the mode changes', () => {
   const d = updateDraft(createDraft(ctx), { type: 'decision' });
 
   it('a stage maps to the section that shows its first field, and back', () => {

@@ -8,14 +8,14 @@ import { indexLayout, visibleWithIndex } from '../src/views/diagram/spatialIndex
 import { syntheticPlanText } from './synthetic.ts';
 
 /**
- * AP2_ESCALA_MEDIR_NODOS, AP2_ESCALA_CARGA_LOTES, AP2_ESCALA_RENDER, AP2_ESCALA_QA: measuring what
+ * REQ_SCALE_MEASURE_NODES, REQ_SCALE_LOAD_BATCHES, REQ_SCALE_RENDER, REQ_SCALE_QA: measuring what
  * grows with the number of steps, stage by stage (read, parse, validate+compile, evaluate, layout,
  * index, culling while panning) for 1 000, 5 001 and 20 000 steps with the same density of
  * connections, and 5 001 again with heavy content; plus the step with 100 requirements and 50
  * successors. Node (no browser here): the drawing itself is not measured by this file.
  *
  * The suite checks correctness and coarse ceilings only (5 001 steps). `AP_BENCH=1 npx vitest run
- * test/scale.test.ts` prints the whole table (the numbers of docs/v0.8.3/reports/diagram.md); with
+ * test/scale.test.ts` prints the whole table (the numbers of docs//reports/diagram.md); with
  * NODE_OPTIONS=--expose-gc it also gives the heap kept by each size.
  */
 
@@ -87,7 +87,7 @@ function stages(n: number, heavy = false) {
   };
 }
 
-describe('AP2_ESCALA_QA · more than 5 000 steps', () => {
+describe('REQ_SCALE_QA · more than 5 000 steps', () => {
   it('5 001 steps: every stage completes, culling with the index matches the plain scan and draws a bounded part', () => {
     const r = stages(5001);
     expect(r.ok).toBe(true);

@@ -17,6 +17,7 @@ import {
   type NodeRecord,
 } from '../src/index.ts';
 import { describeIssues, loadYaml, planWith } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 const NOW = new Date('2026-11-10T12:00:00');
 
@@ -38,14 +39,14 @@ function apply(plan: CompiledPlan, state: Record<string, NodeRecord>, intents: I
 }
 
 const CHAIN = `  - id: L
-    name: Línea
+    name: Line
     goal: B
     steps:
-      - { id: A, title: Redactar }
-      - { id: B, title: Enviar, requires: A }
+      - { id: A, title: Draft }
+      - { id: B, title: Send, requires: A }
 `;
 
-describe('doing (AP2_HACIENDO_MODELO)', () => {
+describe('doing (REQ_DOING_MODEL)', () => {
   it('start → doing (with started_at); a requirement that needs it done stays pending until it is done', () => {
     const plan = compile(CHAIN);
     let s = apply(plan, {}, [{ type: 'start', nodeId: 'A' }]);
@@ -72,7 +73,7 @@ describe('doing (AP2_HACIENDO_MODELO)', () => {
   });
 
   it('is read from and written to the YAML (status doing, started_at), surviving an export → import cycle', () => {
-    const r = loadYaml(planWith(`  - id: L\n    name: Línea\n    goal: A\n    steps:\n      - { id: A, title: Redactar, state: { status: doing, started_at: "2026-11-09 08:00" } }\n`), NOW);
+    const r = loadYaml(planWith(`  - id: L\n    name: Line\n    goal: A\n    steps:\n      - { id: A, title: Draft, state: { status: doing, started_at: "2026-11-09 08:00" } }\n`), NOW);
     expect(r.ok, describeIssues(r)).toBe(true);
     expect(r.definition?.tasks[0]?.declared).toMatchObject({ phase: 'doing', checked: false });
     const uid = r.definition!.tasks[0]!.uid;
@@ -86,61 +87,61 @@ describe('doing (AP2_HACIENDO_MODELO)', () => {
 });
 
 const ALTERNATIVES = `  - id: L
-    name: Línea
-    goal: FIN
+    name: Line
+    goal: FINISH
     steps:
-      - { id: A, title: Opción A }
-      - { id: B, title: Opción B }
-      - { id: SOLO_A, title: Necesita A, requires: A }
-      - { id: FIN, title: Cualquiera, requires: A or B }
+      - { id: A, title: Option A }
+      - { id: B, title: Option B }
+      - { id: ONLY_A, title: Needs A, requires: A }
+      - { id: FINISH, title: Any, requires: A or B }
 `;
 
-describe('cancel (AP2_CANCELAR_NODO)', () => {
+describe('cancel (REQ_CANCEL_NODE)', () => {
   it('cancelled is different from failed and from done; a mandatory successor is excluded, an alternative stays open', () => {
     const plan = compile(ALTERNATIVES);
     const s = apply(plan, {}, [{ type: 'cancel', nodeId: 'A' }]);
     const ev = evaluatePlan(plan, s, NOW);
     expect(ev.nodes['A']).toMatchObject({ status: 'cancelled', progress: 'cancelled', cancelledBy: 'user', done: false });
     expect(ev.nodes['A']?.failedBy).toBeNull();
-    expect(ev.nodes['SOLO_A']).toMatchObject({ status: 'excluded', excludedBy: 'cancel' });
-    // FIN still has B
-    expect(ev.nodes['FIN']?.status).toBe('locked');
-    expect(ev.nodes['FIN']?.waitingOn).toEqual(['B']);
+    expect(ev.nodes['ONLY_A']).toMatchObject({ status: 'excluded', excludedBy: 'cancel' });
+    // FINISH still has B
+    expect(ev.nodes['FINISH']?.status).toBe('locked');
+    expect(ev.nodes['FINISH']?.waitingOn).toEqual(['B']);
   });
 
   it('the preview lists the successors that leave the route and the ones that keep an alternative; uncancel restores', () => {
     const plan = compile(ALTERNATIVES);
     const p = previewTransition(plan, {}, NOW, { nodeId: 'A', to: 'cancelled' });
     expect(p).toMatchObject({ allowed: true, normal: true, forbidden: [] });
-    expect(p.effects.nowExcluded).toEqual(['SOLO_A']);
-    expect(p.effects.stillOpen).toEqual(['FIN']);
+    expect(p.effects.nowExcluded).toEqual(['ONLY_A']);
+    expect(p.effects.stillOpen).toEqual(['FINISH']);
     const s = apply(plan, apply(plan, {}, [{ type: 'cancel', nodeId: 'A' }]), [{ type: 'uncancel', nodeId: 'A' }]);
     expect(evaluatePlan(plan, s, NOW).nodes['A']).toMatchObject({ status: 'available', progress: 'pending' });
   });
 });
 
-describe('forcing a state with a review of the rules (AP2_FORZAR_ESTADO)', () => {
+describe('forcing a state with a review of the rules (REQ_FORCE_STATE)', () => {
   const LATE = `  - id: L
-    name: Línea
+    name: Line
     goal: B
     steps:
-      - { id: A, title: Trámite, deadline: "2026-11-05" }
-      - { id: B, title: Después, requires: A }
+      - { id: A, title: Paperwork, deadline: "2026-11-05" }
+      - { id: B, title: After, requires: A }
 `;
 
   it('marking an expired step as done is an exception: the rule, the effects and a digest; the commit re-checks it', () => {
     const plan = compile(LATE);
     expect(evaluatePlan(plan, {}, NOW).nodes['A']).toMatchObject({ status: 'failed', failedBy: 'deadline' });
-    const p = previewTransition(plan, {}, NOW, { nodeId: 'A', to: 'done', reason: 'Se entregó por correo' });
+    const p = previewTransition(plan, {}, NOW, { nodeId: 'A', to: 'done', reason: 'It was sent by mail' });
     expect(p).toMatchObject({ allowed: true, normal: false, brokenRules: ['deadline'], exceptionsNeeded: ['deadline'], forbidden: [] });
     expect(p.effects.nowAvailable).toEqual(['B']);
     // Without confirming the rule, or with another digest: confirm again
     expect(validateTransitionCommit(plan, {}, NOW, { nodeId: 'A', to: 'done', confirmed: [], digest: p.digest })).toMatchObject({ ok: false, code: 'needs-reconfirm' });
-    const ok = validateTransitionCommit(plan, {}, NOW, { nodeId: 'A', to: 'done', confirmed: ['deadline'], digest: p.digest, reason: 'Se entregó por correo' });
+    const ok = validateTransitionCommit(plan, {}, NOW, { nodeId: 'A', to: 'done', confirmed: ['deadline'], digest: p.digest, reason: 'It was sent by mail' });
     expect(ok.ok).toBe(true);
     if (!ok.ok) return;
     const s = applyOps({}, ok.ops, NOW.toISOString());
-    expect(s['A']?.exception).toMatchObject({ rules: ['deadline'], reason: 'Se entregó por correo' });
+    expect(s['A']?.exception).toMatchObject({ rules: ['deadline'], reason: 'It was sent by mail' });
     const ev = evaluatePlan(plan, s, NOW);
     expect(ev.nodes['A']).toMatchObject({ done: true, exception: ['deadline'] });
     expect(ev.nodes['B']?.status).toBe('available');
@@ -169,7 +170,7 @@ describe('forcing a state with a review of the rules (AP2_FORZAR_ESTADO)', () =>
     expect(isStateAllowed('task', 'doing')).toBe(true);
     const plan = compile(CHAIN);
     expect(previewTransition(plan, {}, NOW, { nodeId: 'START', to: 'done' }).allowed).toBe(false);
-    const bad = loadYaml(planWith(`  - id: L\n    name: L\n    goal: D\n    steps:\n      - { id: D, title: Decidir, type: decision, options: [Sí, No], state: doing }\n`), NOW);
+    const bad = loadYaml(planWith(`  - id: L\n    name: L\n    goal: D\n    steps:\n      - { id: D, title: Decide, type: decision, options: [Yes, No], state: doing }\n`), NOW);
     expect(bad.issues.find((i) => i.code === 'state-not-allowed')).toMatchObject({ severity: 'error', params: { step: 'D', status: 'doing', type: 'decision' } });
   });
 
@@ -184,63 +185,63 @@ describe('forcing a state with a review of the rules (AP2_FORZAR_ESTADO)', () =>
   });
 });
 
-describe('timers (AP2_TIMERS_AUTO, AP2_TIMERS_FORZAR)', () => {
+describe('timers (REQ_TIMERS_AUTO, REQ_TIMERS_FORCE)', () => {
   const WAIT = `  - id: L
-    name: Línea
-    goal: DESPUES
+    name: Line
+    goal: AFTERWARDS
     steps:
-      - { id: PEDIR, title: Pedir }
-      - { id: ESPERA, type: wait, title: Esperar respuesta, requires: PEDIR, date: "2026-11-11 05:00" }
-      - { id: DESPUES, title: Seguir, requires: ESPERA }
+      - { id: REQUEST, title: Ask }
+      - { id: WAITING, type: wait, title: Wait for an answer, requires: REQUEST, date: "2026-11-11 05:00" }
+      - { id: AFTERWARDS, title: Follow, requires: WAITING }
 `;
   const done: NodeRecord = { checked: true, choice: null, value: null, iteration: 0, doneAt: '2026-11-10T09:00:00.000Z', failedAck: null, updatedAt: null };
 
   it('computes the due instant deterministically (05:00), with one job key per timer and iteration', () => {
     const plan = compile(WAIT);
-    const ev = evaluatePlan(plan, { PEDIR: done }, NOW);
-    const t = computeTimerDue(plan, ev, 'ESPERA');
+    const ev = evaluatePlan(plan, { REQUEST: done }, NOW);
+    const t = computeTimerDue(plan, ev, 'WAITING');
     expect(t.dueAt?.getTime()).toBe(new Date('2026-11-11T05:00:00').getTime());
-    expect(t.jobKey).toBe(`${plan.nodes['ESPERA']!.uid}:0`);
-    expect(listDueTimers(plan, ev, NOW, new Date('2026-11-12T00:00:00')).map((x) => x.nodeId)).toEqual(['ESPERA']);
+    expect(t.jobKey).toBe(`${plan.nodes['WAITING']!.uid}:0`);
+    expect(listDueTimers(plan, ev, NOW, new Date('2026-11-12T00:00:00')).map((x) => x.nodeId)).toEqual(['WAITING']);
     // Before its time there is nothing to apply; at its time, exactly one completion with that instant
-    expect(planTimerCompletion(plan, ev, 'ESPERA')).toBeNull();
+    expect(planTimerCompletion(plan, ev, 'WAITING')).toBeNull();
     const at5 = new Date('2026-11-11T05:00:00');
-    const op = planTimerCompletion(plan, evaluatePlan(plan, { PEDIR: done }, at5), 'ESPERA');
+    const op = planTimerCompletion(plan, evaluatePlan(plan, { REQUEST: done }, at5), 'WAITING');
     expect(op?.patch).toMatchObject({ checked: true, doneAt: at5.toISOString() });
-    const applied = applyOps({ PEDIR: done }, op ? [op] : [], at5.toISOString());
+    const applied = applyOps({ REQUEST: done }, op ? [op] : [], at5.toISOString());
     // Applying it again finds nothing to do (idempotent)
-    expect(planTimerCompletion(plan, evaluatePlan(plan, applied, at5), 'ESPERA')).toBeNull();
+    expect(planTimerCompletion(plan, evaluatePlan(plan, applied, at5), 'WAITING')).toBeNull();
   });
 
   it('a requirement met after the time moves the due instant; unmet requirements have none', () => {
     const plan = compile(WAIT);
-    expect(computeTimerDue(plan, evaluatePlan(plan, {}, NOW), 'ESPERA').dueAt).toBeNull();
+    expect(computeTimerDue(plan, evaluatePlan(plan, {}, NOW), 'WAITING').dueAt).toBeNull();
   });
 
   it('complete early is an exception; a cancelled timer keeps its result when its time comes; undo returns to pending', () => {
     const plan = compile(WAIT);
-    const early = previewTimerAction(plan, { PEDIR: done }, NOW, 'ESPERA', 'complete-early');
+    const early = previewTimerAction(plan, { REQUEST: done }, NOW, 'WAITING', 'complete-early');
     expect(early.exceptionsNeeded).toEqual(['timer-early']);
-    const cancel = previewTimerAction(plan, { PEDIR: done }, NOW, 'ESPERA', 'cancel');
-    const s = applyOps({ PEDIR: done }, cancel.ops, NOW.toISOString());
+    const cancel = previewTimerAction(plan, { REQUEST: done }, NOW, 'WAITING', 'cancel');
+    const s = applyOps({ REQUEST: done }, cancel.ops, NOW.toISOString());
     const at6 = new Date('2026-11-11T06:00:00');
-    expect(evaluatePlan(plan, s, at6).nodes['ESPERA']).toMatchObject({ status: 'cancelled', done: false });
-    expect(planTimerCompletion(plan, evaluatePlan(plan, s, at6), 'ESPERA')).toBeNull();
-    const undo = previewTimerAction(plan, s, at6, 'ESPERA', 'undo');
+    expect(evaluatePlan(plan, s, at6).nodes['WAITING']).toMatchObject({ status: 'cancelled', done: false });
+    expect(planTimerCompletion(plan, evaluatePlan(plan, s, at6), 'WAITING')).toBeNull();
+    const undo = previewTimerAction(plan, s, at6, 'WAITING', 'undo');
     const back = applyOps(s, undo.ops, at6.toISOString());
     // Pending again: its time already came, so it completes by itself
-    expect(evaluatePlan(plan, back, at6).nodes['ESPERA']?.done).toBe(true);
+    expect(evaluatePlan(plan, back, at6).nodes['WAITING']?.done).toBe(true);
   });
 });
 
 describe('declared progress of a file → the record of the database (applyDeclaredState)', () => {
-  it('keeps what the file does not declare and records the v0.8.3 fields', async () => {
+  it(`keeps what the file does not declare and records the ${FORMAT_VERSION} fields`, async () => {
     const { applyDeclaredState } = await import('../src/index.ts');
     const prev: NodeRecord = { checked: false, choice: null, value: '2026-11-01', iteration: 2, doneAt: null, failedAck: null, updatedAt: null, checklist: ['c1'] };
     const rec = applyDeclaredState(prev, { phase: 'doing', startedAt: '2026-11-09T11:00:00.000Z' }, NOW.toISOString());
     expect(rec).toMatchObject({ checked: false, value: '2026-11-01', iteration: 2, checklist: ['c1'], phase: 'doing', startedAt: '2026-11-09T11:00:00.000Z', doneAt: null });
-    const decided = applyDeclaredState(undefined, { chosen: ['Bus'], discarded: ['Avión'], closed: true }, NOW.toISOString());
-    expect(decided).toMatchObject({ chosen: ['Bus'], discarded: ['Avión'], closed: true, doneAt: NOW.toISOString() });
+    const decided = applyDeclaredState(undefined, { chosen: ['Bus'], discarded: ['Plane'], closed: true }, NOW.toISOString());
+    expect(decided).toMatchObject({ chosen: ['Bus'], discarded: ['Plane'], closed: true, doneAt: NOW.toISOString() });
     const cancelled = applyDeclaredState(undefined, { checked: false, phase: 'cancelled', doneAt: '2026-11-08T10:00:00.000Z' }, NOW.toISOString());
     expect(cancelled).toMatchObject({ phase: 'cancelled', phaseAt: '2026-11-08T10:00:00.000Z', doneAt: null });
   });

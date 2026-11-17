@@ -6,8 +6,8 @@ import { nowIso, parseJson, type Q } from '../db/util.ts';
 import { AppError, conflict, invalidBody, tooLarge } from './errors.ts';
 
 /**
- * Devices of every account (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH) and their own view
- * preferences per plan (AP2_VISTA_DISPOSITIVO).
+ * Devices of every account (REQ_DEVICE_UUID, REQ_DEVICE_AUTH) and their own view
+ * preferences per plan (REQ_VIEW_DEVICE).
  *
  * A device is an installation of the PWA or a browser profile: it makes a UUID once
  * (crypto.randomUUID) and registers it. The uuid is the primary key, so it belongs to exactly one
@@ -118,7 +118,7 @@ export class Devices {
     const removed = await this.db.kysely.transaction().execute(async (trx) => {
       await trx.deleteFrom('device_prefs').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
       await trx.deleteFrom('sync_anchors').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
-      // v0.8.3 · server area (AP2_PUSH_SUSCRIPCION): a removed device stops receiving reminders
+      // Server area (REQ_PUSH_SUBSCRIPTION): a removed device stops receiving reminders
       await trx.deleteFrom('push_subscriptions').where('device_uuid', '=', uuid).where('user_id', '=', userId).execute();
       const r = await trx.deleteFrom('devices').where('uuid', '=', uuid).where('user_id', '=', userId).executeTakeFirst();
       return Number(r.numDeletedRows ?? 0n) > 0;

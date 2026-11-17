@@ -1,5 +1,5 @@
 /**
- * AP2_UI_PANTALLAS: the space really visible, as CSS variables on <html>, so dialogs and bars stay
+ * REQ_UI_SCREENS: the space really visible, as CSS variables on <html>, so dialogs and bars stay
  * reachable when the on-screen keyboard opens, the phone turns or the app runs installed.
  *  --vvh   height of the visual viewport (what is visible above the keyboard), in px
  *  --kb    height covered by the keyboard (0 without it), in px

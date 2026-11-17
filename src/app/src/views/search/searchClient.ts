@@ -5,7 +5,7 @@ import { cleanLine } from '../../lib/sanitize.ts';
 import type { SearchQuery } from './localIndex.ts';
 
 /**
- * AP2_BUSCADOR_UI · where the answers come from, and the cancellation of stale ones. A query asks the
+ * REQ_SEARCH_UI · where the answers come from, and the cancellation of stale ones. A query asks the
  * server (`GET /api/search`, server-api contract: accent- and case-insensitive, permission-checked,
  * paged) and falls back to the local index of the plan on the screen when the server cannot answer:
  * offline, slow beyond SEARCH_UI.serverTimeoutMs, or a server without that route yet (404/405/501, the

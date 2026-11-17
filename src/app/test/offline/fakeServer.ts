@@ -1,4 +1,4 @@
-import { AUTO_REPLAY_MAX_S, SECOND_MS } from '@plan/config';
+import { AUTO_REPLAY_MAX_S, FORMAT_VERSION, SECOND_MS } from '@plan/config';
 import { applyOps, evaluatePlan, planIntent, type Change, type Intent, type NodeRecord, type OpInfo, type PlanResponse, type VersionedRecord } from '@plan/core';
 import { planEdit, type EditOp } from '@plan/core/edit';
 import { loadPlanDocument, loadPlanText, type PlanDocument } from '@plan/core/file';
@@ -24,18 +24,18 @@ export const STEP_A = 'S'.repeat(63) + 'a';
 export const STEP_B = 'S'.repeat(63) + 'b';
 export const STEP_C = 'S'.repeat(63) + 'c';
 
-export const PLAN_YAML = `format: 0.8.3
+export const PLAN_YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${PLAN_UID}"
-  title: Plan de prueba
+  title: Test plan
 lines:
   - uid: "${LINE}"
-    id: CASA
-    name: Casa
+    id: HOUSE
+    name: House
     steps:
-      - { uid: "${STEP_A}", id: COMPRAR, title: Comprar pintura }
-      - { uid: "${STEP_B}", id: PINTAR, title: Pintar la pieza, requires: COMPRAR }
-      - { uid: "${STEP_C}", id: LIMPIAR, title: Limpiar }
+      - { uid: "${STEP_A}", id: PURCHASE, title: Buy paint }
+      - { uid: "${STEP_B}", id: PAINT, title: Paint the room, requires: PURCHASE }
+      - { uid: "${STEP_C}", id: CLEAN, title: Clean }
 `;
 
 interface OpRow {
@@ -233,7 +233,7 @@ export class FakeServer {
         account: this.user.uid,
         plan: { uid: PLAN_UID, rev: this.rev, ...this.head() },
         device: { uuid: device },
-        compatible: { commandVersions: [1], formatVersion: '0.8.3', ready: true },
+        compatible: { commandVersions: [1], formatVersion: FORMAT_VERSION, ready: true },
         anchor,
         next: { token: this.token(device, PLAN_UID, this.now), serverTime: new Date(this.now).toISOString(), rev: this.rev, epoch: this.epoch },
       };

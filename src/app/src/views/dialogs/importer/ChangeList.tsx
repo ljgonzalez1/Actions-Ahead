@@ -17,7 +17,7 @@ export const CHANGE_ICON: Record<ChangeKind, { icon: IconName; tone: string }> =
   info: { icon: 'info', tone: 'text-muted' },
 };
 
-/** The counters by kind, over the total (AP2_CAMBIOS_EXTENDER); with `onToggle` they filter the whole list */
+/** The counters by kind, over the total (REQ_CHANGES_EXTEND); with `onToggle` they filter the whole list */
 export function ChangeCounters({ items, active, onToggle }: { items: readonly ChangeItem[]; active?: ReadonlySet<ChangeKind> | null; onToggle?: (k: ChangeKind) => void }) {
   const { m } = useI18n();
   const counts = countChangesByKind(items);
@@ -82,7 +82,7 @@ export function CompactChanges({ items }: { items: readonly ChangeItem[] }) {
 }
 
 /**
- * Every change of a preview (AP2_CAMBIOS_EXTENDER): the total, counters by kind that also filter,
+ * Every change of a preview (REQ_CHANGES_EXTEND): the total, counters by kind that also filter,
  * changes of the same element grouped, and a virtualised list where every row stays reachable by
  * scrolling and by keyboard (Home/End/PageUp/PageDown/arrows), with «first» and «last» buttons.
  * Only the rows in view are drawn, so thousands of changes cost the same as a few.
@@ -217,7 +217,7 @@ function manifestText(m: ReturnType<typeof useI18n>['m'], it: ManifestItem): str
 }
 
 /**
- * Every change of a staged preview (AP2_CAMBIOS_EXTENDER), as the server's manifest lists them: one
+ * Every change of a staged preview (REQ_CHANGES_EXTEND), as the server's manifest lists them: one
  * row per element (by uid, so the changes of an element are together), read by pages while
  * scrolling. The total, the first and the last rows are reachable at once, whatever the size.
  */

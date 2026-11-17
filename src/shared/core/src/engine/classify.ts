@@ -4,24 +4,24 @@ import type { CompiledPlan, ReqExpr } from '../model.ts';
 import type { Evaluation } from './evaluate.ts';
 
 /**
- * Classification of every event and node into exactly ONE category (owner's request «Eventos y
- * diagrama»), the same in the diagram, the board, the calendar, the lists and the Steps panel.
+ * Classification of every event and node into exactly ONE category (owner's request «Events and
+ * diagram»), the same in the diagram, the board, the calendar, the lists and the Steps panel.
  * The first rule that applies wins (precedence = the order of EVENT_CATEGORIES):
  *
- *   done          → Hechos: completed (checked, chosen, automatic, a forced «done»)
- *   failed        → Fallidos: its deadline passed, nobody marked it in time, it was marked as failed,
+ *   done          → Done: completed (checked, chosen, automatic, a forced «done»)
+ *   failed        → Failed: its deadline passed, nobody marked it in time, it was marked as failed,
  *                   a retry ran out of attempts, a goal became impossible, or a requirement failed
- *   cancelled     → Cancelados: cancelled by the person, or its line was cancelled (or it depends
+ *   cancelled     → Cancelled: cancelled by the person, or its line was cancelled (or it depends
  *                   only on cancelled steps)
- *   off_route     → Fuera de ruta: a branch not taken, a discarded option, or nothing after it can
+ *   off_route     → Off route: a branch not taken, a discarded option, or nothing after it can
  *                   happen any more
- *   time_conflict → Conflicto temporal: its dates cannot fit (impossible window) or its XOR group
+ *   time_conflict → Time conflict: its dates cannot fit (impossible window) or its XOR group
  *                   has overlapping windows without a legitimate occupant
- *   doing         → Haciendo: started and not finished
- *   waiting       → En espera: it cannot be done now: requirements pending, a block (manual,
+ *   doing         → Doing: started and not finished
+ *   waiting       → Waiting: it cannot be done now: requirements pending, a block (manual,
  *                   condition, blocking event, occupied XOR group), a «not before» that has not
  *                   arrived, or a wait for a third party that has not completed
- *   todo          → Sin hacer: available now
+ *   todo          → To do: available now
  * Notes and the implicit start have no progress: null.
  */
 export function classifyNode(plan: CompiledPlan, ev: Evaluation, nodeId: string): EventCategory | null {

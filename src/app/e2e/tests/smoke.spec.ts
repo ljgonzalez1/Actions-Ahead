@@ -1,18 +1,18 @@
 import { expect, request, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 
 /**
- * AP2_TEST_E2E smoke tests (Chromium, Firefox, WebKit) of the deployed stack:
+ * REQ_TEST_E2E smoke tests (Chromium, Firefox, WebKit) of the deployed stack:
  *  · sign-in through the form, and the diagram renders the plan;
- *  · AP2_OFFLINE_ABRIR (as far as this revision goes): after a connected load the app opens again
+ *  · REQ_OFFLINE_OPEN (as far as this revision goes): after a connected load the app opens again
  *    from its cache without network;
- *  · AP2_COMPARTIR_RUTA: /shr/{token} opened directly and reloaded, without a session; revoked → gone.
+ *  · REQ_SHARE_PATH: /shr/{token} opened directly and reloaded, without a session; revoked → gone.
  * The account and its plan are prepared through the API (the same calls any client can make).
  */
 
 const USER = process.env['E2E_USER'] ?? 'ana.perez';
 const PASSWORD = process.env['E2E_PASSWORD'] ?? '';
-const LINE_NAME = 'Prueba de navegador';
-const STEP_TITLE = 'Revisar el plan sin conexión';
+const LINE_NAME = 'Browser test';
+const STEP_TITLE = 'Check the plan offline';
 const uid = (seed: string): string => (seed.replace(/[^A-Za-z0-9]/g, '') + 'x'.repeat(64)).slice(0, 64);
 const LINE = uid('etoeline');
 const STEP = uid('etoestep');
@@ -45,7 +45,7 @@ async function prepareAccount(ctx: APIRequestContext): Promise<void> {
 }
 
 /** The step of the tests drawn on screen (its title is wrapped over lines; <title> and <desc> copies are hidden) */
-const stepOnScreen = (page: Page) => page.getByText('Revisar el plan', { exact: false }).filter({ visible: true }).first();
+const stepOnScreen = (page: Page) => page.getByText('Check the plan', { exact: false }).filter({ visible: true }).first();
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/');
@@ -57,11 +57,10 @@ async function signIn(page: Page): Promise<void> {
 }
 
 /**
- * WebKit (Playwright 1.65.0, Linux image): the login page stops answering the automation a few
- * seconds after it loads (page.evaluate never returns; Chromium and Firefox pass). Recorded in
- * docs/v0.8.3/reports/infra.md for the views/PWA areas; remove this line once it passes in WebKit.
+ * WebKit runs with service workers blocked (playwright.config.ts: once a service worker claims the
+ * page, Playwright's WebKit on Linux reloads it and stops answering the test driver). The offline
+ * specs need a service worker: they run in Chromium and Firefox.
  */
-test.fixme(({ browserName }) => browserName === 'webkit', 'WebKit: the page stops answering after load (under investigation, see the infra report)');
 
 test.beforeAll(async () => {
   const ctx = await api();
@@ -78,6 +77,7 @@ test('sign-in through the form, and the diagram renders the plan', async ({ page
 });
 
 async function goOfflineAfterConnectedLoad(page: Page, context: BrowserContext, browserName: string): Promise<void> {
+  test.skip(browserName === 'webkit', 'WebKit runs with service workers blocked (see playwright.config.ts)');
   await signIn(page);
   await expect(stepOnScreen(page)).toBeVisible();
   // The service worker must control the page before the network goes away
@@ -98,8 +98,8 @@ test('offline: after a connected load, the app itself opens again from the cache
   await context.setOffline(false);
 });
 
-test('AP2_OFFLINE_ABRIR: after a connected load, the plan is visible again without network', async ({ page, context, browserName }) => {
-  test.info().annotations.push({ type: 'requirement', description: 'AP2_OFFLINE_ABRIR (offline area): passes once the copy of the plan is kept for offline use' });
+test('REQ_OFFLINE_OPEN: after a connected load, the plan is visible again without network', async ({ page, context, browserName }) => {
+  test.info().annotations.push({ type: 'requirement', description: 'REQ_OFFLINE_OPEN (offline area): passes once the copy of the plan is kept for offline use' });
   await goOfflineAfterConnectedLoad(page, context, browserName);
   await expect(stepOnScreen(page)).toBeVisible({ timeout: 30_000 });
   await context.setOffline(false);
@@ -122,7 +122,7 @@ test('/shr/{token}: opened directly and reloaded without a session; revoked, it 
   await ctx.post(`/api/shares/${created.share.id}/revoke`, { data: {}, headers: { 'X-Op-Id': `e2e-revoke-${Date.now()}` } });
   await page.reload();
   await expect(page.locator('.empty-card h1')).toBeVisible();
-  await expect(page.getByText('Revisar el plan', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('Check the plan', { exact: false })).toHaveCount(0);
   // A malformed token under /shr/ is a shared view too («not available»), never the sign-in
   await page.goto('/shr/NOT-A-TOKEN');
   await expect(page.locator('.empty-card h1')).toBeVisible();
