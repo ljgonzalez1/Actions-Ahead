@@ -35,4 +35,4 @@ Thumbs.db
 *.swp
 
 
-./export-git-diff.sh
+/export-git-diff.sh
