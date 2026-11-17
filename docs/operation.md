@@ -11,7 +11,7 @@ A new installation starts with an empty PostgreSQL and an empty S3 bucket of its
 migrated from any other installation (its database stays where it is, untouched).
 
 1. Docker with Compose v2.20 or newer; about 6 GB free for the build (the build cache can be
-   removed afterwards). The checks of the build run 2 workers at a time (`TEST_MAX_WORKERS`) and need
+   removed afterwards). The checks of the build run 2 workers at a time (`--maxWorkers=2`) and need
    at least 2 CPU cores and 4 GB of memory; on a smaller server, build on another machine and copy the
    images (step 6).
 2. Unpack the delivery, then:

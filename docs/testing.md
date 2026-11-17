@@ -103,8 +103,8 @@ throw-away copy: a lint error, a type error and a failing test are added one at 
 `shared/core`, and each one must stop the build of the final backend and app images (and an invalid
 directive must stop the gateway).
 
-**Resources.** The tests of the images run with `--maxWorkers=2` (`TEST_MAX_WORKERS`, a build
-argument). On a larger build machine: `--build-arg TEST_MAX_WORKERS=6`.
+**Resources.** The tests of the images run with 2 workers at a time (`--maxWorkers=2` in the `test`
+script of each package), whatever the build machine.
 
 **Cache.** BuildKit reuses a stage whose inputs did not change (the same revision already passed).
 To force a fresh run: `--build-arg TEST_RUN_ID="$(date +%s)"` or `--no-cache`.

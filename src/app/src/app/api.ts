@@ -238,7 +238,6 @@ export const api = {
   shares: () => json<SharesResponse>('GET', '/api/shares'),
   createShare: (body: ShareCreateRequest) => change<{ share: ShareInfo }>('POST', '/api/shares', body, 'minor'),
   revokeShare: (id: number) => change<{ share: ShareInfo }>('POST', `/api/shares/${id}/revoke`, {}, 'minor'),
-  deleteShare: (id: number) => change<void>('DELETE', `/api/shares/${id}`, undefined, 'minor'),
   shareView: (token: string) => json<ShareViewResponse>('GET', `/api/share/${enc(token)}`),
   shareHead: (token: string) => json<ShareHeadResponse>('GET', `/api/share/${enc(token)}/head`),
   notes: () => json<NotesResponse>('GET', '/api/notes'),
