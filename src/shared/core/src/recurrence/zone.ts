@@ -1,7 +1,7 @@
 import { DAY_MS, SECOND_MS } from '@plan/config';
 
 /**
- * Time-zone arithmetic for recurrences (AP2_REC_MODELO) with nothing but `Intl.DateTimeFormat`:
+ * Time-zone arithmetic for recurrences (REQ_RECURRENCE_MODEL) with nothing but `Intl.DateTimeFormat`:
  * no dependency and no use of the process time zone, so the browser, the API and the workers
  * produce the same instants whatever zone the machine runs in.
  *

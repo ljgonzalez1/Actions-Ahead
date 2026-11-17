@@ -1,4 +1,4 @@
-import { DIAGRAM_PERF, HALO_FX, ZOOM } from '@plan/config';
+import { DIAGRAM_PERF, FORMAT_VERSION, HALO_FX, ZOOM } from '@plan/config';
 import { evaluatePlan, layoutDiagram, type CompiledPlan, type NodeRecord } from '@plan/core';
 import { loadPlanText } from '@plan/core/file';
 import { describe, expect, it } from 'vitest';
@@ -9,9 +9,9 @@ import { haloOf, pulseOf } from '../src/views/diagram/halo.ts';
 import { stageCovers, stagePadOf, stageTransform } from '../src/views/diagram/usePanZoom.ts';
 
 /**
- * APP_RUTAS_RENDIMIENTO, APP_DIAGRAMA_RENDIMIENTO: the canvas of effects (the halos), its loop, the
+ * REQ_ROUTES_PERFORMANCE, REQ_DIAGRAM_PERFORMANCE: the canvas of effects (the halos), its loop, the
  * stages moved by the compositor, and culling. Covers the canvas being there and not being there
- * (the SVG draws the halos then). v0.8.3: the triangles that moved along the routes are gone (static
+ * (the SVG draws the halos then). the triangles that moved along the routes are gone (static
  * tracks, owner's request); these tests check that nothing of them is drawn any more.
  */
 
@@ -298,22 +298,22 @@ describe('stages moved by the compositor', () => {
 });
 
 describe('the plan as effects, halos and culling', () => {
-  const text = `format: 0.8.3
+  const text = `format: ${FORMAT_VERSION}
 plan:
-  title: Prueba
+  title: Test
   start: "2026-11-04"
 lines:
   - id: A
-    name: Línea A
+    name: Line A
     steps:
-      - { id: A1, title: Uno }
-      - { id: A2, title: Dos, requires: A1 }
-      - { id: A3, title: Tres, requires: A2 }
+      - { id: A1, title: One }
+      - { id: A2, title: Two, requires: A1 }
+      - { id: A3, title: Three, requires: A2 }
   - id: B
-    name: Línea B
+    name: Line B
     steps:
-      - { id: B1, title: Cuatro, auto: true }
-      - { id: B2, title: Cinco, requires: B1 }
+      - { id: B1, title: Four, auto: true }
+      - { id: B2, title: Five, requires: B1 }
 `;
   const plan = loadPlanText(text).plan as CompiledPlan;
   const doneRec: NodeRecord = { checked: true, choice: null, value: null, iteration: 0, doneAt: '2026-11-04T10:00:00.000Z', failedAck: null, updatedAt: '2026-11-04T10:00:00.000Z' };
@@ -321,7 +321,7 @@ lines:
   const ev = evaluatePlan(plan, { A1: doneRec }, now);
   const layout = layoutDiagram(plan, { rem: R, measure: (t: string) => t.length * 7 });
 
-  it('the scene has halos only: routes taken and in progress have no moving marks (v0.8.3, static tracks)', () => {
+  it(`the scene has halos only: routes taken and in progress have no moving marks (${FORMAT_VERSION}, static tracks)`, () => {
     const scene = buildScene(layout, plan, ev);
     expect(Object.keys(scene).sort()).toEqual(['halos', 'rem']);
     // There are routes in progress and taken in this plan: still nothing moves along them

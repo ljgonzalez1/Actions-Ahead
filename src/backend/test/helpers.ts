@@ -14,7 +14,7 @@ import { buildApp } from '../src/http/app.ts';
 import type { AppDeps } from '../src/http/context.ts';
 import { initInstance } from '../src/services/init.ts';
 import { MemoryStore } from '../src/services/storage/objectStore.ts';
-import type { TransportFactory } from '../src/services/mailer.ts';
+import { Mailer, type TransportFactory } from '../src/services/mailer.ts';
 import { createServices } from '../src/wiring.ts';
 
 /**
@@ -103,11 +103,17 @@ export const SECRETS_KEY = 'test-secrets-key-0123456789-abcdefghijklmnopqrstuv';
 export interface StartOptions {
   /** SMTP transport (a local sink) for the e-mails of the outbox */
   transport?: TransportFactory;
-  /** The clock of the v0.8.3 services (catalog, mail, recovery) */
+  /** The clock of the services (catalog, mail, recovery) */
   now?: () => number;
   /** The file storage (default: a fresh MemoryStore) */
   store?: MemoryStore;
 }
+
+/**
+ * The transport of the tests that bring no mail server: whatever host the settings name, it knocks on
+ * a closed local port (refused at once: no test ever reaches a real server, or waits for one)
+ */
+export const nowhereTransport: TransportFactory = (cfg, logger) => Mailer.transportOf({ ...cfg, host: '127.0.0.1', port: 9, security: 'none' }, logger);
 
 /** `routes` adds routes of the test itself before the server starts */
 export async function startApp(env: Record<string, string> = {}, routes?: (app: FastifyInstance, deps: AppDeps) => void, opts: StartOptions = {}): Promise<TestApp> {
@@ -132,7 +138,7 @@ export async function startApp(env: Record<string, string> = {}, routes?: (app: 
     ...env,
   } as NodeJS.ProcessEnv);
   const store = opts.store ?? new MemoryStore();
-  const deps = await createServices(cfg, db, quiet, { store, ...(opts.transport ? { transport: opts.transport } : {}), ...(opts.now ? { now: opts.now } : {}) });
+  const deps = await createServices(cfg, db, quiet, { store, transport: opts.transport ?? nowhereTransport, ...(opts.now ? { now: opts.now } : {}) });
   await initInstance(cfg, db, quiet, deps.accounts);
   const app = buildApp(deps);
   if (routes) void app.register(async (scope) => routes(scope, deps));
@@ -160,6 +166,21 @@ export async function startApp(env: Record<string, string> = {}, routes?: (app: 
       rmSync(dataDir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * E-mail enabled and verified, as after Administration → E-mail (a request for an account needs a
+ * working mail server: without it the form is not offered and the API refuses it)
+ */
+export async function mailReady(t: Pick<TestApp, 'deps' | 'db'>): Promise<void> {
+  await t.deps.mailSettings.readiness();
+  const r = await t.db.kysely.selectFrom('mail_settings').select(['revision']).where('id', '=', 1).executeTakeFirstOrThrow();
+  await t.db.kysely
+    .updateTable('mail_settings')
+    .set({ enabled: true, host: 'smtp.example.org', port: 2525, security: 'starttls', from_address: 'no-reply@example.org', verified_revision: Number(r.revision), verified_at: new Date().toISOString(), verified_to: 'admin@example.org' })
+    .where('id', '=', 1)
+    .execute();
+  t.deps.accounts.forgetRegistrationCache();
 }
 
 /** 64-character identifiers like the ones the site generates */

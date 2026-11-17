@@ -2,9 +2,10 @@ import { layoutDiagram, layoutGroupBoxes, listStepContainers, type CompiledPlan 
 import { loadPlanText } from '@plan/core/file';
 import { localeSync } from '@plan/i18n/all';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_SUBOBJ_VISTA (+ the QA cases of AP2_SUBOBJ_QA that concern the view): the boxes and sub-boxes
+ * REQ_SUBGOAL_VIEW (+ the QA cases of REQ_SUBGOAL_QA that concern the view): the boxes and sub-boxes
  * drawn in the diagram — one rectangle per run of a box's stations in a column, never covering a step
  * it does not contain, sub-boxes inside their parent, empty boxes not drawn — and the navigation by uid
  * that opens exactly the collapsed boxes that hide a step (third level of a collapsed box).
@@ -30,28 +31,28 @@ beforeAll(async () => {
   planMod = await import('../src/app/plan.ts');
 });
 
-const TEXT = `format: 0.8.3
+const TEXT = `format: ${FORMAT_VERSION}
 plan:
-  title: Mudanza
+  title: Moving
   start: "2026-11-01"
 groups:
-  - { id: CAJA, name: Mudanza }
-  - { id: SUB, name: Cocina, parent: CAJA }
-  - { id: SUBSUB, name: Vajilla, parent: SUB }
-  - { id: VACIA, name: Vacía }
+  - { id: BOX, name: Moving }
+  - { id: SUB, name: Kitchen, parent: BOX }
+  - { id: SUBSUB, name: Dishes, parent: SUB }
+  - { id: VACIA, name: Empty }
 lines:
   - id: L
-    name: Casa
+    name: House
     steps:
-      - { id: A, title: Uno, group: CAJA }
-      - { id: B, title: Dos, group: SUB, requires: A }
-      - { id: C, title: Tres, group: SUBSUB, requires: B }
-      - { id: FUERA, title: Fuera de la caja, requires: C }
-      - { id: D, title: Cuatro, group: CAJA, requires: FUERA }
+      - { id: A, title: One, group: BOX }
+      - { id: B, title: Two, group: SUB, requires: A }
+      - { id: C, title: Three, group: SUBSUB, requires: B }
+      - { id: OUTSIDE, title: Outside the box, requires: C }
+      - { id: D, title: Four, group: BOX, requires: OUTSIDE }
   - id: M
-    name: Banco
+    name: Bank
     steps:
-      - { id: E, title: Cinco, group: SUBSUB }
+      - { id: E, title: Five, group: SUBSUB }
 `;
 
 function compile(): CompiledPlan {
@@ -63,17 +64,17 @@ function compile(): CompiledPlan {
 const layoutOf = (plan: CompiledPlan) => layoutDiagram(plan, { rem: 16, measure: (t) => t.length * 7 });
 const inside = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 
-describe('boxes and sub-boxes in the diagram (AP2_SUBOBJ_VISTA)', () => {
+describe('boxes and sub-boxes in the diagram (REQ_SUBGOAL_VIEW)', () => {
   it('one rectangle per run of stations in a column: a step of no box between two members splits it', () => {
     const plan = compile();
     const layout = layoutOf(plan);
     const boxes = layoutGroupBoxes(plan, layout);
-    expect(boxes.map((b) => b.id)).toEqual(['CAJA', 'SUB', 'SUBSUB']);
-    const caja = boxes.find((b) => b.id === 'CAJA')!;
+    expect(boxes.map((b) => b.id)).toEqual(['BOX', 'SUB', 'SUBSUB']);
+    const caja = boxes.find((b) => b.id === 'BOX')!;
     expect(caja.depth).toBe(0);
     expect(caja.inner).toBe(2);
-    // FUERA sits between C and D in line L: the box of CAJA has two pieces there, and one in line M (E)
-    const fuera = layout.nodes['FUERA']!;
+    // OUTSIDE sits between C and D in line L: the box of BOX has two pieces there, and one in line M (E)
+    const fuera = layout.nodes['OUTSIDE']!;
     for (const s of caja.segments) {
       const covers = fuera.x >= s.x && fuera.x <= s.x + s.w && fuera.y >= s.y && fuera.y <= s.y + s.h;
       expect(covers).toBe(false);
@@ -92,14 +93,14 @@ describe('boxes and sub-boxes in the diagram (AP2_SUBOBJ_VISTA)', () => {
     const boxes = layoutGroupBoxes(plan, layoutOf(plan));
     const by = (id: string) => boxes.find((b) => b.id === id)!;
     for (const [child, parent] of [
-      ['SUB', 'CAJA'],
+      ['SUB', 'BOX'],
       ['SUBSUB', 'SUB'],
     ] as const)
       for (const s of by(child).segments) expect(by(parent).segments.some((p) => inside(s, p))).toBe(true);
     expect(by('SUBSUB').depth).toBe(2);
     expect(boxes.find((b) => b.id === 'VACIA')).toBeUndefined();
-    expect(listStepContainers(plan, 'C')).toEqual(['SUBSUB', 'SUB', 'CAJA']);
-    expect(listStepContainers(plan, 'FUERA')).toEqual([]);
+    expect(listStepContainers(plan, 'C')).toEqual(['SUBSUB', 'SUB', 'BOX']);
+    expect(listStepContainers(plan, 'OUTSIDE')).toEqual([]);
   });
 
   it('a collapsed box hides its stations (and those of its sub-boxes); opening it shows them again', () => {
@@ -118,7 +119,7 @@ describe('navigation by uid opens the collapsed boxes that hide a step', () => {
 
   it('expandContainersOf opens exactly the collapsed ancestors and says which (nothing when none hides it)', () => {
     const plan = compile();
-    const caja = plan.groups!['CAJA']!.uid;
+    const caja = plan.groups!['BOX']!.uid;
     const subsub = plan.groups!['SUBSUB']!.uid;
     folds.setGroupCollapsed(plan, caja, true);
     folds.setGroupCollapsed(plan, subsub, true);
@@ -128,7 +129,7 @@ describe('navigation by uid opens the collapsed boxes that hide a step', () => {
     expect(opened.sort()).toEqual([caja, subsub].sort());
     // An unrelated collapsed box stays collapsed
     expect([...folds.collapsedGroups(plan)]).toEqual([plan.groups!['VACIA']!.uid]);
-    expect(folds.expandContainersOf(plan, plan.nodes['FUERA']!.uid)).toEqual([]);
+    expect(folds.expandContainersOf(plan, plan.nodes['OUTSIDE']!.uid)).toEqual([]);
     expect(folds.expandContainersOf(plan, 'n'.repeat(64))).toEqual([]);
   });
 
@@ -152,11 +153,11 @@ describe('navigation by uid opens the collapsed boxes that hide a step', () => {
       later: (fn) => void later.push(fn),
     });
     try {
-      folds.setGroupCollapsed(plan, plan.groups!['CAJA']!.uid, true);
+      folds.setGroupCollapsed(plan, plan.groups!['BOX']!.uid, true);
       folds.setGroupCollapsed(plan, plan.groups!['SUB']!.uid, true);
       const res = nav.navigateToUid(plan.nodes['C']!.uid);
       expect(res.ok).toBe(true);
-      if (res.ok) expect(res.expanded.sort()).toEqual([plan.groups!['CAJA']!.uid, plan.groups!['SUB']!.uid].sort());
+      if (res.ok) expect(res.expanded.sort()).toEqual([plan.groups!['BOX']!.uid, plan.groups!['SUB']!.uid].sort());
       expect(folds.collapsedGroups(plan).size).toBe(0);
       // The focus waits for the boxes to open (and for the diagram view)
       expect(calls).toEqual(['view:diagram']);

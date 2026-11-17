@@ -1,6 +1,6 @@
 /**
  * HMAC-SHA-256 (RFC 2104) in plain code: the app checks the proofs of the addresses of the API
- * (AP2_API_CADENA) also on pages opened over plain http in a local network, where browsers do not
+ * (REQ_API_CHAIN) also on pages opened over plain http in a local network, where browsers do not
  * offer crypto.subtle. Inputs are short texts; the result is base64url without padding, as the API
  * writes it (Node's digest('base64url')).
  */

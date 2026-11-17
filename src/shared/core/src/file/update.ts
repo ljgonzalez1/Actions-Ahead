@@ -6,7 +6,7 @@ import type { PlanDocument } from './document.ts';
 import { isPlainObject } from './normalize.ts';
 
 /**
- * Update of a plan («mode: update», AP2_ACTUALIZAR_SIN_BORRAR). An update never deletes by absence:
+ * Update of a plan («mode: update», REQ_UPDATE_NO_DELETE). An update never deletes by absence:
  *
  *   · every element of the file (tab, group, line, step) is matched with the current plan by uid,
  *     then by key; a match is CHANGED field by field (the fields the file writes replace the current

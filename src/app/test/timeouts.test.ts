@@ -1,8 +1,8 @@
-import { DOCX_GENERATION, UI_TIMING } from '@plan/config';
+import { APP_VERSION, DOCX_GENERATION, FORMAT_VERSION, UI_TIMING } from '@plan/config';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
- * AP2_TIMEOUT_AUMENTAR and «Ampliar el límite de generación del Word» in the browser: a slow answer
+ * REQ_TIMEOUT_INCREASE and «Extend the time limit for generating the Word document» in the browser: a slow answer
  * that exceeds the reference limit but ends within the adjusted one arrives; one that exceeds the adjusted limit is
  * reported as «took too long» (a recoverable error, never a hung screen).
  */
@@ -45,10 +45,10 @@ async function outcomeOf<T>(p: Promise<T>, advanceMs: number): Promise<{ ok: tru
   return settled;
 }
 
-describe('ordinary requests (20 s → v0.8.3 26 s)', () => {
+describe(`ordinary requests (20 s → ${FORMAT_VERSION} 26 s)`, () => {
   it('an answer after 21 s arrives', async () => {
     vi.useFakeTimers();
-    slowApi(21_000, JSON.stringify({ version: '0.8.3' }), 'application/json');
+    slowApi(21_000, JSON.stringify({ version: APP_VERSION }), 'application/json');
     const r = await outcomeOf(api.config(), 21_000);
     expect(r.ok).toBe(true);
   });
@@ -69,7 +69,7 @@ describe('the DOCX for an assistant (20 s → 65 s of generation, 69 s in the br
   it('a document generated in 66 s (far beyond the reference and beyond the ordinary 26 s) arrives', async () => {
     vi.useFakeTimers();
     slowApi(66_000, new Blob(['PK']), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    const r = await outcomeOf(api.assistantDoc('create', 'Organizar la mudanza'), 66_000);
+    const r = await outcomeOf(api.assistantDoc('create', 'Organise the move'), 66_000);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value.fileName).toBe('assistant-create.docx');
   });
@@ -77,7 +77,7 @@ describe('the DOCX for an assistant (20 s → 65 s of generation, 69 s in the br
   it('a document that takes longer than 69 s is given up with a recoverable error', async () => {
     vi.useFakeTimers();
     slowApi(75_000, new Blob(['PK']), 'application/octet-stream');
-    const r = await outcomeOf(api.assistantDoc('update', 'Cambiar fechas'), DOCX_GENERATION.clientTimeoutMs + 1);
+    const r = await outcomeOf(api.assistantDoc('update', 'Change dates'), DOCX_GENERATION.clientTimeoutMs + 1);
     expect(r.ok).toBe(false);
     if (!r.ok) expect((r.error as InstanceType<typeof ApiError>).code).toBe('unavailable');
   });

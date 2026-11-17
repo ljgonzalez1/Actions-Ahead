@@ -12,7 +12,7 @@ import { Modal } from '../ui/Modal.tsx';
 import { IssueList } from './IssueList.tsx';
 
 /**
- * Every change that deleting a step makes elsewhere, so the plan stays valid (APP_BORRAR_CONEXIONES):
+ * Every change that deleting a step makes elsewhere, so the plan stays valid (REQ_DELETE_CONNECTIONS):
  * the requirements, conditions, suggestions, loops, notes and goals that point to it, and the dates
  * counted from it. They are listed before deleting, and applied with it.
  */

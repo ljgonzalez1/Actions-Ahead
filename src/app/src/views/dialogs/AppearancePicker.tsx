@@ -40,7 +40,7 @@ export function nextTheme(current: Theme, key: string): Theme | null {
 }
 
 /**
- * AP2_APARIENCIA_ICONOS: computer = follow this device, sun = light, moon = dark. A radio group
+ * REQ_APPEARANCE_ICONS: computer = follow this device, sun = light, moon = dark. A radio group
  * (one tab stop, arrows move and choose), each option with its name and, when chosen, a check and
  * the word «selected» (never the colour alone). The choice applies and is kept at once
  * (account.setPrefs → prefs.applyTheme); with «device» the page follows the system's theme live

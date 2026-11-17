@@ -1,7 +1,7 @@
 {
   "name": "@plan/core",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -12,12 +12,12 @@
     "./offline": "./src/offline/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "schema": "tsx scripts/gen-schema.ts",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage --maxWorkers=2"
   },
   "dependencies": {
-    "@plan/config": "0.8.3",
+    "@plan/config": "*",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

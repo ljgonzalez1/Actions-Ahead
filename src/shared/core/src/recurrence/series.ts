@@ -16,7 +16,7 @@ import {
 } from './zone.ts';
 
 /**
- * Recurring events (AP2_REC_MODELO, AP2_REC_CALENDARIO, AP2_BUCLE_RECURRENTE): a series is ONE
+ * Recurring events (REQ_RECURRENCE_MODEL, REQ_RECURRENCE_CALENDAR, REQ_LOOP_RECURRING): a series is ONE
  * node of the plan with a rule; its occurrences are derived on demand for an interval and are
  * never stored as nodes. Each occurrence has a stable key: its ORIGINAL local start in the zone of
  * the series («2026-11-09T07:00», or «2026-11-09» for an all-day series). Moving an occurrence

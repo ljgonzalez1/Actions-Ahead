@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { startPractice } from '../../app/practice.ts';
 import { finishTutorial } from '../../app/setup.ts';
 import { useStore } from '../../app/store.ts';
 import { closeDialog, openDialog } from '../../app/ui.ts';
@@ -9,13 +10,15 @@ import { useCompact } from '../shell/useCompact.ts';
 import { Icon } from '../ui/Icon.tsx';
 
 /**
- * The tutorial (APP_TUTORIAL): a short tour of the app for new people, step by step, each step
+ * The tutorial (REQ_TUTORIAL): a short tour of the app for new people, step by step, each step
  * pointing at the part of the screen it talks about (the rest is dimmed). It opens by itself once,
  * after the language and the sizes of a new account, and again from Settings or the account menu.
- * Keyboard: → or Enter next, ← back, Escape leaves.
+ * One step explains how an AI assistant can write the plan (and what to do when it answers with
+ * text instead of a file); the last one offers the optional practice (app/practice.ts), which can
+ * be repeated from Settings. Keyboard: → or Enter next, ← back, Escape leaves.
  */
 
-type StepKey = 'welcome' | 'add' | 'tabs' | 'views' | 'steps' | 'map' | 'notes' | 'settings' | 'done';
+type StepKey = 'welcome' | 'add' | 'ai' | 'tabs' | 'views' | 'steps' | 'map' | 'notes' | 'settings' | 'done' | 'practice';
 
 interface TourStep {
   key: StepKey;
@@ -27,6 +30,7 @@ interface TourStep {
 const STEPS: readonly TourStep[] = [
   { key: 'welcome', icon: 'route' },
   { key: 'add', icon: 'add', target: { desktop: '.topbar-add', phone: '.bnav-fab' } },
+  { key: 'ai', icon: 'smartToy', target: { desktop: '.rail [data-section="ai"]', phone: '.topbar [data-menu]' } },
   { key: 'tabs', icon: 'folder', target: { desktop: '.topbar .tabbar-row', phone: '.topbar-wrap > .tabbar-row' } },
   { key: 'views', icon: 'board', target: { desktop: '.rail .rail-group', phone: '.bnav' } },
   { key: 'steps', icon: 'checklist', target: { desktop: '.rail [data-section="next"]', phone: '.bnav [data-section="next"]' } },
@@ -34,6 +38,7 @@ const STEPS: readonly TourStep[] = [
   { key: 'notes', icon: 'note', target: { desktop: '.rail [data-section="notes"]', phone: '.topbar [data-menu]' } },
   { key: 'settings', icon: 'settings', target: { desktop: '.rail [data-section="settings"]', phone: '.topbar [data-menu]' } },
   { key: 'done', icon: 'celebration' },
+  { key: 'practice', icon: 'school' },
 ];
 
 /** Room around the part of the screen pointed at, and between it and the card (px) */
@@ -132,6 +137,7 @@ export default function Tutorial({ first }: { first: boolean }) {
 
   const text = t.steps[step.key];
   const body = typeof text.body === 'function' ? text.body({ main: m.tabs.main }) : text.body;
+  const points: readonly string[] = 'points' in text ? text.points : [];
   return createPortal(
     <div className="tour-layer" role="presentation">
       {box ? <div className="tour-hole" style={{ top: box.top, left: box.left, width: box.width, height: box.height }} aria-hidden="true" /> : <div className="tour-veil" aria-hidden="true" />}
@@ -146,13 +152,24 @@ export default function Tutorial({ first }: { first: boolean }) {
         <p id="tour-body" className="tour-body">
           {body}
         </p>
+        {points.length > 0 && (
+          <ul className="tour-points">
+            {points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
         <div className="tour-dots" aria-hidden="true">
           {STEPS.map((s, k) => (
             <span key={s.key} className={k === i ? 'is-on' : ''} />
           ))}
         </div>
         <div className="tour-actions">
-          {!last && (
+          {last ? (
+            <button type="button" className="btn btn-text btn-sm" onClick={leave}>
+              {t.notNow}
+            </button>
+          ) : (
             <button type="button" className="btn btn-text btn-sm" onClick={leave}>
               {t.skip}
             </button>
@@ -179,9 +196,17 @@ export default function Tutorial({ first }: { first: boolean }) {
                   {t.firstLine}
                 </button>
               )}
-              <button type="button" className="btn btn-filled btn-sm" onClick={leave} data-autofocus>
-                <Icon name="check" />
-                {t.finish}
+              <button
+                type="button"
+                className="btn btn-filled btn-sm"
+                onClick={() => {
+                  leave();
+                  startPractice();
+                }}
+                data-autofocus
+              >
+                <Icon name="school" />
+                {t.practiceStart}
               </button>
             </>
           ) : (

@@ -4,7 +4,7 @@ import type { ErrorInfo } from './types.ts';
 import { errorInfo } from './ui.ts';
 
 /**
- * Drafts of the request for an assistant (AP2_DOC_BORRADORES): what the person writes is kept per
+ * Drafts of the request for an assistant (REQ_DOC_DRAFTS): what the person writes is kept per
  * account and flow (and per plan for an edit), in PostgreSQL through the API and, until the server
  * confirms it, on this device. Saving waits for a pause in the typing (debounce), never depends on
  * generating the Word, and a late answer never replaces newer text. Opening again restores the

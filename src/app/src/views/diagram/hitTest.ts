@@ -2,7 +2,7 @@ import { START_LANE, type DiagramLayout, type LayoutEdge } from '@plan/core';
 import type { SpatialIndex } from './spatialIndex.ts';
 
 /**
- * AP2_MENU_NODO, AP2_MENU_LINEA, AP2_MENU_FONDO, AP2_INSERTAR_NODO: what is under a point of the
+ * REQ_MENU_NODE, REQ_MENU_LINE, REQ_MENU_BACKGROUND, REQ_INSERT_NODE: what is under a point of the
  * diagram, for the context menu (right click, Shift+F10, long press). A station wins over a track,
  * a track over the space of a line, and that over the background. The tracks are in a layer that does
  * not receive pointer events (it is under the canvas of effects), so they are found geometrically:
@@ -31,7 +31,7 @@ export function trackDistance(e: Pick<LayoutEdge, 'pts'>, x: number, y: number):
 /**
  * The target at diagram point (x, y). `k`: the zoom (the tolerance is `tolerancePx` on screen).
  * `domNode`: the station the browser found under the pointer, if any (it is exact, shapes included).
- * `undrawn`: stations that are not drawn (inside a folded group, AP2_SUBOBJ_VISTA): never a target,
+ * `undrawn`: stations that are not drawn (inside a folded group, REQ_SUBGOAL_VIEW): never a target,
  * and neither are the tracks that only join them (both ends folded away).
  */
 export function contextTargetAt(

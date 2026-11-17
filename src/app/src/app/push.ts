@@ -18,7 +18,7 @@ import { openDialog, showError, showSnack } from './ui.ts';
 export const pushSupported = (): boolean => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /**
- * AP2_PUSH_SUSCRIPCION: what the notifications control shows.
+ * REQ_PUSH_SUBSCRIPTION: what the notifications control shows.
  *  unsupported · this browser cannot receive notifications with the app closed
  *  needs-install · iPhone/iPad: only the app added to the Home Screen can (iOS 16.4+)
  *  denied · the permission was refused: it is changed in the settings of the system or the browser

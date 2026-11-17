@@ -19,7 +19,7 @@ export async function headOf(q: Q, userId: number): Promise<Head> {
   return { seq: Number(r?.seq ?? 0), hash: r?.seq_hash ?? '' };
 }
 
-/** The content revision of the plan (AP2_SYNC_CONTENIDO): monotonic, raised by every change of the document */
+/** The content revision of the plan (REQ_SYNC_CONTENT): monotonic, raised by every change of the document */
 async function revOf(q: Q, userId: number): Promise<number> {
   const r = await q.selectFrom('plans').select(['rev']).where('user_id', '=', userId).executeTakeFirst();
   return Number(r?.rev ?? 0);

@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Una rutina recurrente con una meta «5 de 7 días por semana», una excepción movida,
+# un bucle de reintento con salida y una fecha en días hábiles desde el cumplimiento.
+format: 0.8.4
+plan:
+  uid: "rLYqOaoD4RtNVnh58fW2m7ROvG7zPO2nEkbsDi7oHWxn6V5yTuIiZDjb7af8xuJH"
+  title: "Retomar la caminata y sacar la licencia"
+  start: 2026-11-02
+  zone: America/Santiago
+  holidays: [2026-12-08]
+  goal: LIC_RETIRO
+
+lines:
+  - uid: "jN82rE89uD7HkkfzA5vhig1Elnh2k6ols3qFTg6sQJWz2rJAw86c3zhbVzxaKXNt"
+    id: SALUD
+    name: "Salud"
+    goal: SAL_CAMINAR
+    priority: very_high
+    steps:
+      - uid: "H8jLqkCDqz2ED5GiiUNaYyWpBZVenkxgxn5AsvYoRe9HhAIGbsMI7bfTd77NI01Q"
+        id: SAL_CAMINAR
+        title: "Caminar 30 minutos"
+        description: "Una oportunidad por día; basta con cumplir cinco de los siete días de cada semana."
+        recurrence:
+          every: 1 d
+          from: "2026-11-02 07:00"
+          until: "2026-12-27"
+          duration: 30 min
+          exceptions:
+            - { original: "2026-11-05 07:00", moved_to: "2026-11-05 19:30" }
+          goal: { successes: 5, period: 1 w }
+        state:
+          occurrences:
+            - { key: "2026-11-02 07:00", status: done, at: "2026-11-02 07:40" }
+            - { key: "2026-11-03 07:00", status: done, at: "2026-11-03 07:35" }
+
+  - uid: "Epbp8I5QIaqq5g100Ecrq6mleaPuZy6vb1OFJz7eNNPHhm41rodmaFmnfzxom5bZ"
+    id: LIC
+    name: "Licencia de conducir"
+    goal: LIC_RETIRO
+    steps:
+      - uid: "fmADOFyQasCtwZEvMdIsetyc6r1Ack40rSFrkxLsL2wRxghw6WYzTz3KcG8QakBs"
+        id: LIC_CLASES
+        title: "Terminar las clases de manejo"
+      - uid: "4Hl2rQOUv0AGwxmp1ZJk4dfyrMh2pMTAzvAJtbk3BWaN5t8br45e1AKXpy7KgHiR"
+        id: LIC_EXAMEN
+        title: "Rendir el examen práctico"
+        description: "Si no se aprueba, se vuelve a rendir: cada intento queda en el historial."
+        requires: LIC_CLASES
+        retry:
+          exit: [LIC_RETIRO]
+          max_attempts: 3
+      - uid: "tnLbNbojKDG6VZkWlpQTP4kBPxGr7eHkpZad5H4rtR32QzmyPMJ3noiG1kEO2nss"
+        id: LIC_RETIRO
+        title: "Retirar la licencia"
+        requires: LIC_EXAMEN
+        date: "LIC_EXAMEN.done + 5 bd"

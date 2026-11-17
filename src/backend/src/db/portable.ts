@@ -1,8 +1,9 @@
+import { APP_VERSION } from '@plan/config';
 import { sql } from 'kysely';
 import type { Db } from './connection.ts';
 import { BACKUP_TABLE_NAMES, TABLES as ALL_TABLES } from './schema.ts';
 
-/** The tables of the backup subsystem describe the copy of this instance, not its data: they are not moved (AP2_BACKUP_SYNC) */
+/** The tables of the backup subsystem describe the copy of this instance, not its data: they are not moved (REQ_BACKUP_SYNC) */
 const TABLES = ALL_TABLES.filter((t) => !BACKUP_TABLE_NAMES.has(t.name));
 
 /**
@@ -16,7 +17,8 @@ const TABLES = ALL_TABLES.filter((t) => !BACKUP_TABLE_NAMES.has(t.name));
  */
 
 export const DUMP_FORMAT = 'action-plan-db';
-export const DUMP_VERSION = '0.8.3';
+/** The version of the dumps: the version of the application (a dump of another version is refused) */
+export const DUMP_VERSION = APP_VERSION;
 const FILES_NOTE = 'The bytes of the attached files are not in this dump: they are in the file storage (S3; the ./s3 folder with the bundled «s3» service). Copy it too, or keep using the same bucket.';
 /** Rows per insert statement */
 const BATCH = 200;
@@ -55,7 +57,7 @@ export async function exportAll(db: Db): Promise<DumpFile> {
 /** Imports a dump into a migrated database (the content of every table is replaced) */
 export async function importAll(db: Db, dump: DumpFile): Promise<Record<string, number>> {
   if (dump.format !== DUMP_FORMAT) throw new Error('The file is not an Action Plan database dump (unknown format)');
-  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan v0.8.3) can be imported`);
+  if (dump.version !== DUMP_VERSION) throw new Error(`The dump is of version ${String(dump.version)}: only dumps of version ${DUMP_VERSION} (Action Plan ${APP_VERSION}) can be imported`);
   const counts: Record<string, number> = {};
   await db.kysely.transaction().execute(async (trx) => {
     for (const t of TABLES) {

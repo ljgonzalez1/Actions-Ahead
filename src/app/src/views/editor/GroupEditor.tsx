@@ -15,7 +15,7 @@ import { useEditCheck } from './useEditCheck.ts';
 import { GROUP_LIMITS } from '@plan/config';
 
 /**
- * AP2_SUBOBJ_EDITOR: a box (group) of steps and sub-boxes: its name, the box that contains it (a
+ * REQ_SUBGOAL_EDITOR: a box (group) of steps and sub-boxes: its name, the box that contains it (a
  * preview says where it will be and at which position), its place among its siblings, and its
  * explicit deletion (its content moves to its parent). The same form for both modes: it has few
  * fields, and the steps choose their box from the node editor in either mode.

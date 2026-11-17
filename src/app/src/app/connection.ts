@@ -7,17 +7,17 @@ import { getState, update } from './store.ts';
 import { showSnack } from './ui.ts';
 
 /**
- * Connection with the server (APP_PING_CONEXION, APP_AVISO_CONEXION). Every answer of the API counts
+ * Connection with the server (REQ_PING_CONNECTION, REQ_NOTICE_CONNECTION). Every answer of the API counts
  * as contact; when nothing else was heard for a while, a very light request (GET /api/ping: 204,
  * no session, no database) asks. Without any contact for 30 s (CONNECTION.lostAfterMs) a small
  * notice says the connection was lost; the first contact after that says it was recovered, and the
  * app brings itself up to date: the changes whose answer was lost are settled (reconcileOps) and the
  * changes made elsewhere are fetched, so what the screen shows stays true.
  *
- * v0.8.3: the ping is only a reason to check (a portal or a proxy may answer instead of the API): the
+ * The ping is only a reason to check (a portal or a proxy may answer instead of the API): the
  * reconnection handler confirms the session with the API before anything is sent, and a lost
  * connection starts the offline episode (the anchor of the six-hour rule is frozen). With several
- * addresses of the API (AP2_API_CADENA), a ping without answer walks the chain again: another
+ * addresses of the API (REQ_API_CHAIN), a ping without answer walks the chain again: another
  * address that answers as the same API keeps the connection.
  */
 
@@ -33,12 +33,12 @@ let hideTimer: number | null = null;
 const lostAfter = (): number => getState().config?.connection?.lostAfterMs ?? CONNECTION.lostAfterMs;
 const every = (): number => (document.visibilityState === 'hidden' ? CONNECTION.hiddenPingMs : (getState().config?.connection?.pingMs ?? CONNECTION.pingMs));
 
-/** v0.8.3: what the app does once the server is reached again (session.ts: refreshAfterReconnect) */
+/** What the app does once the server is reached again (session.ts: refreshAfterReconnect) */
 let onReconnect: () => void = () => undefined;
 export const setReconnectHandler = (h: () => void): void => {
   onReconnect = h;
 };
-/** v0.8.3: what the app does when the connection is lost (the offline episode starts) */
+/** What the app does when the connection is lost (the offline episode starts) */
 let onLost: () => void = () => undefined;
 export const setLostHandler = (h: () => void): void => {
   onLost = h;
@@ -63,7 +63,7 @@ function recovered(): void {
   void reconcileOps().then((made) => {
     if (made) showSnack(t().connection.madeAfterAll({ n: made }));
   });
-  // v0.8.3: the recent version of the page and its data, then the changes saved offline
+  // The recent version of the page and its data, then the changes saved offline
   onReconnect();
 }
 
@@ -86,7 +86,7 @@ async function ping(): Promise<void> {
     if (r.status === 204 && !r.redirected) contact();
     else if (await findApiAgain()) contact();
   } catch {
-    // No answer: another address of PUBLIC_API_URL may answer (AP2_API_CADENA); otherwise counted by check()
+    // No answer: another address of PUBLIC_API_URL may answer (REQ_API_CHAIN); otherwise counted by check()
     if (await findApiAgain()) contact();
   } finally {
     clearTimeout(stop);

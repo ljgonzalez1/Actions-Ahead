@@ -1,4 +1,4 @@
-import { ACCOUNT_STATUSES, API_TOKENS, LOCALES, PROFILE_POLICY, RATE_LIMITS, REGISTRATION, SERVER, SESSION_COOKIE, type AccountStatus, type LocaleCode, type Role } from '@plan/config';
+import { ACCOUNT_STATUSES, type AccountStatus, API_TOKENS, type LocaleCode, LOCALES, MAIL_SETTINGS, PROFILE_POLICY, RATE_LIMITS, REGISTRATION, type Role, SERVER, SESSION_COOKIE } from '@plan/config';
 import type { AdminUser, AvatarInfo, Profile, SessionUser, TokenCreated, TokenInfo, UserPrefs } from '@plan/core';
 import { minimalDocument } from '@plan/core/file';
 import {
@@ -78,7 +78,7 @@ export interface UserRow {
   frozen_at: string | null;
   last_login_at: string | null;
   last_seen_at: string | null;
-  /** v0.8.3: revision of the active avatar (null: none), AP2_AVATAR_AJUSTES */
+  /** Revision of the active avatar (null: none), REQ_AVATAR_SETTINGS */
   avatar_rev: number | null;
 }
 
@@ -137,7 +137,7 @@ export const profileIncomplete = (u: UserRow): boolean => u.role !== 'admin' && 
 
 export function toSessionUser(u: UserRow): SessionUser {
   const prefs = parseJson<UserPrefs>(u.prefs, {});
-  // AP2_ADMIN_SIN_TUTORIAL: the administrator never has first steps (no welcome, sizes nor tutorial), resolved from its role
+  // REQ_ADMIN_NO_TUTORIAL: the administrator never has first steps (no welcome, sizes nor tutorial), resolved from its role
   if (u.role === 'admin') delete prefs.setup;
   return {
     id: u.id,
@@ -196,6 +196,13 @@ export class Accounts {
   /** The e-mails about accounts, written to the outbox in the transaction of each transition (set by the wiring) */
   mail: AccountMail | null = null;
   outbox: MailOutbox | null = null;
+  /**
+   * Whether e-mail can be sent now (enabled AND its settings verified in Administration → E-mail),
+   * set by the wiring. Requests for an account need it: the applicant and the administrator are
+   * written to, so without a working mail server the sign-in page does not offer the form.
+   */
+  mailReady: (() => Promise<boolean>) | null = null;
+  private registrationCache: { at: number; value: boolean } | null = null;
   /** Pictures of the requests for an account (set by the wiring) */
   avatars: Avatars | null = null;
 
@@ -325,9 +332,26 @@ export class Accounts {
     return u;
   }
 
+  /**
+   * Whether people may ask for an account now: REGISTRATION_ENABLED and a working mail server (read
+   * fresh unless `cached`: the public configuration asks on every page load)
+   */
+  /** Forgets the cached answer (after the mail settings change) */
+  forgetRegistrationCache(): void {
+    this.registrationCache = null;
+  }
+
+  async registrationOpen(cached = false): Promise<boolean> {
+    if (!this.cfg.registration) return false;
+    if (cached && this.registrationCache && Date.now() - this.registrationCache.at < MAIL_SETTINGS.cacheMs) return this.registrationCache.value;
+    const value = this.mailReady ? await this.mailReady().catch(() => false) : false;
+    this.registrationCache = { at: Date.now(), value };
+    return value;
+  }
+
   /** A request for an account: a pending user the administrator approves (or rejects) */
   async register(body: Record<string, unknown>, ip: string): Promise<void> {
-    if (!this.cfg.registration) throw new AppError(403, 'registration-closed', 'New accounts cannot be requested on this server');
+    if (!(await this.registrationOpen())) throw new AppError(403, 'registration-closed', 'New accounts cannot be requested on this server');
     if (this.registrations.blocked(ip)) throw tooMany(this.registrations.retryAfterS(ip));
     const profile = readProfile(body);
     const username = typeof body['username'] === 'string' ? body['username'].trim() : '';
@@ -342,7 +366,7 @@ export class Accounts {
     const hash = await hashPassword(password);
     await this.db.kysely.transaction().execute(async (trx) => {
       await this.ensureFree(trx, username, profile.email, null);
-      // The picture chosen with the request (AP2_AVATAR_ALTA): its token is used once, and the account takes the uid it was stored under
+      // The picture chosen with the request (REQ_AVATAR_SIGNUP): its token is used once, and the account takes the uid it was stored under
       const picture = this.avatars ? await this.avatars.claimRegistration(trx, body['avatarToken']) : null;
       const uid = picture?.userUid ?? newUid();
       const now = nowIso();
@@ -352,7 +376,7 @@ export class Accounts {
         .returning('id')
         .executeTakeFirstOrThrow();
       if (picture && this.avatars) await this.avatars.bindRegistration(trx, Number(row.id), picture);
-      // «We received your request», and the request to the administrator: one e-mail each, committed with the request (AP2_CORREO_CUENTAS)
+      // «We received your request», and the request to the administrator: one e-mail each, committed with the request (REQ_MAIL_ACCOUNTS)
       await this.mail?.requestReceived(trx, { uid, username, firstNames: profile.firstNames || null, lastNames: profile.lastNames || null, email: profile.email || null, locale });
     });
     this.outbox?.kick();
@@ -401,7 +425,7 @@ export class Accounts {
     await this.db.kysely.transaction().execute(async (trx) => {
       const row = await trx.selectFrom('users').select(['locale', 'prefs']).where('id', '=', u.id).executeTakeFirst();
       const prefs = parseJson<UserPrefs>(row?.prefs ?? null, {});
-      // The administrator never gets first steps (AP2_ADMIN_SIN_TUTORIAL)
+      // The administrator never gets first steps (REQ_ADMIN_NO_TUTORIAL)
       const first = !!row && u.role !== 'admin' && !isLocale(row.locale) && !prefs.setup;
       await trx
         .updateTable('users')
@@ -432,7 +456,7 @@ export class Accounts {
   }
 
   /**
-   * The administrator's own profile (AP2_ADMIN_PERFIL): names, phone and e-mail (the address alerts of
+   * The administrator's own profile (REQ_ADMIN_PROFILE): names, phone and e-mail (the address alerts of
    * the administration go to). The identity is the session's: a body naming an account, a username or
    * a role is refused, and nothing else of the account changes (its username and password live in .env).
    */
@@ -499,7 +523,7 @@ export class Accounts {
     await this.audit.log(u, 'token-revoked', String(id), ip);
   }
 
-  /* Password recovery by e-mail: services/passwordRecovery.ts (AP2_RECUPERAR_CONTRASENA) */
+  /* Password recovery by e-mail: services/passwordRecovery.ts (REQ_RECOVER_PASSWORD) */
 
   /* ───────── administration ───────── */
 
@@ -596,7 +620,14 @@ export class Accounts {
     const hasProfile = ['firstNames', 'lastNames', 'birthDate', 'phone', 'email'].some((k) => k in body);
     let profile: ProfileFields | null = null;
     if (hasProfile) {
-      profile = readProfile({ ...{ firstNames: u.first_names, lastNames: u.last_names, birthDate: u.birth_date, phone: u.phone, email: u.email }, ...body }, { partial: true });
+      profile = readProfile(({
+	firstNames: u.first_names,
+	lastNames: u.last_names,
+	birthDate: u.birth_date,
+	phone: u.phone,
+	email: u.email,
+	...body
+}), { partial: true });
       Object.assign(set, profileColumns(profile));
     }
     if (typeof body['apiAccess'] === 'boolean') set.api_access = body['apiAccess'];
@@ -629,7 +660,7 @@ export class Accounts {
       const has = await trx.selectFrom('plans').select('user_id').where('user_id', '=', u.id).executeTakeFirst();
       if (!has) await this.createPlan(trx, u.id, u.username);
       // The avatar of the request already belongs to this account (the request is the account): nothing to move.
-      // «Your account is ready»: one e-mail for this transition, committed with it (AP2_CORREO_CUENTAS)
+      // «Your account is ready»: one e-mail for this transition, committed with it (REQ_MAIL_ACCOUNTS)
       await this.mail?.approved(trx, { uid: u.uid, username: u.username, firstNames: u.first_names, email: u.email, locale: isLocale(u.locale) ? u.locale : null });
       return true;
     });

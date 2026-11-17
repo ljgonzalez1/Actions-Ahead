@@ -1,7 +1,7 @@
 import { CURRENCY_PATTERN } from '@plan/config';
 
 /**
- * Minor-unit digits of ISO 4217 currencies (AP2_DINERO_MODELO): how many decimals an amount of
+ * Minor-unit digits of ISO 4217 currencies (REQ_MONEY_MODEL): how many decimals an amount of
  * that currency may have. CLP has none (150000), USD two (1200.50), KWD three. A valid code that
  * is not listed uses DEFAULT_MINOR_DIGITS (2), the most common case.
  */

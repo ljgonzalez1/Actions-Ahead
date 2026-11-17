@@ -1,6 +1,6 @@
-/* v0.8.3 · editor area: state of a step, decisions, the editor modes, range sliders and money controls */
+/* Editor area: state of a step, decisions, the editor modes, range sliders and money controls */
 
-/* ───────────── State of a step (AP2_HACIENDO_UI) ───────────── */
+/* ───────────── State of a step (REQ_DOING_UI) ───────────── */
 
 .step-state {
   display: flex;
@@ -149,7 +149,7 @@
   gap: 0.4em;
 }
 
-/* ───────────── Explanation of a block (AP2_EXPLICAR_BLOQUEOS) ───────────── */
+/* ───────────── Explanation of a block (REQ_EXPLAIN_BLOCKERS) ───────────── */
 
 .block-explain {
   display: flex;
@@ -206,7 +206,7 @@
   color: var(--md-on-surface-variant);
 }
 
-/* ───────────── Decisions (AP2_DEC_RUTAS_UI, AP2_DEC_DESCARTAR_UI) ───────────── */
+/* ───────────── Decisions (REQ_DECISION_ROUTES_UI, REQ_DECISION_DISCARD_UI) ───────────── */
 
 .decision-panel {
   display: flex;

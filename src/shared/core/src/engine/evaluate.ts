@@ -35,8 +35,8 @@ export type EdgeStatus = 'taken' | 'active' | 'pending' | 'suspended' | 'exclude
 export type EdgeMark = 'roadblock' | 'impossible' | 'risk';
 
 /**
- * Why a step is blocked: a manual block (with its reason, maybe empty), its «blocked_if», and in v0.8.3
- * an active blocking event (AP2_BLOQUEO_EVAL) or an occupied XOR group (with the occupant, or the
+ * Why a step is blocked: a manual block (with its reason, maybe empty), its «blocked_if», and 
+ * an active blocking event (REQ_BLOCKING_EVAL) or an occupied XOR group (with the occupant, or the
  * conflicting candidates when imported windows overlap without a legitimate occupant).
  */
 export type BlockReason =
@@ -45,7 +45,7 @@ export type BlockReason =
   | { kind: 'event'; sources: string[]; until: Date | null; reason: string | null }
   | { kind: 'exclusive'; group: string; occupant: string | null; conflict: string[] };
 
-/** v0.8.3: decision state (AP2_DEC_RUTAS_MODELO, AP2_DEC_DESCARTAR_MODELO) */
+/** Decision state (REQ_DECISION_ROUTES_MODEL, REQ_DECISION_DISCARD_MODEL) */
 export interface DecisionEval {
   selection: DecisionSelection;
   /** Chosen (confirmed) options */
@@ -58,7 +58,7 @@ export interface DecisionEval {
   closed: boolean;
 }
 
-/** v0.8.3: a recurring step (AP2_REC_MODELO, AP2_REC_CUMPLIMIENTO, AP2_MATH_CUENTAS) */
+/** A recurring step (REQ_RECURRENCE_MODEL, REQ_RECURRENCE_COMPLETION, REQ_MATH_ACCOUNTS) */
 export interface SeriesEval {
   summary: OccurrenceSummary;
   /** The goal in its current period (or the whole series), when it has one */
@@ -67,7 +67,7 @@ export interface SeriesEval {
   ended: boolean;
 }
 
-/** v0.8.3: a retry loop (AP2_BUCLE_SALIDA) */
+/** A retry loop (REQ_LOOP_EXIT) */
 export interface RetryEval {
   /** Number of the current attempt (1 = first) */
   attempt: number;
@@ -115,9 +115,9 @@ export interface NodeEval {
   softWaitingOn: string[];
   /** Manual or conditional block */
   blockReason: BlockReason | null;
-  /** route: a branch not taken · discard: its option was discarded (v0.8.3) · prune · cancel */
+  /** route: a branch not taken · discard: its option was discarded · prune · cancel */
   excludedBy: 'route' | 'discard' | 'prune' | 'cancel' | null;
-  /** v0.8.3: forced (marked as failed), attempts (a retry loop ran out), goal (a count goal became impossible) */
+  /** Forced (marked as failed), attempts (a retry loop ran out), goal (a count goal became impossible) */
   failedBy: 'deadline' | 'late' | 'upstream' | 'downstream' | 'forced' | 'attempts' | 'goal' | null;
   /** Root steps whose failure explains this failure */
   failRoots: string[];
@@ -134,26 +134,26 @@ export interface NodeEval {
   /** Other steps that put this one at risk */
   atRiskBy: string[];
   impossible: ImpossibleInfo | null;
-  /* ── v0.8.3 ── */
-  /** Persisted progress (AP2_HACIENDO_MODELO): pending, doing, done, cancelled or failed; the availability is `status` */
+  /* ──  */
+  /** Persisted progress (REQ_DOING_MODEL): pending, doing, done, cancelled or failed; the availability is `status` */
   progress: ProgressStatus;
   /** Started and not done yet */
   doing: boolean;
   startedAt: string | null;
   /** Cancelled by the person or by its line */
   cancelledBy: 'user' | 'line' | null;
-  /** Effective priority (AP2_PRIORIDAD_EDITAR) and whether it comes from its line */
+  /** Effective priority (REQ_PRIORITY_EDIT) and whether it comes from its line */
   priority: Priority;
   priorityInherited: boolean;
   quantity: QuantityEvaluation | null;
   money: MoneyEvaluation | null;
   series: SeriesEval | null;
   retry: RetryEval | null;
-  /** Active blocking events that block it (AP2_BLOQUEO_EVAL) */
+  /** Active blocking events that block it (REQ_BLOCKING_EVAL) */
   blockedBy: BlockSource[];
   /** Its XOR group: the occupant (maybe itself) and the conflicting candidates */
   exclusive: { group: string; occupant: string | null; conflict: string[] } | null;
-  /** Rules broken with a confirmed exception (AP2_FORZAR_ESTADO) */
+  /** Rules broken with a confirmed exception (REQ_FORCE_STATE) */
   exception: string[] | null;
 }
 
@@ -161,7 +161,7 @@ export interface OptionEval {
   label: string;
   exception: boolean;
   selected: boolean;
-  /** v0.8.3: discarded (never chosen; restorable) */
+  /** Discarded (never chosen; restorable) */
   discarded: boolean;
   disabled: boolean;
   expired: boolean;
@@ -194,9 +194,9 @@ export interface Evaluation {
   edges: EdgeStatus[];
   edgeMarks: Record<number, EdgeMark>;
   options: Record<string, OptionEval[]>;
-  /** v0.8.3: state of every decision */
+  /** State of every decision */
   decisions: Record<string, DecisionEval>;
-  /** v0.8.3: XOR groups (occupant and conflicts) by key */
+  /** XOR groups (occupant and conflicts) by key */
   exclusives: Record<string, ExclusiveState>;
   lanes: Record<string, LaneEval>;
   available: string[];
@@ -239,7 +239,7 @@ const endMs = (d: ResolvedDate): number => (d.dateOnly ? endOfDay(d.date) : d.da
 export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lineStates: LineStateMap = {}): Evaluation {
   const rec = (id: string): NodeRecord => state[id] ?? EMPTY_RECORD;
   const nodes: Record<string, NodeEval> = {};
-  /** Effective chosen options of every decision (v0.8.3: a set; single decisions have at most one) */
+  /** Effective chosen options of every decision (a set; single decisions have at most one) */
   const effChosen = new Map<string, string[]>();
   const decisionsEval: Record<string, DecisionEval> = {};
   const dates = createDateResolver(plan, state, now, { evaluated: true });
@@ -257,7 +257,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   };
 
   /**
-   * State of the branch of an option (v0.8.3, AP2_DEC_RUTAS_MODELO): evaluated by membership of the
+   * State of the branch of an option (REQ_DECISION_ROUTES_MODEL): evaluated by membership of the
    * chosen set. A discarded option is dead; discarding never closes the decision, so the others stay
    * open. Single: once one is chosen the others die (or wait, after a detour). Multiple: the others
    * stay open until the selection is closed.
@@ -311,7 +311,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       }
       const dead = ne.status === 'excluded' || ne.status === 'failed' || ne.status === 'cancelled';
       if (dead) return { sat: false, dead: true, ...deadInfo(a.id), suspended: false, waiting: [] };
-      // v0.8.3: a partial threshold or the money measure; otherwise the step must be done (doing is not done)
+      // A partial threshold or the money measure; otherwise the step must be done (doing is not done)
       const sat = a.min || a.measure ? thresholdMet(a, ne) : ne.done;
       return { sat, ...NOT_DEAD, suspended: false, waiting: sat ? [] : [a.id] };
     }
@@ -448,13 +448,13 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     const cond = n.blockIf ? evalReq(n.blockIf).sat : false;
     const blockReason: BlockReason | null = manual ? { kind: 'manual', text: n.block ?? '' } : cond ? { kind: 'condition' } : null;
     const ready = !req.dead && req.sat && !blockReason;
-    /** A confirmed exception (AP2_FORZAR_ESTADO) keeps a forced «done» even when its rules are not met */
+    /** A confirmed exception (REQ_FORCE_STATE) keeps a forced «done» even when its rules are not met */
     const exception = r.exception?.rules.length ? [...r.exception.rules] : null;
 
-    // v0.8.3 measures of the step (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO)
+    // Measures of the step (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL)
     const quantity = n.quantity ? evaluateQuantity(n.quantity, r.contributions ?? []) : null;
     const money = n.money ? evaluateMoney(n.money, r.money ?? []) : null;
-    // v0.8.3 recurrence (AP2_REC_MODELO, AP2_MATH_CUENTAS)
+    // Recurrence (REQ_RECURRENCE_MODEL, REQ_MATH_ACCOUNTS)
     let series: SeriesEval | null = null;
     if (n.recurrence) {
       const rule = n.recurrence;
@@ -468,7 +468,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       }
       series = { summary, goal, ended };
     }
-    // v0.8.3 retry loop (AP2_BUCLE_SALIDA)
+    // Retry loop (REQ_LOOP_EXIT)
     let retry: RetryEval | null = null;
     if (n.retry) {
       const failures = (r.attempts ?? []).filter((a) => a.outcome === 'failed').length;
@@ -485,7 +485,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       case 'note':
         break;
       case 'decision': {
-        // AP2_DEC_RUTAS_MODELO / AP2_DEC_DESCARTAR_MODELO: chosen, discarded and pending options
+        // REQ_DECISION_ROUTES_MODEL / REQ_DECISION_DISCARD_MODEL: chosen, discarded and pending options
         const labels = (plan.decisions[id] ?? []).map((o) => o.label);
         const selection: DecisionSelection = n.selection ?? 'single';
         const picked = uniq([...(r.chosen ?? []), ...(r.choice ? [r.choice] : [])]).filter((x) => labels.includes(x));
@@ -509,7 +509,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
         else if (money) done = (ready && money.satisfied) || (r.checked && !!exception);
         else if (n.auto) {
           done = ready || (r.checked && !!exception);
-          // AP2_FECHAS_HABILES: a milestone or junction is done at the instant its requirements were
+          // REQ_DATES_BUSINESS_DAYS: a milestone or junction is done at the instant its requirements were
           // met («all»: the last of them; «any»: the route that met it first), so «M.done + 5 bd» counts from there
           if (done && !r.doneAt) {
             const met = metAt(n.req);
@@ -523,8 +523,8 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
           const met = metAt(n.retry.until);
           if (met !== null && Number.isFinite(met)) dates.setDone(id, { date: new Date(met), dateOnly: false });
         } else if (phase !== 'cancelled' && phase !== 'failed') {
-          // Completes by itself (APP_ESPERAS_AUTO): «auto_complete», or a wait with a fixed time.
-          // A cancelled timer keeps its result when its time comes (AP2_TIMERS_FORZAR)
+          // Completes by itself (REQ_WAITS_AUTO): «auto_complete», or a wait with a fixed time.
+          // A cancelled timer keeps its result when its time comes (REQ_TIMERS_FORCE)
           const at = ready ? selfCompletion(n.kind, timing, n.req) : null;
           done = at !== null;
           if (at) dates.setDone(id, at);
@@ -540,7 +540,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     if (n.kind === 'note') status = 'info';
     else if (done) status = 'done';
     else if (phase === 'cancelled') {
-      // AP2_CANCELAR_NODO: cancelled by the person (different from failed and from done)
+      // REQ_CANCEL_NODE: cancelled by the person (different from failed and from done)
       status = 'cancelled';
       excludedBy = 'cancel';
       cancelledBy = 'user';
@@ -629,7 +629,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
       .map((e) => e!.to);
   // A pending step (available or locked) with successors is pruned when none of them is alive. One
   // pass in reverse topological order (every successor is decided before its requirements), the
-  // same result as iterating to a fixed point but linear in the edges (AP2_ESCALA_DATOS).
+  // same result as iterating to a fixed point but linear in the edges (REQ_SCALE_DATA).
   const pruned = new Set<string>();
   const alive = new Map<string, boolean>();
   for (let i = plan.topo.length - 1; i >= 0; i--) {
@@ -672,7 +672,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
     }
   }
 
-  /* ── v0.8.3: blocking events and XOR groups (AP2_BLOQUEO_EVAL) ── */
+  /* ── blocking events and XOR groups (REQ_BLOCKING_EVAL) ── */
   const exclusives = applyEventBlocks(plan, nodes, now);
 
   /* ── Risk (uncertain windows) and impossible steps (dates that do not fit) ── */
@@ -849,7 +849,7 @@ export function evaluatePlan(plan: CompiledPlan, state: StateMap, now: Date, lin
   };
 }
 
-/** A partial requirement (AP2_PARCIAL_MODELO) or the money measure (AP2_DINERO_MODELO) of a step, now */
+/** A partial requirement (REQ_PARTIAL_MODEL) or the money measure (REQ_MONEY_MODEL) of a step, now */
 export function atomThresholdMet(a: ReqAtom, ne: NodeEval): boolean {
   if (ne.money) {
     const m = ne.money;

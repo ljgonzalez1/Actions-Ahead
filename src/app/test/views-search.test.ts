@@ -2,33 +2,33 @@ import type { AttachmentMeta, SearchResponse, TabInfo } from '@plan/core';
 import { loadPlanText } from '@plan/core/file';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/app/http.ts';
-import { SEARCH_UI } from '@plan/config';
+import { FORMAT_VERSION, SEARCH_UI } from '@plan/config';
 import { buildLocalIndex, excerptOfMatch, FIELD_ORDER, nextPageQuery, NO_SEARCH_FILTERS, plainWords, searchLocal, type SearchQuery } from '../src/views/search/localIndex.ts';
 import { searchPath, SearchSession, type SearchSource } from '../src/views/search/searchClient.ts';
 
 /**
- * AP2_BUSCADOR_UI: the local index behind the same interface as GET /api/search (every field, accents
+ * REQ_SEARCH_UI: the local index behind the same interface as GET /api/search (every field, accents
  * and case, filters, the field that matched, the attachment's name, paging) and the session that asks
  * the server and falls back to the local index, cancelling stale answers (two quick queries answered
  * in the inverse order show the second one).
  */
 
-const TEXT = `format: 0.8.3
+const TEXT = `format: ${FORMAT_VERSION}
 plan:
-  title: Mudanza
+  title: Moving
   start: "2026-11-01"
 lines:
-  - id: CASA
-    name: Casa nueva
+  - id: HOUSE
+    name: New house
     steps:
-      - { id: PINTAR, title: Pintar el dormitorio, tags: [pintura, urgente] }
-      - { id: CAJAS, title: Embalar cajas, description: "Comprar **cinta adhesiva** y [plumón](https://example.org) para rotular" }
-      - { id: LLAVES, title: Recibir llaves, type: wait }
-  - id: BANCO
-    name: Trámites del banco
+      - { id: PAINT, title: Paint the bedroom, tags: [painting, urgent] }
+      - { id: BOXES, title: Pack boxes, description: "Buy **adhesive tape** and [marker pens](https://example.org) for labelling" }
+      - { id: KEYS, title: Receive the keys, type: wait }
+  - id: BANK
+    name: Bank paperwork
     steps:
-      - { id: CREDITO, title: Pedir crédito hipotecario }
-      - { id: SEGURO, title: Contratar seguro, tags: [urgente] }
+      - { id: LOAN, title: Ask for a mortgage }
+      - { id: INSURANCE, title: Get insurance, tags: [urgent] }
 `;
 
 const TAB = 't'.repeat(64);
@@ -38,17 +38,17 @@ function setup() {
   if (!r.plan) throw new Error('fixture');
   const plan = r.plan;
   const lane = (id: string) => plan.lanes.find((l) => l.id === id)!.uid;
-  const tabs: TabInfo[] = [{ uid: TAB, name: 'Hogar', position: 0 } as TabInfo];
-  const lineTabs = { [lane('CASA')]: [TAB] };
+  const tabs: TabInfo[] = [{ uid: TAB, name: 'Home', position: 0 } as TabInfo];
+  const lineTabs = { [lane('HOUSE')]: [TAB] };
   const attachments: AttachmentMeta[] = [
     {
       uid: 'a'.repeat(64),
-      owner: plan.nodes['CREDITO']!.uid,
+      owner: plan.nodes['LOAN']!.uid,
       ownerKind: 'step',
       kind: 'pdf',
       mime: 'application/pdf',
-      name: 'Liquidación de sueldo.pdf',
-      storedName: 'liquidacion-sueldo.pdf',
+      name: 'Payslip.pdf',
+      storedName: 'payslip.pdf',
       size: 1000,
       width: null,
       height: null,
@@ -58,7 +58,7 @@ function setup() {
       thumb: null,
     } as AttachmentMeta,
   ];
-  const index = buildLocalIndex({ plan, tabs, lineTabs, attachments, kindName: (k) => (k === 'wait' ? 'Espera' : k) });
+  const index = buildLocalIndex({ plan, tabs, lineTabs, attachments, kindName: (k) => (k === 'wait' ? 'Wait' : k) });
   return { plan, index, lane };
 }
 
@@ -68,112 +68,113 @@ describe('the local index (same interface as GET /api/search)', () => {
   it('finds by every field, without accents nor case, and says which field matched', () => {
     const { index, plan } = setup();
     const by = (text: string) => searchLocal(index, q(text)).results;
-    expect(by('DORMITORIO')[0]).toMatchObject({ uid: plan.nodes['PINTAR']!.uid, matched: { field: 'title' } });
-    expect(by('credito')[0]).toMatchObject({ title: 'Pedir crédito hipotecario', matched: { field: 'title' } });
-    expect(by('cinta')[0]).toMatchObject({ title: 'Embalar cajas', matched: { field: 'description', text: expect.stringContaining('cinta adhesiva') } });
+    expect(by('BEDROOM')[0]).toMatchObject({ uid: plan.nodes['PAINT']!.uid, matched: { field: 'title' } });
+    // Accents and case of the query are folded too
+    expect(by('MÓRTGAGE')[0]).toMatchObject({ title: 'Ask for a mortgage', matched: { field: 'title' } });
+    expect(by('tape')[0]).toMatchObject({ title: 'Pack boxes', matched: { field: 'description', text: expect.stringContaining('adhesive tape') } });
     // Markdown is read as plain words (links keep their text, marks go)
-    expect(by('plumon')[0]?.matched.text).not.toContain('**');
-    expect(by('pintura')[0]).toMatchObject({ matched: { field: 'tags', text: 'pintura' } });
-    expect(by('tramites')[0]).toMatchObject({ lineName: 'Trámites del banco', matched: { field: 'line' } });
-    expect(by('hogar').map((r) => r.matched.field)).toEqual(['tab', 'tab', 'tab']);
-    expect(by('liquidacion')[0]).toMatchObject({ title: 'Pedir crédito hipotecario', matched: { field: 'attachment', attachmentName: 'Liquidación de sueldo.pdf' } });
-    expect(by('espera')[0]).toMatchObject({ title: 'Recibir llaves', matched: { field: 'type' } });
+    expect(by('marker')[0]?.matched.text).not.toContain('**');
+    expect(by('painting')[0]).toMatchObject({ matched: { field: 'tags', text: 'painting' } });
+    expect(by('paperwork')[0]).toMatchObject({ lineName: 'Bank paperwork', matched: { field: 'line' } });
+    expect(by('home').map((r) => r.matched.field)).toEqual(['tab', 'tab', 'tab']);
+    expect(by('payslip')[0]).toMatchObject({ title: 'Ask for a mortgage', matched: { field: 'attachment', attachmentName: 'Payslip.pdf' } });
+    expect(by('wait')[0]).toMatchObject({ title: 'Receive the keys', matched: { field: 'type' } });
     // Every word must be in the step
-    expect(by('pintar banco')).toEqual([]);
-    expect(by('seguro urgente')).toHaveLength(1);
+    expect(by('paint bench')).toEqual([]);
+    expect(by('urgent insurance')).toHaveLength(1);
     expect(by('   ')).toEqual([]);
   });
 
   it('filters by line, tab and tag, with text or alone; results carry where they are', () => {
     const { index, lane } = setup();
-    const bank = searchLocal(index, q('', { ...NO_SEARCH_FILTERS, line: lane('BANCO') })).results;
-    expect(bank.map((r) => r.title)).toEqual(['Pedir crédito hipotecario', 'Contratar seguro']);
+    const bank = searchLocal(index, q('', { ...NO_SEARCH_FILTERS, line: lane('BANK') })).results;
+    expect(bank.map((r) => r.title)).toEqual(['Get insurance', 'Ask for a mortgage']);
     expect(bank.every((r) => r.tabUids.length === 0)).toBe(true);
     const home = searchLocal(index, q('', { ...NO_SEARCH_FILTERS, tab: TAB })).results;
-    expect(home.every((r) => r.lineUid === lane('CASA') && r.tabUids.includes(TAB))).toBe(true);
-    expect(searchLocal(index, q('', { ...NO_SEARCH_FILTERS, tag: 'URGENTE' })).results.map((r) => r.title)).toEqual(['Pintar el dormitorio', 'Contratar seguro']);
-    expect(searchLocal(index, q('pintar', { ...NO_SEARCH_FILTERS, line: lane('BANCO') })).results).toEqual([]);
+    expect(home.every((r) => r.lineUid === lane('HOUSE') && r.tabUids.includes(TAB))).toBe(true);
+    expect(searchLocal(index, q('', { ...NO_SEARCH_FILTERS, tag: 'URGENT' })).results.map((r) => r.title)).toEqual(['Get insurance', 'Paint the bedroom']);
+    expect(searchLocal(index, q('paint', { ...NO_SEARCH_FILTERS, line: lane('BANK') })).results).toEqual([]);
   });
 
   it('pages with a cursor until the last result (large plans)', () => {
-    const steps = Array.from({ length: 95 }, (_, i) => `      - { id: S${i}, title: Paso común ${i} }`).join('\n');
-    const r = loadPlanText(`format: 0.8.3\nplan:\n  title: Grande\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n${steps}\n`);
+    const steps = Array.from({ length: 95 }, (_, i) => `      - { id: S${i}, title: Common step ${i} }`).join('\n');
+    const r = loadPlanText(`format: ${FORMAT_VERSION}\nplan:\n  title: Big\n  start: "2026-11-01"\nlines:\n  - id: L\n    name: L\n    steps:\n${steps}\n`);
     const index = buildLocalIndex({ plan: r.plan!, tabs: [], lineTabs: {}, attachments: [], kindName: (k) => k });
     const seen: string[] = [];
     let cursor: string | null = null;
     let pages = 0;
     do {
-      const page: SearchResponse = searchLocal(index, q('comun', NO_SEARCH_FILTERS, cursor), 40);
+      const page: SearchResponse = searchLocal(index, q('common', NO_SEARCH_FILTERS, cursor), 40);
       seen.push(...page.results.map((x) => x.uid));
       cursor = page.next;
       pages++;
     } while (cursor && pages < 10);
     expect(pages).toBe(3);
     expect(new Set(seen).size).toBe(95);
-    expect(searchLocal(index, q('comun', NO_SEARCH_FILTERS, 'not-a-number'), 40).results).toHaveLength(40);
+    expect(searchLocal(index, q('common', NO_SEARCH_FILTERS, 'not-a-number'), 40).results).toHaveLength(40);
   });
 
   it('plain words of Markdown, and the query sent to the server is sanitized', () => {
-    expect(plainWords('# Título\n- **uno**\n- [dos](https://x.org)\n> `tres`')).toBe('Título uno dos tres');
-    expect(searchPath(q('  cinta\u0000 adhesiva  ', { line: 'l'.repeat(64), tab: null, tag: 'urgente' }, '40'))).toBe(`/api/search?q=cinta+adhesiva&line=${'l'.repeat(64)}&tag=urgente&cursor=40`);
+    expect(plainWords('# Title\n- **one**\n- [two](https://x.org)\n> `three`')).toBe('Title one two three');
+    expect(searchPath(q('  adhesive\u0000 tape  ', { line: 'l'.repeat(64), tab: null, tag: 'urgent' }, '40'))).toBe(`/api/search?q=adhesive+tape&line=${'l'.repeat(64)}&tag=urgent&cursor=40`);
   });
 });
 
 describe('the local index answers like the server (follow-ups of GET /api/search)', () => {
-  const PLAN = `format: 0.8.3
+  const PLAN = `format: ${FORMAT_VERSION}
 plan:
-  title: Orden
+  title: Order
   start: "2026-11-01"
 lines:
-  - id: FIN
-    name: Trámites
+  - id: FINISH
+    name: Paperwork
     steps:
-      - { id: A, title: Revisar papeles, tags: [notaria] }
-      - { id: B, title: Firmar, description: "Ir a la notaria con el carnet" }
-      - { id: C, title: Notaria de turno }
-  - id: NOTARIA
-    name: Notaria central
+      - { id: A, title: Check papers, tags: [notary] }
+      - { id: B, title: Sign, description: "Go to the notary with the ID card" }
+      - { id: C, title: Notary on duty }
+  - id: NOTARY
+    name: Notary central
     steps:
-      - { id: D, title: Pagar, tags: [urgente] }
+      - { id: D, title: Pay, tags: [urgent] }
 `;
   const index = () => buildLocalIndex({ plan: loadPlanText(PLAN).plan!, tabs: [], lineTabs: {}, attachments: [], kindName: (k) => k });
 
   it('ranking by the field the first word matches: title > line > tags > tab > description > the rest, then plan order', () => {
     expect(FIELD_ORDER.slice(0, 5)).toEqual(['title', 'line', 'tags', 'tab', 'description']);
-    const r = searchLocal(index(), q('notaria')).results;
+    const r = searchLocal(index(), q('notary')).results;
     expect(r.map((x) => [x.title, x.matched.field])).toEqual([
-      ['Notaria de turno', 'title'],
-      ['Pagar', 'line'],
-      ['Revisar papeles', 'tags'],
-      ['Firmar', 'description'],
+      ['Notary on duty', 'title'],
+      ['Pay', 'line'],
+      ['Check papers', 'tags'],
+      ['Sign', 'description'],
     ]);
   });
 
   it('the key of the line is matched too (as the server does), reported as the line', () => {
     const r = searchLocal(index(), q('fin')).results;
-    expect(r.map((x) => x.title)).toEqual(['Revisar papeles', 'Firmar', 'Notaria de turno']);
-    expect(r.every((x) => x.matched.field === 'line' && x.matched.text === 'FIN')).toBe(true);
+    expect(r.map((x) => x.title)).toEqual(['Check papers', 'Sign', 'Notary on duty']);
+    expect(r.every((x) => x.matched.field === 'line' && x.matched.text === 'FINISH')).toBe(true);
     // A key equal to the name (case and accents aside) is not indexed twice
     expect(searchLocal(index(), q('central')).results).toHaveLength(1);
   });
 
   it('a long matched text from the server is shown as an excerpt around the first word; a local excerpt is kept as is', () => {
-    const long = `${'Antes '.repeat(60)}llevar el carnet a la notaria ${'después '.repeat(60)}`.trim();
-    const cut = excerptOfMatch(long, 'Carnet notaria');
+    const long = `${'Before '.repeat(60)}take the ID card to the notary ${'afterwards '.repeat(60)}`.trim();
+    const cut = excerptOfMatch(long, 'card notary');
     expect(cut.length).toBeLessThanOrEqual(SEARCH_UI.excerptChars + 2);
-    expect(cut).toContain('carnet');
+    expect(cut).toContain('card');
     expect(cut.startsWith('…')).toBe(true);
     expect(cut.endsWith('…')).toBe(true);
-    expect(excerptOfMatch('Ir a la notaria', 'notaria')).toBe('Ir a la notaria');
-    const local = searchLocal(index(), q('carnet')).results[0]!.matched.text;
-    expect(excerptOfMatch(local, 'carnet')).toBe(local);
+    expect(excerptOfMatch('Go to the notary', 'notary')).toBe('Go to the notary');
+    const local = searchLocal(index(), q('card')).results[0]!.matched.text;
+    expect(excerptOfMatch(local, 'card')).toBe(local);
     // No word typed (filters only): the start of the text
-    expect(excerptOfMatch(long, '').startsWith('Antes')).toBe(true);
+    expect(excerptOfMatch(long, '').startsWith('Before')).toBe(true);
   });
 
-  it('«Mostrar más» continues the query of the results on the screen, never the text typed since', () => {
-    const shown: SearchQuery = { q: 'notaria', filters: { ...NO_SEARCH_FILTERS, tag: 'urgente' }, cursor: null };
-    expect(nextPageQuery(shown, '50')).toEqual({ q: 'notaria', filters: { line: null, tab: null, tag: 'urgente' }, cursor: '50' });
+  it('«Show more» continues the query of the results on the screen, never the text typed since', () => {
+    const shown: SearchQuery = { q: 'notary', filters: { ...NO_SEARCH_FILTERS, tag: 'urgent' }, cursor: null };
+    expect(nextPageQuery(shown, '50')).toEqual({ q: 'notary', filters: { line: null, tab: null, tag: 'urgent' }, cursor: '50' });
     expect(nextPageQuery(shown, null)).toBeNull();
     expect(nextPageQuery(null, '50')).toBeNull();
   });
@@ -205,13 +206,13 @@ describe('the search session: server first, local fallback, stale answers droppe
       return d.promise;
     };
     const s = new SearchSession({ server, local: localOf('local'), online: () => true, timeoutMs: 60_000 });
-    const first = s.search(q('pin'));
-    const second = s.search(q('pintar'));
+    const first = s.search(q('pai'));
+    const second = s.search(q('paint'));
     // The first request was aborted when the second started
     expect(signals[0]?.aborted).toBe(true);
-    pending[1]!.resolve(answer('segunda'));
-    pending[0]!.resolve(answer('primera'));
-    expect(await second).toMatchObject({ kind: 'results', source: 'server', results: [{ title: 'segunda' }] });
+    pending[1]!.resolve(answer('second'));
+    pending[0]!.resolve(answer('first'));
+    expect(await second).toMatchObject({ kind: 'results', source: 'server', results: [{ title: 'second' }] });
     expect(await first).toEqual({ kind: 'stale' });
   });
 

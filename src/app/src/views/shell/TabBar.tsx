@@ -27,7 +27,7 @@ export function TabBar() {
   const plan = usePlan();
   const [menu, setMenu] = useState<{ tab: TabInfo; anchor: HTMLElement } | null>(null);
   const press = useRef<number | null>(null);
-  // Lines of each tab: in use and archived (APP_ARCHIVADAS_CONTEO: «Home 4 (3+1)»)
+  // Lines of each tab: in use and archived (REQ_ARCHIVED_COUNT: «Home 4 (3+1)»)
   const archivedLines = new Set((plan?.lanes ?? []).filter((l) => !l.synthetic && l.archived).map((l) => l.uid));
   const counts = new Map<string, { active: number; archived: number }>();
   for (const [line, list] of Object.entries(lineTabs))

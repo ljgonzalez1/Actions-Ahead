@@ -12,7 +12,7 @@ import { keysInSchema, S3_KEY_COLUMNS } from './retention.ts';
 import { checksumTable, chunkRows, createTableIn, currentSchema, insertJsonRows, missingInSchema, REPLICATED_TABLES, sequenceIsAhead, syncSequence, uidColumns, type TableSum } from './tables.ts';
 
 /**
- * Restore of the main database from the verified backup (AP2_BACKUP_RESTAURAR):
+ * Restore of the main database from the verified backup (REQ_BACKUP_RESTORE):
  *  1. the backup is read in one REPEATABLE READ transaction whose checkpoint must be the point the
  *     administrator confirmed (and verified); its rows go to a candidate schema of the main database
  *     (the live tables are not touched), with every key and index, so constraints are checked while

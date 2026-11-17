@@ -4,7 +4,7 @@ import { browserSignals, deviceHourCycle, readStoredLocale, storeLocale } from '
 import { detectLocale, isLocale, parseAcceptLanguage } from '../src/detect.ts';
 import { loadLocale, LOCALE_LIST } from '../src/index.ts';
 
-/** APP_IDIOMAS, APP_CASOS_BORDE: which language is shown first, and loading a language */
+/** REQ_LANGUAGES, REQ_CASES_EDGE: which language is shown first, and loading a language */
 
 describe('the first language', () => {
   it('follows the saved choice, then the device, the IP country, the time zone, other hints, and American English', () => {

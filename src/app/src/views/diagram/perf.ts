@@ -1,5 +1,5 @@
 /**
- * AP2_ESCALA_MEDIR_NODOS: the stages of the diagram (layout, index, culling, drawing stages) are
+ * REQ_SCALE_MEASURE_NODES: the stages of the diagram (layout, index, culling, drawing stages) are
  * measured with the User Timing API (performance.mark / measure, visible in the browser's
  * performance panel as «ap:…»), and the last durations are kept for diagnostics
  * (`window.__apDiagramPerf()` in the console). Measuring never breaks the diagram: without User

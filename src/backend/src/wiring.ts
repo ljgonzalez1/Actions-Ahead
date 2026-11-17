@@ -1,3 +1,4 @@
+import { ErrorReports } from './services/errorReports.ts';
 import { AUDIT_LOG, MAINTENANCE_EVERY_MS, NETWORK_SETTINGS, STORAGE, STORAGE_CATALOG, SYNC } from '@plan/config';
 import type { Log } from './bootstrap.ts';
 import type { ServerConfig } from './config/env.ts';
@@ -80,7 +81,7 @@ export interface ServiceOptions {
   transport?: TransportFactory;
   /** The clock of the services of this area (tests move it) */
   now?: () => number;
-  /** The backup PostgreSQL (AP2_BACKUP_*); absent: built from cfg.backup */
+  /** The backup PostgreSQL (REQ_BACKUP_*); absent: built from cfg.backup */
   backupDb?: Db;
 }
 
@@ -88,7 +89,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   const audit = new Audit(db, cfg.activityLog);
   const accounts = new Accounts(cfg, db, log, audit);
   const now = opts.now ?? Date.now;
-  // E-mail (AP2_CORREO_*): configured in the administration; the SMTP password is encrypted with a key outside the database
+  // E-mail (REQ_MAIL_*): configured in the administration; the SMTP password is encrypted with a key outside the database
   const box = new SecretBox(readSecretsKey(cfg.secrets));
   if (!box.available) log.warn(`No key for stored secrets (SECRETS_KEY or ${cfg.secrets.keyFile}): the SMTP password cannot be saved in the mail panel`);
   const mailSettings = new MailSettings(db, box, log, audit, now);
@@ -96,21 +97,22 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   const mail = new AccountMail(outbox, mailSettings, { publicUrl: cfg.publicUrl });
   accounts.mail = mail;
   accounts.outbox = outbox;
-  // v0.8.3: no readable YAML copies per replica (no data/tasks.<user>.yaml nor data/trash/): the
+  accounts.mailReady = async () => (await mailSettings.readiness()).ready;
+  // No readable YAML copies per replica (no data/tasks.<user>.yaml nor data/trash/): the
   // state lives in PostgreSQL (and its backup database) and the files in S3
   const plans = new Plans(cfg, db, audit);
-  // v0.8.3 · the jobs of the timers follow every write of a plan, in its transaction (AP2_TIMERS_AUTO)
+  // The jobs of the timers follow every write of a plan, in its transaction (REQ_TIMERS_AUTO)
   const timers = new TimerJobs(db, plans, log, now);
   plans.addWriteHook(timers.hook);
-  // v0.8.3 · the search documents follow every write of the document or of the tabs (AP2_BUSCADOR_INDICE)
+  // The search documents follow every write of the document or of the tabs (REQ_SEARCH_INDEX)
   const search = new Search(db, plans);
   plans.addWriteHook(search.hook);
   const store = opts.store ?? createStore(cfg, log);
-  // The catalog of stored objects (AP2_S3_REFERENCIAS): every upload, reference and deletion goes through it
+  // The catalog of stored objects (REQ_S3_REFERENCES): every upload, reference and deletion goes through it
   const storage = new StorageCatalog(db, store, log, now);
   const worker = new ThumbWorker(log, opts.fontDir);
-  // The PostgreSQL backup (AP2_BACKUP_*) protects the objects a restorable copy still points to: the
-  // purge of unreferenced objects asks it right before deleting (fail-closed, AP2_S3_RECORTAR)
+  // The PostgreSQL backup (REQ_BACKUP_*) protects the objects a restorable copy still points to: the
+  // purge of unreferenced objects asks it right before deleting (fail-closed, REQ_S3_TRIM)
   const pgBackup = new BackupService(cfg, db, log, audit, opts.backupDb ? { backupDb: opts.backupDb } : {});
   storage.registerRetentionProvider({
     name: 'pg-backup',
@@ -123,20 +125,20 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
   const avatars = new Avatars(db, storage, log, audit, now);
   accounts.avatars = avatars;
   plans.attachments = attachments;
-  // v0.8.3 · the catalog for private re-imports (staged deliveries are set below, with the secret)
+  // The catalog for private re-imports (staged deliveries are set below, with the secret)
   plans.catalog = storage;
   const secret = cfg.jwtSecret ?? (await getSetting(db.kysely, SETTING_JWT)) ?? cfg.version;
-  // v0.8.3 · staged deliveries between preview and apply, signed with the session secret (shared by every replica)
+  // Staged deliveries between preview and apply, signed with the session secret (shared by every replica)
   plans.proposals = new Proposals(db, secret, now);
   const locales = new LocaleService(cfg.ipCountryFile, log);
-  // v0.8.3 · offline: the anchors are signed with a key derived from the session secret (shared by every replica)
+  // Offline: the anchors are signed with a key derived from the session secret (shared by every replica)
   const devices = new Devices(db);
   const anchors = new SyncAnchors(db, devices, async () => secret);
   const push = new Notifications(db, cfg, plans, log);
-  // v0.8.3 · one reminder job per occurrence follows every write (AP2_REC_NOTIFICAR)
+  // One reminder job per occurrence follows every write (REQ_RECURRENCE_NOTIFY)
   const reminders = new Reminders(db, plans, push, log, now);
   plans.addWriteHook(reminders.hook);
-  // v0.8.3 · the network lists of the administration on top of .env (AP2_RED_PANEL)
+  // The network lists of the administration on top of .env (REQ_NETWORK_PANEL)
   const network = new NetworkSettings(db, cfg, log, audit);
   await network.refresh();
   return {
@@ -171,6 +173,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
     mail,
     messages: new AdminMessages(db, mailSettings, mail, outbox, audit),
     recovery: new PasswordRecovery(db, accounts, mailSettings, mail, outbox, cfg.publicUrl, log, audit, now),
+    errorReports: new ErrorReports(cfg, db, mail, log, { now, kick: () => outbox.kick() }),
     transitions: new Transitions(db, plans, audit),
     timers,
     search,
@@ -180,7 +183,7 @@ export async function createServices(cfg: ServerConfig, db: Db, log: Log, opts: 
 }
 
 /**
- * Sends an alert of the administration to the administrator's own e-mail (AP2_ADMIN_PERFIL), only
+ * Sends an alert of the administration to the administrator's own e-mail (REQ_ADMIN_PROFILE), only
  * when sending is enabled and verified, once per `key` across every instance and restart (for
  * example the backup service: «backup-stuck:<since>:<6-hour window>»). Never throws.
  */
@@ -198,20 +201,20 @@ export function startMaintenance(deps: AppDeps): () => void {
   const timers = [
     setInterval(() => void pruneChanges(deps.db).catch((e) => deps.log.warn(`Change log not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.audit.prune().catch(() => undefined), AUDIT_LOG.pruneEveryMs),
-    // v0.8.3 · the network lists saved by the administration on another replica (AP2_RED_PANEL)
+    // The network lists saved by the administration on another replica (REQ_NETWORK_PANEL)
     setInterval(() => void deps.network.refresh(), NETWORK_SETTINGS.refreshMs),
     setInterval(() => void deps.ops.prune().catch((e) => deps.log.warn(`Results of changes not pruned: ${String(e)}`)), SYNC.pruneEveryMs),
     setInterval(() => void deps.ipStats.flush(), MAINTENANCE_EVERY_MS),
-    // v0.8.3 services: catalog reconciliation, pending deletions, expired pictures of requests, old logs
+    // Services: catalog reconciliation, pending deletions, expired pictures of requests, old logs
     setInterval(() => void deps.storage.reconcile().catch((e) => deps.log.warn(`Storage catalog not reconciled: ${String(e)}`)), STORAGE_CATALOG.reconcileEveryMs),
     setInterval(() => void deps.storage.processDeletions().catch((e) => deps.log.warn(`Pending deletions not run: ${String(e)}`)), STORAGE_CATALOG.deletionRetryEveryMs),
     setInterval(() => void deps.avatars.cleanExpiredRegistrations().catch((e) => deps.log.warn(`Pictures of requests not cleaned: ${String(e)}`)), STORAGE_CATALOG.deletionRetryEveryMs),
     setInterval(() => void Promise.all([deps.storage.pruneLog(), deps.purge.pruneRuns(), deps.outbox.prune()]).catch(() => undefined), MAINTENANCE_EVERY_MS),
-    // v0.8.3 · API platform: finished timer jobs, expired proposals
+    // API platform: finished timer jobs, expired proposals
     setInterval(() => void Promise.all([deps.timers.prune(), deps.plans.proposals.prune(), pruneReminders(deps)]).catch(() => undefined), MAINTENANCE_EVERY_MS),
   ];
   for (const t of timers) t.unref();
-  // v0.8.3 · timers completed by the server on every replica (claims make it safe, AP2_TIMERS_AUTO)
+  // Timers completed by the server on every replica (claims make it safe, REQ_TIMERS_AUTO)
   const stopTimers = deps.timers.start();
   const stopReminders = deps.reminders.start();
   return () => {

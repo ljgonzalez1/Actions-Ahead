@@ -2,9 +2,9 @@ import { PLAN_LIMITS, QUANTITY_LIMITS } from '@plan/config';
 import type { ObjectSpec } from '../file/spec.ts';
 
 /**
- * Quantities that can be met partially (AP2_PARCIAL_MODELO).
+ * Quantities that can be met partially (REQ_PARTIAL_MODEL).
  *
- * A step may ask for an amount of something («correr 100 km», «leer 300 páginas»):
+ * A step may ask for an amount of something («run 100 km», «read 300 pages»):
  *
  *   quantity: { unit: km, required: 100 }
  *
@@ -43,7 +43,7 @@ export interface QuantityProblem {
 }
 
 export interface QuantitySpec {
-  /** Unit of the amounts («km», «páginas»…), free text */
+  /** Unit of the amounts («km», «pages»…), free text */
   unit: string;
   /** Amount that completes the step (> 0) */
   required: number;
@@ -349,7 +349,7 @@ export const QUANTITY_SPEC: ObjectSpec = {
   desc: 'Amount the step asks for (can be met partially). Its progress is `state: { achieved }` or `state: { contributions }`; the percentage is derived. A requirement on it is met in full when achieved >= required, or at an explicit threshold («STEP>=60%»)',
   required: ['unit', 'required'],
   fields: {
-    unit: { kind: 'string', desc: `Unit of the amounts (free text, up to ${QUANTITY_LIMITS.unit} characters)`, examples: ['km', 'páginas', 'horas'] },
+    unit: { kind: 'string', desc: `Unit of the amounts (free text, up to ${QUANTITY_LIMITS.unit} characters)`, examples: ['km', 'pages', 'hours'] },
     required: { kind: 'number', desc: `Amount that completes the step (> 0, up to ${QUANTITY_LIMITS.decimals} decimals)`, min: 0, max: QUANTITY_LIMITS.max },
   },
   aliases: { unidad: 'unit', units: 'unit', unidades: 'unit', total: 'required', target: 'required', goal: 'required', meta: 'required', objetivo: 'required', requerido: 'required', requerida: 'required', cantidad: 'required', amount: 'required' },

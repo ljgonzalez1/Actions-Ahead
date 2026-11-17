@@ -11,10 +11,11 @@ import { flows } from './flows.ts';
 import { editor } from './editor.ts';
 import { admin } from './admin.ts';
 import { backup } from './backup.ts';
+import { practice } from './practice.ts';
 
 /**
- * Messages added by v0.8.3, one file per area (so areas can be written in parallel without touching the
- * large messages file of each locale). Every locale file spreads them as `v0.8.3`.
+ * Messages added, one file per area (so areas can be written in parallel without touching the
+ * large messages file of each locale). Every locale file spreads them as ``.
  */
 export function areaMessages(locale: LocaleCode, f: Fmt) {
   return {
@@ -29,5 +30,6 @@ export function areaMessages(locale: LocaleCode, f: Fmt) {
     editor: editor[locale](f),
     admin: admin[locale](f),
     backup: backup[locale](f),
+    practice: practice[locale](f),
   };
 }

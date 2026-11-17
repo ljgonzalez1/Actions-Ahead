@@ -119,11 +119,11 @@ interface Helpers {
   substDate: (s: string) => string;
   substReq: (s: string) => string;
   substId: (s: string) => string;
-  /** v0.8.3: IANA zone of the plan (recurrences without a zone use it) */
+  /** IANA zone of the plan (recurrences without a zone use it) */
   zone: string;
 }
 
-/* ───────────── v0.8.3 problems of the field readers → issues ───────────── */
+/* ─────────── problems of the field readers → issues ───────────── */
 
 function reportQuantity(problems: readonly QuantityProblem[], base: SourcePath, step: string, field: string, h: Helpers): void {
   for (const pr of problems) h.ctx.issue('error', 'quantity-invalid', { step, field, reason: pr.code, value: String(pr.params['value'] ?? '') }, [...base, ...pr.path], { nodeId: step });
@@ -144,7 +144,7 @@ function reportRecurrence(problems: readonly RecurrenceProblem[], base: SourcePa
   }
 }
 
-/** What the reader of «state» needs to know about its step (v0.8.3) */
+/** What the reader of «state» needs to know about its step */
 interface StateContext {
   kind: NodeKind;
   options: OptionDef[] | null;
@@ -318,7 +318,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   /* Plan */
   const planUid = takeUid(planObj['uid'], 'plan', ['plan'], '');
   const ident = (s: string) => s;
-  // v0.8.3: IANA zone of the plan (recurrences without their own zone use it)
+  // IANA zone of the plan (recurrences without their own zone use it)
   let zone: string | null = null;
   if (planObj['zone'] !== undefined && planObj['zone'] !== null) {
     const z = String(planObj['zone']).trim();
@@ -397,7 +397,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   });
   tabs.sort((a, b) => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || naturalCompare(a.id, b.id));
 
-  /* Groups (boxes) of steps and sub-groups — v0.8.3, AP2_SUBOBJ_MODELO */
+  /* Groups (boxes) of steps and sub-groups —, REQ_SUBGOAL_MODEL */
   const groups: GroupDef[] = [];
   const groupList = Array.isArray(js['groups']) ? js['groups'] : [];
   groupList.forEach((item, i) => {
@@ -539,13 +539,13 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   /* Steps — 2nd pass: conversion */
   const laneIds = new Set(rawLanes.map((l) => l.id));
   const tasks: TaskDef[] = [];
-  // Counted before building anything (AP2_LIMITE_NODOS): «repeat» expansions are precomputed by the
+  // Counted before building anything (REQ_LIMIT_NODES): «repeat» expansions are precomputed by the
   // central counter, and a plan over the limit is not built at all (memory of the server)
   const nodeCount = countPlanNodes(js);
   if (nodeCount > maxSteps) ctx.issue('error', 'plan-nodes-exceeded', { count: nodeCount, max: maxSteps });
   else for (const r of rawTasks) tasks.push(...convertStep(r.o, r.id, r.uid, r.lane, r.path, h, laneIds));
 
-  // Containment tree (AP2_SUBOBJ_MODELO): references, cycles and depth, apart from the requirements
+  // Containment tree (REQ_SUBGOAL_MODEL): references, cycles and depth, apart from the requirements
   const stepGroups = new Map<string, string>();
   for (const t of tasks) if (t.group && !t.series) stepGroups.set(t.id, t.group);
   for (const pr of validateGroupTree(groups, stepGroups)) {
@@ -559,7 +559,7 @@ export function buildDefinition(js: Record<string, unknown>, ctx: Ctx, now: Date
   const lanes: LaneDef[] = rawLanes.map(({ id, uid, raw, path }) => {
     let color = raw['color'] !== undefined ? colorFrom(raw['color']) : null;
     if (raw['color'] !== undefined && !color) ctx.issue('warning', 'color-invalid', { line: id, value: String(raw['color']) }, [...path, 'color']);
-    // The colour of goals belongs to goals (APP_COLOR_OBJETIVO): a line chosen in it moves just outside
+    // The colour of goals belongs to goals (REQ_COLOR_GOAL): a line chosen in it moves just outside
     if (color && isGoalHue(color.hue, color.chroma)) {
       const hue = outsideGoalHue(color.hue, color.chroma);
       ctx.issue('warning', 'color-reserved', { line: id, value: String(raw['color']), hue }, [...path, 'color']);
@@ -768,7 +768,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
     else if (e === true) input = { type: 'date', label: '', required: true, min: null, max: null, help: null };
   }
 
-  /* ── v0.8.3 fields (format 0.8.3) ── */
+  /* ── fields (the plan format) ── */
   const priority: Priority | null = typeof o['priority'] === 'string' && (PRIORITY_LEVELS as readonly string[]).includes(o['priority']) ? (o['priority'] as Priority) : null;
   const group = has('group') ? String(o['group']).trim() || null : null;
   let selection: 'single' | 'multiple' = o['selection'] === 'multiple' ? 'multiple' : 'single';
@@ -858,14 +858,14 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
 
   let declared: DeclaredState | null = null;
   if (has('state')) declared = parseState(o['state'], { kind, options, selection, quantity, money, recurrence, retry }, p('state'), h, id);
-  // Checklist (APP_CHECKLIST): only steps checked by hand can have one
+  // Checklist (REQ_CHECKLIST): only steps checked by hand can have one
   let checklist: ChecklistItem[] | null = null;
   if (Array.isArray(o['checklist']) && o['checklist'].length) {
     if (kind === 'milestone' || kind === 'junction' || kind === 'note' || kind === 'decision') ctx.issue('warning', 'checklist-ignored', { step: id }, p('checklist'), { nodeId: id });
     else {
       const read = readChecklist(o['checklist'], uid, p('checklist'), ctx, id);
       checklist = read.items.length ? read.items : null;
-      if (checklist && read.done !== null) declared = { ...(declared ?? {}), checklist: read.done };
+      if (checklist && read.done !== null) declared = { ...declared, checklist: read.done };
     }
   }
   if (declared?.checked !== undefined && (kind === 'milestone' || kind === 'junction' || kind === 'note')) {
@@ -953,7 +953,7 @@ function convertStep(o: Record<string, unknown>, id: string, uid: string, lane: 
 
 const STATUS_WORDS: Readonly<Record<string, ProgressStatus>> = { pending: 'pending', doing: 'doing', done: 'done', cancelled: 'cancelled', failed: 'failed' };
 
-/** Declared progress of a step (format 0.8.3): «state: done | pending | doing | cancelled | failed | <option>» or the detailed object */
+/** Declared progress of a step (the plan format): «state: done | pending | doing | cancelled | failed | <option>» or the detailed object */
 function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, id: string): DeclaredState | null {
   const { ctx } = h;
   const { kind, options } = sc;
@@ -1021,7 +1021,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
   }
   if (!isPlainObject(s)) return null;
   let declared: DeclaredState = {};
-  // status (v0.8.3) and the shorthand done: true/false must agree
+  // status and the shorthand done: true/false must agree
   const hb = typeof s['done'] === 'boolean' ? s['done'] : toBool(s['done']);
   if (s['done'] !== undefined && typeof s['done'] !== 'boolean') ctx.issue('error', 'value-not-canonical', { field: 'state.done', value: String(s['done']), expected: String(hb ?? false) }, [...path, 'done'], { nodeId: id });
   const status = typeof s['status'] === 'string' ? STATUS_WORDS[s['status']] : undefined;
@@ -1040,7 +1040,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
     }
     if (kind !== 'decision') declared.checked = hb;
   }
-  // Decisions: chosen, discarded and closed (AP2_DEC_RUTAS_MODELO, AP2_DEC_DESCARTAR_MODELO)
+  // Decisions: chosen, discarded and closed (REQ_DECISION_ROUTES_MODEL, REQ_DECISION_DISCARD_MODEL)
   const labels = new Set((options ?? []).map((o) => o.label));
   const optionList = (key: 'chosen' | 'discarded'): string[] | undefined => {
     const v = s[key];
@@ -1098,7 +1098,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
     declared.startedAt = startedAt;
     if (declared.phase === undefined && declared.checked === undefined && kind !== 'decision') declared.phase = 'doing';
   }
-  // Quantities and money (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO)
+  // Quantities and money (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL)
   if (s['achieved'] !== undefined || s['contributions'] !== undefined) {
     if (!sc.quantity) ctx.issue('warning', 'state-ignored', { step: id }, [...path, s['contributions'] !== undefined ? 'contributions' : 'achieved'], { nodeId: id });
     else {
@@ -1115,7 +1115,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
       declared.money = r.entries;
     }
   }
-  // Occurrences of a recurring step (AP2_REC_CUMPLIMIENTO)
+  // Occurrences of a recurring step (REQ_RECURRENCE_COMPLETION)
   if (Array.isArray(s['occurrences'])) {
     if (!sc.recurrence) ctx.issue('warning', 'state-ignored', { step: id }, [...path, 'occurrences'], { nodeId: id });
     else {
@@ -1142,7 +1142,7 @@ function parseState(s: unknown, sc: StateContext, path: SourcePath, h: Helpers, 
       declared.occurrences = results;
     }
   }
-  // Attempts of a retry loop (AP2_BUCLE_SALIDA)
+  // Attempts of a retry loop (REQ_LOOP_EXIT)
   if (Array.isArray(s['attempts'])) {
     if (!sc.retry) ctx.issue('warning', 'state-ignored', { step: id }, [...path, 'attempts'], { nodeId: id });
     else {
@@ -1257,7 +1257,7 @@ function parseOptions(v: unknown, path: SourcePath, h: Helpers, nodeId: string):
   return out;
 }
 
-/* ───────────── Checklists (APP_CHECKLIST) ───────────── */
+/* ───────────── Checklists (REQ_CHECKLIST) ───────────── */
 
 const CHECK_ID = /^[A-Za-z0-9_-]{1,24}$/;
 

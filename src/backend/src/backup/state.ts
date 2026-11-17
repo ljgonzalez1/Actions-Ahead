@@ -6,7 +6,7 @@ import type { FailureInfo } from './failure.ts';
 import type { Q } from './tables.ts';
 
 /**
- * The state machine of the backup in the main database (AP2_BACKUP_TOGGLE): one row «main» with the
+ * The state machine of the backup in the main database (REQ_BACKUP_TOGGLE): one row «main» with the
  * mode (disabled · rebuilding · available), the generation of the verified copy, the worker's lease
  * and a mirror of the checkpoint for the panel; the admin tasks (enable, restore) and the
  * incidents of the copy. The API replicas write requests here and the worker carries them out, so

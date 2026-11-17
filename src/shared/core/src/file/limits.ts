@@ -2,18 +2,18 @@ import { FILE_LIMITS, PLAN_LIMITS } from '@plan/config';
 import { isPlainObject } from './normalize.ts';
 
 /**
- * The one node counter of format 0.8.3 (AP2_LIMITE_NODOS), used by every validator (browser, API,
+ * The one node counter of the plan format (REQ_LIMIT_NODES), used by every validator (browser, API,
  * parts, edits) so the same file is counted the same everywhere.
  *
  * What a node is: every entry under «steps» of every line, and every group (box) of «groups».
  * Lines and tabs are containers with their own limits (PLAN_LIMITS.lines, TAB_LIMITS.tabs) and are
  * not nodes; the occurrences of a recurrence are derived on demand and are not nodes either.
  *
- *   · per file (and per part): the DECLARED nodes: step entries + groups, without expanding
- *     «repeat» (FILE_LIMITS.nodesPerFile = 16 384, inclusive);
- *   · per plan (after joining the parts): the EFFECTIVE nodes: a step with «repeat: n» counts n
- *     instances plus the milestone that keeps its key (n + 1), every other step 1, plus the groups
- *     (FILE_LIMITS.planNodes = 1 048 576, inclusive, or the server's PLAN_STEPS_MAX).
+ * Per file (and per part): the DECLARED nodes: step entries + groups, without expanding
+ * «repeat» (FILE_LIMITS.nodesPerFile = 16 384, inclusive);
+ * Per plan (after joining the parts): the EFFECTIVE nodes: a step with «repeat: n» counts n
+ * Instances plus the milestone that keeps its key (n + 1), every other step 1, plus the groups
+ * (FILE_LIMITS.planNodes = 1 048 576, inclusive, or the server's PLAN_STEPS_MAX).
  * Expansions are counted from the numbers written in the file, before anything is built, so a file
  * far over the limit is refused without taking the memory it would need.
  */

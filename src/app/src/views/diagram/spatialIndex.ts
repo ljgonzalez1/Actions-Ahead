@@ -3,7 +3,7 @@ import type { DiagramLayout } from '@plan/core';
 import type { Viewport } from './animate.ts';
 
 /**
- * AP2_ESCALA_RENDER: a uniform grid over the diagram, built once per layout, to find the stations
+ * REQ_SCALE_RENDER: a uniform grid over the diagram, built once per layout, to find the stations
  * and tracks inside a rectangle without going through all of them (culling while panning a plan
  * of thousands of steps, the hit test of the context menus). The answer is exactly the one of the
  * plain scan (cull.ts `visibleIn`): an item is returned when its box overlaps the rectangle.

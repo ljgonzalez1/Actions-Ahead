@@ -12,8 +12,8 @@ import { LeaveQuestion, useFlowExit } from './FlowExit.tsx';
 import { ImportActions, YamlImporter } from './importer/YamlImporter.tsx';
 
 /**
- * The direct upload of YAML from Options (v0.8.3 request: «Ofrecer una carga directa de YAML en
- * Opciones»), independent of the download and of the AI flow: the file (or the pasted text) is
+ * The direct upload of YAML from Options (owner's request: «Offer a direct
+ * YAML upload in Options»), independent of the download and of the AI flow: the file (or the pasted text) is
  * validated and previewed before anything changes, on the route chosen here — update the current
  * plan or replace it (with the replacement safeguards, checked again by the server).
  */

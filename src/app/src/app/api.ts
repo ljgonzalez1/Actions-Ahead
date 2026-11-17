@@ -69,7 +69,7 @@ interface SendOptions {
 
 async function send(method: string, path: string, body?: unknown, opts: SendOptions = {}): Promise<Response> {
   if (opts.ack && typeof navigator !== 'undefined' && navigator.onLine === false) throw offlineError();
-  const headers: Record<string, string> = { 'X-Requested-With': 'plan', ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { 'X-Requested-With': 'plan', ...opts.headers };
   if (opts.raw) headers['Content-Type'] = opts.contentType || 'application/octet-stream';
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
   const ctrl = new AbortController();
@@ -100,7 +100,7 @@ export async function json<T>(method: string, path: string, body?: unknown, opts
   if (res.status === 204) return undefined as T;
   try {
     const parsed = (await res.json()) as T;
-    // A session handed in the answer (sign-in, new password, its keys renewed: AP2_API_CADENA)
+    // A session handed in the answer (sign-in, new password, its keys renewed: REQ_API_CHAIN)
     noteSessionGrant(parsed);
     return parsed;
   } catch {
@@ -238,7 +238,6 @@ export const api = {
   shares: () => json<SharesResponse>('GET', '/api/shares'),
   createShare: (body: ShareCreateRequest) => change<{ share: ShareInfo }>('POST', '/api/shares', body, 'minor'),
   revokeShare: (id: number) => change<{ share: ShareInfo }>('POST', `/api/shares/${id}/revoke`, {}, 'minor'),
-  deleteShare: (id: number) => change<void>('DELETE', `/api/shares/${id}`, undefined, 'minor'),
   shareView: (token: string) => json<ShareViewResponse>('GET', `/api/share/${enc(token)}`),
   shareHead: (token: string) => json<ShareHeadResponse>('GET', `/api/share/${enc(token)}/head`),
   notes: () => json<NotesResponse>('GET', '/api/notes'),
@@ -261,7 +260,7 @@ export const api = {
 
   /* Notifications */
   pushKey: () => json<PushKeyResponse>('GET', '/api/push/key'),
-  // One subscription per account and device (AP2_PUSH_SUSCRIPCION): the server links it to this installation
+  // One subscription per account and device (REQ_PUSH_SUBSCRIPTION): the server links it to this installation
   pushSubscribe: (sub: PushSubscriptionJSON) => {
     const device = currentDevice();
     return json<void>('POST', '/api/push/subscribe', sub, { ack: 'minor', ...(device ? { headers: { [DEVICES.header]: device.uuid } } : {}) });
@@ -278,7 +277,7 @@ export const api = {
   freezeUser: (id: number, frozen: boolean) => json<{ user: AdminUser }>('POST', `/api/admin/users/${id}/${frozen ? 'freeze' : 'unfreeze'}`, {}, { ack: 'minor' }),
   deleteUser: (id: number) => json<void>('DELETE', `/api/admin/users/${id}`, undefined, { ack: 'major' }),
   audit: () => json<AuditResponse>('GET', '/api/admin/audit'),
-  // AP2_ADMIN_YAML: the plan of any account, without asking it (written in the activity log)
+  // REQ_ADMIN_YAML: the plan of any account, without asking it (written in the activity log)
   adminUserYaml: (id: number, withPrivate = false) => download(`/api/admin/users/${id}/plan/yaml${withPrivate ? '?private=1' : ''}`, 'plan.yaml', { timeoutMs: DOCX_GENERATION.clientTimeoutMs }),
   ips: () => json<{ rows: IpRow[] }>('GET', '/api/admin/ips'),
   trimPreview: () => json<TrimPreview>('POST', '/api/admin/trim/preview', {}),

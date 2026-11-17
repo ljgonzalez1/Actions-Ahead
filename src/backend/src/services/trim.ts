@@ -17,7 +17,7 @@ import type { StoredObject } from './storage/objectStore.ts';
  *    nor in its backup (the plan an upload replaced, which can still be restored);
  *  · objects of the catalog of the file storage (S3) without references, and incomplete uploads older
  *    than an hour, removed through the catalog (each re-checked under its lock, never one a restorable
- *    backup needs: AP2_S3_RECORTAR); files whose object is missing from the storage. Objects found
+ *    backup needs: REQ_S3_TRIM); files whose object is missing from the storage. Objects found
  *    only in the store are handled by the purge of the Storage panel;
  *  · tab links of tabs or lines that no longer exist;
  *  · old changes, revoked or expired tokens, used password resets, push subscriptions that keep

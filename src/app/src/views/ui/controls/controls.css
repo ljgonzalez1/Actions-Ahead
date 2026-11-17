@@ -1,4 +1,4 @@
-/* v0.8.3 · editor area: range sliders (dates, windows, money) — AP2_SLIDER_*, AP2_DINERO_CONTROLES */
+/* Editor area: range sliders (dates, windows, money) — REQ_SLIDER_*, REQ_MONEY_CONTROLS */
 
 .range-slider {
   display: flex;

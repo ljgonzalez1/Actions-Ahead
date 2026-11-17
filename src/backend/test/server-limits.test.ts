@@ -2,16 +2,17 @@ import type { PlanResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readMultipart, splitMultipart } from '../src/http/input.ts';
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * Server area · the import matrix (AP2_IMPORTACION_QA, AP2_LIMITE_YAML, AP2_LIMITE_NGINX server side,
- * AP2_YAML_PARTES_IMPORTAR): bytes counted before decoding (exactly the limit passes, one byte more is
+ * Server area · the import matrix (REQ_IMPORT_QA, REQ_LIMIT_YAML, REQ_LIMIT_NGINX server side,
+ * REQ_YAML_PARTS_IMPORT): bytes counted before decoding (exactly the limit passes, one byte more is
  * refused, multibyte text), nodes per file (10,000 / 16,384 / 16,385), nodes of the combined plan, and
  * parts out of order, repeated, missing, truncated and foreign. The revision never moves on a refusal.
  */
 
 const MIB64 = 67_108_864;
-const PLAN = uid('planlimites');
+const PLAN = uid('planlimits');
 const DELIVERY = 'entregalimites00001';
 
 const multipart = (files: Array<{ name: string; data: Buffer | string }>, fields: Record<string, string> = {}): { body: Buffer; type: string } => {
@@ -28,15 +29,15 @@ const multipart = (files: Array<{ name: string; data: Buffer | string }>, fields
 };
 
 /** A plan of `n` steps in one line */
-const planOf = (n: number, title = 'Límites'): string => {
-  const steps = Array.from({ length: n }, (_, i) => `      - { id: S${i}, title: Paso ${i} }`).join('\n');
-  return `format: 0.8.3\nplan:\n  uid: "${PLAN}"\n  title: ${title}\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\n`;
+const planOf = (n: number, title = 'Limits'): string => {
+  const steps = Array.from({ length: n }, (_, i) => `      - { id: S${i}, title: Step ${i} }`).join('\n');
+  return `format: ${FORMAT_VERSION}\nplan:\n  uid: "${PLAN}"\n  title: ${title}\n  start: 2026-11-01\nlines:\n  - uid: "${uid('linebig')}"\n    id: L\n    name: Line\n    steps:\n${steps}\n`;
 };
 
 /** One part of a delivery: header, steps of the line and the footer as the last key */
 const partOf = (index: number, total: number, from: number, count: number, delivery = DELIVERY): string => {
-  const steps = Array.from({ length: count }, (_, i) => `      - { id: S${from + i}, title: Paso ${from + i} }`).join('\n');
-  return `format: 0.8.3\npart: { plan: ${PLAN}, delivery: ${delivery}, name: plan, index: ${index}, total: ${total} }\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines:\n  - uid: "${uid('lineagrande')}"\n    id: L\n    name: Línea\n    steps:\n${steps}\nend: { delivery: ${delivery}, index: ${index}, total: ${total}, steps: ${count} }\n`;
+  const steps = Array.from({ length: count }, (_, i) => `      - { id: S${from + i}, title: Step ${from + i} }`).join('\n');
+  return `format: ${FORMAT_VERSION}\npart: { plan: ${PLAN}, delivery: ${delivery}, name: plan, index: ${index}, total: ${total} }\nplan:\n  uid: "${PLAN}"\n  title: Limits\n  start: 2026-11-01\nlines:\n  - uid: "${uid('linebig')}"\n    id: L\n    name: Line\n    steps:\n${steps}\nend: { delivery: ${delivery}, index: ${index}, total: ${total}, steps: ${count} }\n`;
 };
 
 describe('readMultipart · bytes counted as they arrive (no decoding, no parsing)', () => {
@@ -93,8 +94,8 @@ describe('the import matrix through the HTTP API', () => {
   const fresh = async (app: TestApp): Promise<Client> => {
     const admin = await app.login(ADMIN);
     const name = `prueba${n++}`;
-    await admin.ok(admin.post('/api/admin/users', { username: name, password: 'Prueba-pass-12345' }));
-    return app.login({ username: name, password: 'Prueba-pass-12345' });
+    await admin.ok(admin.post('/api/admin/users', { username: name, password: 'Test-pass-12345' }));
+    return app.login({ username: name, password: 'Test-pass-12345' });
   };
 
   beforeAll(async () => {
@@ -178,7 +179,7 @@ describe('the import matrix through the HTTP API', () => {
 
   it('bytes over HTTP: exactly MAX_UPLOAD_BYTES passes (multibyte), one more is refused; the transport limit has its own code', async () => {
     const c = await fresh(small);
-    const head = `format: 0.8.3\nplan:\n  uid: "${PLAN}"\n  title: Límites\n  start: 2026-11-01\nlines: []\n`;
+    const head = `format: ${FORMAT_VERSION}\nplan:\n  uid: "${PLAN}"\n  title: Limits\n  start: 2026-11-01\nlines: []\n`;
     // Pad with «ñ» (two bytes each) up to exactly 20,000 bytes
     const room = 20_000 - Buffer.byteLength(head) - 3;
     const exact = `${head}# ${'ñ'.repeat(Math.floor(room / 2))}${room % 2 ? 'x' : ''}\n`;

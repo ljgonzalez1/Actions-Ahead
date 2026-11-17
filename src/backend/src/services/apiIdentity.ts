@@ -18,7 +18,7 @@ export const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const MEDIA_PATTERN = /^(\d{1,15})\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/;
 
 /**
- * AP2_API_CADENA: who this API is, so the app can tell it apart from another one answering at an
+ * REQ_API_CHAIN: who this API is, so the app can tell it apart from another one answering at an
  * address of PUBLIC_API_URL (a staging copy, an old server, a mistyped DNS record).
  *  · instance: derived from the session secret and a random identifier of the database; the same
  *    for every replica, different for any other installation. The site server writes it in the

@@ -2,9 +2,10 @@ import { createHash, createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apiConfig, apiOrigin, apiUrl, ensureApi, findApiAgain, forgetApiSession, hasApiSession, keptFileKey, mediaUrl, noteSessionGrant, readApiConfig, sessionHeaders, setApiConfig } from '../src/app/endpoint.ts';
 import { base64Url, hmacSha256, sha256 } from '../src/lib/hmac.ts';
+import { APP_VERSION } from '@plan/config';
 
 /**
- * AP2_URL_SERVICIOS · AP2_API_CADENA · AP2_API_RUTA: where the app finds the API. The site writes the
+ * REQ_URL_SERVICES · REQ_API_CHAIN · REQ_API_PATH: where the app finds the API. The site writes the
  * addresses (in order), the path and the identity of the API in the page; the app asks every
  * address who it is and uses the first one in order that answers as this same API (its identity,
  * and for a signed-in account a proof made with the key of its session). On another origin the
@@ -71,8 +72,8 @@ describe('the configuration written by the site', () => {
   });
 });
 
-describe('AP2_API_CADENA · the chain of addresses', () => {
-  const ok = (instance = INSTANCE): Answer => ({ body: { instance, version: '0.8.3', path: '/api/', addresses: [] } });
+describe('REQ_API_CHAIN · the chain of addresses', () => {
+  const ok = (instance = INSTANCE): Answer => ({ body: { instance, version: APP_VERSION, path: '/api/', addresses: [] } });
 
   it('the first address that answers as this API is used; one that does not answer passes to the next', async () => {
     setApiConfig({ addresses: ['https://a.example.com', 'https://b.example2.com', 'self'], instance: INSTANCE });
@@ -116,7 +117,7 @@ describe('AP2_API_CADENA · the chain of addresses', () => {
   });
 });
 
-describe('AP2_API_CADENA · the session on another origin', () => {
+describe('REQ_API_CHAIN · the session on another origin', () => {
   it('kept from the answer of the sign-in, sent as «Authorization: Bearer», renewed by /api/auth/me and forgotten', () => {
     setApiConfig({ addresses: ['https://b.example2.com'] });
     expect(sessionHeaders()).toEqual({ 'X-Session-Transport': 'bearer' });
@@ -145,7 +146,7 @@ describe('AP2_API_CADENA · the session on another origin', () => {
 
 describe('HMAC-SHA-256 of the proofs (also on pages without crypto.subtle)', () => {
   it('gives what the API computes', () => {
-    for (const s of ['', 'abc', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'ñandú 🦤'.repeat(40)]) expect(Buffer.from(sha256(new TextEncoder().encode(s))).toString('hex')).toBe(createHash('sha256').update(s).digest('hex'));
+    for (const s of ['', 'abc', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'naïve 🦤'.repeat(40)]) expect(Buffer.from(sha256(new TextEncoder().encode(s))).toString('hex')).toBe(createHash('sha256').update(s).digest('hex'));
     for (const [k, m] of [['key', 'msg'], ['k'.repeat(100), 'proof:abc'], ['', ''], ['x'.repeat(64), 'y']] as const) expect(base64Url(hmacSha256(k, m))).toBe(createHmac('sha256', k).update(m).digest('base64url'));
   });
 });

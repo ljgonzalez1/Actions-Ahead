@@ -1,16 +1,16 @@
 /**
- * Format 0.8.3 (tasks.yaml) contract values shared by the parser, the exporter, the JSON Schema, the
+ * Format (tasks.yaml) contract values shared by the parser, the exporter, the JSON Schema, the
  * engine and every client: file and delivery limits, parts, priorities, highlight windows, states,
  * recurrences, quantities and the optional private sections. Every value here is part of the file
- * contract documented in data/README.md (AP2_DOC_SCHEMA): change both together.
+ * contract documented in data/README.md (REQ_DOC_SCHEMA): change both together.
  */
 import { HOUR_MS, MIB } from './units.ts';
 
-/* ───────────── Files, parts and deliveries (AP2_LIMITE_NODOS, AP2_LIMITE_YAML, AP2_YAML_PARTES_*) ───────────── */
+/* ───────────── Files, parts and deliveries (REQ_LIMIT_NODES, REQ_LIMIT_YAML, REQ_YAML_PARTS_*) ───────────── */
 
 export const FILE_LIMITS = {
   /**
-   * Admission limit per YAML file, inclusive (AP2_LIMITE_NODOS): applied to a single file AND to
+   * Admission limit per YAML file, inclusive (REQ_LIMIT_NODES): applied to a single file AND to
    * every part of a split delivery. Counts the declarations of the file: every step entry, every
    * line, every group and every tab (see countDeclaredNodes); «repeat» instances are not counted here.
    */
@@ -21,7 +21,7 @@ export const FILE_LIMITS = {
    * Expansions are precomputed and the delivery is refused before they are built.
    */
   planNodes: 1_048_576,
-  /** YAML bytes per delivery (AP2_LIMITE_YAML): 64 MiB, the sum of every part, measured in UTF-8 before decoding */
+  /** YAML bytes per delivery (REQ_LIMIT_YAML): 64 MiB, the sum of every part, measured in UTF-8 before decoding */
   yamlBytes: 64 * MIB,
   /** Files of one delivery */
   partsMax: 256,
@@ -38,7 +38,7 @@ export const ASSISTANT_NODES_PER_FILE = 10_000;
 /** Delivery identifier written in the header and footer of every part: 16 to 64 ASCII letters and digits */
 export const DELIVERY_ID_PATTERN = /^[A-Za-z0-9]{16,64}$/;
 
-/* ───────────── Priorities (AP2_PRIORIDAD_EDITAR, AP2_PRIORIDAD_DESTACAR) ───────────── */
+/* ───────────── Priorities (REQ_PRIORITY_EDIT, REQ_PRIORITY_HIGHLIGHT) ───────────── */
 
 /** Priority of a line or a step, from the most to the least important (YAML values, always English) */
 export const PRIORITY_LEVELS = ['very_high', 'high', 'normal', 'low'] as const;
@@ -57,14 +57,14 @@ export const PRIORITY_HIGHLIGHT_HOURS: Readonly<Record<Priority, number>> = {
   low: 6,
 };
 
-/* ───────────── Progress states (AP2_HACIENDO_MODELO, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO) ───────────── */
+/* ───────────── Progress states (REQ_DOING_MODEL, REQ_CANCEL_NODE, REQ_FORCE_STATE) ───────────── */
 
 /** Persisted progress of a step (the availability is computed apart: requirements, time, branches, blocks) */
 export const PROGRESS_STATUSES = ['pending', 'doing', 'done', 'cancelled', 'failed'] as const;
 export type ProgressStatus = (typeof PROGRESS_STATUSES)[number];
 
 /**
- * Classification of every event and node in every view (owner's request «Eventos y diagrama»).
+ * Classification of every event and node in every view (owner's request «Events and diagram»).
  * Exactly one category per event; the precedence is the order of this list (see classifyEvent).
  */
 export const EVENT_CATEGORIES = ['done', 'failed', 'cancelled', 'off_route', 'time_conflict', 'doing', 'waiting', 'todo'] as const;
@@ -73,12 +73,12 @@ export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 /** The Steps panel leaves out the events that stay blocked for longer than this (three days) */
 export const BLOCKED_LONG_MS = 72 * HOUR_MS;
 
-/* ───────────── Decisions (AP2_DEC_RUTAS_MODELO, AP2_DEC_DESCARTAR_MODELO) ───────────── */
+/* ───────────── Decisions (REQ_DECISION_ROUTES_MODEL, REQ_DECISION_DISCARD_MODEL) ───────────── */
 
 export const DECISION_SELECTIONS = ['single', 'multiple'] as const;
 export type DecisionSelection = (typeof DECISION_SELECTIONS)[number];
 
-/* ───────────── Blocking events and XOR groups (AP2_BLOQUEO_MODELO) ───────────── */
+/* ───────────── Blocking events and XOR groups (REQ_BLOCKING_MODEL) ───────────── */
 
 /**
  * How a blocking event becomes active: «doing» (from the moment it enters «doing» until it leaves
@@ -90,7 +90,7 @@ export type BlockActivation = (typeof BLOCK_ACTIVATIONS)[number];
 export const EXCLUSIVE_KEY_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 export const EXCLUSIVE_KEY_MAX = 32;
 
-/* ───────────── Groups (AP2_SUBOBJ_MODELO) ───────────── */
+/* ───────────── Groups (REQ_SUBGOAL_MODEL) ───────────── */
 
 export const GROUP_LIMITS = {
   /** Groups of a plan (boxes and sub-boxes) */
@@ -100,7 +100,7 @@ export const GROUP_LIMITS = {
   name: 300,
 } as const;
 
-/* ───────────── Retry loops (AP2_BUCLE_SALIDA) ───────────── */
+/* ───────────── Retry loops (REQ_LOOP_EXIT) ───────────── */
 
 export const RETRY_LIMITS = {
   /** Attempts of one retry loop when the plan does not say (bounded work per execution) */
@@ -108,7 +108,7 @@ export const RETRY_LIMITS = {
   maxAttempts: 10_000,
 } as const;
 
-/* ───────────── Recurrences and count goals (AP2_REC_MODELO, AP2_MATH_CUENTAS) ───────────── */
+/* ───────────── Recurrences and count goals (REQ_RECURRENCE_MODEL, REQ_MATH_ACCOUNTS) ───────────── */
 
 export const RECURRENCE_LIMITS = {
   /** Occurrences produced by one expansion request (a calendar range): bounded work */
@@ -121,10 +121,10 @@ export const RECURRENCE_LIMITS = {
   goalMax: 10_000,
 } as const;
 
-/* ───────────── Quantities and money (AP2_PARCIAL_MODELO, AP2_DINERO_MODELO) ───────────── */
+/* ───────────── Quantities and money (REQ_PARTIAL_MODEL, REQ_MONEY_MODEL) ───────────── */
 
 export const QUANTITY_LIMITS = {
-  /** Unit of a quantity («km», «páginas»…) */
+  /** Unit of a quantity («km», «pages»…) */
   unit: 40,
   /** Largest absolute value of a quantity */
   max: 1e12,
@@ -144,7 +144,7 @@ export const MONEY_LIMITS = {
 /** ISO 4217 currency code */
 export const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
-/* ───────────── Private sections of a full export (owner's request «Compartidos, notas, YAML y Word») ───────────── */
+/* ───────────── Private sections of a full export (owner's request «Shared links, notes, YAML and Word») ───────────── */
 
 export const PRIVATE_LIMITS = {
   shares: 1_000,

@@ -11,7 +11,7 @@ import { getState } from './store.ts';
 import { changeFailed, errorInfo, showSnack } from './ui.ts';
 
 /**
- * Notes of the person (APP_NOTAS), apart from the plan. The list comes from the server each time
+ * Notes of the person (REQ_NOTES), apart from the plan. The list comes from the server each time
  * the section opens, so the notes saved are there whenever the app is opened again. What is typed
  * and not saved yet stays in memory while the app is open (moving between sections keeps it), and
  * closing the page with unsaved text asks first. Saving is the floppy-disk button: a POST with the
@@ -31,7 +31,7 @@ export interface NotesState {
   saving: Readonly<Record<string, boolean>>;
   /** A note just created (its text gets the focus) */
   fresh: string | null;
-  /** v0.8.3 · archived notes (null: not read yet); they keep their text and uid, read only until restored */
+  /** Archived notes (null: not read yet); they keep their text and uid, read only until restored */
   archived: NoteInfo[] | null;
   archivedLoading: boolean;
   archivedFailed: boolean;
@@ -85,10 +85,10 @@ export async function loadNotes(): Promise<void> {
     const known = new Set(r.notes.map((n) => n.uid));
     const drafts = Object.fromEntries(Object.entries(state.drafts).filter(([uid]) => known.has(uid)));
     set({ list: r.notes, loading: false, drafts });
-    // v0.8.3: kept with the offline copy of the plan
+    // Kept with the offline copy of the plan
     keepNotes(r.notes);
   } catch {
-    // v0.8.3 offline: the notes kept on this device (read only until the connection is back)
+    // Offline: the notes kept on this device (read only until the connection is back)
     const kept = cachedNotes();
     if (kept && state.owner === owner) set({ list: kept, loading: false, failed: false });
     else set({ loading: false, failed: true });
@@ -163,7 +163,7 @@ export async function removeNote(uid: string): Promise<void> {
   showSnack(t().notes.deleted);
 }
 
-/* ───────────── v0.8.3 · archive and restore (the same uid, the same text) ───────────── */
+/* ─────────── archive and restore (the same uid, the same text) ───────────── */
 
 const byNewest = (a: NoteInfo, b: NoteInfo): number => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
 

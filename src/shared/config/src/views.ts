@@ -1,11 +1,11 @@
 /**
- * v0.8.3 tunables of the views area: the Kanban board (AP2_KANBAN_*), the calendar navigation and
- * «Crear evento» (section 4, AP2_REC_CALENDARIO, AP2_CALENDARIO_*), the search box (AP2_BUSCADOR_UI),
- * the tab chooser after a new sign-in (AP2_TABS_INICIO) and the boxes of the groups drawn in the
- * diagram (AP2_SUBOBJ_VISTA).
+ * Tunables of the views area: the Kanban board (REQ_KANBAN_*), the calendar navigation and
+ * «Create event» (section 4, REQ_RECURRENCE_CALENDAR, REQ_CALENDAR_*), the search box (REQ_SEARCH_UI),
+ * the tab chooser after a new sign-in (REQ_TABS_START) and the boxes of the groups drawn in the
+ * diagram (REQ_SUBGOAL_VIEW).
  */
 
-/** AP2_KANBAN_VISTA: columns of the automatic board (no WIP limit anywhere: there is none to set) */
+/** REQ_KANBAN_VIEW: columns of the automatic board (no WIP limit anywhere: there is none to set) */
 export const KANBAN_COLUMNS = ['todo', 'doing', 'done'] as const;
 export type KanbanColumn = (typeof KANBAN_COLUMNS)[number];
 
@@ -39,12 +39,12 @@ export const CALENDAR_NAV = {
   slotMinutes: 60,
   /** Months around the visible one whose occurrences are computed ahead (a quick «next» shows them at once) */
   prefetchMonths: 1,
-  /** Long press on a free cell (touch) opens «Crear evento» (ms); moving more than tolerancePx cancels it */
+  /** Long press on a free cell (touch) opens «Create event» (ms); moving more than tolerancePx cancels it */
   longPressMs: 520,
   longPressTolerancePx: 10,
 } as const;
 
-/** AP2_BUSCADOR_UI: the search box */
+/** REQ_SEARCH_UI: the search box */
 export const SEARCH_UI = {
   /** Pause after the last key before a query is sent (ms) */
   debounceMs: 180,
@@ -58,7 +58,7 @@ export const SEARCH_UI = {
   serverTimeoutMs: 6500,
 } as const;
 
-/** AP2_SUBOBJ_VISTA: boxes of the groups (and sub-boxes) drawn in the diagram, in rem */
+/** REQ_SUBGOAL_VIEW: boxes of the groups (and sub-boxes) drawn in the diagram, in rem */
 export const GROUP_BOXES = {
   /** Room between a box and what it contains, per level of boxes inside it */
   padRem: 0.32,

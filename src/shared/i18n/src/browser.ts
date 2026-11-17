@@ -37,7 +37,7 @@ export function browserSignals(): Omit<LocaleSignals, 'saved' | 'country'> {
 }
 
 /**
- * The 12 or 24 hours of this device (APP_RELOJ): what its own regional format uses — the language
+ * The 12 or 24 hours of this device (REQ_CLOCK): what its own regional format uses — the language
  * and region of the browser, and on some systems the person's 24-hour switch. Used while the person
  * keeps «automatic»; the language of the app does not decide it.
  */

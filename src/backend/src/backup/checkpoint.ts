@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import type { Q } from './tables.ts';
 
 /**
- * The checkpoint, in the backup database (AP2_BACKUP_SYNC): the generation of the copy (a new one
+ * The checkpoint, in the backup database (REQ_BACKUP_SYNC): the generation of the copy (a new one
  * per clone), the last commit sequence applied and whether the generation was verified. It is
  * changed in the same transaction that applies a batch (or that swaps a new clone in), so the copy
  * and its checkpoint can never disagree: after a crash or a lost answer the worker reads it again

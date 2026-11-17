@@ -7,7 +7,7 @@ import { getState, update } from './store.ts';
 import type { AppState, Section, View } from './types.ts';
 
 /**
- * AP2_NAVEGAR_AL_CREAR (and AP2_GRAFO_VECINOS, AP2_CALENDARIO_NODO, the search): one way to take the
+ * REQ_NAVIGATE_ON_CREATE (and REQ_GRAPH_NEIGHBORS, REQ_CALENDAR_NODE, the search): one way to take the
  * person to a step by its uid, from anywhere (the calendar, the search, the editor, a menu, a node
  * just created). It opens the tab that shows its line (the main tab when none does), expands what
  * hides it (its collapsed line, and its groups through the registered expanders), shows the
@@ -49,7 +49,7 @@ export interface NavigateEffects {
 export type AncestorExpander = (stepUid: string, plan: CompiledPlan) => string[] | void;
 const expanders: AncestorExpander[] = [];
 
-/** For the groups of steps (AP2_SUBOBJ_*): open what contains a step before showing it */
+/** For the groups of steps (REQ_SUBGOAL_*): open what contains a step before showing it */
 export function registerAncestorExpander(fn: AncestorExpander): () => void {
   expanders.push(fn);
   return () => {

@@ -26,13 +26,13 @@ import type { ThumbWorker } from './thumbs.ts';
  *  3. The displayed name is the uploaded one, cleaned; the real (stored and downloaded) name only
  *     uses [A-Za-z0-9., _-].
  *  4. The file (in a zip archive, deflated when that saves room) and its thumbnail go to the object
- *     store (S3) under keys of their own hashes (AP2_S3_CLAVES_USUARIO): «users/{uid}/documents/…» and
+ *     store (S3) under keys of their own hashes (REQ_S3_KEYS_USER): «users/{uid}/documents/…» and
  *     «users/{uid}/thumbnails/…», each reserved in the catalog before it is written. The row, the
  *     references of both objects (the thumbnail points to its original) and the change of the account
  *     are written in one transaction that checks, again, the limits of the step or line and the
  *     account's quota (several devices may upload at once). When it fails, the objects are removed.
  *  5. Reading checks the owner through the references of the catalog, and failures of the store are
- *     told apart (AP2_S3_RECUPERAR): missing (404), denied (502), timeout or unavailable (503, retry).
+ *     told apart (REQ_S3_RECOVER): missing (404), denied (502), timeout or unavailable (503, retry).
  */
 
 /** The reference kind of attachments in the catalog of stored objects */
@@ -70,7 +70,7 @@ function metaOf(r: Row): AttachmentMeta {
 }
 
 /**
- * The object store failed (AP2_S3_RECUPERAR): a missing object, refused keys and passing failures are
+ * The object store failed (REQ_S3_RECOVER): a missing object, refused keys and passing failures are
  * told apart; the details go to the log (never the keys).
  */
 export function storageFailed(e: unknown, log: Log, missing: () => AppError = () => notFound('file-missing', 'The file is not in the storage any more')): never {

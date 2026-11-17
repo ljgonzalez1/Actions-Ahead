@@ -116,7 +116,7 @@ export const deleteUser = (u: AdminUser) =>
     },
   );
 
-/** AP2_ADMIN_YAML: the plan of an account as YAML (with its private sections when asked) */
+/** REQ_ADMIN_YAML: the plan of an account as YAML (with its private sections when asked) */
 export async function downloadUserYaml(u: AdminUser, withPrivate = false): Promise<boolean> {
   try {
     const r = await api.adminUserYaml(u.id, withPrivate);

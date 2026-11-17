@@ -1,11 +1,11 @@
 import { FILE_LIMITS } from '@plan/config';
 
 /**
- * Size of the YAML of a delivery (AP2_LIMITE_YAML): at most FILE_LIMITS.yamlBytes (64 MiB =
+ * Size of the YAML of a delivery (REQ_LIMIT_YAML): at most FILE_LIMITS.yamlBytes (64 MiB =
  * 67 108 864 bytes) of UTF-8, the sum of every file or part, measured BEFORE decoding, parsing or
  * expanding anything. Exactly the limit is accepted; one byte more is refused. The browser checks
  * File.size early; the API checks the bytes it received and is the authority. This limit is the
- * YAML data, apart from the HTTP body limit of the gateway (AP2_LIMITE_NGINX).
+ * YAML data, apart from the HTTP body limit of the gateway (REQ_LIMIT_NGINX).
  */
 
 export interface YamlByteCheck {

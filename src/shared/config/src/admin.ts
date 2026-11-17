@@ -6,7 +6,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from './units.ts';
 
 /** Activity log shown to the administrator (text only, newest first) */
 /**
- * The rolling activity log (AP2_LOG_RODANTE), one table for everybody: each account keeps its latest
+ * The rolling activity log (REQ_LOG_ROLLING), one table for everybody: each account keeps its latest
  * `userKeep` actions (its own history); the administration (the administrator, the server and the
  * attempts without an account) keeps its latest `adminKeep`; the administrator sees those together
  * with the latest `adminPerUser` of every account. These are the defaults of ACTIVITY_LOG_USER_MAX,

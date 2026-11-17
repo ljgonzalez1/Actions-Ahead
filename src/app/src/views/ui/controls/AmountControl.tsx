@@ -6,7 +6,7 @@ import { RangeSlider } from './RangeSlider.tsx';
 import './controls.css';
 
 /**
- * AP2_DINERO_CONTROLES: an amount (money in minor units, or a partial quantity in its smallest step)
+ * REQ_MONEY_CONTROLS: an amount (money in minor units, or a partial quantity in its smallest step)
  * with a slider and an exact field on the same value. The slider goes from 0 to the target; an amount
  * above it stays exact in the field and the thumb waits at the end with an «exceeds» mark. The field
  * keeps an invalid text with its error while the last valid amount drives the slider; the slider

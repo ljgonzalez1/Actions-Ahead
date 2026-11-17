@@ -115,7 +115,7 @@ export function checkConsistency(plan: CompiledPlan, now: Date = new Date()): Is
     }
   }
 
-  // v0.8.3 XOR groups (AP2_BLOQUEO_EVAL): fixed windows of two members that overlap would make two
+  // XOR groups (REQ_BLOCKING_EVAL): fixed windows of two members that overlap would make two
   // occupants at once; the engine keeps only one (and flags the conflict), the file is warned
   for (const [group, members] of Object.entries(plan.exclusives ?? {})) {
     const windows = members

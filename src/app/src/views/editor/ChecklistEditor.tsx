@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 
 /**
- * Editor of the optional checklist of a step (APP_CHECKLIST): items with sub-items up to
+ * Editor of the optional checklist of a step (REQ_CHECKLIST): items with sub-items up to
  * PLAN_LIMITS.checklistDepth levels. Each row is dragged by its handle: up and down to reorder (with
  * its sub-items), sideways to change its level; buttons do the same from the keyboard. The ids of
  * existing items are kept (their progress refers to them).

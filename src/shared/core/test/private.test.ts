@@ -2,7 +2,7 @@ import { NOTES } from '@plan/config';
 import { describe, expect, it } from 'vitest';
 import { describeShareStatus, isSafeStorageKey, mergePrivateSections, readPrivateSections, renderPrivateSections, type PrivateSections } from '../src/file/private.ts';
 
-/** Owner's request «Compartidos, notas, YAML y Word»: private sections of a full export */
+/** Owner's request «Shared links, notes, YAML and Word»: private sections of a full export */
 
 const U = (c: string) => c.repeat(64);
 const USER = U('u');
@@ -13,17 +13,17 @@ const SHA = 'a'.repeat(64);
 
 const EXPORT = {
   shares: [
-    { token: 'abcd1234efgh5678', label: 'Para mi hermana', tabs: ['SALUD'], created_at: '2026-11-01T10:00:00Z', expires_at: null, revoked_at: null },
-    { token: 'revocado00000001', label: 'Antiguo', tabs: 'all', created_at: '2026-10-01T10:00:00Z', expires_at: null, revoked_at: '2026-10-15T08:00:00Z' },
-    { token: 'caducado00000001', label: null, tabs: ['TRABAJO', 'CASA'], created_at: '2026-09-01T10:00:00-03:00', expires_at: '2026-10-01T00:00:00Z', revoked_at: null, last_seen_at: '2026-09-20T10:00:00Z' },
+    { token: 'abcd1234efgh5678', label: 'For my sister', tabs: ['HEALTH'], created_at: '2026-11-01T10:00:00Z', expires_at: null, revoked_at: null },
+    { token: 'revocado00000001', label: 'Old', tabs: 'all', created_at: '2026-10-01T10:00:00Z', expires_at: null, revoked_at: '2026-10-15T08:00:00Z' },
+    { token: 'caducado00000001', label: null, tabs: ['WORK', 'HOUSE'], created_at: '2026-09-01T10:00:00-03:00', expires_at: '2026-10-01T00:00:00Z', revoked_at: null, last_seen_at: '2026-09-20T10:00:00Z' },
   ],
   notes: [
-    { uid: U('n'), body: 'Llamar al dentista', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z', archived_at: null, position: 1 },
+    { uid: U('n'), body: 'Call the dentist', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-02T10:00:00Z', archived_at: null, position: 1 },
     { uid: U('m'), body: 'Idea archivada', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', archived_at: '2026-10-03T10:00:00Z', position: 2 },
   ],
   objects: [
-    { uid: U('o'), owner: STEP, owner_kind: 'step', kind: 'document', name: 'Contrato.pdf', mime: 'application/pdf', size_bytes: 12345, sha256: SHA, key: `users/${USER}/documents/${SHA}-1730000000000.pdf`, created_at: '2026-11-01T10:00:00Z' },
-    { uid: U('p'), owner: USER, owner_kind: 'user', kind: 'avatar', name: 'Foto.webp', mime: 'image/webp', size_bytes: 2048, sha256: 'b'.repeat(64), key: `users/${USER}/avatars/${'b'.repeat(64)}-1730000000000.webp`, created_at: null },
+    { uid: U('o'), owner: STEP, owner_kind: 'step', kind: 'document', name: 'Contract.pdf', mime: 'application/pdf', size_bytes: 12345, sha256: SHA, key: `users/${USER}/documents/${SHA}-1730000000000.pdf`, created_at: '2026-11-01T10:00:00Z' },
+    { uid: U('p'), owner: USER, owner_kind: 'user', kind: 'avatar', name: 'Photo.webp', mime: 'image/webp', size_bytes: 2048, sha256: 'b'.repeat(64), key: `users/${USER}/avatars/${'b'.repeat(64)}-1730000000000.webp`, created_at: null },
   ],
 };
 
@@ -35,7 +35,7 @@ describe('private sections · reading and sanitizing', () => {
     const r = read(EXPORT);
     expect(r.problems).toEqual([]);
     expect(r.sections.shares.map((s) => s.token)).toEqual(['abcd1234efgh5678', 'revocado00000001', 'caducado00000001']);
-    expect(r.sections.shares[2]).toEqual({ token: 'caducado00000001', label: null, tabs: ['TRABAJO', 'CASA'], createdAt: '2026-09-01T13:00:00.000Z', expiresAt: '2026-10-01T00:00:00.000Z', revokedAt: null, lastSeenAt: '2026-09-20T10:00:00.000Z' });
+    expect(r.sections.shares[2]).toEqual({ token: 'caducado00000001', label: null, tabs: ['WORK', 'HOUSE'], createdAt: '2026-09-01T13:00:00.000Z', expiresAt: '2026-10-01T00:00:00.000Z', revokedAt: null, lastSeenAt: '2026-09-20T10:00:00.000Z' });
     expect(r.sections.notes[1]).toMatchObject({ uid: U('m'), archivedAt: '2026-10-03T10:00:00.000Z' });
     expect(r.sections.objects[0]).toMatchObject({ ownerKind: 'step', sizeBytes: 12345, sha256: SHA });
   });
@@ -49,14 +49,14 @@ describe('private sections · reading and sanitizing', () => {
 
   it('cleans control and invisible characters from texts', () => {
     const r = read({
-      shares: [{ ...EXPORT.shares[0], label: 'Para\u0000 mi‮ hermana​' }],
-      notes: [{ ...EXPORT.notes[0], body: 'Línea 1\r\nLínea\u0007 2⁦  ' }],
-      objects: [{ ...EXPORT.objects[0], name: '../Con\u0001trato<x>.pdf' }],
+      shares: [{ ...EXPORT.shares[0], label: 'For\u0000 my‮ sister​' }],
+      notes: [{ ...EXPORT.notes[0], body: 'Line 1\r\nLine\u0007 2⁦  ' }],
+      objects: [{ ...EXPORT.objects[0], name: '../Con\u0001tract<x>.pdf' }],
     });
     expect(r.problems).toEqual([]);
-    expect(r.sections.shares[0]?.label).toBe('Para mi hermana');
-    expect(r.sections.notes[0]?.body).toBe('Línea 1\nLínea 2');
-    expect(r.sections.objects[0]?.name).toBe('..Contratox.pdf');
+    expect(r.sections.shares[0]?.label).toBe('For my sister');
+    expect(r.sections.notes[0]?.body).toBe('Line 1\nLine 2');
+    expect(r.sections.objects[0]?.name).toBe('..Contractx.pdf');
   });
 
   it('refuses malicious or wrong identifiers, keys, hashes and instants (the item is left out)', () => {
@@ -98,7 +98,7 @@ describe('private sections · reading and sanitizing', () => {
   it('duplicated tokens or uids keep the first one', () => {
     const r = read({ shares: [EXPORT.shares[0], EXPORT.shares[0]], notes: [EXPORT.notes[0], { ...EXPORT.notes[0], body: 'otra' }] });
     expect(r.problems.map((p) => p.code)).toEqual(['private-duplicate', 'private-duplicate']);
-    expect(r.sections.notes[0]?.body).toBe('Llamar al dentista');
+    expect(r.sections.notes[0]?.body).toBe('Call the dentist');
   });
 });
 
@@ -146,7 +146,7 @@ describe('private sections · re-import without duplicates or resurrections', ()
       shares: [
         { ...EXPORT.shares[1], revoked_at: null, expires_at: null },
         { ...EXPORT.shares[2], expires_at: '2027-01-01T00:00:00Z' },
-        { ...EXPORT.shares[0], expires_at: '2027-01-01T00:00:00Z', label: 'Hermana', tabs: 'all' },
+        { ...EXPORT.shares[0], expires_at: '2027-01-01T00:00:00Z', label: 'Sister', tabs: 'all' },
       ],
     }).sections;
     const r = mergePrivateSections(current, incoming, opts);
@@ -155,7 +155,7 @@ describe('private sections · re-import without duplicates or resurrections', ()
     expect(byToken.get('caducado00000001')?.expiresAt).toBe('2026-10-01T00:00:00.000Z');
     expect(describeShareStatus(byToken.get('caducado00000001')!, NOW)).toBe('expired');
     // Active link: the label comes from the file, the expiry stays the earlier one (none → the file's), the tabs are never widened
-    expect(byToken.get('abcd1234efgh5678')).toMatchObject({ label: 'Hermana', expiresAt: '2027-01-01T00:00:00.000Z', tabs: ['SALUD'] });
+    expect(byToken.get('abcd1234efgh5678')).toMatchObject({ label: 'Sister', expiresAt: '2027-01-01T00:00:00.000Z', tabs: ['HEALTH'] });
     expect(r.report.unchanged.map((x) => x.id).sort()).toEqual(['caducado00000001', 'revocado00000001']);
   });
 
@@ -176,13 +176,13 @@ describe('private sections · re-import without duplicates or resurrections', ()
     const current = read(EXPORT).sections;
     const incoming = read({
       notes: [
-        { ...EXPORT.notes[0], body: 'Llamar al dentista mañana', updated_at: '2026-11-08T10:00:00Z', archived_at: '2026-11-08T10:00:00Z' },
-        { ...EXPORT.notes[1], body: 'Vieja', updated_at: '2026-01-01T00:00:00Z' },
+        { ...EXPORT.notes[0], body: 'Call the dentist tomorrow', updated_at: '2026-11-08T10:00:00Z', archived_at: '2026-11-08T10:00:00Z' },
+        { ...EXPORT.notes[1], body: 'Old', updated_at: '2026-01-01T00:00:00Z' },
       ],
     }).sections;
     const r = mergePrivateSections(current, incoming, opts);
     expect(r.sections.notes).toHaveLength(2);
-    expect(r.sections.notes[0]).toMatchObject({ uid: U('n'), body: 'Llamar al dentista mañana', archivedAt: '2026-11-08T10:00:00.000Z', createdAt: '2026-11-01T10:00:00.000Z' });
+    expect(r.sections.notes[0]).toMatchObject({ uid: U('n'), body: 'Call the dentist tomorrow', archivedAt: '2026-11-08T10:00:00.000Z', createdAt: '2026-11-01T10:00:00.000Z' });
     expect(r.sections.notes[1]?.body).toBe('Idea archivada');
     expect(r.report.updated).toEqual([{ kind: 'note', id: U('n') }]);
     expect(r.sections.shares).toHaveLength(3);
@@ -194,7 +194,7 @@ describe('private sections · re-import without duplicates or resurrections', ()
       objects: [
         { ...base, uid: U('q'), key: `users/${U('x')}/documents/${SHA}-1.pdf` },
         { ...base, uid: U('r'), owner: U('z') },
-        { ...base, uid: U('o'), name: 'Contrato firmado.pdf' },
+        { ...base, uid: U('o'), name: 'Contract signed.pdf' },
       ],
     }).sections;
     const current = read({ objects: [base] }).sections;
@@ -204,7 +204,7 @@ describe('private sections · re-import without duplicates or resurrections', ()
       { kind: 'object', id: U('r'), code: 'private-object-owner-unknown' },
     ]);
     expect(r.sections.objects).toHaveLength(1);
-    expect(r.sections.objects[0]?.name).toBe('Contrato firmado.pdf');
+    expect(r.sections.objects[0]?.name).toBe('Contract signed.pdf');
     const conflict = mergePrivateSections(current, read({ objects: [{ ...base, sha256: 'c'.repeat(64) }] }).sections, opts);
     expect(conflict.report.rejected).toEqual([{ kind: 'object', id: U('o'), code: 'private-object-conflict' }]);
     expect(conflict.sections.objects[0]?.sha256).toBe(SHA);

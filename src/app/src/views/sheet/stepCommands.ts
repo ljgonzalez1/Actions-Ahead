@@ -4,7 +4,7 @@ import type { Messages } from '@plan/i18n';
 import type { IconName } from '../../lib/icons.ts';
 
 /**
- * AP2_HACIENDO_UI, AP2_CANCELAR_NODO, AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR: the state commands of a
+ * REQ_DOING_UI, REQ_CANCEL_NODE, REQ_FORCE_STATE, REQ_TIMERS_FORCE: the state commands of a
  * step («Start», «Pause», «Cancel», «Restore», «Mark as failed», and the forced variants that need
  * an exception). One list, used by the context menu of the diagram (`registerNodeAction`), the sheet
  * and the editor, so every place offers the same transitions with the same rules:
@@ -67,7 +67,7 @@ export function listTitles(plan: CompiledPlan, ids: readonly string[], m: Messag
 }
 
 /**
- * What a transition does to the other steps, in one sentence per kind of effect (AP2_CANCELAR_NODO:
+ * What a transition does to the other steps, in one sentence per kind of effect (REQ_CANCEL_NODE:
  * which successors leave the route and which keep an alternative still open). Notes follow their
  * step and are not listed; a step that leaves the route is never also «still open».
  */
@@ -101,7 +101,7 @@ function rejectionText(plan: CompiledPlan, ev: Evaluation, intent: Intent, m: Me
   return r.rejected ? m.intents[r.msg.code](r.msg.params) : null;
 }
 
-/** A wait whose timer has not come yet (AP2_TIMERS_FORZAR: completing it is an exception) */
+/** A wait whose timer has not come yet (REQ_TIMERS_FORCE: completing it is an exception) */
 export function isTimerAhead(plan: CompiledPlan, ev: Evaluation, id: string, now: Date): boolean {
   const node = plan.nodes[id];
   const t = ev.nodes[id]?.timing;
@@ -125,7 +125,7 @@ export function listStepCommands(input: StepCommandInput): StepCommand[] {
   const cancelled = ne.record.phase === 'cancelled';
   const failed = ne.record.phase === 'failed';
 
-  // Start / pause (AP2_HACIENDO_UI): only for steps a person does
+  // Start / pause (REQ_DOING_UI): only for steps a person does
   if (node.checkable && !ne.done && !cancelled && !failed) {
     if (ne.progress === 'doing') {
       out.push({ id: 'pause', to: 'pending', intent: { type: 'pause', nodeId: id }, label: c.pause, icon: 'pause', disabled: false, hint: c.pauseHint, confirm: 'none', preview: null });
@@ -135,7 +135,7 @@ export function listStepCommands(input: StepCommandInput): StepCommand[] {
       if (!rejected) out.push({ id: 'start', to: 'doing', intent, label: c.start, icon: 'play', disabled: false, hint: c.startHint, confirm: 'none', preview: null });
       else {
         const p = preview('doing');
-        // A rule a confirmed exception can override: «Start anyway…» (AP2_FORZAR_ESTADO)
+        // A rule a confirmed exception can override: «Start anyway…» (REQ_FORCE_STATE)
         if (p.allowed && !p.forbidden.length && p.exceptionsNeeded.length) out.push({ id: 'force-start', to: 'doing', intent: null, label: c.forceStart, icon: 'play', disabled: false, hint: rejected, confirm: 'exception', preview: p });
         else out.push({ id: 'start', to: 'doing', intent, label: c.start, icon: 'play', disabled: true, hint: rejected, confirm: 'none', preview: p });
       }
@@ -143,7 +143,7 @@ export function listStepCommands(input: StepCommandInput): StepCommand[] {
   }
 
   // Completion that needs an exception (a timer not due yet, a block…). A wait before its time is
-  // completed through the exception (AP2_TIMERS_FORZAR), even when a plain check would pass
+  // completed through the exception (REQ_TIMERS_FORCE), even when a plain check would pass
   if (node.checkable && !ne.done && !cancelled) {
     const check = planIntent(plan, ev, { type: 'check', nodeId: id });
     const rejected = !!check.rejected && !check.needsLateConfirm && !check.needsInput;
@@ -166,7 +166,7 @@ export function listStepCommands(input: StepCommandInput): StepCommand[] {
     }
   }
 
-  // Cancel / restore (AP2_CANCELAR_NODO): the preview says which successors leave the route
+  // Cancel / restore (REQ_CANCEL_NODE): the preview says which successors leave the route
   if (cancelled) {
     const intent: Intent = { type: 'uncancel', nodeId: id };
     const rejected = rejectionText(plan, ev, intent, m);

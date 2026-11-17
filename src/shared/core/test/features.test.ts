@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPlanText } from '../src/file/index.ts';
 import { agendaMonth, agendaWeek, buildTimeline, dueNotifications, evaluatePlan, layoutDiagram, summarizeChanges, type CompiledPlan } from '../src/index.ts';
 import { at, done, loadYaml, planWith } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 const U = (c: string) => c.repeat(64);
 const NOW = at('2026-11-04T10:00:00');
@@ -12,7 +13,7 @@ const MONDAY = 1;
 const SUNDAY = 0;
 
 const base = (extra = '') =>
-  `format: 0.8.3\nplan:\n  uid: "${U('p')}"\n  title: Plan\n  start: "2026-11-04"\nlines:\n  - uid: "${U('l')}"\n    id: A\n    name: Line A\n    goal: A2\n    steps:\n      - { uid: "${U('a')}", id: A1, title: One }\n      - { uid: "${U('b')}", id: A2, title: Two, requires: A1 }\n${extra}`;
+  `format: ${FORMAT_VERSION}\nplan:\n  uid: "${U('p')}"\n  title: Plan\n  start: "2026-11-04"\nlines:\n  - uid: "${U('l')}"\n    id: A\n    name: Line A\n    goal: A2\n    steps:\n      - { uid: "${U('a')}", id: A1, title: One }\n      - { uid: "${U('b')}", id: A2, title: Two, requires: A1 }\n${extra}`;
 
 describe('uid reconciliation (an upload over the current plan)', () => {
   const prev = loadPlanText(base()).definition!;
@@ -64,21 +65,21 @@ describe('change summary', () => {
   it('reports tabs, priorities, progress written in the file and files that go with deleted steps', () => {
     const tabs = (list: string) => `tabs:\n${list}`;
     const withTabs = (t: string, extra = '') => base(extra).replace('lines:\n', `${t}lines:\n`);
-    const prev = loadPlanText(withTabs(tabs(`  - { uid: "${U('t')}", id: CASA, name: Casa }\n  - { uid: "${U('u')}", id: VIAJE, name: Viaje }\n`))).definition!;
+    const prev = loadPlanText(withTabs(tabs(`  - { uid: "${U('t')}", id: HOUSE, name: House }\n  - { uid: "${U('u')}", id: VIAJE, name: Trip }\n`))).definition!;
     const next = loadPlanText(
-      withTabs(tabs(`  - { uid: "${U('t')}", id: CASA, name: Hogar }\n  - { uid: "${U('v')}", id: SALUD, name: Salud }\n`))
-        .replace('    name: Line A\n', '    name: Line A\n    priority: high\n    tabs: [CASA, SALUD]\n')
+      withTabs(tabs(`  - { uid: "${U('t')}", id: HOUSE, name: Home }\n  - { uid: "${U('v')}", id: HEALTH, name: Health }\n`))
+        .replace('    name: Line A\n', '    name: Line A\n    priority: high\n    tabs: [HOUSE, HEALTH]\n')
         .replace(`id: A1, title: One }`, `id: A1, title: One, state: done }`)
         .replace(`      - { uid: "${U('b')}", id: A2, title: Two, requires: A1 }\n`, '')
         .replace('goal: A2', 'goal: A1'),
     ).definition!;
     const s = summarizeChanges(prev, next, {}, { [U('b')]: 2 });
     const byCode = (c: string) => s.items.filter((i) => i.code === c).map((i) => i.params);
-    expect(byCode('tab-renamed')).toEqual([{ from: 'Casa', to: 'Hogar' }]);
-    expect(byCode('tab-new')).toEqual([{ name: 'Salud' }]);
-    expect(byCode('tab-deleted')).toEqual([{ name: 'Viaje' }]);
+    expect(byCode('tab-renamed')).toEqual([{ from: 'House', to: 'Home' }]);
+    expect(byCode('tab-new')).toEqual([{ name: 'Health' }]);
+    expect(byCode('tab-deleted')).toEqual([{ name: 'Trip' }]);
     expect(byCode('line-priority')).toEqual([{ name: 'Line A', from: 'normal', to: 'high' }]);
-    expect(byCode('line-tabs')).toEqual([{ name: 'Line A', tabs: 'Hogar, Salud' }]);
+    expect(byCode('line-tabs')).toEqual([{ name: 'Line A', tabs: 'Health, Home' }]);
     expect(byCode('step-done')).toEqual([{ title: 'One' }]);
     expect(byCode('files-lost')).toEqual([{ title: 'Two', count: 2 }]);
     // Declaring it pending unchecks a step that was done

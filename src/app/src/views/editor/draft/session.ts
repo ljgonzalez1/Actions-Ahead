@@ -3,7 +3,7 @@ import { issueField } from '../issueField.ts';
 import { CHECKLIST_TYPES, type DraftField, type DraftProblem, type EditorMode, type NodeDraft } from './draft.ts';
 
 /**
- * AP2_EDITOR_SIMPLE, AP2_EDITOR_AVANZADO, AP2_EDITOR_AJUSTE: where every field of the draft lives in
+ * REQ_EDITOR_SIMPLE, REQ_EDITOR_ADVANCED, REQ_EDITOR_TUNING: where every field of the draft lives in
  * each mode, and what happens to the place the person is at when the mode changes.
  *
  *  · simple (default): guided stages type → location → properties → requirements → review, back and

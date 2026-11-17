@@ -1,7 +1,7 @@
 import { describeLocalTime, getLocalEpochMs, readLocalDateTime, readLocalEpochMs } from '@plan/core';
 
 /**
- * AP2_SLIDER_VISTA, AP2_SLIDER_EDITAR, AP2_SLIDER_SINCRONIZAR: the model of the date and time
+ * REQ_SLIDER_VIEW, REQ_SLIDER_EDIT, REQ_SLIDER_SYNC: the model of the date and time
  * sliders, apart from any component (the tests drive it directly).
  *
  *  · Values are WALL-CLOCK readings, as the plan writes them («2026-11-10 17:30»): whole days for

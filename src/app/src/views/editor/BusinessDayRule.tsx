@@ -6,7 +6,7 @@ import { previewBusinessDayRule, readBusinessDays } from './draft/businessDays.t
 import type { DateValue } from './model.ts';
 
 /**
- * AP2_FECHAS_HABILES_EDITOR: «N business days after completing X» for any date of a step, the same
+ * REQ_DATES_BUSINESS_DAYS_EDITOR: «N business days after completing X» for any date of a step, the same
  * piece in both modes. The requirement is chosen from the plan by its uid (written as its key), N is
  * an integer ≥ 0, and the preview says, with the working calendar of the plan, which day it gives
  * from the real completion of X — or that it is waiting for X — and which days were skipped.

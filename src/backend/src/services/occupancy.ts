@@ -5,7 +5,7 @@ import { nowIso } from '../db/util.ts';
 import { AppError } from './errors.ts';
 
 /**
- * Atomic rules that span several rows (AP2_BLOQUEO_EVAL, AP2_DINERO_MODELO, AP2_DB_ESCRITURAS).
+ * Atomic rules that span several rows (REQ_BLOCKING_EVAL, REQ_MONEY_MODEL, REQ_DB_WRITES).
  *
  *  · XOR groups: at most one active occupant. The engine already refuses a second «doing» member, and
  *    every write of an account runs under the lock of its plan row; the row of `xor_occupancy`
@@ -73,7 +73,7 @@ export async function rebuildXorOccupancy(trx: Transaction<Database>, userId: nu
   }
 }
 
-/** A new or changed reservation in a money ledger fits in the free balance (AP2_DINERO_MODELO) */
+/** A new or changed reservation in a money ledger fits in the free balance (REQ_MONEY_MODEL) */
 export function checkMoneyReservations(before: NodeRecord | undefined, after: NodeRecord): void {
   const prev = new Map((before?.money ?? []).map((e) => [e.id, e]));
   const entries = after.money ?? [];

@@ -26,7 +26,7 @@ export function planRoutes(app: FastifyInstance, deps: AppDeps): void {
     return v;
   };
 
-  // A strong ETag of the revision (AP2_API_CONTRATO): If-None-Match answers 304, If-Match guards an edit
+  // A strong ETag of the revision (REQ_API_CONTRACT): If-None-Match answers 304, If-Match guards an edit
   app.get('/api/plan', async (req, reply) => {
     const snap = await deps.plans.snapshot(userOf(req).id);
     const etag = planEtag(snap.rev, snap.hash);

@@ -80,7 +80,7 @@ describe('messages files', () => {
   });
 });
 
-/** APP_IDIOMAS: the entries of the selector, and APP_RELOJ: 12 or 24 hours whatever the language */
+/** REQ_LANGUAGES: the entries of the selector, and REQ_CLOCK: 12 or 24 hours whatever the language */
 describe('languages and clock', () => {
   it('shows Español, English, Português and Français with the flags of Spain, the United Kingdom, Portugal and France, and never the region', async () => {
     const { LANGUAGE_CHOICES, OTHER_LANGUAGES, FALLBACK_LOCALE, MORE_LOCALES, localeLabel } = await import('@plan/config');

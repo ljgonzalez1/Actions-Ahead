@@ -37,9 +37,9 @@ interface Props {
 /**
  * Popup menu: arrows move, Enter chooses, Escape or a tap outside closes. It opens sliding a little
  * out of where it comes from (down below its button, up above it) and leaves the same way, softly
- * (APP_ANIMAR_MENUS); what was chosen happens at once, while it leaves. It always fits on the screen.
+ * (REQ_ANIMATE_MENUS); what was chosen happens at once, while it leaves. It always fits on the screen.
  *
- * AP2_MENU_ACCESIBLE (WAI-ARIA menu pattern): the focus goes to the first item and back to where the
+ * REQ_MENU_ACCESSIBLE (WAI-ARIA menu pattern): the focus goes to the first item and back to where the
  * menu came from (the button, or `returnFocus`) on Escape or a choice. An item that cannot be used
  * now stays focusable (aria-disabled) and says why under its name, so nobody meets a silent no.
  */

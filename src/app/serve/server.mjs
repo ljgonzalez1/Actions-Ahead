@@ -5,17 +5,16 @@
 // The API is not served here: the gateway sends /api/ to the API instances. Only the hosts of
 // ALLOWED_HOSTS are answered. No dependencies: Node modules only.
 //
-// v0.8.3:
-//  · AP2_URL_SERVICIOS, AP2_API_CADENA, AP2_API_RUTA: PUBLIC_APP_URL is the public address of the
+//  · REQ_URL_SERVICES, REQ_API_CHAIN, REQ_API_PATH: PUBLIC_APP_URL is the public address of the
 //    site; PUBLIC_API_URL lists the addresses of the API in the order the app tries them («self»:
 //    the address the page is opened on) and API_BASE_PATH its path. They are written into the page
 //    (<meta name="ap-api-addresses">, «ap-api-path») with the identity of the API («ap-api-instance»,
 //    so the app can tell this API from another one) and allowed by the Content-Security-Policy
 //    (connect-src, img-src). With API_INTERNAL_URL (compose: the gateway) the server asks the API for
-//    its identity and the addresses in force (the administration may change them, AP2_RED_PANEL) and
+//    its identity and the addresses in force (the administration may change them, REQ_NETWORK_PANEL) and
 //    whether a host it does not know is allowed now; without it, .env decides. Everything is read at
 //    run time, so the same image serves any topology.
-//  · AP2_COMPARTIR_RUTA: /shr/{token} is the read-only view of a shared link: the page is served
+//  · REQ_SHARE_PATH: /shr/{token} is the read-only view of a shared link: the page is served
 //    for it (opened directly or reloaded), never indexed, and the token never leaves in a Referer.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, get as httpGet } from 'node:http';
@@ -57,13 +56,13 @@ const API_REFRESH_MS = 60_000;
 const API_ASK_TIMEOUT_MS = 2_000;
 const HOST_CHECK_MS = 60_000;
 const HOST_CHECK_MAX = 512;
-/** Shared views (AP2_COMPARTIR_RUTA): the path is reserved for them */
+/** Shared views (REQ_SHARE_PATH): the path is reserved for them */
 const SHARE_PREFIX = '/shr/';
 const TEXT_MAX = { name: 80, description: 300, host: 200, header: 300 };
 const SITE_NAME = clean(process.env.SITE_NAME, TEXT_MAX.name);
 const SITE_DESCRIPTION = clean(process.env.SITE_DESCRIPTION, TEXT_MAX.description);
 /**
- * AP2_PORTADA_IDIOMA: the name and the description of the site follow the visitor's language. Each
+ * REQ_LANDING_LANGUAGE: the name and the description of the site follow the visitor's language. Each
  * language may have its own (SITE_NAME_ES, SITE_NAME_EN, SITE_NAME_PT, SITE_NAME_FR and the same for
  * SITE_DESCRIPTION_…); otherwise SITE_NAME / SITE_DESCRIPTION; otherwise the texts of the app in that
  * language.
@@ -90,7 +89,6 @@ const namedIn = (code) => !!(SITE_NAMES[languageOf(code)] || SITE_NAME);
 const ALLOW_AI = !/^(0|false|no|off)$/i.test(process.env.ALLOW_AI_CRAWLERS ?? 'true');
 const ALLOW_INDEX = !/^(0|false|no|off)$/i.test(process.env.ALLOW_INDEXING ?? 'true');
 const YEAR_S = 31_536_000;
-const COOKIE_LOCALE = 'ap_locale';
 const SEO_IMAGE = { path: '/og-image.jpg', type: 'image/jpeg', width: 1200, height: 630 };
 const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'Meta-ExternalAgent', 'Amazonbot', 'cohere-ai', 'MistralAI-User', 'DuckAssistBot'];
 
@@ -133,7 +131,7 @@ function hostAllowed(header) {
   return !!host && (HOSTS.exact.has(host) || HOSTS.suffixes.some((s) => host.endsWith(s)));
 }
 
-/* ───────────── The API, asked through the gateway (AP2_API_CADENA, AP2_RED_PANEL) ───────────── */
+/* ───────────── The API, asked through the gateway (REQ_API_CHAIN, REQ_NETWORK_PANEL) ───────────── */
 
 /** A GET of the API with the given Host (the API answers only allowed hosts): { status, body } or null */
 function askApi(path, host) {
@@ -197,7 +195,7 @@ const defaultHost = () => (PUBLIC_URL ? cleanHost(PUBLIC_URL) : '') || [...HOSTS
 
 /**
  * Whether a host is allowed: the API decides (ALLOWED_HOSTS or the list of the administration,
- * AP2_RED_PANEL), remembered for a minute; .env decides when the API cannot be asked.
+ * REQ_NETWORK_PANEL), remembered for a minute; .env decides when the API cannot be asked.
  */
 const hostVerdicts = new Map();
 async function hostAllowedNow(header) {
@@ -236,6 +234,8 @@ function cached(file, parse, fallback) {
 
 const NOT_BUILT = '<!doctype html><title>Action Plan</title><p>The site is not built.</p>';
 const buildInfo = cached('version.json', JSON.parse, {});
+/** The version of the plan format: the version of the application, written by the build into version.json */
+const formatVersion = () => String(buildInfo().version ?? '');
 const seoInfo = cached('seo.json', JSON.parse, { fallback: 'en_US', locales: {} });
 const indexHtml = cached('index.html', (t) => t, NOT_BUILT);
 const manifestFile = cached('manifest.webmanifest', JSON.parse, {});
@@ -359,7 +359,7 @@ function page(req) {
     `<meta name="twitter:description" content="${esc(description)}" />`,
     `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
   ].join('\n    ');
-  // AP2_API_CADENA: the addresses of the API in order, its path and its identity (the app checks every address with it)
+  // REQ_API_CHAIN: the addresses of the API in order, its path and its identity (the app checks every address with it)
   const apiMeta = [
     `<meta name="ap-api-addresses" content="${esc(apiAddresses().join(' '))}" />`,
     `<meta name="ap-api-path" content="${esc(API_PATH)}" />`,
@@ -460,6 +460,7 @@ ${name} is an installable web application (PWA) that shows an action plan as a d
 }
 
 function llmsFull(req) {
+  const FORMAT = formatVersion() || 'see /version.json';
   const b = base(req);
   const t = textsOf(seo().fallback);
   const name = siteName(seo().fallback, t);
@@ -468,7 +469,7 @@ function llmsFull(req) {
 > ${siteDescription(seo().fallback, t)}
 
 Site: ${b}
-Version: ${buildInfo().build || 'unknown'}
+Version: ${formatVersion() || 'unknown'} (build ${buildInfo().build || 'unknown'})
 
 ## What it does
 
@@ -484,10 +485,10 @@ Version: ${buildInfo().build || 'unknown'}
 - Push notifications before every important date; several devices of the same user stay in sync.
 - Works offline (installable PWA); light and dark themes that follow the device.
 
-## The tasks.yaml file (format 0.8.3, English keys)
+## The tasks.yaml file (format ${FORMAT}, English keys)
 
 \`\`\`yaml
-format: 0.8.3
+format: ${FORMAT}
 plan:
   title: "Moving house"
   start: 2027-03-01
@@ -588,7 +589,7 @@ const server = createServer(async (req, res) => {
   const file = normalize(join(ROOT, path));
   if (!file.startsWith(ROOT + sep)) return send(req, res, 403, 'text/plain; charset=utf-8', 'Forbidden');
   if (existsSync(file) && statSync(file).isFile() && !file.endsWith('.br') && !file.endsWith('.gz')) return serveFile(req, res, file, path);
-  // A shared view (AP2_COMPARTIR_RUTA): the page, opened directly or reloaded; never indexed, and the
+  // A shared view (REQ_SHARE_PATH): the page, opened directly or reloaded; never indexed, and the
   // token in the address never travels in a Referer. The view itself asks /api/share/{token}.
   if (path === SHARE_PREFIX.slice(0, -1) || path.startsWith(SHARE_PREFIX)) {
     return send(req, res, 200, 'text/html; charset=utf-8', page(req), { Vary: 'Accept-Language, Cookie', 'Cache-Control': 'no-cache', 'Accept-CH': COLOR_HINT, 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });

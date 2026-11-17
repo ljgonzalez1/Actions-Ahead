@@ -26,9 +26,10 @@ import {
   type CommandContext,
   type KeyEventLike,
 } from '../src/app/shortcuts.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_ATAJOS_DEFINIR, AP2_ATAJOS_IMPLEMENTAR (and the v0.8.3 request: rebinding from Settings): the
+ * REQ_SHORTCUTS_DEFINE, REQ_SHORTCUTS_IMPLEMENT (and the owner's request: rebinding from Settings): the
  * declarative registry, the chords (Digit and Numpad, letters by their printed key), the dispatcher
  * (repeat, IME composition, text fields, dialogs, availability, preventDefault only when a command
  * runs), conflicts with each other and with the browser and the system, the bindings kept on this
@@ -104,7 +105,7 @@ describe('chords', () => {
     expect(formatChord(parseChord('Mod+Shift+KeyE')!, NAMES, false)).toBe('Ctrl+Shift+E');
     expect(formatChord(parseChord('Mod+Shift+KeyE')!, NAMES, true)).toBe('⌘⇧E');
     expect(formatChord(parseChord('Alt+Numpad1')!, NAMES, false)).toBe('Alt+1');
-    expect(formatChord(parseChord('Shift+F10')!, { ...NAMES, shift: 'Mayús' }, false)).toBe('Mayús+F10');
+    expect(formatChord(parseChord('Shift+F10')!, { ...NAMES, shift: 'Shift' }, false)).toBe('Shift+F10');
   });
 
   it('knows what the browser and the system keep, and what would get in the way of typing', () => {
@@ -128,7 +129,7 @@ describe('chords', () => {
   });
 });
 
-describe('dispatching (AP2_ATAJOS_IMPLEMENTAR)', () => {
+describe('dispatching (REQ_SHORTCUTS_IMPLEMENT)', () => {
   it('runs one command per gesture, prevents the browser only then, and ignores repeat and composition', () => {
     const run = vi.fn();
     reg({ id: 'test.save', group: 'edit', label: () => 'Save', keys: ['Mod+KeyS'], allowInText: true, run });
@@ -222,7 +223,7 @@ describe('dispatching (AP2_ATAJOS_IMPLEMENTAR)', () => {
   });
 });
 
-describe('rebinding on this device (v0.8.3 request)', () => {
+describe(`rebinding on this device (${FORMAT_VERSION} request)`, () => {
   beforeEach(() => {
     reg({ id: 'test.import', group: 'plan', label: () => 'Import', keys: ['Mod+Shift+KeyE'], run: () => undefined });
     reg({ id: 'test.settings', group: 'general', label: () => 'Settings', keys: ['Mod+Shift+KeyS'], run: () => undefined });
@@ -317,7 +318,7 @@ describe('Ctrl+S: the form being edited (no double submission)', () => {
   });
 });
 
-describe('Shift+F10: the menu of the focused element (AP2_MENU_ACCESIBLE)', () => {
+describe('Shift+F10: the menu of the focused element (REQ_MENU_ACCESSIBLE)', () => {
   it('asks the providers, the last registered first, until one opens a menu', () => {
     const seen: string[] = [];
     const offA = registerContextMenuProvider(() => {

@@ -3,24 +3,25 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SECRET_FILE_VARIABLES } from '../src/config/env.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_ENV_GUIA, AP2_ENV_EJEMPLO and the owner's item «Completar y documentar el template de
- * entorno»: every environment variable really read by v0.8.3 and its deployment services is
+ * REQ_ENV_GUIDE, REQ_ENV_EXAMPLE and the owner's item «Complete and document
+ * the environment template»: every environment variable really read and its deployment services is
  * documented in example.env, and example.env documents nothing that nobody reads. .env (the file of
  * an installation, when there is one) sets only settings example.env documents.
  *
  * What counts as «read» (scanned from the files below):
- *   · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
- *     import.meta.env.X, and in backend/src/config and backend/src/backup/config.ts the names passed
- *     as string literals to the helpers; dynamic names (template literals) are declared in DYNAMIC_READS;
- *   · compose.yml and stack.yml: every ${X…} interpolation (read from .env by Docker Compose);
- *   · the gateway's template: every ${X} (rendered from the container's environment);
- *   · shell entrypoints: every $X / ${X} not assigned in the same script;
- *   · Dockerfiles: ARG and ENV names.
+ *  · code (TS/JS of backend, app, shared): process.env.X, process.env['X'], env['X'],
+ *    import.meta.env.X, and in backend/src/config and backend/src/backup/config.ts the names passed
+ *    as string literals to the helpers; dynamic names (template literals) are declared in DYNAMIC_READS;
+ *  · compose.yml and stack.yml: every ${X…} interpolation (read from .env by Docker Compose);
+ *  · the gateway's template: every ${X} (rendered from the container's environment);
+ *  · shell entrypoints: every $X / ${X} not assigned in the same script;
+ *  · Dockerfiles: ARG and ENV names.
  * What counts as «documented» in example.env: a line «X=…» or «# X=…» (a setting), or
- * «##   internal: X» (set by compose.yml, stack.yml, an image or a tool). Lines starting with «##»
- * are documentation: «##     X=…» is an example, never a setting.
+ * «## internal: X» (set by compose.yml, stack.yml, an image or a tool). Lines starting with «##»
+ * are documentation: «## X=…» is an example, never a setting.
  *
  * TO EXTEND (other areas): read a new variable with a literal name (env['BACKUP_X']) and add it to
  * example.env with its comment; the test then passes. A name built at run time must be added to
@@ -73,7 +74,7 @@ function walk(dir: string, out: string[] = []): string[] {
     if (name === 'node_modules' || name === 'dist' || name === 'coverage') continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|tsx|mjs|js)$/.test(name) && !/\.d\.ts$/.test(name)) out.push(p);
+    else if (/\.(ts|tsx|mjs|js)$/.test(name) && !name.endsWith('.d.ts')) out.push(p);
   }
   return out;
 }
@@ -152,14 +153,14 @@ function parseTemplate(t: string): Documented {
   return { settings, active, internal };
 }
 
-describe('env inventory (AP2_ENV_GUIA, AP2_ENV_EJEMPLO)', () => {
+describe('env inventory (REQ_ENV_GUIDE, REQ_ENV_EXAMPLE)', () => {
   it('declares every dynamic read of env.ts', () => {
     const env = text(join(SRC, 'backend/src/config/env.ts'));
     const sites = [...env.matchAll(/env\[`[^`]*\$\{[^`]*`\]/g)].length;
     expect(sites, 'a new env[`…${…}…`] read in env.ts needs its names in DYNAMIC_READS (and DYNAMIC_SITES updated)').toBe(DYNAMIC_SITES);
   });
 
-  it.skipIf(!HAS_ROOT)('example.env documents every variable read by v0.8.3 and its deployment services', () => {
+  it.skipIf(!HAS_ROOT)(`example.env documents every variable read by ${FORMAT_VERSION} and its deployment services`, () => {
     const reads = scanReads();
     const doc = parseTemplate(text(TEMPLATE));
     const missing = [...reads.keys()].filter((n) => !doc.settings.has(n) && !doc.internal.has(n)).map((n) => `${n} (read by ${[...(reads.get(n) ?? [])].join(', ')})`);

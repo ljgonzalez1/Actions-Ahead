@@ -50,7 +50,7 @@ export interface LayoutOptions {
   /** Text of the start station in the interface language (default: the plan's label) */
   startLabel?: string;
   /**
-   * AP2_ORDEN_CRITERIO: order of the columns, by line key (a preference of the device: priority,
+   * REQ_ORDER_CRITERIA: order of the columns, by line key (a preference of the device: priority,
    * name, manual…). Lines not listed keep the plan's order after the listed ones. It only moves
    * columns: keys, uids, progress and connections are the same.
    */
@@ -345,7 +345,7 @@ interface Net {
 
 /**
  * The layout of a plan (synchronous: tests, the server, small plans). The same computation as
- * layoutDiagramSliced, which gives the browser a turn now and then (AP2_CARGA_FLUIDA).
+ * layoutDiagramSliced, which gives the browser a turn now and then (REQ_LOAD_SMOOTH).
  */
 export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): DiagramLayout {
   const steps = layoutSteps(plan, options);
@@ -356,7 +356,7 @@ export function layoutDiagram(plan: CompiledPlan, options: LayoutOptions): Diagr
 }
 
 /**
- * AP2_CARGA_FLUIDA: the layout of a big plan in slices of about `sliceMs`, with `pause` (the browser
+ * REQ_LOAD_SMOOTH: the layout of a big plan in slices of about `sliceMs`, with `pause` (the browser
  * paints and answers the person) between them, so a plan with thousands of steps never freezes the
  * page. null when `signal.aborted` became true during a pause (the inputs changed). Same result as
  * layoutDiagram.
@@ -486,7 +486,7 @@ function* layoutSteps(plan: CompiledPlan, options: LayoutOptions): Generator<voi
   const geo = new Map<string, Geo>();
   let order = 0;
   /*
-   * AP2_CARGA_FLUIDA: the layout pauses between pieces of work. Loops over every item (a long track is
+   * REQ_LOAD_SMOOTH: the layout pauses between pieces of work. Loops over every item (a long track is
    * one item per row it crosses: a plan with thousands of steps may have a million) pause once every
    * 256 turns, loops over cells, rows or tracks once every 16, the heavier ones every turn.
    */
@@ -658,7 +658,7 @@ function* layoutSteps(plan: CompiledPlan, options: LayoutOptions): Generator<voi
   const sideBias = px(M.cardW) * T.sideBiasCards;
 
   /*
-   * AP2_CARGA_FLUIDA: the neighbours of an item in its column, found once (the items, their columns and
+   * REQ_LOAD_SMOOTH: the neighbours of an item in its column, found once (the items, their columns and
    * their links do not change while they are placed; only their x do)
    */
   const neighbourCache = { down: new Map<Item, Item[]>(), up: new Map<Item, Item[]>() };
@@ -730,7 +730,7 @@ function* layoutSteps(plan: CompiledPlan, options: LayoutOptions): Generator<voi
   }
 
   /* Long tracks go straight down their lane whenever their neighbours leave room */
-  // AP2_CARGA_FLUIDA: the place of every item in its cell is kept (only the x change from here on)
+  // REQ_LOAD_SMOOTH: the place of every item in its cell is kept (only the x change from here on)
   const slot = new Map<Item, { cell: Item[]; i: number }>();
   for (const cell of cells.values()) {
     if ((++beat & 15) === 0) yield;
@@ -1011,7 +1011,7 @@ function* layoutSteps(plan: CompiledPlan, options: LayoutOptions): Generator<voi
     const cost = (a: Net, b: Net) => a.bottoms.filter((x) => inside(x, b)).length + b.tops.filter((x) => inside(x, a)).length;
     /*
      * Greedy order: the next track is the one that causes the fewest crossings with those still to
-     * place (and that no other must go above). AP2_CARGA_FLUIDA: the score of every track against the
+     * place (and that no other must go above). REQ_LOAD_SMOOTH: the score of every track against the
      * others is computed once and updated as tracks are placed, O(k²) instead of O(k³) for the k tracks
      * of a gap (a plan with thousands of steps was laid out in seconds, freezing the page); the order,
      * and so the drawing, is the same.

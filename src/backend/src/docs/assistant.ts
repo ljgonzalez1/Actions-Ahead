@@ -30,20 +30,20 @@ import { dataBegin, dataEnd, requestEnd, requestStart, TECH, uidGenerator, type 
 import type { ExampleWords, Words } from './text/types.ts';
 
 /**
- * Document for an AI assistant (ChatGPT, Claude, Gemini, Copilot…): ONE .docx per operation, to create a
- * plan or to change the current one, whatever the size of the plan (owner's item «Generar un Word
- * completo por operación con IA»). The person writes in the app what they want; the app builds this
+ * Document for an AI assistant (ChatGPT, Claude, Gemini, Copilot…): ONE.docx per operation, to create a
+ * plan or to change the current one, whatever the size of the plan (owner's item «Generate one complete
+ * Word document per operation with AI»). The person writes in the app what they want; the app builds this
  * document with everything the assistant needs; the person gives it to the assistant and uploads the
  * YAML it answers.
  *
- *   Part 0  for the person, in the language of the interface (owner's item «Localizar el paso cero»)
- *   Part A  context and authority     Part B  specification of format 0.8.3, examples, field reference
- *   Part C  the literal request (the only part that authorizes changes; C.1 and C.2 when editing)
- *   Part D  DATA: the template or the complete current plan, occupied uids, the base of the proposal
- *   Part E  allowed changes           Part F  the expected answer (single file or parts)
+ * Part 0 for the person, in the language of the interface (owner's item «Localize step zero»)
+ * Part A context and authority Part B specification of the plan format, examples, field reference
+ * Part C the literal request (the only part that authorizes changes; C.1 and C.2 when editing)
+ * Part D DATA: the template or the complete current plan, occupied uids, the base of the proposal
+ * Part E allowed changes Part F the expected answer (single file or parts)
  *
- * The technical parts are English (AP2_DOC_IDIOMAS); the texts of the examples follow the person's
- * language. Rules, the request and the data are typed blocks (AP2_DOCX_SEPARAR): the request and the data
+ * The technical parts are English (REQ_DOC_LANGUAGES); the texts of the examples follow the person's
+ * language. Rules, the request and the data are typed blocks (REQ_DOCX_SPLIT): the request and the data
  * sit between markers that carry a random code of this document, so a text of the plan that imitates a
  * marker or a Part C cannot pass for one. The document is written as a stream (blocks.ts, ooxml.ts).
  */
@@ -68,7 +68,7 @@ export interface AssistantOptions {
   today: string;
   planTitle: string;
   appName: string;
-  /** Local date and time of the person, «YYYY-MM-DD_HH.MM»: the suggested name plan.<stamp>.yaml (APP_DOC_NOMBRE) */
+  /** Local date and time of the person, «YYYY-MM-DD_HH.MM»: the suggested name plan.<stamp>.yaml (REQ_DOC_NAME) */
   stamp?: string;
   /** Limits of the server (PLAN_STEPS_MAX and the YAML bytes of a delivery) */
   maxSteps?: number;
@@ -306,7 +306,7 @@ function catalogBlocks(cases: readonly ExampleCase[]): Block[] {
   });
 }
 
-/** B.25: every kind of object and every key, from the specification the importer runs (AP2_DOC_SCHEMA) */
+/** B.25: every kind of object and every key, from the specification the importer runs (REQ_DOC_SCHEMA) */
 export function fieldReferenceLines(): string[] {
   const plain = (s: string) => s.replace(/`([^`]*)`/g, '$1');
   return describeFormatObjects({ omitRoot: ['private'] }).flatMap((o, i) => [
@@ -406,7 +406,7 @@ export function assistantDocument(o: AssistantOptions): AssistantDocument {
     rule(t.partA.language(c)),
     ...(create ? [] : [h2(t.partA.sectionsHeading), rule(t.partA.sections)]),
 
-    // Part B: specification of format 0.8.3
+    // Part B: specification of the plan format
     h1(b.heading),
     h2(b.english.heading),
     warn(b.english.rule),

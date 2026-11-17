@@ -4,7 +4,7 @@ import { userOf, type AppDeps } from '../context.ts';
 import { objectBody, RateLimiter } from '../input.ts';
 
 /**
- * The PostgreSQL backup panel (AP2_BACKUP_*), administrator only:
+ * The PostgreSQL backup panel (REQ_BACKUP_*), administrator only:
  *   GET    /api/admin/backup                  state, last good copy, pending changes, stall, task
  *   POST   /api/admin/backup/enable           { confirmTarget }  turn on (full clone first; idempotent)
  *   POST   /api/admin/backup/disable          turn off (idempotent)

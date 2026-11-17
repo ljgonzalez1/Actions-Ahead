@@ -13,7 +13,7 @@ import type { MailOutbox } from './mail/outbox.ts';
 import type { MailSettings } from './mail/settings.ts';
 
 /**
- * Password recovery by e-mail (AP2_RECUPERAR_CONTRASENA), following the OWASP «Forgot Password»
+ * Password recovery by e-mail (REQ_RECOVER_PASSWORD), following the OWASP «Forgot Password»
  * guidance:
  *
  *  · Available only while sending is enabled AND the current mail settings are verified (and the app

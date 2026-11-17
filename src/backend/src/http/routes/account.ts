@@ -1,5 +1,5 @@
 import { CALENDAR_GROUPS, HOUR_CYCLES, isCalendarGroup, SETTINGS_FOLDERS, SETUP_STEPS, TEXT_SIZE_STEPS, type HourCyclePref, type SettingsFolder, type SetupStep, type TextSize } from '@plan/config';
-import type { ActivityResponse, SessionResponse, UserPrefs } from '@plan/core';
+import type { ActivityResponse, SessionProbe, SessionResponse, UserPrefs } from '@plan/core';
 import { DEVICE_VIEWS } from '@plan/core/offline';
 import type { FastifyInstance } from 'fastify';
 import { toSessionUser } from '../../services/accounts.ts';
@@ -7,6 +7,7 @@ import { appendChange } from '../../services/changes.ts';
 import { badRequest } from '../../services/errors.ts';
 import { withAccount } from '../../db/util.ts';
 import { deadlineFor } from '../../services/ack.ts';
+import { sessionToken } from '../app.ts';
 import { userOf, type AppDeps } from '../context.ts';
 import { objectBody } from '../input.ts';
 import { sessionKeys, startSession, wantsBearer } from '../session.ts';
@@ -38,7 +39,7 @@ export function readPrefs(input: unknown, current: UserPrefs): UserPrefs {
   if (typeof b['hourCycle'] === 'string' && (HOUR_CYCLES as readonly string[]).includes(b['hourCycle'])) out.hourCycle = b['hourCycle'] as HourCyclePref;
   if (typeof b['setup'] === 'string' && (SETUP_STEPS as readonly string[]).includes(b['setup'])) out.setup = b['setup'] as SetupStep;
   if (typeof b['folders'] === 'object' && b['folders'] !== null && !Array.isArray(b['folders'])) {
-    const folders: Partial<Record<SettingsFolder, boolean>> = { ...(current.folders ?? {}) };
+    const folders: Partial<Record<SettingsFolder, boolean>> = { ...current.folders };
     for (const [k, v] of Object.entries(b['folders'] as Record<string, unknown>)) if ((SETTINGS_FOLDERS as readonly string[]).includes(k) && typeof v === 'boolean') folders[k as SettingsFolder] = v;
     out.folders = folders;
   }
@@ -53,8 +54,20 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
   // changed the preferences or the profile, and a reload must show them
   app.get('/api/auth/me', any, async (req) => {
     const u = (await deps.accounts.byId(userOf(req).id, true)) ?? userOf(req);
-    // The app on another origin renews its keys with every reading of the session (AP2_API_CADENA)
+    // The app on another origin renews its keys with every reading of the session (REQ_API_CHAIN)
     return { user: toSessionUser(u), ...(wantsBearer(req) ? { session: await sessionKeys(deps, u) } : {}) } satisfies SessionResponse;
+  });
+
+  // The start of the app: the same answer, or { user: null } without a session, always 200, so a visit
+  // before signing in leaves no failed request in the console of the browser. A session that is no
+  // longer valid is forgotten here, as the 401 of /api/auth/me does.
+  app.get('/api/auth/session', { config: { public: true } }, async (req, reply) => {
+    if (!req.user) {
+      if (sessionToken(req, deps.accounts.cookieName)) void reply.clearCookie(deps.accounts.cookieName, { path: '/' });
+      return { user: null } satisfies SessionProbe;
+    }
+    const u = (await deps.accounts.byId(req.user.id, true)) ?? req.user;
+    return { user: toSessionUser(u), ...(wantsBearer(req) ? { session: await sessionKeys(deps, u) } : {}) } satisfies SessionProbe;
   });
 
   app.put('/api/me/locale', any, async (req) => {
@@ -112,7 +125,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(204).send();
   });
 
-  // AP2_LOG_RODANTE: the latest actions of the account (ACTIVITY_LOG_USER_MAX)
+  // REQ_LOG_ROLLING: the latest actions of the account (ACTIVITY_LOG_USER_MAX)
   app.get('/api/me/activity', async (req) => ({ entries: await deps.audit.own(userOf(req).id) }) satisfies ActivityResponse);
 
   /* Push notifications */
@@ -121,7 +134,7 @@ export function accountRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!k) return reply.code(503).send({ error: { code: 'push-disabled', message: 'Notifications are not available' } });
     return k;
   });
-  // v0.8.3 (AP2_PUSH_SUSCRIPCION): the device of the request (X-Device-Id, checked by the sync guards) owns it
+  // (REQ_PUSH_SUBSCRIPTION): the device of the request (X-Device-Id, checked by the sync guards) owns it
   app.post('/api/push/subscribe', async (req, reply) => {
     const device = typeof req.headers['x-device-id'] === 'string' && /^[0-9a-f-]{36}$/.test(req.headers['x-device-id']) ? req.headers['x-device-id'] : null;
     await deps.push.subscribe(userOf(req).id, req.body, device);

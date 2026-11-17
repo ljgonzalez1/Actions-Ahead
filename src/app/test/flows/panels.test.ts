@@ -10,9 +10,9 @@ import { buttonByText, click, flush, installMatchMedia, key, loadLanguage, mount
 
 /**
  * Shares list states (active / expired / revoked, copy and revoke, history kept), notes archive and
- * restore (same uid, same text), AP2_APARIENCIA_ICONOS (radio group, applied and kept at once,
- * following the system live), AP2_PUSH_SUSCRIPCION (states), AP2_DOC_SUGERENCIAS (picker) and
- * AP2_IDIOMAS_TRES (the selector, persistence and fallback).
+ * restore (same uid, same text), REQ_APPEARANCE_ICONS (radio group, applied and kept at once,
+ * following the system live), REQ_PUSH_SUBSCRIPTION (states), REQ_DOC_SUGGESTIONS (picker) and
+ * REQ_LANGUAGES_THREE (the selector, persistence and fallback).
  */
 
 const api = vi.hoisted(() => ({ shares: vi.fn(), revokeShare: vi.fn(), notes: vi.fn(), archiveNote: vi.fn(), restoreNote: vi.fn() }));
@@ -43,7 +43,7 @@ const NOW = Date.parse('2026-11-10T12:00:00Z');
 const share = (id: number, patch: Partial<ShareInfo> = {}): ShareInfo => ({
   id,
   token: `tok${String(id).padStart(13, '0')}`,
-  label: `Enlace ${id}`,
+  label: `Link ${id}`,
   tabs: ['*'],
   createdAt: new Date(NOW - id * 60_000).toISOString(),
   expiresAt: null,
@@ -126,10 +126,10 @@ describe('notes: archive and restore (the same uid, the same text)', () => {
   it('archives a note, finds it among the archived ones and restores it', async () => {
     const notes = await import('../../src/app/notes.ts');
     const apiMod = await import('../../src/app/api.ts');
-    vi.spyOn(apiMod.api, 'notes').mockResolvedValue({ notes: [note('n1', 'Llamar al banco'), note('n2', 'Comprar pintura')] });
+    vi.spyOn(apiMod.api, 'notes').mockResolvedValue({ notes: [note('n1', 'Call the bank'), note('n2', 'Buy paint')] });
     api.notes.mockResolvedValue({ notes: [] });
-    api.archiveNote.mockImplementation(async (uid: string) => ({ note: note(uid, 'Llamar al banco', '2026-11-10T12:00:00Z') }));
-    api.restoreNote.mockImplementation(async (uid: string) => ({ note: note(uid, 'Llamar al banco') }));
+    api.archiveNote.mockImplementation(async (uid: string) => ({ note: note(uid, 'Call the bank', '2026-11-10T12:00:00Z') }));
+    api.restoreNote.mockImplementation(async (uid: string) => ({ note: note(uid, 'Call the bank') }));
     await notes.loadNotes();
     await notes.loadArchivedNotes();
     expect(await notes.archiveNote('n1')).toBe(true);
@@ -145,13 +145,13 @@ describe('notes: archive and restore (the same uid, the same text)', () => {
     const probe = read();
     const m = await mount(createElement(probe.Probe));
     expect(probe.get()?.list?.map((n) => n.uid)).toEqual(['n2']);
-    expect(probe.get()?.archived?.map((n) => [n.uid, n.body])).toEqual([['n1', 'Llamar al banco']]);
+    expect(probe.get()?.archived?.map((n) => [n.uid, n.body])).toEqual([['n1', 'Call the bank']]);
     expect(await notes.restoreNote('n1')).toBe(true);
     await flush();
     expect(probe.get()?.archived).toEqual([]);
     expect(probe.get()?.list?.map((n) => [n.uid, n.body])).toEqual([
-      ['n1', 'Llamar al banco'],
-      ['n2', 'Comprar pintura'],
+      ['n1', 'Call the bank'],
+      ['n2', 'Buy paint'],
     ]);
     await m.unmount();
   });
@@ -159,17 +159,17 @@ describe('notes: archive and restore (the same uid, the same text)', () => {
   it('what is typed is saved before archiving; if saving fails, the note is not archived', async () => {
     const notes = await import('../../src/app/notes.ts');
     const apiMod = await import('../../src/app/api.ts');
-    vi.spyOn(apiMod.api, 'notes').mockResolvedValue({ notes: [note('n3', 'Texto')] });
+    vi.spyOn(apiMod.api, 'notes').mockResolvedValue({ notes: [note('n3', 'Text')] });
     const save = vi.spyOn(apiMod.api, 'saveNote').mockRejectedValueOnce(new apiMod.ApiError(503, 'unavailable', 'down', {}, true));
     await notes.loadNotes();
-    notes.editNote('n3', 'Texto nuevo');
+    notes.editNote('n3', 'New text');
     api.archiveNote.mockClear();
     expect(await notes.archiveNote('n3')).toBe(false);
     expect(api.archiveNote).not.toHaveBeenCalled();
-    save.mockResolvedValueOnce({ note: { ...note('n3', 'Texto nuevo'), updatedAt: '2026-11-10T00:00:00Z' } });
-    api.archiveNote.mockResolvedValueOnce({ note: note('n3', 'Texto nuevo', '2026-11-10T12:00:00Z') });
+    save.mockResolvedValueOnce({ note: { ...note('n3', 'New text'), updatedAt: '2026-11-10T00:00:00Z' } });
+    api.archiveNote.mockResolvedValueOnce({ note: note('n3', 'New text', '2026-11-10T12:00:00Z') });
     expect(await notes.archiveNote('n3')).toBe(true);
-    expect(save).toHaveBeenLastCalledWith('n3', 'Texto nuevo', '2026-11-02T00:00:00Z');
+    expect(save).toHaveBeenLastCalledWith('n3', 'New text', '2026-11-02T00:00:00Z');
   });
 
   it('the section shows the archived tab with Restore', async () => {
@@ -186,7 +186,7 @@ describe('notes: archive and restore (the same uid, the same text)', () => {
   });
 });
 
-describe('AP2_APARIENCIA_ICONOS · computer, sun and moon', () => {
+describe('REQ_APPEARANCE_ICONS · computer, sun and moon', () => {
   it('is a radio group: one tab stop, arrows choose, the choice applies and is kept at once, and is not shown by colour alone', async () => {
     const { AppearancePicker } = await import('../../src/views/dialogs/AppearancePicker.tsx');
     view = await mount(createElement(AppearancePicker));
@@ -231,7 +231,7 @@ describe('AP2_APARIENCIA_ICONOS · computer, sun and moon', () => {
   });
 });
 
-describe('AP2_PUSH_SUSCRIPCION · states', () => {
+describe('REQ_PUSH_SUBSCRIPTION · states', () => {
   it('tells on, off, blocked, needs the installed app and unsupported, and where to change it', async () => {
     const { readPushStatus, pushHelpPlace } = await import('../../src/app/push.ts');
     const base = { supported: true, ios: false, standalone: false, permission: 'default' as NotificationPermission, subscribed: false };
@@ -249,7 +249,7 @@ describe('AP2_PUSH_SUSCRIPCION · states', () => {
   });
 });
 
-describe('AP2_DOC_SUGERENCIAS · the picker', () => {
+describe('REQ_DOC_SUGGESTIONS · the picker', () => {
   it('chooses with the given source, in range, and an empty list gives nothing', () => {
     const list = ['a', 'b', 'c'];
     expect(pickSuggestion(list, () => 0)).toBe('a');
@@ -268,7 +268,7 @@ describe('AP2_DOC_SUGERENCIAS · the picker', () => {
   });
 });
 
-describe('AP2_IDIOMAS_TRES · the language selector', () => {
+describe('REQ_LANGUAGES_THREE · the language selector', () => {
   it('shows Español, English, Português and Français with flags and «Other languages» in English; the choice is kept; an unknown preference falls back to American English', async () => {
     const { DialogHost } = await import('../../src/views/dialogs/Dialogs.tsx');
     const account = await import('../../src/app/account.ts');

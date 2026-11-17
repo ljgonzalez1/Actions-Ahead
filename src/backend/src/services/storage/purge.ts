@@ -9,7 +9,7 @@ import type { StorageCatalog } from './catalog.ts';
 import { ownerUidOfKey } from './keys.ts';
 
 /**
- * Purge of stored objects nothing uses (AP2_S3_RECORTAR), from the administration:
+ * Purge of stored objects nothing uses (REQ_S3_TRIM), from the administration:
  *
  *  1. preview (dry run): candidates are the catalog objects without references (review), the uploads
  *     that never got confirmed (pending for longer than pendingGraceMs) and the objects found only in

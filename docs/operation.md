@@ -1,19 +1,19 @@
-# Installing, operating and rolling back Action Plan v0.8.3
+# Installing, operating and rolling back Action Plan
 
 > **Golden rules.** Keep your own copy of `.env` (it holds the passwords) and let only the owner
 > of the server read it: `chmod 600 .env`; `example.env` holds placeholders only, protect any copy
 > of it the same way once it holds real values. **Never run `docker compose down -v`**: it deletes the volumes, i.e. the
 > database. **Never delete `./s3`**: it holds every photo and document.
 
-## Installing a new, empty instance (AP2_INSTANCIA_NUEVA)
+## Installing a new, empty instance (REQ_INSTANCE_NEW)
 
-v0.8.3 starts from a new installation: an empty PostgreSQL and an empty S3 bucket of its own. Nothing
-is migrated from any other installation (its database stays where it is, untouched).
+A new installation starts with an empty PostgreSQL and an empty S3 bucket of its own. Nothing is
+migrated from any other installation (its database stays where it is, untouched).
 
 1. Docker with Compose v2.20 or newer; about 6 GB free for the build (the build cache can be
-   removed afterwards). The tests of the build run 2 workers at a time (`TEST_MAX_WORKERS`); on an
-   LXC of 2 cores and 2 GB they are slow and may not fit next to a running stack (not verified on
-   such a machine): build on another machine and copy the images (step 6).
+   removed afterwards). The checks of the build run 2 workers at a time (`--maxWorkers=2`) and need
+   at least 2 CPU cores and 4 GB of memory; on a smaller server, build on another machine and copy the
+   images (step 6).
 2. Unpack the delivery, then:
 
    ```bash
@@ -41,8 +41,10 @@ is migrated from any other installation (its database stays where it is, untouch
    docker image prune -f --filter label=org.action-plan.stage=build
    ```
 
-6. Building elsewhere: `docker compose build` on the build machine, then
-   `docker save action-plan-gateway:0.8.3 action-plan-app:0.8.3 action-plan-backend:0.8.3 action-plan-s3:0.8.3 | gzip > action-plan-images.tar.gz`,
+6. Building elsewhere: `docker compose build` on the build machine, then (the images are tagged
+   with the version of the app, the `version` of `src/package.json`, unless `IMAGE_TAG` says otherwise)
+   `TAG=$(node -p "require('./src/package.json').version")` and
+   `docker save action-plan-gateway:$TAG action-plan-app:$TAG action-plan-backend:$TAG action-plan-s3:$TAG | gzip > action-plan-images.tar.gz`,
    copy it (check its SHA-256 before and after: `sha256sum action-plan-images.tar.gz`), and on the server
    `gunzip -c action-plan-images.tar.gz | docker load` and `docker compose up -d --no-build`.
 
@@ -80,13 +82,14 @@ docker compose up -d                      # migrate runs first, then the API, th
 
 Keep the images of the revision in use before updating: they are tagged with `IMAGE_TAG`.
 
-1. Before an update, tag the running images: `for s in gateway app backend s3; do docker tag action-plan-$s:0.8.3 action-plan-$s:0.8.3-previous; done`.
-2. To go back: set `IMAGE_TAG=0.8.3-previous` in `.env` and `docker compose up -d --no-build`.
+1. Before an update, tag the running images (`TAG` is the version in use, see step 6 above):
+   `for s in gateway app backend s3; do docker tag action-plan-$s:$TAG action-plan-$s:$TAG-previous; done`.
+2. To go back: set `IMAGE_TAG=<that version>-previous` in `.env` and `docker compose up -d --no-build`.
 3. If the new revision migrated the schema, restore the database from the backup taken before the
    update (the backup area's restore, or `db:import` of the dump) **before** starting the previous
    images: an older API refuses a schema it does not know.
-4. Keep a copy of the configuration of the proxy in front (and of the previous LXC, which stays
-   intact until v0.8.3 is verified) so the public address can be switched back.
+4. Keep a copy of the configuration of the proxy in front (and of the previous server, which stays
+   intact until the new version is verified) so the public address can be switched back.
 
 ## Cache of the tests inside the images
 

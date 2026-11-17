@@ -1,6 +1,6 @@
-# Installing the app and its icons (AP2_PWA_*)
+# Installing the app and its icons (REQ_PWA_*)
 
-## Install from one tap (AP2_PWA_PROMPT)
+## Install from one tap (REQ_PWA_PROMPT)
 
 `src/app/src/app/pwa.ts` keeps the browser's `beforeinstallprompt` from the start of the page
 (`preventDefault`, so the app offers it with its own button) in an install controller
@@ -18,7 +18,7 @@
 Automated checks: `src/app/test/flows/pwa.test.ts` (a fake event whose `prompt()` throws outside the
 gesture, each event once, every outcome, the installed state).
 
-## Guides when the browser cannot open its window (AP2_PWA_GUIA_NAVEGADORES, AP2_PWA_GUIA_APPLE)
+## Guides when the browser cannot open its window (REQ_PWA_GUIDE_BROWSERS, REQ_PWA_GUIDE_APPLE)
 
 `src/app/src/app/installGuide.ts` guesses the browser from the user agent (only to choose the guide)
 and the dialog offers a picker when the guess is not sure. Guides (localized in
@@ -30,7 +30,7 @@ Add to Home Screen when offered, otherwise «copy the address» and open it in S
 follow the current versions of each browser as documented by their vendors; **they were not checked
 on the devices** (see the protocol below).
 
-## Icons (AP2_PWA_ICONOS_RECURSOS, AP2_PWA_ICONO_IPHONE, AP2_PWA_ICONOS_OTROS)
+## Icons (REQ_PWA_ICONS_RESOURCES, REQ_PWA_ICON_IPHONE, REQ_PWA_ICONS_OTHERS)
 
 One master vector (`src/app/src/app/pwaIcons.ts`: three lines meeting at a station) and one script
 (`cd src/app && node scripts/icons.mjs`, sharp from the workspace) produce everything in
@@ -64,7 +64,7 @@ size, the manifest equal to the spec (192 and 512 for `any` and `maskable`, `mon
 
 ## Device protocol — not run in this environment (mark each result here)
 
-**Install (AP2_PWA_QA):**
+**Install (REQ_PWA_QA):**
 
 1. Chrome/Edge (Android, desktop): with the event available, one tap on «Install the app» opens the
    browser's window; accept → installed app opens from its icon; cancel → no second window; tap again
@@ -77,7 +77,7 @@ size, the manifest equal to the spec (192 and 512 for `any` and `maskable`, `mon
    opens the app.
 4. Safari on macOS 14+: File → Add to Dock; the Dock icon opens the app.
 
-**Icon follows the theme (AP2_PWA_ICONO_IPHONE, AP2_PWA_ICONOS_OTROS):**
+**Icon follows the theme (REQ_PWA_ICON_IPHONE, REQ_PWA_ICONS_OTHERS):**
 
 1. On an iPhone with Home Screen appearance «Automatic», install in light mode. Close the app.
    Switch the system light → dark → light, photographing the Home Screen each time. Repeat starting

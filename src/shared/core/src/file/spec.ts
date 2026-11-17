@@ -5,7 +5,7 @@ import { RECURRENCE_SPEC } from '../recurrence/spec.ts';
 import { PRIVATE_SPEC } from './private.ts';
 
 /**
- * Specification of tasks.yaml (format 0.8.3). One source for the reader and the JSON Schema.
+ * Specification of tasks.yaml (the plan format). One source for the reader and the JSON Schema.
  *
  * The file is plain, systematic YAML: keys and fixed values (types, priorities, units, operators…)
  * are always written in English, exactly as specified here. Names, descriptions and other texts
@@ -47,7 +47,7 @@ export type StepType = (typeof STEP_TYPES)[number];
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export const TIMELINE_KINDS = ['context', 'event', 'deadline'] as const;
 /**
- * full (default): the file is the whole plan (create or replace) · update (AP2_ACTUALIZAR_SIN_BORRAR):
+ * full (default): the file is the whole plan (create or replace) · update (REQ_UPDATE_NO_DELETE):
  * the elements of the file are created or changed by uid (or key); an element ABSENT from the file is
  * kept, never deleted: deleting needs an explicit entry of «delete».
  */
@@ -155,7 +155,7 @@ const STATUS_ALIASES: Readonly<Record<string, string>> = {
   fail: 'failed', fallido: 'failed', fallida: 'failed', fallo: 'failed',
 };
 
-/** Result of one occurrence of a recurring step (progress, AP2_REC_CUMPLIMIENTO) */
+/** Result of one occurrence of a recurring step (progress, REQ_RECURRENCE_COMPLETION) */
 export const OCCURRENCE_STATE_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Occurrence result',
@@ -169,7 +169,7 @@ export const OCCURRENCE_STATE_SPEC: ObjectSpec = {
   aliases: { original: 'key', occurrence: 'key', ocurrencia: 'key', clave: 'key', estado: 'status', state: 'status', result: 'status', resultado: 'status', fecha: 'at', when: 'at', cuando: 'at' },
 };
 
-/** One attempt of a retry loop (progress, AP2_BUCLE_SALIDA) */
+/** One attempt of a retry loop (progress, REQ_LOOP_EXIT) */
 export const ATTEMPT_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Attempt',
@@ -183,7 +183,7 @@ export const ATTEMPT_SPEC: ObjectSpec = {
   aliases: { number: 'n', numero: 'n', intento: 'n', attempt: 'n', result: 'outcome', resultado: 'outcome', status: 'outcome', estado: 'outcome', fecha: 'at', when: 'at' },
 };
 
-/** Retry loop on the same step with a reachable exit (AP2_BUCLE_SALIDA) */
+/** Retry loop on the same step with a reachable exit (REQ_LOOP_EXIT) */
 export const RETRY_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Retry loop',
@@ -193,10 +193,11 @@ export const RETRY_SPEC: ObjectSpec = {
     until: { kind: 'req', desc: 'Exit by condition: when it holds, the step completes by itself (it cannot depend on what comes after the step)', examples: ['APROBADO', 'OFERTA=«Sí»'] },
     max_attempts: { kind: 'number', desc: `Attempts allowed (default ${RETRY_LIMITS.defaultMaxAttempts}, at most ${RETRY_LIMITS.maxAttempts}); past them the step fails`, integer: true, min: 1, max: RETRY_LIMITS.maxAttempts },
   },
+  // oxlint-disable-next-line unicorn/no-thenable -- «then» is an alias of «exit» in a file, not a promise
   aliases: { exits: 'exit', salida: 'exit', salidas: 'exit', next: 'exit', then: 'exit', continua: 'exit', hasta: 'until', condition: 'until', condicion: 'until', when: 'until', max: 'max_attempts', attempts: 'max_attempts', intentos: 'max_attempts', maximo: 'max_attempts', max_intentos: 'max_attempts' },
 };
 
-/** Blocking event (AP2_BLOQUEO_MODELO): while it is active it blocks the actions of its targets */
+/** Blocking event (REQ_BLOCKING_MODEL): while it is active it blocks the actions of its targets */
 export const BLOCKS_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Blocking event',
@@ -310,7 +311,7 @@ export const STEP_SPEC: ObjectSpec = {
     address: str('Physical address (offered to open in a map)'),
     links: { kind: 'list', desc: 'Links of the step', of: LINK },
     contacts: { kind: 'list', desc: 'E-mails, phones or other contacts', of: str('Contact') },
-    checklist: { kind: 'list', desc: `Optional checklist (APP_CHECKLIST): items to tick before the step can be completed, with sub-items up to ${PLAN_LIMITS.checklistDepth} levels`, of: checklistItem(PLAN_LIMITS.checklistDepth) },
+    checklist: { kind: 'list', desc: `Optional checklist: items to tick before the step can be completed, with sub-items up to ${PLAN_LIMITS.checklistDepth} levels`, of: checklistItem(PLAN_LIMITS.checklistDepth) },
     state: {
       kind: 'union',
       desc: 'Declared progress: applied to the database whenever this declaration changes (the availability is computed: requirements, time, branches, blocks)',
@@ -354,7 +355,7 @@ export const STEP_SPEC: ObjectSpec = {
         },
       ],
     },
-    /* ── v0.8.3 (format 0.8.3) ── */
+    /* ── (the plan format) ── */
     priority: str('Priority of the step (default: the priority of its line). very_high, high, normal or low', { enum: PRIORITY_LEVELS, enumAliases: PRIORITY_ALIASES }),
     group: { kind: 'id', desc: 'Key of the group (box) the step belongs to (see «groups»). Containment only: it is not a requirement' },
     selection: str('Decisions only: single (default: one route) or multiple (several routes can be chosen)', {
@@ -538,7 +539,7 @@ export const TIMELINE_SPEC: ObjectSpec = {
   },
 };
 
-/** A group (box) of steps and sub-groups (AP2_SUBOBJ_MODELO): containment, separate from requirements */
+/** A group (box) of steps and sub-groups (REQ_SUBGOAL_MODEL): containment, separate from requirements */
 export const GROUP_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Group',
@@ -559,7 +560,7 @@ export const GROUP_SPEC: ObjectSpec = {
   },
 };
 
-/** Header of one part of a delivery in several files (AP2_YAML_PARTES_FORMATO) */
+/** Header of one part of a delivery in several files (REQ_YAML_PARTS_FORMAT) */
 export const PART_HEADER_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Part header',
@@ -591,7 +592,7 @@ export const PART_FOOTER_SPEC: ObjectSpec = {
   aliases: { entrega: 'delivery', delivery_id: 'delivery', number: 'index', part: 'index', parte: 'index', of: 'total', parts: 'total', pasos: 'steps', step_count: 'steps', lineas: 'lines', line_count: 'lines' },
 };
 
-/** An explicit deletion of an update (AP2_ACTUALIZAR_SIN_BORRAR): by uid, never by absence */
+/** An explicit deletion of an update (REQ_UPDATE_NO_DELETE): by uid, never by absence */
 export const DELETE_SPEC: ObjectSpec = {
   kind: 'object',
   title: 'Deletion',

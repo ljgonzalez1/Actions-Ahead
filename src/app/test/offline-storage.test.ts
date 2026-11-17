@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNT, FakeServer, OTHER, PLAN_UID } from './offline/fakeServer.ts';
 
 /**
- * AP2_OFFLINE_ABRIR, AP2_OFFLINE_COLA: the storage of the device (IndexedDB through fake-indexeddb,
+ * REQ_OFFLINE_OPEN, REQ_OFFLINE_QUEUE: the storage of the device (IndexedDB through fake-indexeddb,
  * the same code that runs in the browser): atomic replacement of the copy (a failed write keeps the
  * previous one), the queue written once per identifier and read in order, the atomic end of a
  * replayed command, the isolation between accounts, the leases of the single sender, and what the
@@ -14,7 +14,7 @@ import { ACCOUNT, FakeServer, OTHER, PLAN_UID } from './offline/fakeServer.ts';
 
 const { IdbVault, MemoryVault, openOfflineDb, scopeKey, VaultError } = await import('../src/app/offline/vault.ts');
 const { checkSnapshot, readLocalStart } = await import('../src/app/offline/snapshot.ts');
-const { useVault } = await import('../src/app/offline/vault.ts');
+const { installVault } = await import('../src/app/offline/vault.ts');
 type SnapshotRecord = Awaited<ReturnType<InstanceType<typeof IdbVault>['readSnapshot']>> & object;
 type QueueEntry = Awaited<ReturnType<InstanceType<typeof IdbVault>['listQueue']>>[number];
 
@@ -70,7 +70,7 @@ const command = (order: number, over: Partial<QueueEntry> = {}): QueueEntry =>
 beforeEach(() => {
   factory = new IDBFactory();
   (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = factory;
-  useVault(null);
+  installVault(null);
   localStorage.clear();
 });
 
@@ -165,7 +165,7 @@ describe('what the start finds on the device', () => {
 
   it('a copy of the last account, with its pending changes', async () => {
     const v = await open();
-    useVault(v);
+    installVault(v);
     await v.writeSnapshot(snapshot());
     await v.setMeta('pointer', pointer);
     await v.addCommand(command(1));
@@ -176,7 +176,7 @@ describe('what the start finds on the device', () => {
 
   it('the profile had a copy and the browser evicted it: «evicted» (not a first visit)', async () => {
     const v = await open();
-    useVault(v);
+    installVault(v);
     localStorage.setItem('ap:offline:had-copy', ACCOUNT.uid);
     expect(await readLocalStart(installation)).toEqual({ kind: 'evicted' });
     await v.setMeta('pointer', pointer);
@@ -185,7 +185,7 @@ describe('what the start finds on the device', () => {
 
   it('signed out explicitly: the copy is not opened', async () => {
     const v = await open();
-    useVault(v);
+    installVault(v);
     await v.writeSnapshot(snapshot());
     await v.setMeta('pointer', { ...pointer, signedOut: true });
     expect(await readLocalStart(installation)).toEqual({ kind: 'none' });
@@ -193,13 +193,13 @@ describe('what the start finds on the device', () => {
 
   it('unreadable, newer, or of another installation: never opened', async () => {
     const v = await open();
-    useVault(v);
+    installVault(v);
     await v.setMeta('pointer', pointer);
     await v.writeSnapshot(snapshot({ format: OFFLINE_SYNC.snapshotFormat + 1 }));
     expect(await readLocalStart(installation)).toEqual({ kind: 'incompatible' });
     await v.writeSnapshot(snapshot({ installationId: '22222222-2222-4222-8222-222222222222' }));
     expect(await readLocalStart(installation)).toEqual({ kind: 'corrupt' });
-    await v.writeSnapshot(snapshot({ plan: { ...server.snapshot(), document: { plan: { uid: 'otro' } } } as never }));
+    await v.writeSnapshot(snapshot({ plan: { ...server.snapshot(), document: { plan: { uid: 'other' } } } as never }));
     expect(await readLocalStart(installation)).toEqual({ kind: 'corrupt' });
   });
 
@@ -212,7 +212,7 @@ describe('what the start finds on the device', () => {
   });
 
   it('no IndexedDB at all: the memory vault (nothing to open, the interface says it keeps nothing)', async () => {
-    useVault(new MemoryVault());
+    installVault(new MemoryVault());
     expect(await readLocalStart(installation)).toEqual({ kind: 'unavailable' });
   });
 });

@@ -2,7 +2,7 @@ import type { AnchorToken } from '@plan/core/offline';
 import { scopeKey, vault, type AnchorRecord } from './vault.ts';
 
 /**
- * The anchor of the six-hour rule on this device (section 3, «Reloj de la desconexión»):
+ * The anchor of the six-hour rule on this device (section 3, «Clock of the disconnection»):
  *  · while the device has authenticated access and nothing waits in its queue, it keeps the last
  *    point the server confirmed (server time, account, plan, device, revision, epoch, signed);
  *  · when it loses access or saves its first change offline, that point is frozen as the start of

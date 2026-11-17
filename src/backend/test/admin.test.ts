@@ -8,8 +8,8 @@ let t: TestApp;
 let admin: Client;
 let ana: Client;
 let anaId = 0;
-const LINE = uid('lineareal');
-const STEP = uid('pasoreal');
+const LINE = uid('linereal');
+const STEP = uid('stepreal');
 
 beforeAll(async () => {
   t = await startApp();
@@ -18,10 +18,10 @@ beforeAll(async () => {
   anaId = (await t.deps.accounts.byUsername(ANA.username))?.id ?? 0;
   const p = await ana.ok<PlanResponse>(ana.get('/api/plan'));
   await ana.ok<EditResponse>(
-    ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'line.create', uid: LINE, line: { name: 'Real' } }, { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Paso real' } }] }),
+    ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'line.create', uid: LINE, line: { name: 'Real' } }, { op: 'step.create', uid: STEP, line: LINE, step: { title: 'Real step' } }] }),
   );
   await ana.ok(ana.post('/api/state/intent', { version: 0, intent: { type: 'toggle', nodeId: STEP } }));
-  const tabs = await ana.ok<TabsResponse>(ana.post('/api/tabs', { name: 'Casa' }));
+  const tabs = await ana.ok<TabsResponse>(ana.post('/api/tabs', { name: 'House' }));
   await ana.ok(ana.put(`/api/lines/${LINE}/tabs`, { tabs: [tabs.tabs[0]?.uid] }));
 }, 60_000);
 afterAll(async () => t.close());
@@ -38,7 +38,7 @@ describe('activity log', () => {
     expect(log.entries[0]?.id).toBeGreaterThan(log.entries[log.entries.length - 1]?.id ?? 0);
   });
 
-  it(`AP2_LOG_RODANTE: each account keeps its latest ${AUDIT_LOG.userKeep} actions, the administration its latest ${AUDIT_LOG.adminKeep}; the administrator sees both together`, async () => {
+  it(`REQ_LOG_ROLLING: each account keeps its latest ${AUDIT_LOG.userKeep} actions, the administration its latest ${AUDIT_LOG.adminKeep}; the administrator sees both together`, async () => {
     const adminId = Number((await t.deps.accounts.byUsername(ADMIN.username))?.id ?? 0);
     const rows = (userId: number | null, username: string, n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ at: nowIso(), user_id: userId, username, action: 'test', detail: `${tag}#${i}`, ip: null }));
     const all = [...rows(anaId, ANA.username, AUDIT_LOG.userKeep + 30, 'ana'), ...rows(adminId, ADMIN.username, AUDIT_LOG.adminKeep + 20, 'admin'), ...rows(null, 'nobody', 10, 'anon')];
@@ -77,13 +77,13 @@ describe('activity log', () => {
   });
 });
 
-describe('AP2_ADMIN_YAML · the administrator downloads the plan of any account', () => {
+describe('REQ_ADMIN_YAML · the administrator downloads the plan of any account', () => {
   it('without asking the account; private sections only when asked; every download is in the log; nobody else may', async () => {
     const r = await admin.get(`/api/admin/users/${anaId}/plan/yaml`);
     expect(r.statusCode).toBe(200);
     expect(String(r.headers['content-type'])).toMatch(/application\/yaml/);
     expect(String(r.headers['content-disposition'])).toContain(`plan.${ANA.username.replace(/[^A-Za-z0-9._-]/g, '_')}.`);
-    expect(r.body).toContain('Paso real');
+    expect(r.body).toContain('Real step');
     expect((await admin.get(`/api/admin/users/${anaId}/plan/yaml?private=1`)).statusCode).toBe(200);
     const log = await admin.ok<AuditResponse>(admin.get('/api/admin/audit'));
     const downloads = log.entries.filter((e) => e.action === 'admin-plan-yaml').map((e) => e.detail);
@@ -97,7 +97,7 @@ describe('IP addresses', () => {
   it('counts the requests of every address and the accounts signed in from it', async () => {
     const stranger = t.client('203.0.113.7');
     for (let i = 0; i < 3; i++) await stranger.get('/api/config');
-    await stranger.post('/api/auth/login', { username: 'nadie', password: 'x' });
+    await stranger.post('/api/auth/login', { username: 'nobody', password: 'x' });
     const r = await admin.ok<{ rows: IpRow[] }>(admin.get('/api/admin/ips'));
     const s = r.rows.find((x) => x.ip === '203.0.113.7');
     expect(s?.requests).toBe(4);
@@ -114,12 +114,12 @@ describe('database trimming', () => {
     const old = new Date(Date.now() - 400 * DAY_MS).toISOString();
     const now = nowIso();
     const ghost = uid('fantasma');
-    // v0.8.3 (AP2_UID_DB): progress, line state and tab links of elements that do not exist are refused by
+    // (REQ_UID_DB): progress, line state and tab links of elements that do not exist are refused by
     // the database itself (foreign keys by uid), so such orphans cannot appear
     await expect(q.insertInto('node_state').values({ user_id: anaId, node_uid: ghost, checked: true, iteration: 0, late: false, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('line_state').values({ user_id: anaId, line_uid: ghost, collapsed: true, version: 1, updated_at: now }).execute()).rejects.toThrow(/foreign key/);
     await expect(q.insertInto('tab_lines').values({ user_id: anaId, tab_uid: ghost, line_uid: LINE }).execute()).rejects.toThrow(/foreign key/);
-    // The file storage (v0.8.3: through the catalog, AP2_S3_RECORTAR): two old objects of the catalog nothing
+    // The file storage (through the catalog, REQ_S3_TRIM): two old objects of the catalog nothing
     // refers to (a crash left them: removed), an object only in the store (left to the purge of the
     // Storage panel: kept here) and a file of the real step whose object is gone (its row is removed)
     const anaUid = (await t.deps.accounts.byUsername(ANA.username))?.uid ?? '';

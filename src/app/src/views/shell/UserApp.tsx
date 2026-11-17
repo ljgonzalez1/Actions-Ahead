@@ -28,6 +28,7 @@ import { registerSearchCommand, useSearchOpen } from '../search/searchState.ts';
 import { TabChooser } from './TabChooser.tsx';
 import '../../styles/views.css';
 import { StepCommandHost } from '../sheet/StepCommandHost.tsx';
+import Practice from '../tutorial/Practice.tsx';
 
 const EditorHost = lazy(() => import('../editor/EditorHost.tsx'));
 const SearchDialog = lazy(() => import('../search/SearchDialog.tsx').then((x) => ({ default: x.SearchDialog })));
@@ -123,7 +124,7 @@ export function UserApp() {
   const lineTabs = useStore((s) => s.lineTabs);
   const editor = useStore((s) => s.editor);
   const [drawer, setDrawer] = useState(false);
-  // The drawer slides back out before it goes (APP_ANIMAR_MENUS); the section closes once it is gone
+  // The drawer slides back out before it goes (REQ_ANIMATE_MENUS); the section closes once it is gone
   const drawerLeave = useLeave(() => {
     setDrawer(false);
     closeSection();
@@ -134,10 +135,10 @@ export function UserApp() {
 
   const insets = useCallback((): Insets => ({ top: topH.current ?? 0, right: 0, bottom: compact ? (bottomH.current ?? 0) : 0, left: 0 }), [compact, topH, bottomH]);
 
-  // The keyboard commands (AP2_ATAJOS_*): Escape closes the innermost panel (the selection of
+  // The keyboard commands (REQ_SHORTCUTS_*): Escape closes the innermost panel (the selection of
   // several steps, the sheet of a step, then the open section); the key map while Ctrl is held
   useEffect(() => installAppCommands(), []);
-  // v0.8.3 views: the automatic Kanban (Alt+2) and the search (Ctrl+Shift+F) in the same registry; the
+  // Views: the automatic Kanban (Alt+2) and the search (Ctrl+Shift+F) in the same registry; the
   // navigation by uid opens the collapsed boxes (groups) of a step
   useEffect(() => {
     // The board's drops that need a forced state use the editor's confirmation (same dialog as the step's menu)
@@ -221,7 +222,7 @@ export function UserApp() {
           <NodeSheet plan={plan} ev={ev} />
         </ErrorBoundary>
       )}
-      {/* AP2_TABS_INICIO: after a new sign-in, which tab to open (not a tab itself) */}
+      {/* REQ_TABS_START: after a new sign-in, which tab to open (not a tab itself) */}
       <TabChooser plan={plan} />
       {searching && (
         <Suspense fallback={null}>
@@ -230,9 +231,13 @@ export function UserApp() {
       )}
       {/* Desktop only: never mounted in the phone presentation, even with an external keyboard */}
       {keyMap && !compact && <KeyMapOverlay />}
-      {/* v0.8.3 editor area: the state commands of every step (menu items) and their confirmation dialog */}
+      {/* Editor area: the state commands of every step (menu items) and their confirmation dialog */}
       <ErrorBoundary scope="window" onClose={() => undefined}>
         <StepCommandHost />
+      </ErrorBoundary>
+      {/* The optional guided practice, while it runs */}
+      <ErrorBoundary scope="window" onClose={() => undefined}>
+        <Practice />
       </ErrorBoundary>
       {editor && (
         <Suspense

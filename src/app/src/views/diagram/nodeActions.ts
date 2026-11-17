@@ -14,7 +14,7 @@ import { copyText } from '../../lib/files.ts';
 import type { IconName } from '../../lib/icons.ts';
 
 /**
- * AP2_MENU_NODO, AP2_HERRAMIENTAS: the actions of a step, the same for its context menu (right
+ * REQ_MENU_NODE, REQ_TOOLS: the actions of a step, the same for its context menu (right
  * click, Shift+F10, long press, the «more» button of its sheet) and with the same validations as the
  * sheet: what applies depends on its kind, its state and the permissions (a shared link only reads).
  * An action that does not apply now is listed disabled with why («Needs “Pay the deposit” first»),
@@ -69,7 +69,7 @@ export function previewComplete(plan: CompiledPlan, ev: Evaluation, id: string):
 
 /**
  * Checks or unchecks a step through the normal path (rules, confirmations, offline handling) and,
- * once the server confirmed it, keeps how to undo it (AP2_HERRAMIENTAS)
+ * once the server confirmed it, keeps how to undo it (REQ_TOOLS)
  */
 export async function toggleWithUndo(id: string): Promise<void> {
   const before = evaluationOf(getState())?.nodes[id]?.record.checked ?? false;
@@ -105,7 +105,7 @@ export function duplicateFields(step: StepDoc, title: string): NewStep {
   return { ...rest, title };
 }
 
-/** AP2_MENU_NODO «Duplicate»: a copy next to it (one edit), then the person is taken to it */
+/** REQ_MENU_NODE «Duplicate»: a copy next to it (one edit), then the person is taken to it */
 export async function duplicateStep(id: string): Promise<boolean> {
   const s = getState();
   const plan = planOf(s);

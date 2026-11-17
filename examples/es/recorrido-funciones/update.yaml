@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Una actualización del recorrido (mode: update): solo cambia lo que nombra. Cambia el nombre de un paso,
+# agrega un paso a una línea existente y elimina —cada uno de forma explícita, por uid— una pestaña, un
+# grupo, una línea y un paso. Dejar algo fuera de una actualización nunca lo elimina.
+format: 0.8.4
+mode: update
+
+plan:
+  uid: "PFdVJ4oHvdnDiiNP7Er1iTU66bngIIHwto4Cvsm6Dz78DXvwClYkg4lIUrM0dj5x"
+  title: "Recorrido de funciones"
+
+delete:
+  - { uid: "iRcdrLNVHHnv8VoP45bSYHU6PWE3I0LxsvkjWHxZ0p5WBhNj7Ne7tQuswagz9oPu", kind: tab, id: SPARE }
+  - { uid: "Rmpj7u5anQzKOmHKAiDQiu6zYVlqTeMDovFHs4jptPa2Juo8zxlPnXnhAPENO8qH", kind: group, id: SPARE_BOX }
+  - { uid: "Hu1EDgj1bTYOSq2NrtJ2ylkNSz6lpX7GEI4vH4tX8KE4KDZm4Nd9oCZ9PRIAYApf", kind: line, id: SPARE }
+  - { uid: "hR1PGZqMT8yOd0X6Eh0ypMwakhqqV00a4xSIHeBmAQEasTpqsSf9JrEgjPu3tUeH", kind: step, id: POSTER }
+
+lines:
+  - uid: "mjHKKAZDs8hvNnhVCLDKw8Nb9TzTDmqMq3aMSboQzpaJkSpovyyCBKlfTuIeBlG5"
+    id: PAPER
+    steps:
+      - uid: "lYMVDZLkwTv0IXJXrqWqX4ng3ULlUEMkjDvfw0QXfThFNO0S0vtvV3wIKnvx2ZyV"
+        id: SEND
+        title: "Entregar el formulario en la oficina"
+      - uid: "7P87Ef8zX9gqZnZS8m0e9LQHbFOVdrmL82HMGNPzeiCAdoMRdm2xGtYiPSkB9rvx"
+        id: KEEP_COPY
+        title: "Guardar una copia del comprobante"
+        requires: SEND

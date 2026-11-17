@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
 /**
- * Markdown of descriptions and documents (APP_MARKDOWN), always cleaned before it is shown: no
+ * Markdown of descriptions and documents (REQ_MARKDOWN), always cleaned before it is shown: no
  * scripts, styles, forms, frames, images or anything remote; links only to http(s), mail and
  * telephone, opened outside the app without the referrer. Descriptions keep their line breaks
  * («breaks»); lists, emphasis, links and code work as in GitHub (GFM).

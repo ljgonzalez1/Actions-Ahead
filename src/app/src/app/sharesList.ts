@@ -1,8 +1,8 @@
 import type { ShareInfo, ShareStatus } from '@plan/core';
 
 /**
- * The history of shared links (v0.8.3 request: «Conservar y listar los enlaces compartidos activos,
- * caducados y revocados. Permitir copiar y revocar desde la lista, conservando el historial»). The
+ * The history of shared links (owner's request: «Keep and list the shared links that are active,
+ * expired and revoked. Allow copying and revoking from the list, keeping the history»). The
  * server computes each link's status; an older answer without it is classified here the same way
  * (revoked first, then expired by its instant). Nothing is ever removed from the history.
  */

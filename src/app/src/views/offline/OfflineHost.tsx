@@ -12,9 +12,9 @@ import { describeEntry, fieldOf, queueAsDraft, queueAsText, shortValue } from '.
 import './offline.css';
 
 /**
- * Working without a connection, on the screen (AP2_OFFLINE_ABRIR, AP2_OFFLINE_COLA,
- * AP2_OFFLINE_CONFLICTO):
- *  · a small notice: «Sin conexión», how old the data is, how many changes wait on this device,
+ * Working without a connection, on the screen (REQ_OFFLINE_OPEN, REQ_OFFLINE_QUEUE,
+ * REQ_OFFLINE_CONFLICT):
+ *  · a small notice: «Offline», how old the data is, how many changes wait on this device,
  *    and whether they are being sent, wait, need a decision or a review (tap: the list);
  *  · the list of the pending changes, in order, with the comparison of a conflict (before, the
  *    change, what the server has now, the reason) and what can be done: apply it on the current

@@ -9,11 +9,11 @@ import { t } from '../../i18n/index.ts';
 import { PROGRESS_OF_COLUMN, planKanbanMove, zoneOfNode, type KanbanMove } from './kanban.ts';
 
 /**
- * The command behind a drop, a «Mover a…» menu item and Shift+arrow on a card (AP2_KANBAN_ARRASTRE):
+ * The command behind a drop, a «Move to…» menu item and Shift+arrow on a card (REQ_KANBAN_DRAG):
  * the same rules and the same requests whatever the gesture, so dragging and the menu give the same
  * result after a reload. The intents go through runIntent (the same path as the sheet and the diagram:
- * offline queue, «Volver a intentar», the late and input dialogs). A forced transition is asked to the
- * handler registered by the editor area (AP2_FORZAR_ESTADO UI); without one the card stays and the
+ * offline queue, «Try again», the late and input dialogs). A forced transition is asked to the
+ * handler registered by the editor area (REQ_FORCE_STATE UI); without one the card stays and the
  * person is told which rules stand in the way and where to resolve them.
  */
 

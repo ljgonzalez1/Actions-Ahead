@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 import type { Log } from '../../bootstrap.ts';
 
 /**
- * Secrets kept in the database (the SMTP password of the mail panel, AP2_CORREO_PANEL) are encrypted
+ * Secrets kept in the database (the SMTP password of the mail panel, REQ_MAIL_PANEL) are encrypted
  * with AES-256-GCM under a key that never lives in the database: SECRETS_KEY in .env, or the file
  * SECRETS_KEY_FILE that «migrate» writes once in a volume only the backend services mount. A copy
  * of the database alone never reveals them.

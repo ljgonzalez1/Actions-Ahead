@@ -1,15 +1,54 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/index.ts';
 import type { IconName } from '../../lib/icons.ts';
 import { Icon } from '../ui/Icon.tsx';
 import './landing.css';
 
 /**
- * AP2_PORTADA: the longer landing page under the sign-in, in plain language — the map, the steps,
- * the three views, the assistant, every device and privacy. The pictures are illustrations drawn
- * here with the app's own shapes and colours (accessible: each one has its description); real
- * screenshots of a demo account were not produced in this environment (see the report).
+ * REQ_LANDING: the longer landing page under the sign-in, in plain language. First, screenshots of a
+ * small plan in each view (diagram, Kanban, calendar, list of steps); then the map, the steps, the
+ * views, the assistant, every device and privacy, with illustrations drawn here with the app's own
+ * shapes and colours (accessible: each one has its description).
+ *
+ * The screenshots follow the theme in force (the data-theme of <html>, the device's or the one the
+ * person chose) and the size of the screen: a phone gets the phone pictures, a larger screen the
+ * desktop ones. They are files of public/screens/ (npm run screenshots makes them again).
  */
+
+export const SCREEN_VIEWS = ['diagram', 'kanban', 'calendar', 'list'] as const;
+export type ScreenView = (typeof SCREEN_VIEWS)[number];
+/** Below this width the phone pictures are used (the same breakpoint as the compact layout of the app) */
+export const SCREENS_PHONE_MAX_PX = 720;
+/** The file of a screenshot: public/screens/<view>-<device>-<theme>.webp */
+export const screenFile = (view: ScreenView, device: 'desktop' | 'mobile', theme: 'light' | 'dark'): string => `/screens/${view}-${device}-${theme}.webp`;
+
+function Screens() {
+  const { m } = useI18n();
+  const s = m.areas.flows.landing.screens;
+  const [view, setView] = useState<ScreenView>('diagram');
+  return (
+    <section id="landing-screens" className="landing-screens" aria-labelledby="landing-screens-title">
+      <h2 id="landing-screens-title">{s.title}</h2>
+      <p>{s.text}</p>
+      <div className="landing-screens-tabs" role="tablist" aria-label={s.label}>
+        {SCREEN_VIEWS.map((v) => (
+          <button key={v} type="button" role="tab" id={`landing-screen-tab-${v}`} aria-selected={v === view} aria-controls="landing-screen-panel" className={`chip ${v === view ? 'is-selected' : ''}`} onClick={() => setView(v)}>
+            {s.tabs[v]}
+          </button>
+        ))}
+      </div>
+      <figure id="landing-screen-panel" className="landing-shot" role="tabpanel" aria-labelledby={`landing-screen-tab-${view}`}>
+        {(['light', 'dark'] as const).map((theme) => (
+          <picture key={theme} className={`landing-shot-${theme}`}>
+            <source media={`(max-width: ${SCREENS_PHONE_MAX_PX}px)`} srcSet={screenFile(view, 'mobile', theme)} />
+            <img src={screenFile(view, 'desktop', theme)} alt={s.alt[view]} loading="lazy" decoding="async" draggable={false} />
+          </picture>
+        ))}
+        <figcaption className="note">{s.captions[view]}</figcaption>
+      </figure>
+    </section>
+  );
+}
 
 const LINES = ['#3346d3', '#0b9e74', '#ef6a1b'] as const;
 
@@ -91,6 +130,7 @@ export function LandingSections({ onSignIn, onRegister, registration }: { onSign
   const l = m.areas.flows.landing;
   return (
     <div className="landing-sections" id="landing-more">
+      <Screens />
       <Section id="landing-map" icon="route" title={l.map.title} text={l.map.text} points={l.map.points} figure={<MapFigure />} figureLabel={l.map.figure} />
       <Section id="landing-steps" icon="checklist" title={l.steps.title} text={l.steps.text} points={l.steps.points} figure={<StepsFigure labels={l.steps.examples} />} figureLabel={l.steps.figure} flip />
       <Section id="landing-views" icon="board" title={l.views.title} text={l.views.text} points={l.views.points} figure={<ViewsFigure columns={l.views.columns} />} figureLabel={l.views.figure} />

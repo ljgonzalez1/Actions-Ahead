@@ -3,7 +3,7 @@ import { newOpId } from '../ops.ts';
 import { vault } from './vault.ts';
 
 /**
- * One sender per account and plan across the tabs of a profile (AP2_OFFLINE_SINCRONIZAR): with the
+ * One sender per account and plan across the tabs of a profile (REQ_OFFLINE_SYNC): with the
  * Web Locks API when the browser has it (a lock dies with its tab), otherwise a lease in
  * IndexedDB renewed while the sender works (an abandoned lease expires). The server's idempotency
  * (the same identifier is never applied twice) protects even if two senders ever overlap.

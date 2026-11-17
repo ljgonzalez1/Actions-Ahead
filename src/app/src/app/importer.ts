@@ -6,8 +6,8 @@ import { checkYamlByteLimit, cleanText, isBlankYaml, normalizeYamlFileName, orde
 export type TextNote = ReturnType<typeof cleanText>['notes'][number];
 
 /**
- * Pure rules of the YAML importer (AP2_YAML_TXT, AP2_IMPORTACION_QA, AP2_CAMBIOS_EXTENDER,
- * AP2_SUBIDA_SALIR). The dialogs (views/dialogs/importer/*) only draw what these functions decide,
+ * Pure rules of the YAML importer (REQ_YAML_TXT, REQ_IMPORT_QA, REQ_CHANGES_EXTEND,
+ * REQ_UPLOAD_LEAVE). The dialogs (views/dialogs/importer/*) only draw what these functions decide,
  * so every rule is tested without a browser.
  */
 
@@ -94,7 +94,7 @@ export function preparePastedYaml(raw: string): PastedYaml {
   return { text, blank: !text.trim() || isBlankYaml(text), notes, sizeBytes: new TextEncoder().encode(text).length };
 }
 
-/* ───────────── The whole list of changes (AP2_CAMBIOS_EXTENDER) ───────────── */
+/* ───────────── The whole list of changes (REQ_CHANGES_EXTEND) ───────────── */
 
 /** Kinds in the order the counters show them */
 export const CHANGE_KINDS: readonly ChangeKind[] = ['create', 'change', 'delete', 'connect', 'disconnect', 'state', 'info'];
@@ -275,7 +275,7 @@ export function createPagedList<T>(opts: { total: number; first: readonly T[]; p
   };
 }
 
-/* ───────────── Leaving a create/update flow before it is sent (AP2_SUBIDA_SALIR) ───────────── */
+/* ───────────── Leaving a create/update flow before it is sent (REQ_UPLOAD_LEAVE) ───────────── */
 
 /** Every way a dialog can be closed */
 export type ExitTrigger = 'close-button' | 'cancel' | 'escape' | 'backdrop' | 'back';

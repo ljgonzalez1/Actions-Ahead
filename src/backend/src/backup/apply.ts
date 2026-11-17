@@ -8,7 +8,7 @@ import { BackupFailure, describeFailure, failure, maskKey } from './failure.ts';
 import { missingInSchema, REPLICATED_TABLES, replicatedTable, type Q } from './tables.ts';
 
 /**
- * Applying a batch to the backup (AP2_BACKUP_SYNC). One backup transaction per batch:
+ * Applying a batch to the backup (REQ_BACKUP_SYNC). One backup transaction per batch:
  *  1. the checkpoint row is locked and compared with what the worker expects (generation and
  *     sequence): if it already moved (a lost answer after a commit, another worker), nothing is
  *     applied again;

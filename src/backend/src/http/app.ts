@@ -1,3 +1,4 @@
+import { requestSeverity } from '../services/errorReports.ts';
 import cookie from '@fastify/cookie';
 import { API_ROUTE, IMAGE, KIB, SERVER } from '@plan/config';
 import type { ApiErrorBody } from '@plan/core';
@@ -16,6 +17,7 @@ import { attachmentRoutes } from './routes/attachments.ts';
 import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
 import { planRoutes } from './routes/plan.ts';
+import { errorRoutes } from './routes/errors.ts';
 import { publicRoutes } from './routes/public.ts';
 import { noteRoutes } from './routes/notes.ts';
 import { shareRoutes } from './routes/shares.ts';
@@ -34,14 +36,14 @@ import { draftRoutes } from './routes/drafts.ts';
  *
  *  · Requests must come through the gateway: it adds a secret header (x-gateway-key) that the API
  *    checks (the health check excepted, used by Docker inside the container).
- *  · Only the hosts of ALLOWED_HOSTS (or of the administration, AP2_RED_PANEL) are answered.
- *  · CORS (AP2_URL_SERVICIOS): CORS_ORIGINS (default «*»: any origin may call the API); the site
+ *  · Only the hosts of ALLOWED_HOSTS (or of the administration, REQ_NETWORK_PANEL) are answered.
+ *  · CORS (REQ_URL_SERVICES): CORS_ORIGINS (default «*»: any origin may call the API); the site
  *    itself, opened on any allowed host, is always answered. Browsers only send cookies with CORS
  *    to exact origins, so credentials are allowed only for the origin of the site (PUBLIC_APP_URL)
  *    and the origins listed in CORS_ORIGINS; any other origin gets the answer without credentials.
  *    The session travels in a cookie (the site on the API's own address, SameSite=
  *    SESSION_COOKIE_SAMESITE) or as «Authorization: Bearer» (the app talking to an address of
- *    PUBLIC_API_URL on another origin, AP2_API_CADENA, and other clients). Pictures and files read
+ *    PUBLIC_API_URL on another origin, REQ_API_CHAIN, and other clients). Pictures and files read
  *    by an address also accept a short key «?media=» (routes marked media).
  *  · CSRF: a change (POST, PUT, PATCH, DELETE) signed in with the cookie whose «Origin» is neither
  *    the API's own origin (host and port) nor a credentialed one is refused (403 origin-not-allowed).
@@ -60,7 +62,7 @@ const UPLOAD_SLACK = 64 * KIB;
 const normalizeOrigin = (o: string): string => o.replace(/\/+$/, '').toLowerCase();
 
 /**
- * CORS headers (AP2_URL_SERVICIOS). `credentialed`: the exact origins that may send the session
+ * CORS headers (REQ_URL_SERVICES). `credentialed`: the exact origins that may send the session
  * cookie (the site's and those of CORS_ORIGINS); with «*», other origins are answered without
  * Access-Control-Allow-Credentials, so a browser never reads an answer made with someone's cookie.
  */
@@ -93,7 +95,7 @@ export function sessionCookieOptions(req: FastifyRequest, sameSite: CookieSameSi
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * CSRF (AP2_URL_SERVICIOS): a change made with the session cookie must come from the API's own
+ * CSRF (REQ_URL_SERVICES): a change made with the session cookie must come from the API's own
  * origin or from a credentialed origin. Requests without «Origin» (tools, curl, same-origin GETs)
  * and requests with «Authorization: Bearer» (no cookie involved) are not concerned.
  */
@@ -116,7 +118,7 @@ function forwardedHost(req: FastifyRequest): string | undefined {
   return typeof v === 'string' ? v.split(',')[0]?.trim() : undefined;
 }
 
-/** The account of a short key «?media=» (AP2_API_CADENA): signed by this API, not expired, of the current session version */
+/** The account of a short key «?media=» (REQ_API_CHAIN): signed by this API, not expired, of the current session version */
 async function mediaUser(deps: AppDeps, req: FastifyRequest) {
   const raw = (req.query as Record<string, unknown> | undefined)?.[API_ROUTE.mediaParam];
   const id = deps.identity.mediaAccount(raw);
@@ -146,7 +148,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   void app.register(cookie);
 
   app.addHook('onRequest', async (req, reply) => {
-    // The lists in force: .env, or those of the administration (AP2_RED_PANEL)
+    // The lists in force: .env, or those of the administration (REQ_NETWORK_PANEL)
     const net = deps.network.current();
     applyCors(req, reply, net.corsOrigins, net.credentialed, net.allowedHosts);
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -167,7 +169,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return reply.code(421).send(body);
     }
   });
-  // While a restore holds the write barrier every replica answers writes with 503 «maintenance» (AP2_BACKUP_RESTAURAR)
+  // While a restore holds the write barrier every replica answers writes with 503 «maintenance» (REQ_BACKUP_RESTORE)
   installMaintenanceGate(app, deps.maintenance);
   app.options('/*', { config: { public: true } }, async (_req, reply) => reply.code(204).send());
 
@@ -203,6 +205,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       if (err.extra.retryAfterS) reply.header('Retry-After', String(err.extra.retryAfterS));
     }
     const a = errorAnswer(err, req);
+    const severity = requestSeverity(err, a.status);
+    if (severity !== 'minor' || a.status >= 500) {
+      void deps.errorReports.report(err, severity, {
+        source: 'request',
+        ref: req.id,
+        request: { method: req.method, path: req.url.split('?')[0] ?? req.url, route: req.routeOptions.url ?? null, status: a.status, id: req.id, ip: req.ip, user: req.user ? { id: req.user.id, username: req.user.username, role: req.user.role } : null },
+      });
+    }
     return reply.code(a.status).send(a.body);
   });
 
@@ -210,11 +220,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   // Routes of changes ({ config: { op: true } }) can be asked about (X-Op-Id): before the routes
   installOps(app, deps);
-  // v0.8.3 · offline: the device of a request belongs to its account; writes of another epoch are refused
+  // Offline: the device of a request belongs to its account; writes of another epoch are refused
   installSyncGuards(app, deps);
 
   void app.register(async (api) => {
     publicRoutes(api, deps);
+    errorRoutes(api, deps);
     opRoutes(api, deps);
     authRoutes(api, deps);
     accountRoutes(api, deps);
@@ -231,9 +242,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   // Raw file uploads get their own content parsers (encapsulated in this plugin)
   void app.register(async (files) => attachmentRoutes(files, deps, IMAGE.maxInputBytes + UPLOAD_SLACK));
-  // Profile pictures are raw bodies too (AP2_AVATAR_*)
+  // Profile pictures are raw bodies too (REQ_AVATAR_*)
   void app.register(async (pictures) => avatarRoutes(pictures, deps));
-  // The plan as YAML: download, multipart/JSON upload with byte counting (AP2_LIMITE_YAML), in their own scope
+  // The plan as YAML: download, multipart/JSON upload with byte counting (REQ_LIMIT_YAML), in their own scope
   void app.register(async (yaml) => uploadRoutes(yaml, deps));
 
   return app;

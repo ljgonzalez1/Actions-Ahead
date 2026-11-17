@@ -4,7 +4,7 @@ import { getCurrencyMinorDigits, isCurrencyCode } from './currencies.ts';
 import { formatScaled, readDecimal, scaleDecimal } from './quantity.ts';
 
 /**
- * Money a step needs, has and pays (AP2_DINERO_MODELO).
+ * Money a step needs, has and pays (REQ_MONEY_MODEL).
  *
  *   money: { currency: CLP, amount: "150000", mode: payment }
  *

@@ -20,8 +20,8 @@ import { saveDevice } from './prefs.ts';
 import { getState, update } from './store.ts';
 
 /**
- * This device (AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH) and its own view of each plan
- * (AP2_VISTA_DISPOSITIVO, AP2_TABLERO_MOVIL_MEMORIA).
+ * This device (REQ_DEVICE_UUID, REQ_DEVICE_AUTH) and its own view of each plan
+ * (REQ_VIEW_DEVICE, REQ_BOARD_MOBILE_MEMORY).
  *
  * Scope of the identity: one installation of the PWA or one browser profile (each has its own
  * storage, so two profiles of the same computer, or the installed iOS app and Safari, are two
@@ -35,12 +35,12 @@ import { getState, update } from './store.ts';
  * View preferences: per account + plan + device, in their own versioned record (never in the plan,
  * never broadcast as navigation to the other devices). Other parts of the app use:
  *
- *     getDevicePref('board')                 → the current value (typed)
- *     setDevicePref('view', 'calendar')      → saved here at once, then on the server
- *     useDevicePref('calendar')              → the same, as a React hook
- *     setDevicePrefEntry('board', tabKey, { filter: 'done' })   → one entry of a per-tab map
+ * GetDevicePref('board') → the current value (typed)
+ * SetDevicePref('view', 'calendar') → saved here at once, then on the server
+ * UseDevicePref('calendar') → the same, as a React hook
+ * SetDevicePrefEntry('board', tabKey, { filter: 'done' }) → one entry of a per-tab map
  *
- * See docs/v0.8.3/contracts/offline.md.
+ * See docs//contracts/offline.md.
  */
 
 const INSTALLATION_META = 'installation';

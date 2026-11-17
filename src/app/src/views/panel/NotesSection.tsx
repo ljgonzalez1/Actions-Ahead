@@ -8,15 +8,15 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { Busy } from '../ui/Lottie.tsx';
 
 /**
- * Notes (APP_NOTAS): plain-text notes of the person, as many as needed, each saved with its
+ * Notes (REQ_NOTES): plain-text notes of the person, as many as needed, each saved with its
  * floppy-disk button. They belong to no plan, tab, line or step: changing or replacing the plan
- * never touches them. v0.8.3: a note can be archived and restored, keeping its text and identity.
+ * never touches them. a note can be archived and restored, keeping its text and identity.
  */
 export default function NotesSection() {
   const { m } = useI18n();
   const t = m.areas.flows.notes;
   const s = useNotes();
-  // v0.8.3: the active notes, or the archived ones (they keep their text and identity)
+  // The active notes, or the archived ones (they keep their text and identity)
   const [view, setView] = useState<'active' | 'archived'>('active');
   useEffect(() => {
     void loadNotes();
@@ -183,7 +183,7 @@ function NoteCard({ note }: { note: NoteInfo }) {
             {status}
           </span>
           {saving ? <Busy /> : <IconButton icon="save" label={m.notes.save} tone={dirty ? 'tonal' : 'default'} disabled={!dirty || over} onClick={() => void saveNote(note.uid)} />}
-          {/* v0.8.3: archive keeps the text and the identity (what is typed is saved first) */}
+          {/* Archive keeps the text and the identity (what is typed is saved first) */}
           {s.moving[note.uid] ? <Busy /> : <IconButton icon="archive" label={m.areas.flows.notes.archive} disabled={over} onClick={() => void archiveNote(note.uid)} />}
           <IconButton icon="del" label={m.notes.delete} onClick={() => setAsking(true)} />
         </div>

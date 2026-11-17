@@ -1,0 +1,836 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# ═══════════════════════════════════════════════════════════════════════════════
+#  PLANO DE EXEMPLO · «O ano de Juan Pablo» (caso fictício)
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Juan Pablo Cárdenas (34, Santiago) cofundou uma startup e entre novembro de
+#  2026 e maio de 2027 ele tem: uma rodada de investimento, um curso de especialização online, um
+#  check-up médico e um implante dentário, treino para a maratona, o visto
+#  para dar uma palestra em Austin, trâmites do carro, o pedido de casamento e
+#  o casamento, os 70 anos do pai, a reforma do banheiro, uma campanha de RPG
+#  e um torneio de videogame, o cachorro Tango, voluntariado e suas finanças.
+#
+#  Usa quase todas as funções do formato (veja o comentário de cada bloco).
+#  As chaves do arquivo ficam em inglês; os textos, no idioma de quem o usa.
+#  Manual: data/README.md · Exemplos: data/examples/pt/
+#
+#  Para usá-lo, envie-o em Configurações → «Enviar um plano (YAML)», ou crie e
+#  edite as etapas diretamente no aplicativo. Cada linha e cada etapa tem um
+#  uid próprio: não o altere, assim o progresso salvo continua associado.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+format: 0.8.4
+plan:
+  uid: "3jrxi64j6f2nqaos3hgkwygube93v6sdus7uzd169ph1dqli29c54vej0ikr7bgi"
+  title: "O ano de Juan Pablo"
+  subtitle: "Demo · nov 2026 – mai 2027"
+  start: "2026-11-04"
+  workdays: [mon, tue, wed, thu, fri]
+  holidays: ["2026-12-08", "2026-12-25", "2027-01-01", "2027-04-02", "2027-04-03"]
+  goal: META
+
+# ── Cronograma: entradas que não são etapas (todos os tipos) ──
+tabs:
+  - uid: "jo7wKMZZF2TxPbBZX0E1PQYDJwDkeSyvnL94dELDfHVkbVWO8yy2JuhaR0dptuX0"
+    id: SALUD
+    name: "Saúde"
+    icon: heart-pulse
+    color: red
+  - uid: "ITSd2KsVkYk3UPbmM8wscNFCOJc0rbIL1X5TnnhkEdTWRSs7rKARalBjmWiAmsrF"
+    id: CRECER
+    name: "Estudos e trabalho"
+    icon: graduation-cap
+    color: blue
+  - uid: "I5YDFRGQOGVFyVaxn8FeRwPozqF1NMOCUXAjOPZM45GyEx0Wr7QIH3rE4Tzf02FT"
+    id: FAMILIA
+    name: "Família e casal"
+    icon: people-group
+    color: pink
+  - uid: "Bec9PUQic300LEDULdjQ0emmzpwVmswunmozAXfwpfrzAJG7Z9xt0z05odnmyXLd"
+    id: VIAJES
+    name: "Viagens e trâmites"
+    icon: plane
+    color: sky
+
+timeline:
+  - {date: "2026-11-09 09:00", text: "Kickoff do trimestre na startup", kind: event, step: J1}
+  - {date: "2026-12-24", text: "Véspera de Natal com a família", kind: context}
+  - {date: "2026-12-31", text: "Ano-Novo na praia", kind: context}
+  - {date: "2027-01-04", end: "2027-01-15", text: "Férias da equipe da startup", kind: event}
+  - {date: "2027-02-15", text: "Fechamento do trimestre fiscal", kind: deadline, step: J10}
+  - {date: "2027-03-31", text: "Último dia do licenciamento", kind: deadline, step: T2}
+  - {date: "start + 6 mo", text: "Revisão semestral do plano", kind: context}
+
+lines:
+  # ─── VIDA · O ano ── meta do plano (objetivo do plano)
+  - uid: "390a8v5h2i978awqobv6nyf3n2rentjc2jr4nuvzmfd95yx2j9xscau5ligmci7u"
+    id: "VIDA"
+    name: "O ano"
+    color: gray
+    description: "A meta do ano: é cumprida quando as grandes metas das outras linhas forem cumpridas."
+    order: 9
+    goal: META
+    priority: normal
+    steps:
+      - uid: "954rolklxoi91wh7gw1rqws3m03emop75pnqfgivthvs5371slkyyy7x53mmaf5j"
+        id: META
+        type: milestone
+        title: "Ano cumprido"
+        description: "Rodada fechada (ou decisão de esperar), casado, palestra dada em Austin e maratona corrida."
+        requires:
+          all:
+            - "A11"
+            - "X3"
+            - "M5"
+            - {any: ["J10", "J7"]}
+  # ─── SAL · Check-up médico ── decisão com desvio, ciclo (restarts), série (repeat), nota
+  - uid: "yqbbjkgn3bc0ef0gf89w7zc52hkjuf9okzg1bliqe9xkpw91fut90z1giybos6wv"
+    id: "SAL"
+    name: "Check-up médico"
+    color: red
+    order: 1
+    goal: S6
+    priority: high
+    tabs: [SALUD]
+    steps:
+      - uid: "uwsgmhbx3l20oy9jzfzlfpolojuvr9j6rr6jrxubljm5qmccldkbwtyyyc6qc493"
+        id: S1
+        title: "Check-up preventivo com exames de sangue"
+        date: "2026-11-10 08:00"
+        contacts: ["Laboratório · +56 2 2987 6543"]
+      - uid: "7qiv3p8nzy9pokmrug9vx5eoa3e37l8x5quah7gm8cekj5ra8e7zi4z5c6chuonu"
+        id: NS1
+        type: note
+        title: "Jejum de 12 horas"
+        label: "Jejum de 12 horas antes do exame"
+        annotates: S1
+      - uid: "dpufnvv4w7imnvogf0sr1gg0blcnhj7rfyg7e3tfamy1jzj6m8d434cb5cf6bfsc"
+        id: S2
+        type: wait
+        title: "Resultados do laboratório"
+        description: "Depende de terceiros. Marque quando chegar a resposta."
+        requires: "S1"
+        auto_complete: "S1 + 2 bd"
+      - uid: "xpq4ln9o2nbz3swwllizi554kj3b72ee80wiz1kgxsdstrvjm5dq1cngclxe5mew"
+        id: S3
+        type: decision
+        title: "O que dizem os resultados?"
+        requires: "S2"
+        options:
+          - {name: "Normais"}
+          - {name: "Glicemia alta", note: "Encaminhamento para endocrinologia"}
+          - {name: "Repetir", detour: true, note: "Amostra com problemas; repetir o exame"}
+      - uid: "mw446uam3fgvm97n5e3ntb4lui32617znza2hdmt4ruteghuk9a9bnmohb9j3d4u"
+        id: S3R
+        title: "Repetir os exames"
+        requires: "S3=«Repetir»"
+        restarts: S1
+      - uid: "eg4ebv9qqhyfpvwok50l49cqedtot6uh7pui2qec084rel7lzfymjd52oiphijls"
+        id: S4
+        title: "Consulta com endocrinologista"
+        requires: "S3=«Glicemia alta»"
+        due: "S2.auto + 15 d"
+      - uid: "v3cu1aaue0l0yv86uqv0wifqipxxfcvb6n1c01alzits89slchz61hvhd6phb25c"
+        id: S5
+        title: "Acompanhamento nutricional"
+        requires: "S4"
+        date: "S4.done + 7 d"
+        repeat: {times: 6, every: "2 w", title: "Acompanhamento nutricional {n} de {total}"}
+      - uid: "uwrchqu32zkc37hha36lqr0lsa9r2i6cau6z0evdqzy62k0p11nercam9i22p21p"
+        id: S6
+        type: milestone
+        title: "Saúde em ordem"
+        requires: "S3=«Normais» or S5"
+  # ─── DEN · Implante dentário ── opção com vencimento (expires), entrada de data (input), espera que se completa sozinha (auto_complete), «a primeira que existir» (A | B)
+  - uid: "1zmeqd537bcaqszxa9kotmvivlhi9eowh3dusapho196blk5racdwv10yyajp0aw"
+    id: "DEN"
+    name: "Implante dentário"
+    color: 200
+    order: 2
+    goal: D7
+    priority: normal
+    tabs: [SALUD]
+    steps:
+      - uid: "zh3t3hg8ayj6qutplrxgd00ibsg4e2na44j27g5v2zzyli4y4ri1tawwd6lqzgyk"
+        id: D1
+        title: "Avaliação com a dentista"
+        date: "2026-11-17 18:30"
+        links: [{text: "Ficha da clínica", url: "https://example.com/clinica-dental"}] # link direto
+      - uid: "luuj9y1zdjyw4rkja1t7k5zgns3hx1yaxxulex9x78xgt21sbviegif4fsig2ztk"
+        id: D2
+        type: decision
+        title: "Implante ou ponte?"
+        requires: "D1"
+        options:
+          - {name: "Implante", note: "Mais caro, dura décadas", expires: "2027-01-31"}
+          - {name: "Ponte", note: "Mais rápido"}
+      - uid: "bwspayinmg8jl9xvc1pkwph4ytpujmqpd3g3uyuvm8a33k8xt1misxer7lxv3fer"
+        id: D3
+        title: "Cirurgia do implante"
+        requires: "D2=«Implante»"
+        deadline: "2027-02-28"
+        input:
+          type: date
+          label: "Data da cirurgia"
+          required: true
+          min: "today"
+          max: "2027-02-28"
+          help: "A que a clínica agendar."
+      - uid: "6j91ltf7pzmqqkocckauzew967u71ab52zwct0b8jfuklxagn6frv5fna4rf0j6u"
+        id: D4
+        type: wait
+        title: "Osseointegração do implante"
+        description: "Depende de terceiros. Marque quando chegar a resposta."
+        requires: "D3"
+        auto_complete: "D3.value + 3 mo"
+      - uid: "0u495xs1bxf73krqm4wv4gpicoxvsuwgj65xte34khnf779f0wj9j977aztpi7qk"
+        id: D5
+        title: "Instalar a coroa definitiva"
+        requires: "D4"
+        not_before: "D4.auto | D3.value + 4 mo" # a primeira que existir
+      - uid: "1ukh5xnozol4vzidih7elaxewtgzzthrpchv0otvj7r7o42q0f62gajc9vzx90e7"
+        id: D6
+        title: "Instalar a ponte"
+        requires: "D2=«Ponte»"
+      - uid: "43tl6xuhs59hth45whjtdiedeq2ld23gmvcf48zpst61m1bc331aj5in6po583x4"
+        id: D7
+        type: milestone
+        title: "Dentição completa"
+        requires: "D5 or D6"
+  # ─── DEP · Maratona de Santiago ── série sem encadeamento, bloqueio condicional (blocked_if com «not»)
+  - uid: "m7i9yev38a2rhstpaucdc9f3cjkfbyfshfxifjpm0sulel9z77lfxtz1plnziln7"
+    id: "DEP"
+    name: "Maratona de Santiago"
+    color: lime
+    order: 3
+    goal: M5
+    priority: low
+    tabs: [SALUD]
+    steps:
+      - uid: "8dhm4u3uqn2mh3tzjdvf43i8r4w1oakttbdliunmhrc21xsl6urto6x1bovhw2eg"
+        id: M1
+        title: "Me inscrever na maratona"
+        not_before: "2026-12-01"
+        deadline: "2027-02-28"
+        links: [{text: "Maratona de Santiago", url: "https://example.com/maraton"}]
+      - uid: "xw04vlpdfi7xqmhwkudngdrejgvc0sh30xvtvmn4l69kbgyrcyoe42plc3iiquc7"
+        id: M2
+        title: "Longão de treino"
+        requires: "none"
+        date: "2026-11-08 07:00"
+        repeat: {times: 12, every: "1 w", chained: false, title: "Longão {n} de {total}"}
+      - uid: "a49t8ekx77575avepsptmin14b8kwlaor8y5gc04udhl5qewwe9fjjw0l49v3mpm"
+        id: M3
+        title: "Meia maratona de teste"
+        requires: "M2_8"
+        date: "2027-01-24 07:30"
+      - uid: "udxm0vvp2bi71kadwv3h5wogc6l3rin8dhcwhwroe0nc5w31sx4np6jmd4dh5tfb"
+        id: M4
+        type: decision
+        title: "Como fui na meia?"
+        requires: "M3"
+        options:
+          - {name: "Abaixo de 1:50"}
+          - {name: "Acima de 1:50"}
+      - uid: "g51ph9kx7jp248ld5b1awss5tovzbm5ye59023x2zkzizolrd0xt8qh9pcigc4is"
+        id: M6
+        title: "Ajustar o plano de treino"
+        requires: "M4=«Acima de 1:50»"
+      - uid: "6i6rzylg0055cergjzzys5lf4xrcr60o32o2euqeeotfosr5etmi8raa6q0asrds"
+        id: M7
+        title: "Mirar 3:50 na maratona"
+        requires: "M4=«Abaixo de 1:50»"
+      - uid: "75jh1srwab4yng815e103utlpif29qnusubos5hjdcktmgmo2dmapyrq9ecyiglg"
+        id: M5
+        title: "Correr a maratona"
+        requires: "M1 and M2 and M4"
+        suggested: [M6, M7]
+        blocked_if: "D3 and not D4" # da cirurgia até terminar a osseointegração
+        date: "2027-04-11 07:00"
+  # ─── EDU · Especialização em ciência de dados ── etapas encadeadas, resposta esperada (expected), prazo flexível e rígido (due, deadline)
+  - uid: "trxoaryy1vvv5j2aofsyd4gc0nv5q16z3zyh4gpjx1eb29rhmpjvf9r2col2f3oa"
+    id: "EDU"
+    name: "Especialização em ciência de dados"
+    color: blue
+    order: 4
+    goal: E7
+    priority: high
+    tabs: [CRECER]
+    steps:
+      - uid: "pi10l1szstdi5vn4ue49wrxeslmo2cmj4wbtwofy8z8anvzg7z50xr7kz7nyc298"
+        id: E1
+        title: "Me matricular na especialização"
+        deadline: "2026-11-13"
+      - uid: "hi4rgdfsakte75eoxj8mzbe1tcj5vc634xpziay3hi4gkwgshxg69nhgb4hs6dx4"
+        id: E2
+        title: "Módulo da especialização"
+        requires: "E1"
+        date: "2026-11-16 19:00"
+        repeat: {times: 5, every: "2 w", title: "Módulo {n} de {total}"}
+      - uid: "fcfpkb3jhwh8z7nkv2dps3xr33wgltuhu5wmtjkzly9skxr7ksw60bhklqzw3lg1"
+        id: E3
+        title: "Projeto final"
+        requires: "E2"
+        not_before: "E2_4"
+        due: "2027-01-29"
+        deadline: "2027-02-05"
+      - uid: "2tj8nud33o31jt9jekvmn2q3s344gdx8xmlg08zimc5agxhuo0io6ljaaqegfdbk"
+        id: E4
+        type: wait
+        title: "Nota final"
+        requires: "E3"
+        description: "Depende de terceiros. Marque quando chegar a resposta."
+        expected: {from: "E3.done + 10 bd", to: "E3.done + 20 bd"}
+      - uid: "tijcdx8onfae2c04z0bhqeiuwmo80hs01u9gpkq41mcw94cbm6t0iofq7b1oiuoq"
+        id: E5
+        type: decision
+        title: "Fui aprovado na especialização?"
+        requires: "E4"
+        options:
+          - {name: "Sim"}
+          - {name: "Não", detour: true}
+      - uid: "wryvsa7g1hedc3ueiyo4014du6tf4jy0uzmnjdn8v1301qwk7gru6niec661ohmn"
+        id: E6
+        title: "Fazer a prova de recuperação"
+        requires: "E5=«Não»"
+        restarts: E3
+      - uid: "nhfsrjbdbusir5k9sahbmk5fygsasdyffcmcgiufrnz1btm96b1l5v0m02xtgww0"
+        id: E7
+        type: document
+        title: "Certificado da especialização"
+        requires: "E5=«Sim»"
+  # ─── STA · Startup · rodada seed ── junção (junction), decisão com vencimento relativo, ciclo, bloqueio manual (blocked), entrada obrigatória (input)
+  - uid: "p1hnuql91xtud4pioh1bph28v8nzt8ikiyvzblhzqzjrarvzlzywmeea1jpom5p8"
+    id: "STA"
+    name: "Startup · rodada seed"
+    color: orange
+    description: "Captar a rodada seed antes do fechamento do trimestre."
+    order: 5
+    goal: J10
+    priority: high
+    tabs: [CRECER]
+    steps:
+      - uid: "40abya40uqfsx0w3rlqnbyjyfyqhzhyl8c4ujo3w2psyec0b8jtolv8e35l7l961"
+        id: J1
+        title: "Preparar o pitch deck"
+        due: "2026-11-20"
+      - uid: "9k1a9c0y0bu6xw9j5bzzqcwjd9cqfmq3jx7wn9p9cyx76aktyo3016ndmeagx0uc"
+        id: J2
+        title: "Ensaio do pitch com minha mentora"
+        requires: "J1"
+        date: "2026-11-23 17:00"
+      - uid: "bk9wu61573h0lz43bv85m28tyw61kljpqxj2kvvhbdh5e3mb9mulb8jt40v9xzb1"
+        id: J3
+        title: "Reunião com o fundo Andes Ventures"
+        requires: "J2"
+        date: "2026-11-26 10:00"
+      - uid: "ghfy7fl9xsflsrrajs814srrfuvgwiyx3zwcwufg0xal6qj6j7naacwz6d34d304"
+        id: J4
+        title: "Reunião com o fundo Pacífico Capital"
+        requires: "J2"
+        date: "2026-12-02 15:30"
+      - uid: "vpuzw6q1ynxi1ck8z48bvkxdnx5mndd8g01w5p842orpmd08xezcfnuhd7n9yzto"
+        id: J5
+        type: junction
+        title: "Rodada de reuniões completa"
+        requires: "J3 and J4"
+      - uid: "hja70uhgbl6m9nmqdw19o9bx2va3mdjf0xtjba6us2jiotn59tvzwlm5th3j8bmw"
+        id: J6
+        type: decision
+        title: "Com quem assinamos o term sheet?"
+        requires: "J5"
+        options:
+          - {name: "Andes", note: "Oferta válida por 3 semanas a partir da reunião", expires: "J3 + 21 d"}
+          - {name: "Pacífico", note: "Valuation menor e mais mentoria"}
+          - {name: "Nenhum", detour: true, note: "Seguir com recursos próprios e captar de novo"}
+      - uid: "iraczxo53o6neof5u86fswo7lvueu1ul40gogn5ynbydg7gbdlsqnr1d78o62mmz"
+        id: J7
+        title: "Seguir com recursos próprios e repensar o pitch"
+        requires: "J6=«Nenhum»"
+        restarts: J1
+      - uid: "jks26aovg7s1rq7ut6cebli34gctzrw1n7i4oneelgegqma8fl8frdl5e45b2dqv"
+        id: J8
+        title: "Due diligence"
+        requires: "J6=«Andes» or J6=«Pacífico»"
+        due: "2027-01-08"
+        deadline: "2027-01-15"
+      - uid: "n7kkqdl1v5fbo8s54cxi3iru5m8qgw5p6u3p6y4dwkvpyxma8xr8v2d0m65ui2vf"
+        id: J9
+        title: "Assinatura dos documentos com os advogados"
+        requires: "J8"
+        deadline: "J8.deadline + 14 d"
+        input: {type: date, label: "Data de fechamento da rodada", required: true}
+      - uid: "o1jrliv5najqlc3auclu5pa71mq3vlgvcqgpg86xc4rf6r381scwnc0hqcvrb0z3"
+        id: J10
+        type: milestone
+        title: "Rodada seed fechada"
+        requires: {step: J9, label: "assinado", style: critical}
+      - uid: "mh0vidj55fwf3ben5qsmadc8vjmmk8bgd4es5i0tc57oe6n2012shlhxlest7xfb"
+        id: J11
+        title: "Contratar dois engenheiros"
+        requires: "J10"
+        blocked: true # bloqueado sem motivo explícito
+      - uid: "p1mirubth3vg9ce8i1bldsam8r1wvdghwf2j5mag2y71uqbt8ul53th8st97j49n"
+        id: J12
+        title: "Reunião mensal do conselho"
+        requires: "none"
+        date: "2026-11-30 09:00"
+        repeat: {times: 5, every: "1 mo", chained: false, title: "Reunião do conselho {n} de {total}"}
+  # ─── VISA · Visto dos EUA ── datas relativas a outra etapa («V4 - 45 min»), desvio que reinicia (restarts)
+  - uid: "x2djoj0wnd0wiq2iorv5rm6nexz85a7xvcdk8mgwe43110494qd31xymo5k95pwp"
+    id: "VISA"
+    name: "Visto dos EUA"
+    color: "#5e35b1"
+    order: 6
+    goal: V6
+    priority: high
+    tabs: [VIAJES]
+    steps:
+      - uid: "27fbmzwrqvbcvx58gokj1ce9ujduybu1x4lc9ahidids68v7l8xkgm3jkk2ios2y"
+        id: V1
+        title: "Preencher o formulário DS-160"
+        links: [{text: "Formulário DS-160", url: "https://ceac.state.gov"}]
+      - uid: "o3n3pl9nyfnn86rwkr6ds0dwf22em13jwpt7klmnl99fhuwjk3vgwqffjzl39iky"
+        id: V2
+        title: "Pagar a taxa do visto"
+      - uid: "lx2wxz5zgj3qpfb5fu5vzx117ant32gbsbg1refzbrkl73jifbfhqf0wz5s0meyc"
+        id: V3
+        title: "Agendar a entrevista consular"
+        requires: "V1 and V2"
+        due: "V4 - 30 d"
+      - uid: "m41cmej47pld30dc1nz9fl4rsrikax5kmiabpayn1nb7lzestb1bj8dxtftvk3t6"
+        id: V3B
+        title: "Chegar à embaixada"
+        requires: "V3"
+        date: "V4 - 45 min"
+      - uid: "drz6o2ltaw6m9a9rislquf3kjckz7d4oywnn9xdcorbloaex4zh237xudmlgr3he"
+        id: V4
+        title: "Entrevista na embaixada"
+        requires: "V3B"
+        date: "2027-01-13 08:15"
+        links: [{text: "Embaixada dos EUA · Vistos", url: "https://cl.usembassy.gov"}]
+      - uid: "f9zej9w7wbytud5l440gl0uvlojlh9j3vkg7ev2nxe9kl20h6wp3u7sc3s34tn1c"
+        id: V5
+        type: decision
+        title: "Resultado da entrevista?"
+        requires: "V4"
+        options:
+          - {name: "Aprovada"}
+          - {name: "Processo administrativo", detour: true, note: "Revisão extra; esperar e consultar de novo"}
+          - {name: "Recusada"}
+      - uid: "6j14upbt4r7gdyhtl47kicddotnfw24srmrpraqxgk39vxlps2suvqjnhru4d8yh"
+        id: V7
+        title: "Esperar o processo administrativo"
+        requires: "V5=«Processo administrativo»"
+        restarts: V5
+      - uid: "4ehseria5vxli20523f2gbl960c2hkaj1fw5i4c4fpex5u77ug1nzwc6wpb30vp7"
+        id: V6
+        type: wait
+        title: "Passaporte com o visto"
+        description: "Depende de terceiros. Marque quando chegar a resposta."
+        requires: "V5=«Aprovada»"
+        auto_complete: "V4 + 5 bd"
+      - uid: "s62ygjqzdawdlrae5suw6b0wnopl8uj03hgbh0hvymtsaoo4j4x2qx368r7fh3cn"
+        id: V8
+        title: "Cancelar a palestra e avisar o SXSW"
+        requires: "V5=«Recusada»"
+  # ─── VIA · Viagens ── intervalos de datas, sugerido (suggested), prazo em dias úteis (bd)
+  - uid: "0s90d9oxvtm33gywtbq5n563kzvegw8foq9sso2o0d20lp6364t1zfbvclw6z5k7"
+    id: "VIA"
+    name: "Viagens"
+    color: sky
+    order: 7
+    goal: X3
+    priority: low
+    tabs: [VIAJES]
+    steps:
+      - uid: "2csiq8fa2fh04cncbvzdut4keh9uphktiqzajist9sf9x2622b0r83ccclrbcy6x"
+        id: C0
+        title: "Reservar uma cabana em Chiloé"
+        due: "2026-11-30"
+      - uid: "ixflh3a8313u5n6spqj2v2y0nk79nv26ibe6yt9ldcankjqzkodmi6oys2048rad"
+        id: C1
+        title: "Fim de semana em Chiloé"
+        requires: "C0"
+        date: {from: "2026-12-18", to: "2026-12-21"}
+      - uid: "whgz8o73r9my9dj6n111y8nx18zvwjsqs0v1qsxckgx1czriw9vup323r6ci7hn6"
+        id: X1
+        title: "Comprar passagens para Austin"
+        requires: {step: V6, label: "visto no passaporte", style: critical}
+        due: "2027-02-10"
+      - uid: "hrfggc16cx6oa7h70i6s27fzn2vrfm02grma2j8icn7qvk0dozvsjtu1g2lcc52z"
+        id: X2
+        title: "Reservar hotel em Austin"
+        requires: "X1"
+      - uid: "iuvw4qxl2mdwin9afkmjlhl3199i9l48cddzwlqma4l39r3a90r7s68c3qsfgp15"
+        id: X4
+        title: "Viajar para Austin"
+        requires: "X1 and X2"
+        date: "2027-03-12 07:30"
+        duration: 14 h
+      - uid: "g495oxp8h4fm0i1b76csl8jjgu0ja12vumolixjdsrjdg1qnzcbmtwyopibam646"
+        id: X3
+        title: "Dar a palestra no SXSW"
+        requires: "X4"
+        suggested: [E7] # melhor com o certificado da especialização
+        date: "2027-03-15 14:00"
+        links: [{text: "SXSW", url: "https://www.sxsw.com"}]
+      - uid: "ri5zhpdbc5i2gvbx7dt1cg8e7aawbv8ue6jq3rvaxh5a0eeqko8ufx4f0wgyodqe"
+        id: X6
+        title: "Voltar de Austin"
+        requires: "X3"
+        date: "2027-03-19 18:00"
+      - uid: "3rt0k175msxvdvxxno06l1eqmwfkkmmsi5ug9gigzud2feuhddm0eoboeo8icem1"
+        id: X5
+        title: "Prestação de contas da viagem"
+        requires: "X6"
+        due: "X6 + 5 bd"
+  # ─── TRAM · Trâmites do carro e pessoais ── documento com validade (validity), estado declarado no arquivo (state), bloqueio com motivo
+  - uid: "3wk1ekqhlha44p86d8b9htovi3fx7xr8z3xo4l2fwc3g6sd3cbf0l9lkhaftqnq7"
+    id: "TRAM"
+    name: "Trâmites do carro e pessoais"
+    color: teal
+    order: 8
+    goal: T2
+    priority: normal
+    tabs: [VIAJES]
+    steps:
+      - uid: "mjnwnkrepez9evf87d5tviuy2sf57ssd6irooxymrdtsjmxu1yhim5ma0lw8v21f"
+        id: T1
+        title: "Vistoria técnica do carro"
+        deadline: "2026-11-30"
+        links: [{text: "ChileAtiende", url: "https://www.chileatiende.gob.cl"}]
+      - uid: "src2u8ugmkdf6motttqegyxi4bwlxuepccvbt21kum2p6qoa9278uu1y9a6laob2"
+        id: T3
+        type: document
+        title: "Seguro obrigatório (SOAP)"
+        requires: "none"
+        due: "T2.not_before"
+        validity: "1 y"
+      - uid: "aqxznricn1pja7jlk2ml3544nen7ceetplxdwfig4pccysyx3q6vb7vngjbhrjd1"
+        id: T2
+        title: "Pagar o licenciamento do carro"
+        requires: [{step: T1, label: "vistoria em dia", style: critical}, "T3"]
+        not_before: "2027-02-01"
+        deadline: "2027-03-31"
+        links: [{text: "ChileAtiende", url: "https://www.chileatiende.gob.cl"}]
+      - uid: "0cxdva1e43kot9kb0tz0ex10yjucsc74qrx79boweyegfqeyomat2mrzkrprdhu7"
+        id: T4
+        title: "Mudança de endereço no Registro Civil"
+        requires: "none"
+        input: {type: date, label: "Data da mudança"}
+        links: [{text: "Registro Civil", url: "https://www.registrocivil.cl"}]
+        state: {done: true, value: "2026-10-28"} # feito antes de usar o site
+      - uid: "l296vjdun697jklpomofe0onrc9vok9a5ebbjblvsviztdc9w1h8iry7x85rt955"
+        id: T5
+        title: "Início de atividades no SII (recibos de honorários)"
+        requires: "T4"
+        blocked: "Esperando a senha tributária que chega pelo correio"
+        links: [{text: "SII", url: "https://www.sii.cl"}]
+  # ─── AMO · Pedido e casamento ── decisões encadeadas, incerteza, requisitos com parênteses
+  - uid: "axz1cntbatizxttu8qi1aumm8j53mq78g8hdoxgpk0a8lpa5bz00fui3cxayi21z"
+    id: "AMO"
+    name: "Pedido e casamento"
+    color: magenta
+    order: 10
+    goal: A11
+    priority: high
+    tabs: [FAMILIA]
+    steps:
+      - uid: "ee62o65n8409o5bvn9r3o0xwe52op2xfry8ziicooki00q24gt3hrvgwrzjueq6c"
+        id: A1
+        title: "Comprar o anel"
+        requires: "P2=«Poupança» or P3"
+        due: "2026-12-10"
+        contacts: ["joyeria@ejemplo.cl"]
+      - uid: "sdatcf8fycznihp3sj6hqrb1up67zh86k3q6b2zr9jkd63z3fprq5o8xb3gzplty"
+        id: A2
+        title: "Conversar com os sogros"
+        suggested: [A1]
+      - uid: "y4un00uir4rzygu4kcf3qbfutnc5m6wgj9cvgzovpu31ztc9l1n8gz3axgssx6mx"
+        id: A3
+        title: "Pedido em Chiloé"
+        requires: "A1 and C0"
+        date: "2026-12-19 20:00"
+      - uid: "fywd9t27ylor1o9jrc21ka0hes8slzaufneaw01bpq1xfcfqgxmcrlgjjgrujpuz"
+        id: NA
+        type: note
+        title: "O anel vai na bagagem de mão"
+        annotates: A3
+      - uid: "nevyhxk8jim41x1wz6oks7wtu8voj2956m30xo8pmcuiwut90zql0t02vm48jfq3"
+        id: A4
+        type: decision
+        title: "O que ela respondeu?"
+        requires: "A3"
+        options:
+          - {name: "Sim"}
+          - {name: "Precisa de tempo", detour: true}
+      - uid: "79h6i7smnpgenrui7pus93t5g7ekffbgipqbeyqgsxt6nheksqs2q7zaar3y2a46"
+        id: A5
+        title: "Dar espaço e conversar de novo"
+        requires: "A4=«Precisa de tempo»"
+        restarts: A4
+      - uid: "w9ifgi6o8c4i6wa7dr10ztpdxgr5gpnjymewftumasjdczuzrjjoowjo95zqnha8"
+        id: A6
+        title: "Anunciar o noivado às famílias"
+        requires: "A4=«Sim»"
+      - uid: "rjosfc9gqyd33bjiy6ebphbl3ivhxp8ivcjqk184av0kcae2kcru2tzj0d3h5q55"
+        id: A7
+        type: decision
+        title: "Que tipo de casamento?"
+        requires: "A6"
+        options:
+          - {name: "Civil íntimo"}
+          - {name: "Civil e festa", note: "O centro de eventos só pode ser reservado até o fim de janeiro", expires: "2027-01-31"}
+      - uid: "ekxu49ox8nu4ywsusqcer988hw6w0xkzk8fmodqydl6l0bt95buj82xsuspa7isp"
+        id: A8
+        title: "Agendar horário no Registro Civil"
+        requires: "A7=«Civil íntimo» or A7=«Civil e festa»"
+        links: [{text: "Registro Civil", url: "https://www.registrocivil.cl"}]
+      - uid: "13smd58n3bj7bzdwu37al6gi2udtyawf03x6fcxmzf8ldpky4jupfsu34v95kafl"
+        id: A9
+        title: "Reservar o centro de eventos"
+        requires: "A7=«Civil e festa»"
+      - uid: "i5ed01nt3cs82e2y869uk192nly6m51xf97otyy81ffvali0qazu2msbbauhohe3"
+        id: A10
+        type: uncertainty
+        title: "Quem serão as testemunhas?"
+        requires: "A6"
+      - uid: "kqo2w0pgsvkr0s2nmtdiud8plt3xnrzijfqf8i6ftrd4swakb2nszvvd5acmo81o"
+        id: A11
+        title: "Casamento civil"
+        requires: "A8 and A10 and (A7=«Civil íntimo» or A9)"
+        date: "2027-04-24 12:00"
+  # ─── VOL · Voluntariado ── série semanal
+  - uid: "18jql1etpq3e7j96lz7tpio2vzivsyzruj3psenlgxeooqn1wm7tp18k644fldxv"
+    id: "VOL"
+    name: "Voluntariado"
+    color: emerald
+    order: 11
+    goal: W1
+    priority: low
+    tabs: [CRECER]
+    steps:
+      - uid: "4k8p9kyawbh95hrb3n74j8xgi1aqjd81a7ujx13r0ohdfafypmxprg0pejb8182o"
+        id: W1
+        title: "Construção de moradias"
+        requires: "none"
+        date: "2026-11-07 09:00"
+        repeat: {times: 4, every: "1 w", chained: false, title: "Jornada de construção {n}"}
+  # ─── LUNA · Lua de mel ── começa quando termina o casamento
+  - uid: "w1wk9tao90ezv1eqhra10wfx38wpqxoljpwyg1kroathe713l8ccr65weunm7pe9"
+    id: "LUNA"
+    name: "Lua de mel"
+    color: pink
+    order: 12
+    goal: L2
+    priority: normal
+    tabs: [FAMILIA, VIAJES]
+    steps:
+      - uid: "hv9qibs622uoxo0wtdhr19uolx1w6be9odza02j1seh9l6qwo4otdr8wf82rx3j3"
+        id: L1
+        title: "Reservar a lua de mel em Cusco"
+        requires: "A11"
+      - uid: "todxu6xlid8f3avcwu1sbi05eond93crfrr4r3wn9f1oijrreutpcg97sjcbvvo0"
+        id: L2
+        title: "Lua de mel"
+        requires: "L1"
+        date: {from: "2027-04-26", to: "2027-05-03"}
+  # ─── FAM · Os 70 do pai ── decisão com opção que vence, ordem sugerida (suggested)
+  - uid: "502ps2qdknepdc1w827c7nd343yjkqojftbfjb0qcogpv7aiprj78rosx9vqgbdt"
+    id: "FAM"
+    name: "Os 70 do pai"
+    color: amber
+    order: 13
+    goal: F6
+    priority: normal
+    tabs: [FAMILIA]
+    steps:
+      - uid: "4pjr24tlswkh2ea8qtf828f9sc3wnni6gybpa70i0q2j35olpv33gni3ocryagut"
+        id: F1
+        title: "Definir a lista de convidados"
+        due: "2026-11-27"
+      - uid: "b8cv280ox35ntf69wu9dj7itf9l8xx9cmsnzqd0kw7vvyizzraipmei5udzqtrn1"
+        id: F2
+        title: "Orçar o bufê"
+        requires: "F1"
+      - uid: "tglrd7dd3je38tyktvx0j9tdw5odq4iayvunag2wvysimlqevq5t7n8oxk61lzyg"
+        id: F3
+        type: decision
+        title: "Onde comemoramos?"
+        requires: "F2"
+        options:
+          - {name: "Casa", note: "Mais íntimo; exige preparar a casa"}
+          - {name: "Restaurante", expires: "2026-12-15", note: "Os salões se esgotam em dezembro"}
+      - uid: "sfx5kumpzynbnkixjyew4dxwok6ueer8fo3isz88lfkp17y5nranmov717n91dgz"
+        id: F4
+        title: "Organizar em casa"
+        requires: "F3=«Casa»"
+      - uid: "4ddvoja7m8z2l9z1o7c8j15nk9fuv4cy20q5lkxkbx6fg8m9wc28wxlokrqcli08"
+        id: F5
+        title: "Reservar o restaurante"
+        requires: "F3=«Restaurante»"
+      - uid: "4n8kv7vznljrqupodhsai32t2841qjoqt5toik2hkwwd70e2j1a1b83r4hyl0gq3"
+        id: F7
+        title: "Vídeo surpresa com mensagens"
+        requires: "none"
+        suggested: [F1] # ordem recomendada (linha pontilhada): não bloqueia
+      - uid: "r93ihp2egwb66162lp0ip3yc4jo5b4ly4zv9d9k3awobmst6lfz73isd5y4on4cc"
+        id: F6
+        title: "Festa dos 70"
+        requires: "(F4 or F5) and F7"
+        date: "2027-01-09 13:00"
+  # ─── CASA · Reforma do banheiro ── incerteza, série em dias úteis, intervalo relativo («H3.done + 7 d»)
+  - uid: "mhbv5v8uzo73ws9jsu4njb2r3lpmo92zeqwlv09x412bqaozskxhmudzzts2eet7"
+    id: "CASA"
+    name: "Reforma do banheiro"
+    color: brown
+    order: 14
+    goal: H5
+    priority: low
+    tabs: [FAMILIA]
+    steps:
+      - uid: "pnwh9lxqp7i62latq86sd9rgte86d9kxih0221rt73n08muzew3az562wktybzz0"
+        id: H0
+        type: uncertainty
+        title: "Verificar se há umidade na parede"
+      - uid: "v2sgbir90n62l4lsj3m0nnfg1p3m404st4xxbkxojppjtwghgmrjto0qfjxzkoso"
+        id: H1
+        title: "Pedir orçamento"
+        requires: "H0"
+        due: "today + 10 d"
+        repeat: {times: 3, every: "2 bd", chained: false, title: "Orçamento {n} de {total}"}
+      - uid: "muzql78z3852cax6memwq8tgjfs202geyrga6uvx5mt16mzbtqiigjo5p2avpnd1"
+        id: H2
+        type: decision
+        title: "Qual empreiteiro escolhemos?"
+        requires: "H1"
+        options:
+          - {name: "Mestre Pedro"}
+          - {name: "RenovaYa"}
+      - uid: "9ygc8us43xox8s44ktvk55i7sl61re8rfqk35e8f1t20cwmv2xcdeu3g6mc27yf7"
+        id: H3
+        title: "Pagar o sinal"
+        requires: "H2=«Mestre Pedro» or H2=«RenovaYa»"
+      - uid: "cspjkbx3ndjrpqpa4bciokfi0f7espx1pepydvrt2v8v4dnq930djfdwdhx8qd0f"
+        id: H4
+        title: "Obra do banheiro"
+        requires: "H3"
+        blocked_if: "F4 and not F6" # se a festa for em casa, a obra espera ela passar
+        date: {from: "H3.done + 7 d", to: "H3.done + 21 d"}
+      - uid: "18px4e4708bcex72oeolct5rd7xgu257j8wos7dfa4bj8l187gbxlr2nmvgi0kcx"
+        id: H5
+        type: milestone
+        title: "Banheiro pronto"
+        requires: "H4"
+  # ─── FIN · Finanças ── decisão declarada no arquivo, não antes de / vence (not_before, deadline)
+  - uid: "7ccq3f5e3a3in2r8erhpi0wag6mqincdrylckvg7feul1jfbbtt1zl7gg4dgyxzi"
+    id: "FIN"
+    name: "Finanças"
+    color: indigo
+    order: 15
+    goal: P4
+    priority: high
+    tabs: [CRECER, FAMILIA]
+    steps:
+      - uid: "66hab8d87vx1qpb47zcbshhsqe2zmex08gam5axrjdplp2bafbgaghdf4akxpwmr"
+        id: P1
+        title: "Revisar a poupança para o anel"
+        due: "A1.due - 7 d"
+        state: done # já revisado: por isso a decisão P2 pode ficar declarada
+      - uid: "jzp0r4pn6s08mn0t7u1qof20ua4vej0jljzwj8881gw4tvsunj6erohag05swvn3"
+        id: P2
+        type: decision
+        title: "Anel com poupança ou com crédito?"
+        requires: "P1"
+        options:
+          - {name: "Poupança"}
+          - {name: "Crédito"}
+        state: {choice: "Poupança"} # decisão já tomada (declarada no arquivo)
+      - uid: "xtcvccpzj1u7r8k8nfveef0v9ujpc5apd2t8l954tvagvoe2u6ue6bhwslolwe5b"
+        id: P3
+        title: "Pedir crédito pessoal"
+        requires: "P2=«Crédito»"
+      - uid: "wt9vfjzh17jem4551836v0260jpkufdrjvyaxxcsot1eljqss1u24b6pk7oww90b"
+        id: P4
+        title: "Declaração anual de impostos"
+        requires: "none"
+        not_before: "2027-04-01"
+        deadline: "2027-04-30"
+        links: [{text: "SII", url: "https://www.sii.cl"}]
+  # ─── JUE · RPG e videogames ── séries, decisão, marco final
+  - uid: "3sa7g5ufgp28yt98lclyei0qg5whi1r8njefgkccnanzfp9ohafhx0wguyekbcz1"
+    id: "JUE"
+    name: "RPG e videogames"
+    color: green
+    order: 16
+    goal: G6
+    steps:
+      - uid: "wo0l1lfhv47b4zcjp6c8wvsd8a7mjglj2lcyn8b08yl9xkj08zbezjpooktlx3mi"
+        id: G0
+        title: "Sessão da campanha de RPG (eu sou o mestre)"
+        requires: "none"
+        date: "2026-11-07 16:00"
+        repeat: {times: 6, every: "2 w", title: "Sessão de RPG {n} de {total}"}
+      - uid: "xdjd0l74o6wobplq3w88bohp48ykeph5coajku0bpm2kkf7cu7we9525fr5wmyhe"
+        id: G1
+        title: "Me inscrever no torneio de FIFA"
+        deadline: "2026-11-20"
+      - uid: "f5lvt5jaxm0br9csurif6nrl12y4nq5p6aavnjg6i56qp79i40ngtzgttbxpzs7o"
+        id: G2
+        title: "Fase de grupos do torneio"
+        requires: "G1"
+        date: "2026-11-28 15:00"
+        repeat: {times: 3, every: "1 d", title: "Grupos, rodada {n}"}
+      - uid: "ne6dl11y1hzr2in3ym4ntgfci7wvwr823n9y9dumosbic70hklrjfw0u639oktay"
+        id: G3
+        type: decision
+        title: "Passei para os playoffs?"
+        requires: "G2"
+        options:
+          - {name: "Sim"}
+          - {name: "Não"}
+      - uid: "54rxxe4ardcxxql3wajunqm4bwufwanu25fyy4m63qkjde6vvepfc149y0jepyzg"
+        id: G4
+        title: "Playoffs do torneio"
+        requires: "G3=«Sim»"
+        date: "2026-12-12 15:00"
+      - uid: "nucs04ay7lwtxx2x1b7cnh5wo81ag7g60f7ul2zptttnx7yhjl2v43qfyjxazerv"
+        id: G5
+        title: "Revanche amistosa com o pessoal do grupo"
+        requires: "G3=«Não»"
+      - uid: "vuyjd2289e8a5ylkng295pdll053oab648vimm66da4tauihkyi878fhesx6j4wn"
+        id: G6
+        type: milestone
+        title: "Temporada de jogos encerrada"
+        requires: "G0 and (G4 or G5)"
+  # ─── MAS · Tango (cachorro) ── validade (validity), estado «done», prazos relativos a outra linha
+  - uid: "9dry85nj4q00qit6f03lduuvcyj2smeje71xzadymbjrhnhiqsjsbv0dumr8g5ny"
+    id: "MAS"
+    name: "Tango (cachorro)"
+    color: 30
+    order: 17
+    goal: K4
+    steps:
+      - uid: "acutbex20t6javyww5du1keynma8qehudswsh27z8soatd9s61b7r0jr9ddf9jgj"
+        id: K1
+        type: document
+        title: "Vacinas do Tango em dia"
+        validity: "1 y"
+        state: done
+      - uid: "mzu1z7z0pfbj36r3cqov95j9ohbre0ytut901skw1zbk8g7txer9v97cy6v87txf"
+        id: K2
+        title: "Banho e tosa"
+        requires: "none"
+        date: "2026-11-21 11:00"
+        repeat: {times: 3, every: "1 mo", chained: false, title: "Banho e tosa {n}"}
+      - uid: "oedj6glode9ebzl2y2etjfuo8vy3va2y84m1h4w4n53wyq24uq1ueerx25klmyl6"
+        id: K3
+        title: "Reservar hotel para cachorro durante a viagem a Austin"
+        requires: "X1"
+        due: "X4 - 10 d"
+        deadline: "X4 - 3 d"
+      - uid: "ur6fs4a6k1iqawg62kr8tchd51gw082kyzsby9g2or90n31re6hsnu0pwevwlr3t"
+        id: K4
+        type: milestone
+        title: "Tango pronto para a viagem"
+        requires: "K1 and K3"

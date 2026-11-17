@@ -6,7 +6,7 @@ import type { CompiledPlan } from '../src/index.ts';
 import { loadYaml, planWith } from './helpers.ts';
 
 /**
- * AP2_INSERTAR_NODO: inserting a node N on a connection A → B moves the requirement (or the option)
+ * REQ_INSERT_NODE: inserting a node N on a connection A → B moves the requirement (or the option)
  * of A that belongs to that connection to N and replaces only that reference of B by N, keeping the
  * other requirements, operators and branches; one batch, validated as a whole (a failure creates
  * nothing).
@@ -18,22 +18,22 @@ const NEW_UID = 'n'.repeat(64);
 
 const m = (id: string, option: string | null = null, strong = false): AtomMatch => ({ id, option, strong });
 
-describe('AP2_INSERTAR_NODO · substituting one reference in an expression tree', () => {
+describe('REQ_INSERT_NODE · substituting one reference in an expression tree', () => {
   const cases: Array<[string, AtomMatch, string, number]> = [
     // expression, connection, expected, replaced
     ['A', m('A'), 'N', 1],
     ['A and B', m('A'), 'N and B', 1],
     ['A or B', m('B'), 'A or N', 1],
-    ['DEC=«Sí» and (CALL or MAIL)', m('DEC', 'Sí'), 'N and (CALL or MAIL)', 1],
-    ['(DEC=«Sí» or X) and DEC=«No»', m('DEC', 'Sí'), '(N or X) and DEC=«No»', 1],
-    ['DEC=«No» or (DEC=«Sí» and Z)', m('DEC', 'Sí'), 'DEC=«No» or N and Z', 1],
+    ['DEC=«Yes» and (CALL or MAIL)', m('DEC', 'Yes'), 'N and (CALL or MAIL)', 1],
+    ['(DEC=«Yes» or X) and DEC=«No»', m('DEC', 'Yes'), '(N or X) and DEC=«No»', 1],
+    ['DEC=«No» or (DEC=«Yes» and Z)', m('DEC', 'Yes'), 'DEC=«No» or N and Z', 1],
     // The plain key and the option are different connections
-    ['DEC and DEC=«Sí»', m('DEC'), 'N and DEC=«Sí»', 1],
+    ['DEC and DEC=«Yes»', m('DEC'), 'N and DEC=«Yes»', 1],
     // The same connection written twice: both references are the same track
     ['A and (A or C)', m('A'), 'N and (N or C)', 2],
     // Not found: unchanged
     ['B and C', m('A'), 'B and C', 0],
-    ['DEC=«No»', m('DEC', 'Sí'), 'DEC=«No»', 0],
+    ['DEC=«No»', m('DEC', 'Yes'), 'DEC=«No»', 0],
   ];
   it.each(cases)('%s with %j → %s', (src, match, expected, count) => {
     const e = parseReqString(src);
@@ -64,12 +64,12 @@ describe('AP2_INSERTAR_NODO · substituting one reference in an expression tree'
   });
 });
 
-describe('AP2_INSERTAR_NODO · substituting in a requirement as the document writes it', () => {
+describe('REQ_INSERT_NODE · substituting in a requirement as the document writes it', () => {
   const table: Array<[string, RequirementDoc, AtomMatch, RequirementDoc, number]> = [
-    ['text', 'DEC=«Sí» and (CALL or MAIL)', m('DEC', 'Sí'), 'N and (CALL or MAIL)', 1],
+    ['text', 'DEC=«Yes» and (CALL or MAIL)', m('DEC', 'Yes'), 'N and (CALL or MAIL)', 1],
     ['list = all', ['A', 'B', 'C'], m('B'), ['A', 'N', 'C'], 1],
     ['list with a text inside', ['A or B', 'C'], m('B'), ['A or N', 'C'], 1],
-    ['any', { any: ['A', 'DEC=«Sí»'] }, m('DEC', 'Sí'), { any: ['A', 'N'] }, 1],
+    ['any', { any: ['A', 'DEC=«Yes»'] }, m('DEC', 'Yes'), { any: ['A', 'N'] }, 1],
     ['all inside any', { any: [{ all: ['A', 'B'] }, 'C'] }, m('A'), { any: [{ all: ['N', 'B'] }, 'C'] }, 1],
     ['step with label: the label moves to the new node', { step: 'A', label: 'valid ID' }, m('A'), { step: 'N' }, 1],
     ['critical step keeps its style', { step: 'A', style: 'critical' }, m('A', null, true), { step: 'N', style: 'critical' }, 1],
@@ -87,12 +87,12 @@ describe('AP2_INSERTAR_NODO · substituting in a requirement as the document wri
     substituteInReqDoc(['X', { step: 'A', label: 'valid ID', style: 'critical' }], m('A', null, true), 'N', found);
     expect(found.atom).toMatchObject({ id: 'A', label: 'valid ID', strong: true });
     expect(atomDoc(found.atom!)).toEqual({ step: 'A', label: 'valid ID', style: 'critical' });
-    expect(atomDoc({ id: 'D', option: 'Sí', label: null, strong: false })).toBe('D=«Sí»');
+    expect(atomDoc({ id: 'D', option: 'Yes', label: null, strong: false })).toBe('D=«Yes»');
     expect(atomDoc({ id: 'A', option: null, label: null, strong: false })).toBe('A');
   });
 
   it('describes a requirement with titles for the proposal', () => {
-    expect(describeReqDoc(['A', { any: ['B', 'D=«Sí»'] }], (k) => k.toLowerCase())).toBe('a and (b or d=«Sí»)');
+    expect(describeReqDoc(['A', { any: ['B', 'D=«Yes»'] }], (k) => k.toLowerCase())).toBe('a and (b or d=«Yes»)');
     expect(describeReqDoc(undefined)).toBeNull();
   });
 });
@@ -108,11 +108,11 @@ function plan(text: string): { doc: PlanDocument; compiled: CompiledPlan } {
 const decisionPlan = () =>
   plan(
     planWith(
-      `  - id: L\n    uid: "${LINE}"\n    name: Trámites\n    steps:\n` +
-        `      - { id: DEC, type: decision, title: ¿Hay cita?, options: [Sí, No] }\n` +
-        `      - { id: CALL, title: Llamar }\n      - { id: MAIL, title: Escribir }\n` +
-        `      - { id: B, title: Ir al registro, requires: 'DEC=«Sí» and (CALL or MAIL)' }\n` +
-        `      - { id: F, title: Otra vía, requires: 'DEC=«No»' }\n`,
+      `  - id: L\n    uid: "${LINE}"\n    name: Paperwork\n    steps:\n` +
+        `      - { id: DEC, type: decision, title: Is there an appointment?, options: [Yes, No] }\n` +
+        `      - { id: CALL, title: Call }\n      - { id: MAIL, title: Write }\n` +
+        `      - { id: B, title: Go to the registry, requires: 'DEC=«Yes» and (CALL or MAIL)' }\n` +
+        `      - { id: F, title: Another way, requires: 'DEC=«No»' }\n`,
     ),
   );
 
@@ -122,48 +122,48 @@ const edgeOf = (p: CompiledPlan, from: string, to: string, option: string | null
   return { from: e.from, to: e.to, kind: e.kind, option: e.option, back: e.back, implicit: e.implicit };
 };
 
-describe('AP2_INSERTAR_NODO · the batch', () => {
-  it('A=«Sí» inside AND/OR: N requires DEC=«Sí»; B keeps (C or E); the other branch is untouched', () => {
+describe('REQ_INSERT_NODE · the batch', () => {
+  it('A=«Yes» inside AND/OR: N requires DEC=«Yes»; B keeps (C or E); the other branch is untouched', () => {
     const { doc, compiled } = decisionPlan();
-    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'DEC', 'B', 'Sí'), line: LINE, step: { title: 'Pedir hora' }, uid: NEW_UID });
+    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'DEC', 'B', 'Yes'), line: LINE, step: { title: 'Book an appointment' }, uid: NEW_UID });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.key).toBe('PEDIR_HORA');
-    expect(r.transferred).toBe('DEC=«Sí»');
-    expect(r.before).toBe('DEC=«Sí» and (CALL or MAIL)');
-    expect(r.after).toBe('PEDIR_HORA and (CALL or MAIL)');
+    expect(r.key).toBe('BOOK_AN_APPOINTMENT');
+    expect(r.transferred).toBe('DEC=«Yes»');
+    expect(r.before).toBe('DEC=«Yes» and (CALL or MAIL)');
+    expect(r.after).toBe('BOOK_AN_APPOINTMENT and (CALL or MAIL)');
     const v = planEdit(doc, r.ops, { now: NOW });
     expect(v.issues.filter((i) => i.severity === 'error')).toEqual([]);
     expect(v.ok).toBe(true);
     const p = v.load!.plan!;
-    // DEC=«Sí» → N → B, CALL → B, MAIL → B, DEC=«No» → F
+    // DEC=«Yes» → N → B, CALL → B, MAIL → B, DEC=«No» → F
     const pairs = p.edges.filter((e) => !e.implicit).map((e) => `${e.from}>${e.to}${e.option ? `=${e.option}` : ''}`);
-    expect(pairs).toEqual(expect.arrayContaining(['DEC>PEDIR_HORA=Sí', 'PEDIR_HORA>B', 'CALL>B', 'MAIL>B', 'DEC>F=No']));
-    expect(pairs).not.toContain('DEC>B=Sí');
-    expect(p.nodes['PEDIR_HORA']!.uid).toBe(NEW_UID);
+    expect(pairs).toEqual(expect.arrayContaining(['DEC>BOOK_AN_APPOINTMENT=Yes', 'BOOK_AN_APPOINTMENT>B', 'CALL>B', 'MAIL>B', 'DEC>F=No']));
+    expect(pairs).not.toContain('DEC>B=Yes');
+    expect(p.nodes['BOOK_AN_APPOINTMENT']!.uid).toBe(NEW_UID);
   });
 
   it('a partial threshold or the money measure moves with the connection (N requires «A>=40%», never «A done»)', () => {
     const r0 = loadYaml(
       planWith(`  - uid: "${LINE}"
     id: L
-    name: Línea
+    name: Line
     steps:
-      - { id: CORRER, title: Correr 100 km, quantity: { unit: km, required: 100 } }
-      - { id: PAGO, title: Pagar, money: { currency: CLP, amount: 1000, mode: funds } }
-      - { id: MEDIO, title: A medio camino, requires: "CORRER>=40% and PAGO.available" }
+      - { id: RUNNING, title: Run 100 km, quantity: { unit: km, required: 100 } }
+      - { id: PAYMENT, title: Pay, money: { currency: CLP, amount: 1000, mode: funds } }
+      - { id: HALF, title: Halfway, requires: "RUNNING>=40% and PAYMENT.available" }
 `),
       NOW,
     );
     const doc = r0.document as PlanDocument;
     const compiled = r0.plan as CompiledPlan;
-    const partial = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CORRER', 'MEDIO'), line: LINE, step: { title: 'Revisar zapatillas' }, uid: NEW_UID });
+    const partial = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'RUNNING', 'HALF'), line: LINE, step: { title: 'Check the trainers' }, uid: NEW_UID });
     if (!partial.ok) throw new Error(partial.code);
-    expect(partial.transferred).toBe('CORRER>=40%');
-    expect(partial.after).toBe('REVISAR_ZAPATILLAS and PAGO.available');
-    const money = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'PAGO', 'MEDIO'), line: LINE, step: { title: 'Confirmar fondos' } });
+    expect(partial.transferred).toBe('RUNNING>=40%');
+    expect(partial.after).toBe('CHECK_THE_TRAINERS and PAYMENT.available');
+    const money = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'PAYMENT', 'HALF'), line: LINE, step: { title: 'Confirm the funds' } });
     if (!money.ok) throw new Error(money.code);
-    expect(money.transferred).toBe('PAGO.available');
+    expect(money.transferred).toBe('PAYMENT.available');
     expect(atomDoc({ id: 'A', option: null, label: 'mitad', strong: true, min: { amount: 50, percent: true } })).toEqual({ step: 'A>=50%', label: 'mitad', style: 'critical' });
     const v = planEdit(doc, partial.ops, { now: NOW });
     expect(v.ok).toBe(true);
@@ -171,26 +171,26 @@ describe('AP2_INSERTAR_NODO · the batch', () => {
 
   it('two operations, one batch: create the node, then change B', () => {
     const { doc, compiled } = decisionPlan();
-    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CALL', 'B'), line: LINE, step: { title: 'Confirmar', type: 'decision', options: ['Sí', 'No'] }, uid: NEW_UID });
+    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CALL', 'B'), line: LINE, step: { title: 'Confirm', type: 'decision', options: ['Yes', 'No'] }, uid: NEW_UID });
     if (!r.ok) throw new Error(r.code);
     expect(r.ops.map((o) => o.op)).toEqual(['step.create', 'step.update']);
-    expect(r.ops[0]).toMatchObject({ op: 'step.create', uid: NEW_UID, line: LINE, step: { id: 'CONFIRMAR', type: 'decision', requires: 'CALL' } });
-    expect(r.after).toBe('DEC=«Sí» and (CONFIRMAR or MAIL)');
+    expect(r.ops[0]).toMatchObject({ op: 'step.create', uid: NEW_UID, line: LINE, step: { id: 'CONFIRM', type: 'decision', requires: 'CALL' } });
+    expect(r.after).toBe('DEC=«Yes» and (CONFIRM or MAIL)');
     expect(planEdit(doc, r.ops, { now: NOW }).ok).toBe(true);
   });
 
   it('an event (a node with a date) can be inserted too', () => {
     const { doc, compiled } = decisionPlan();
-    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'MAIL', 'B'), line: LINE, step: { title: 'Cita', date: '2026-12-01 10:00' } });
+    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'MAIL', 'B'), line: LINE, step: { title: 'Appointment', date: '2026-12-01 10:00' } });
     if (!r.ok) throw new Error(r.code);
     const v = planEdit(doc, r.ops, { now: NOW });
     expect(v.ok).toBe(true);
-    expect(v.load!.plan!.nodes['CITA']!.timing.date).not.toBeNull();
+    expect(v.load!.plan!.nodes['APPOINTMENT']!.timing.date).not.toBeNull();
   });
 
   it('a validation failure rejects the whole batch: nothing is created and B keeps its connection', () => {
     const { doc, compiled } = decisionPlan();
-    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CALL', 'B'), line: LINE, step: { title: 'Bucle', requires: 'B' } as never });
+    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'CALL', 'B'), line: LINE, step: { title: 'Loop', requires: 'B' } as never });
     if (!r.ok) throw new Error(r.code);
     // The requirements of the new node are always the transferred ones (the caller cannot slip one in)
     expect(r.ops[0]).toMatchObject({ step: { requires: 'CALL' } });
@@ -200,8 +200,8 @@ describe('AP2_INSERTAR_NODO · the batch', () => {
     expect(v.ok).toBe(false);
     expect(v.issues.some((i) => i.severity === 'error')).toBe(true);
     // The document given is never changed
-    expect(doc.lines[0]!.steps.find((s) => s.id === 'B')!.requires).toBe('DEC=«Sí» and (CALL or MAIL)');
-    expect(doc.lines[0]!.steps.some((s) => s.id === 'BUCLE')).toBe(false);
+    expect(doc.lines[0]!.steps.find((s) => s.id === 'B')!.requires).toBe('DEC=«Yes» and (CALL or MAIL)');
+    expect(doc.lines[0]!.steps.some((s) => s.id === 'LOOP')).toBe(false);
   });
 
   it('a key already taken fails at once (the server would refuse it the same way)', () => {
@@ -215,9 +215,9 @@ describe('AP2_INSERTAR_NODO · the batch', () => {
 
   it('a connection from the start (no requirements): N starts the route and B requires N', () => {
     const { doc, compiled } = decisionPlan();
-    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'START', 'CALL'), line: LINE, step: { title: 'Antes' } });
+    const r = planInsertOnEdge(doc, { edge: edgeOf(compiled, 'START', 'CALL'), line: LINE, step: { title: 'Before' } });
     if (!r.ok) throw new Error(r.code);
-    expect(r.after).toBe('ANTES');
+    expect(r.after).toBe('BEFORE');
     expect(r.transferred).toBeUndefined();
     expect(planEdit(doc, r.ops, { now: NOW }).ok).toBe(true);
   });
@@ -225,10 +225,10 @@ describe('AP2_INSERTAR_NODO · the batch', () => {
   it('a suggested order (soft): N after A, B after N', () => {
     const { doc, compiled } = plan(planWith(`  - id: L\n    uid: "${LINE}"\n    name: L\n    steps:\n      - { id: A, title: A }\n      - { id: B, title: B, suggested: [A] }\n`));
     const e = compiled.edges.find((x) => x.kind === 'soft')!;
-    const r = planInsertOnEdge(doc, { edge: { ...e }, line: LINE, step: { title: 'Medio' } });
+    const r = planInsertOnEdge(doc, { edge: { ...e }, line: LINE, step: { title: 'Middle' } });
     if (!r.ok) throw new Error(r.code);
     expect(r.field).toBe('suggested');
-    expect(r.after).toEqual(['MEDIO']);
+    expect(r.after).toEqual(['MIDDLE']);
     expect(r.transferred).toEqual(['A']);
     expect(planEdit(doc, r.ops, { now: NOW }).ok).toBe(true);
   });

@@ -1,14 +1,14 @@
-import { PLATFORM } from '@plan/config';
+import { FORMAT_VERSION, PLATFORM } from '@plan/config';
 import type { DraftResponse, NoteInfo, NoteResponse, NotesResponse, PlanResponse, SearchResponse, ShareInfo, SharesResponse, UploadChangesResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Server area · the routes of the wave-2 contract (docs/v0.8.3/contracts/server-api.md) through the HTTP
+ * Server area · the routes of the wave-2 contract (docs//contracts/server-api.md) through the HTTP
  * API: one complete YAML download and the private export with its re-import (owner's request
- * «Compartidos, notas, YAML y Word»), the share history, the notes archive, search
- * (AP2_BUSCADOR_INDICE), drafts (AP2_DOC_BORRADORES), deletions confirmed by uid
- * (AP2_ACTUALIZAR_SIN_BORRAR) and assistant proposals (AP2_DOCX_VALIDAR_CAMBIOS).
+ * «Shared links, notes, YAML and Word»), the share history, the notes archive, search
+ * (REQ_SEARCH_INDEX), drafts (REQ_DOC_DRAFTS), deletions confirmed by uid
+ * (REQ_UPDATE_NO_DELETE) and assistant proposals (REQ_DOCX_VALIDATE_CHANGES).
  */
 
 let t: TestApp;
@@ -24,37 +24,37 @@ beforeAll(async () => {
 afterAll(async () => t.close());
 
 const U = {
-  plan: uid('planrutas'),
-  casa: uid('tabcasa'),
-  tra: uid('lineatramites'),
-  hog: uid('lineahogar'),
-  pas: uid('pasopasaporte'),
-  vis: uid('pasovisa'),
-  pin: uid('pasopintar'),
-  mue: uid('pasomuebles'),
+  plan: uid('routesplan'),
+  house: uid('tabhouse'),
+  pap: uid('linepaperwork'),
+  home: uid('linehome'),
+  pas: uid('steppassport'),
+  vis: uid('stepvisa'),
+  paint: uid('steppaint'),
+  furn: uid('stepfurniture'),
 };
 
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Plan de rutas
+  title: Routes plan
   start: 2026-11-01
 tabs:
-  - { uid: "${U.casa}", id: CASA, name: Casa }
+  - { uid: "${U.house}", id: HOUSE, name: House }
 lines:
-  - uid: "${U.tra}"
-    id: TRA
-    name: Trámites
+  - uid: "${U.pap}"
+    id: PAP
+    name: Paperwork
     steps:
-      - { uid: "${U.pas}", id: PAS, title: Renovar el pasaporte, tags: [Documentos], description: "Llevar la cédula y una foto reciente" }
-      - { uid: "${U.vis}", id: VIS, title: Pedir la visa, requires: PAS }
-  - uid: "${U.hog}"
-    id: HOG
-    name: Hogar
-    tabs: [CASA]
+      - { uid: "${U.pas}", id: PAS, title: Renew the passport, tags: [Documents], description: "Bring the ID card and a recent photo" }
+      - { uid: "${U.vis}", id: VIS, title: Ask for the visa, requires: PAS }
+  - uid: "${U.home}"
+    id: HOM
+    name: Home
+    tabs: [HOUSE]
     steps:
-      - { uid: "${U.pin}", id: PIN, title: Pintar el living, tags: [casa] }
-      - { uid: "${U.mue}", id: MUE, title: Ordenar los muebles }
+      - { uid: "${U.paint}", id: PIN, title: Paint the living room, tags: [home] }
+      - { uid: "${U.furn}", id: MUE, title: Arrange the furniture }
 `;
 
 async function preview(c: Client, body: Record<string, unknown>) {
@@ -91,7 +91,7 @@ describe('GET /api/plan/yaml · one complete file, and the private export', () =
     expect(r.statusCode).toBe(200);
     expect(String(r.headers['content-disposition'])).toContain('filename="plan.2026-11-09_21.05.yaml"');
     expect(String(r.headers['content-type'])).toContain('application/yaml');
-    expect(r.body).toContain('format: 0.8.3');
+    expect(r.body).toContain(`format: ${FORMAT_VERSION}`);
     expect(r.body).toContain(U.pas);
     expect(r.body).not.toContain('private:');
     // A malformed stamp is ignored (the server names it), never echoed into the header
@@ -100,9 +100,9 @@ describe('GET /api/plan/yaml · one complete file, and the private export', () =
   });
 
   it('the private export carries share history and notes; re-importing it never duplicates nor reactivates', async () => {
-    const active = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.casa], label: 'Para la familia' }));
-    const later = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: ['*'], label: 'Todo' }));
-    const n1 = await ana.ok<NoteResponse>(ana.post('/api/notes', { body: 'Llamar al banco' }));
+    const active = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.house], label: 'For the family' }));
+    const later = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: ['*'], label: 'All' }));
+    const n1 = await ana.ok<NoteResponse>(ana.post('/api/notes', { body: 'Call the bank' }));
     const n2 = await ana.ok<NoteResponse>(ana.post('/api/notes', { body: 'Idea archivada' }));
     await ana.ok(ana.post(`/api/notes/${n2.note.uid}/archive`, {}));
     const r = await ana.get('/api/plan/yaml?private=1');
@@ -122,7 +122,7 @@ describe('GET /api/plan/yaml · one complete file, and the private export', () =
     expect(shares.find((s) => s.token === active.share.token)?.status).toBe('active');
     // The deleted note comes back with its identity and text; the archived one stays archived
     const notes = (await ana.ok<NotesResponse>(ana.get('/api/notes'))).notes;
-    expect(notes.find((n) => n.uid === n1.note.uid)?.body).toBe('Llamar al banco');
+    expect(notes.find((n) => n.uid === n1.note.uid)?.body).toBe('Call the bank');
     const archived = (await ana.ok<NotesResponse>(ana.get('/api/notes?archived=1'))).notes;
     expect(archived.map((n) => n.uid)).toContain(n2.note.uid);
     // Twice: nothing new
@@ -145,7 +145,7 @@ describe('GET /api/plan/yaml · one complete file, and the private export', () =
 
 describe('shares · history of active, expired and revoked links', () => {
   it('lists every link with its status and url, and never deletes one', async () => {
-    const s = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.casa] }));
+    const s = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.house] }));
     expect(s.share.status).toBe('active');
     const revoked = await ana.ok<{ share: ShareInfo }>(ana.post(`/api/shares/${s.share.id}/revoke`, {}));
     expect(revoked.share.status).toBe('revoked');
@@ -161,7 +161,7 @@ describe('shares · history of active, expired and revoked links', () => {
 
 describe('notes · archive and restore keep the text and the identity', () => {
   it('archives, lists apart, restores; idempotent; unknown and foreign notes are 404', async () => {
-    const n = await ana.ok<NoteResponse>(ana.post('/api/notes', { body: 'Comprar pintura blanca\ncon rodillo' }));
+    const n = await ana.ok<NoteResponse>(ana.post('/api/notes', { body: 'Buy white paint\nwith a roller' }));
     const a = await ana.ok<NoteResponse>(ana.post(`/api/notes/${n.note.uid}/archive`, {}));
     expect(a.note).toMatchObject({ uid: n.note.uid, body: n.note.body });
     expect(a.note.archivedAt).toBeTruthy();
@@ -172,99 +172,99 @@ describe('notes · archive and restore keep the text and the identity', () => {
     const r = await ana.ok<NoteResponse>(ana.post(`/api/notes/${n.note.uid}/restore`, {}));
     expect(r.note).toMatchObject({ uid: n.note.uid, body: n.note.body, archivedAt: null, createdAt: n.note.createdAt });
     expect(codeOf(await bea.post(`/api/notes/${n.note.uid}/archive`, {}))).toBe('note-not-found');
-    expect(codeOf(await ana.post(`/api/notes/${uid('nadie')}/restore`, {}))).toBe('note-not-found');
+    expect(codeOf(await ana.post(`/api/notes/${uid('nobody')}/restore`, {}))).toBe('note-not-found');
   });
 });
 
-describe('AP2_BUSCADOR_INDICE · search by every field, accent- and case-insensitive, scoped and paged', () => {
+describe('REQ_SEARCH_INDEX · search by every field, accent- and case-insensitive, scoped and paged', () => {
   const search = (c: Client, qs: string) => c.ok<SearchResponse>(c.get(`/api/search?${qs}`));
 
   it('finds by title, line, tag, tab, description and attachment name, without accents or case', async () => {
-    expect((await search(ana, 'q=PASAPORTE')).results.map((r) => r.uid)).toEqual([U.pas]);
-    const byLine = await search(ana, 'q=tramites');
+    expect((await search(ana, 'q=PASSPORT')).results.map((r) => r.uid)).toEqual([U.pas]);
+    const byLine = await search(ana, 'q=paperwork');
     expect(byLine.results.map((r) => r.uid).sort()).toEqual([U.pas, U.vis].sort());
     expect(byLine.results[0]?.matched.field).toBe('line');
-    expect((await search(ana, 'q=documentos')).results[0]).toMatchObject({ uid: U.pas, matched: { field: 'tags', text: 'Documentos' } });
-    expect((await search(ana, 'q=cedula')).results[0]).toMatchObject({ uid: U.pas, matched: { field: 'description' } });
-    const tab = await search(ana, `tab=${U.casa}`);
-    expect(tab.results.map((r) => r.uid).sort()).toEqual([U.mue, U.pin].sort());
-    expect(tab.results[0]?.tabUids).toEqual([U.casa]);
-    expect((await search(ana, 'q=living&tag=casa')).results.map((r) => r.uid)).toEqual([U.pin]);
-    expect((await search(ana, `q=pedir&line=${U.hog}`)).results).toHaveLength(0);
+    expect((await search(ana, 'q=documents')).results[0]).toMatchObject({ uid: U.pas, matched: { field: 'tags', text: 'Documents' } });
+    expect((await search(ana, 'q=phóto')).results[0]).toMatchObject({ uid: U.pas, matched: { field: 'description' } });
+    const tab = await search(ana, `tab=${U.house}`);
+    expect(tab.results.map((r) => r.uid).sort()).toEqual([U.furn, U.paint].sort());
+    expect(tab.results[0]?.tabUids).toEqual([U.house]);
+    expect((await search(ana, 'q=living&tag=home')).results.map((r) => r.uid)).toEqual([U.paint]);
+    expect((await search(ana, `q=visa&line=${U.home}`)).results).toHaveLength(0);
     // An attachment of the step: found by its visible name (and not any more once removed)
-    const up = await ana.send('POST', `/api/steps/${U.mue}/attachments`, Buffer.from('lista de muebles'), { 'content-type': 'text/plain', 'x-file-name': encodeURIComponent('Inventario_Sofá.txt') });
+    const up = await ana.send('POST', `/api/steps/${U.furn}/attachments`, Buffer.from('list of furniture'), { 'content-type': 'text/plain', 'x-file-name': encodeURIComponent('Inventory_Sofá.txt') });
     expect(up.statusCode).toBe(200);
-    const hit = await search(ana, 'q=inventario sofa');
-    expect(hit.results[0]).toMatchObject({ uid: U.mue, matched: { field: 'attachment', attachmentName: 'Inventario_Sofá.txt' } });
+    const hit = await search(ana, 'q=sofa inventory');
+    expect(hit.results[0]).toMatchObject({ uid: U.furn, matched: { field: 'attachment', attachmentName: 'Inventory_Sofá.txt' } });
     const att = (up.json() as { attachment: { uid: string } }).attachment.uid;
     await ana.ok(ana.del(`/api/attachments/${att}`));
-    expect((await search(ana, 'q=inventario')).results).toHaveLength(0);
+    expect((await search(ana, 'q=inventory')).results).toHaveLength(0);
   });
 
   it('follows the edits (rename, delete) and never shows another account', async () => {
     const p = await plan();
-    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.pin, set: { title: 'Pintar la cocina' } }] }));
-    expect((await search(ana, 'q=cocina')).results.map((r) => r.uid)).toEqual([U.pin]);
+    await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.paint, set: { title: 'Paint the kitchen' } }] }));
+    expect((await search(ana, 'q=kitchen')).results.map((r) => r.uid)).toEqual([U.paint]);
     expect((await search(ana, 'q=living')).results).toHaveLength(0);
-    expect((await search(bea, 'q=cocina')).results).toHaveLength(0);
+    expect((await search(bea, 'q=kitchen')).results).toHaveLength(0);
   });
 
   it('pages with an opaque cursor; a cursor of another query is refused; an empty query is refused', async () => {
     const p = await plan();
-    const ops = Array.from({ length: 60 }, (_, i) => ({ op: 'step.create', line: U.hog, step: { id: `CAJA${i}`, title: `Caja número ${i}` } }));
+    const ops = Array.from({ length: 60 }, (_, i) => ({ op: 'step.create', line: U.home, step: { id: `BOX${i}`, title: `Box number ${i}` } }));
     await ana.ok(ana.post('/api/plan/edit', { rev: p.rev, ops }));
-    const first = await search(ana, 'q=caja');
+    const first = await search(ana, 'q=box');
     expect(first.results).toHaveLength(50);
     expect(first.next).not.toBeNull();
-    const second = await search(ana, `q=caja&cursor=${first.next}`);
+    const second = await search(ana, `q=box&cursor=${first.next}`);
     expect(second.results).toHaveLength(10);
     expect(second.next).toBeNull();
     expect(new Set([...first.results, ...second.results].map((r) => r.uid)).size).toBe(60);
-    expect(codeOf(await ana.get(`/api/search?q=pasaporte&cursor=${first.next}`))).toBe('invalid-body');
+    expect(codeOf(await ana.get(`/api/search?q=passport&cursor=${first.next}`))).toBe('invalid-body');
     expect(codeOf(await ana.get('/api/search?q=%20'))).toBe('invalid-body');
-    expect(codeOf(await ana.get('/api/search?line=corto'))).toBe('invalid-body');
+    expect(codeOf(await ana.get('/api/search?line=short'))).toBe('invalid-body');
   });
 });
 
-describe('AP2_DOC_BORRADORES · drafts per account, flow and plan, never overwritten by an older version', () => {
+describe('REQ_DOC_DRAFTS · drafts per account, flow and plan, never overwritten by an older version', () => {
   it('saves with revisions, refuses an older base, accepts a lost-answer retry, keeps accounts apart', async () => {
     expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/create'))).draft).toBeNull();
-    const a = await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'Quiero ordenar la mudanza 📦', baseRevision: null }));
-    expect(a.draft).toMatchObject({ flow: 'create', planUid: null, revision: 1, text: 'Quiero ordenar la mudanza 📦' });
-    const b = await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'Quiero ordenar la mudanza y el trabajo', baseRevision: 1 }));
+    const a = await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'I want to organise the move 📦', baseRevision: null }));
+    expect(a.draft).toMatchObject({ flow: 'create', planUid: null, revision: 1, text: 'I want to organise the move 📦' });
+    const b = await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'I want to organise the move and the work', baseRevision: 1 }));
     expect(b.draft?.revision).toBe(2);
     // A slow device still on revision 1
-    const old = await ana.put('/api/drafts/create', { text: 'Otra cosa', baseRevision: 1 });
+    const old = await ana.put('/api/drafts/create', { text: 'Something else', baseRevision: 1 });
     expect(old.statusCode).toBe(409);
     expect(codeOf(old)).toBe('draft-conflict');
     expect((old.json() as { error: { params: { revision: number } } }).error.params.revision).toBe(2);
     // The same text again (the answer was lost): accepted, nothing changes
-    expect((await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'Quiero ordenar la mudanza y el trabajo', baseRevision: 1 }))).draft?.revision).toBe(2);
-    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/create'))).draft?.text).toBe('Quiero ordenar la mudanza y el trabajo');
+    expect((await ana.ok<DraftResponse>(ana.put('/api/drafts/create', { text: 'I want to organise the move and the work', baseRevision: 1 }))).draft?.revision).toBe(2);
+    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/create'))).draft?.text).toBe('I want to organise the move and the work');
     expect((await bea.ok<DraftResponse>(bea.get('/api/drafts/create'))).draft).toBeNull();
     // The update draft belongs to the current plan
-    const u = await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Agregar la visa', baseRevision: null }));
+    const u = await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Add the visa', baseRevision: null }));
     expect(u.draft?.planUid).toBe(U.plan);
     // Written for this plan: saved; written for a plan replaced since (or any other one): refused, never filed here
-    expect((await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Agregar la visa y el seguro', baseRevision: 1, planUid: U.plan }))).draft?.revision).toBe(2);
-    const other = await ana.put('/api/drafts/update', { text: 'Texto de otro plan', baseRevision: 2, planUid: 'x'.repeat(64) });
+    expect((await ana.ok<DraftResponse>(ana.put('/api/drafts/update', { text: 'Add the visa and the insurance', baseRevision: 1, planUid: U.plan }))).draft?.revision).toBe(2);
+    const other = await ana.put('/api/drafts/update', { text: 'Text of another plan', baseRevision: 2, planUid: 'x'.repeat(64) });
     expect(other.statusCode).toBe(409);
     expect(codeOf(other)).toBe('draft-plan-changed');
-    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/update'))).draft?.text).toBe('Agregar la visa y el seguro');
+    expect((await ana.ok<DraftResponse>(ana.get('/api/drafts/update'))).draft?.text).toBe('Add the visa and the insurance');
     expect(codeOf(await ana.put('/api/drafts/update', { text: 'x', baseRevision: 2, planUid: 7 }))).toBe('invalid-body');
-    expect(codeOf(await ana.put('/api/drafts/otro', { text: 'x', baseRevision: null }))).toBe('invalid-body');
+    expect(codeOf(await ana.put('/api/drafts/other', { text: 'x', baseRevision: null }))).toBe('invalid-body');
     expect(codeOf(await ana.put('/api/drafts/create', { text: 5, baseRevision: 2 }))).toBe('invalid-body');
     expect((await ana.put('/api/drafts/create', { text: 'x'.repeat(PLATFORM.drafts.textMax + 1), baseRevision: 2 })).statusCode).toBe(413);
   });
 });
 
-describe('AP2_ACTUALIZAR_SIN_BORRAR · deletions are confirmed one by one', () => {
+describe('REQ_UPDATE_NO_DELETE · deletions are confirmed one by one', () => {
   it('an explicit delete is listed with its consequences and refused until its uid is confirmed', async () => {
     const before = await plan();
-    const text = `format: 0.8.3\nmode: update\ndelete:\n  - { uid: "${U.vis}", kind: step, id: VIS }\nlines:\n  - uid: "${U.tra}"\n    id: TRA\n    name: Trámites\n    steps:\n      - { uid: "${U.pas}", id: PAS, title: Renovar el pasaporte vigente }\n`;
+    const text = `format: ${FORMAT_VERSION}\nmode: update\ndelete:\n  - { uid: "${U.vis}", kind: step, id: VIS }\nlines:\n  - uid: "${U.pap}"\n    id: PAP\n    name: Paperwork\n    steps:\n      - { uid: "${U.pas}", id: PAS, title: Renew the valid passport }\n`;
     const p = await preview(ana, { files: [{ name: 'cambios.yaml', text }], route: 'modify' });
     expect(p.deletions?.map((d) => d.uid)).toEqual([U.vis]);
-    expect(p.manifest?.items.find((i) => i.uid === U.vis)).toMatchObject({ op: 'delete', kind: 'step', title: 'Pedir la visa' });
+    expect(p.manifest?.items.find((i) => i.uid === U.vis)).toMatchObject({ op: 'delete', kind: 'step', title: 'Ask for the visa' });
     const none = await ana.post('/api/plan/upload/apply', { token: p.token });
     expect(codeOf(none)).toBe('delete-unconfirmed');
     expect((await plan()).rev).toBe(before.rev);
@@ -273,22 +273,22 @@ describe('AP2_ACTUALIZAR_SIN_BORRAR · deletions are confirmed one by one', () =
     const after = await plan();
     expect(after.document.lines.flatMap((l) => l.steps).map((s) => s.uid)).not.toContain(U.vis);
     // What the file did not mention is kept
-    expect(after.document.lines.flatMap((l) => l.steps).map((s) => s.uid)).toContain(U.mue);
+    expect(after.document.lines.flatMap((l) => l.steps).map((s) => s.uid)).toContain(U.furn);
     // A token is used once
     expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token, deletions: [U.vis] }))).toBe('upload-token');
   });
 
   it('a whole file of the same plan that leaves an element out lists it as a deletion too', async () => {
     const exported = (await ana.get('/api/plan/yaml')).body;
-    const without = exported.replace(/\n {6}- uid: "?pasomuebles[x]*"?[\s\S]*?(?=\n {6}- uid:|\n {2}- uid:|\n[a-z]|$)/, '');
-    expect(without).not.toContain(U.mue);
+    const without = exported.replace(/\n {6}- uid: "?stepfurniture[x]*"?[\s\S]*?(?=\n {6}- uid:|\n {2}- uid:|\n[a-z]|$)/, '');
+    expect(without).not.toContain(U.furn);
     const p = await preview(ana, { files: [{ name: 'tasks.yaml', text: without }], route: 'modify' });
-    expect(p.deletions?.map((d) => d.uid)).toContain(U.mue);
+    expect(p.deletions?.map((d) => d.uid)).toContain(U.furn);
     expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token }))).toBe('delete-unconfirmed');
   });
 
   it('pages through every change of a large preview', async () => {
-    const p = await preview(ana, { files: [{ name: 'tasks.yaml', text: YAML.replace('Plan de rutas', 'Plan de rutas 2') }], route: 'replace' });
+    const p = await preview(ana, { files: [{ name: 'tasks.yaml', text: YAML.replace('Routes plan', 'Routes plan 2') }], route: 'replace' });
     const page = await ana.ok<UploadChangesResponse>(ana.get(`/api/plan/upload/changes?token=${encodeURIComponent(p.token)}&offset=0&limit=2`));
     expect(page.total).toBe(p.manifest?.total);
     expect(page.items).toHaveLength(2);
@@ -297,37 +297,37 @@ describe('AP2_ACTUALIZAR_SIN_BORRAR · deletions are confirmed one by one', () =
   });
 });
 
-describe('AP2_DOCX_VALIDAR_CAMBIOS · an assistant YAML is a proposal bound to what was approved', () => {
-  const proposal = (title: string) => `format: 0.8.3\nmode: update\nlines:\n  - uid: "${U.hog}"\n    id: HOG\n    name: Hogar\n    steps:\n      - { uid: "${U.pin}", id: PIN, title: ${title} }\n`;
+describe('REQ_DOCX_VALIDATE_CHANGES · an assistant YAML is a proposal bound to what was approved', () => {
+  const proposal = (title: string) => `format: ${FORMAT_VERSION}\nmode: update\nlines:\n  - uid: "${U.home}"\n    id: HOM\n    name: Home\n    steps:\n      - { uid: "${U.paint}", id: PIN, title: ${title} }\n`;
 
   it('needs the approval of the exact manifest; a changed byte, another revision or another plan leave the plan intact', async () => {
     const base = await plan();
-    const p = await preview(ana, { files: [{ name: 'tasks.yaml', text: proposal('Pintar la cocina de blanco') }], route: 'modify', source: 'assistant' });
+    const p = await preview(ana, { files: [{ name: 'tasks.yaml', text: proposal('Paint the kitchen white') }], route: 'modify', source: 'assistant' });
     expect(p.manifest?.source).toBe('assistant');
-    expect(p.manifest?.items).toEqual([expect.objectContaining({ uid: U.pin, op: 'update', fields: ['title'] })]);
+    expect(p.manifest?.items).toEqual([expect.objectContaining({ uid: U.paint, op: 'update', fields: ['title'] })]);
     expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token }))).toBe('proposal-changed');
     expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token, approve: 'f'.repeat(64) }))).toBe('proposal-changed');
     // One byte changed after the approval (the file sent again)
-    expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token, approve: p.manifest?.digest, files: [{ name: 'tasks.yaml', text: proposal('Pintar la cocina de blancO') }], intent: 'modify' }))).toBe('upload-token');
+    expect(codeOf(await ana.post('/api/plan/upload/apply', { token: p.token, approve: p.manifest?.digest, files: [{ name: 'tasks.yaml', text: proposal('Paint the kitchen whitE') }], intent: 'modify' }))).toBe('upload-token');
     expect((await plan()).rev).toBe(base.rev);
     // Another change of the plan in between: the proposal was made on another revision
-    await ana.ok(ana.post('/api/plan/edit', { rev: base.rev, ops: [{ op: 'step.update', uid: U.pas, set: { title: 'Renovar el pasaporte ya' } }] }));
+    await ana.ok(ana.post('/api/plan/edit', { rev: base.rev, ops: [{ op: 'step.update', uid: U.pas, set: { title: 'Renew the passport now' } }] }));
     const stale = await ana.post('/api/plan/upload/apply', { token: p.token, approve: p.manifest?.digest });
     expect(codeOf(stale)).toBe('upload-token');
     const now = await plan();
-    expect(now.document.lines.flatMap((l) => l.steps).find((s) => s.uid === U.pin)?.title).toBe('Pintar la cocina');
+    expect(now.document.lines.flatMap((l) => l.steps).find((s) => s.uid === U.paint)?.title).toBe('Paint the kitchen');
     // Approved on the current revision: applied once
-    const q = await preview(ana, { files: [{ name: 'tasks.yaml', text: proposal('Pintar la cocina de blanco') }], route: 'modify', source: 'assistant' });
+    const q = await preview(ana, { files: [{ name: 'tasks.yaml', text: proposal('Paint the kitchen white') }], route: 'modify', source: 'assistant' });
     expect((await ana.post('/api/plan/upload/apply', { token: q.token, approve: q.manifest?.digest })).statusCode).toBe(200);
-    expect((await plan()).document.lines.flatMap((l) => l.steps).find((s) => s.uid === U.pin)?.title).toBe('Pintar la cocina de blanco');
+    expect((await plan()).document.lines.flatMap((l) => l.steps).find((s) => s.uid === U.paint)?.title).toBe('Paint the kitchen white');
   });
 
   it('refuses a proposal that touches the owner\'s records or another plan', async () => {
     const base = await plan();
-    const priv = `${proposal('X')}private:\n  notes:\n    - { uid: "${uid('notamala')}", body: "inyectada", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z" }\n`;
+    const priv = `${proposal('X')}private:\n  notes:\n    - { uid: "${uid('badnote')}", body: "injected", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z" }\n`;
     const r = await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: priv }], route: 'modify', source: 'assistant' });
     expect(codeOf(r)).toBe('proposal-scope');
-    const otherPlan = YAML.replace(U.plan, uid('otroplan'));
+    const otherPlan = YAML.replace(U.plan, uid('otherplan'));
     const o = await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: otherPlan }], route: 'modify', source: 'assistant' });
     expect(['upload-intent', 'proposal-scope']).toContain(codeOf(o));
     expect((await plan()).rev).toBe(base.rev);
@@ -346,7 +346,7 @@ describe('POST /api/plan/upload/preview · multipart/form-data', () => {
   it('takes file parts (.yaml.txt normalized, parts in any order) and the route field', async () => {
     const m = multipart([
       { name: 'route', data: 'modify' },
-      { name: 'file', filename: 'Tasks.YAML.txt', data: YAML.replace('Plan de rutas', 'Plan de rutas (multipart)') },
+      { name: 'file', filename: 'Tasks.YAML.txt', data: YAML.replace('Routes plan', 'Routes plan (multipart)') },
     ]);
     const r = await cami.send('POST', '/api/plan/upload/preview', m.body, { 'content-type': m.type });
     expect(r.statusCode).toBe(200);
@@ -354,7 +354,7 @@ describe('POST /api/plan/upload/preview · multipart/form-data', () => {
     // Only the last «.txt» goes (the rest of the name is kept as it was)
     expect(p.files).toEqual(['Tasks.YAML']);
     expect(p.intent).toBe('modify');
-    expect(p.bytes).toBe(Buffer.byteLength(YAML.replace('Plan de rutas', 'Plan de rutas (multipart)')));
+    expect(p.bytes).toBe(Buffer.byteLength(YAML.replace('Routes plan', 'Routes plan (multipart)')));
   });
 
   it('takes a pasted text field as one file, and refuses text together with files', async () => {
@@ -372,9 +372,13 @@ describe('POST /api/plan/upload/preview · multipart/form-data', () => {
     expect(codeOf(await cami.send('POST', '/api/plan/upload/preview', both.body, { 'content-type': both.type }))).toBe('invalid-body');
   });
 
-  it('refuses a plain .txt, colliding names and a broken body', async () => {
-    const txt = multipart([{ name: 'file', filename: 'notas.txt', data: YAML }]);
-    expect(codeOf(await cami.send('POST', '/api/plan/upload/preview', txt.body, { 'content-type': txt.type }))).toBe('upload-extension');
+  it('takes a plain .txt saved with a notepad (the content decides), and refuses other extensions, colliding names and a broken body', async () => {
+    const txt = multipart([{ name: 'file', filename: 'file.txt', data: YAML }]);
+    const fromNotepad = await cami.send('POST', '/api/plan/upload/preview', txt.body, { 'content-type': txt.type });
+    expect(fromNotepad.statusCode).toBe(200);
+    expect((fromNotepad.json() as UploadPreviewResponse).files).toEqual(['file.yaml']);
+    const docx = multipart([{ name: 'file', filename: 'notes.docx', data: YAML }]);
+    expect(codeOf(await cami.send('POST', '/api/plan/upload/preview', docx.body, { 'content-type': docx.type }))).toBe('upload-extension');
     const clash = multipart([
       { name: 'file', filename: 'plan.part1.yaml', data: YAML },
       { name: 'file', filename: 'PLAN.PART1.yaml.txt', data: YAML },

@@ -25,7 +25,7 @@ if [ "$(id -u)" = "0" ]; then
   # The two folders may have been created just now (as root)
   chown "$RUN_AS" "$DIR/buckets" "$DIR/meta" 2>/dev/null || true
   chmod 750 "$DIR/buckets" "$DIR/meta" 2>/dev/null || true
-  exec su-exec "$RUN_AS" "$0" "$@"
+  exec run-as "$RUN_AS" "$0" "$@"
 fi
 # Docker secrets (Swarm, stack.yml): the keys may come from files instead of the environment
 if [ -n "${ROOT_ACCESS_KEY_FILE:-}" ]; then

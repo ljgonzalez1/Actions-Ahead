@@ -29,6 +29,7 @@ import type { Avatars } from '../services/avatars.ts';
 import type { AdminMessages } from '../services/mail/messages.ts';
 import type { MailOutbox } from '../services/mail/outbox.ts';
 import type { MailSettings } from '../services/mail/settings.ts';
+import type { ErrorReports } from '../services/errorReports.ts';
 import type { PasswordRecovery } from '../services/passwordRecovery.ts';
 import type { StorageCatalog } from '../services/storage/catalog.ts';
 import type { StoragePurge } from '../services/storage/purge.ts';
@@ -49,44 +50,46 @@ export interface AppDeps {
   locales: LocaleService;
   /** Changes that can be asked about (X-Op-Id) */
   ops: Ops;
-  /** Read-only links to some tabs (APP_COMPARTIR) */
+  /** Read-only links to some tabs (REQ_SHARE) */
   shares: Shares;
   notes: Notes;
-  /** v0.8.3 · devices of the accounts and their view preferences (AP2_DISPOSITIVO_UUID) */
+  /** Devices of the accounts and their view preferences (REQ_DEVICE_UUID) */
   devices: Devices;
-  /** v0.8.3 · anchors of the six-hour rule and the reconciliation hello (AP2_OFFLINE_SINCRONIZAR) */
+  /** Anchors of the six-hour rule and the reconciliation hello (REQ_OFFLINE_SYNC) */
   anchors: SyncAnchors;
   /** Key the gateway sends with every request (null: not checked) */
   gatewayKey: string | null;
-  /** v0.8.3 · who this API is: its identity, the proofs and the media keys (AP2_API_CADENA) */
+  /** Who this API is: its identity, the proofs and the media keys (REQ_API_CHAIN) */
   identity: ApiIdentity;
-  /** v0.8.3 · the network lists in force: .env and the administration (AP2_RED_PANEL) */
+  /** The network lists in force:.env and the administration (REQ_NETWORK_PANEL) */
   network: NetworkSettings;
-  /** The PostgreSQL backup panel (AP2_BACKUP_*) and its retention list for the S3 purge */
+  /** The PostgreSQL backup panel (REQ_BACKUP_*) and its retention list for the S3 purge */
   pgBackup: BackupService;
-  /** Write barrier of a restore, shared by every replica (AP2_BACKUP_RESTAURAR) */
+  /** Write barrier of a restore, shared by every replica (REQ_BACKUP_RESTORE) */
   maintenance: MaintenanceGate;
-  /** v0.8.3 services: the catalog of stored objects and its purge (AP2_S3_*) */
+  /** Services: the catalog of stored objects and its purge (REQ_S3_*) */
   storage: StorageCatalog;
   purge: StoragePurge;
-  /** Profile pictures (AP2_AVATAR_*) */
+  /** Profile pictures (REQ_AVATAR_*) */
   avatars: Avatars;
-  /** Mail settings of the panel, the outbox and the e-mails of the app (AP2_CORREO_*) */
+  /** Mail settings of the panel, the outbox and the e-mails of the app (REQ_MAIL_*) */
   mailSettings: MailSettings;
   outbox: MailOutbox;
   mail: AccountMail;
   messages: AdminMessages;
-  /** Password recovery by e-mail (AP2_RECUPERAR_CONTRASENA) */
+  /** Password recovery by e-mail (REQ_RECOVER_PASSWORD) */
   recovery: PasswordRecovery;
-  /** v0.8.3 · forced states and timer actions with their audit (AP2_FORZAR_ESTADO, AP2_TIMERS_FORZAR) */
+  /** Errors: always logged; the important and critical ones e-mailed to the administrator (ERROR_REPORTS) */
+  errorReports: ErrorReports;
+  /** Forced states and timer actions with their audit (REQ_FORCE_STATE, REQ_TIMERS_FORCE) */
   transitions: Transitions;
-  /** v0.8.3 · timers completed by the server, one durable job per cycle (AP2_TIMERS_AUTO) */
+  /** Timers completed by the server, one durable job per cycle (REQ_TIMERS_AUTO) */
   timers: TimerJobs;
-  /** v0.8.3 · search documents of the steps (AP2_BUSCADOR_INDICE) */
+  /** Search documents of the steps (REQ_SEARCH_INDEX) */
   search: Search;
-  /** v0.8.3 · drafts of the assistant document (AP2_DOC_BORRADORES) */
+  /** Drafts of the assistant document (REQ_DOC_DRAFTS) */
   drafts: Drafts;
-  /** v0.8.3 · reminders per occurrence, sent by Web Push (AP2_REC_NOTIFICAR, AP2_PUSH_ENVIAR) */
+  /** Reminders per occurrence, sent by Web Push (REQ_RECURRENCE_NOTIFY, REQ_PUSH_SEND) */
   reminders: Reminders;
 }
 
@@ -106,7 +109,7 @@ declare module 'fastify' {
     op?: boolean;
     /**
      * A picture or file read by an address (<img>, a link): besides the session it accepts the short
-     * key «?media=» of an app that talks to the API on another origin (AP2_API_CADENA)
+     * key «?media=» of an app that talks to the API on another origin (REQ_API_CHAIN)
      */
     media?: boolean;
   }

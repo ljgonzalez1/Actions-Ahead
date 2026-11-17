@@ -33,8 +33,8 @@ import { loadConfig, nginxTimeMs } from '../src/config/env.ts';
 import { S3Store } from '../src/services/storage/s3.ts';
 
 /**
- * AP2_TIMEOUT_AUMENTAR and the owner's items «Aumentar 30 % los timeouts predeterminados» and
- * «Ampliar el límite de generación del Word»: the arithmetic, the order of the layers, the gateway's
+ * REQ_TIMEOUT_INCREASE and the owner's items «Increase 30 % the default timeouts» and
+ * «Extend the time limit for generating the Word document»: the arithmetic, the order of the layers, the gateway's
  * defaults (nginx, compose, Swarm) and slow answers that end within the new budget or exceed it.
  */
 
@@ -43,7 +43,7 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (path: string): string | null => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 const BASE = { ADMIN_USERNAME: 'root', ADMIN_PASSWORD: 'any password works here', DATA_DIR: '/tmp/plan-test-data', IP_COUNTRY_FILE: '' };
 
-describe('AP2_TIMEOUT_AUMENTAR · arithmetic', () => {
+describe('REQ_TIMEOUT_INCREASE · arithmetic', () => {
   it('multiplies every reference request and transfer timeout by 1.30', () => {
     expect(TIMEOUT_FACTOR).toBe(1.3);
     for (const [name, reference] of Object.entries(REFERENCE_TIMEOUTS_MS)) expect(TIMEOUTS_MS[name as keyof typeof REFERENCE_TIMEOUTS_MS], name).toBe(Math.round(reference * 1.3));
@@ -80,7 +80,7 @@ describe('AP2_TIMEOUT_AUMENTAR · arithmetic', () => {
     expect(NOTIFICATIONS.pushTimeoutMs).toBe(13_000);
     expect(SERVER.shutdownGraceMs).toBe(13_000);
     expect(HEALTHCHECK_TIMEOUT).toBe('6.5s');
-    // The start of the offline area (AP2_OFFLINE_ABRIR) uses the same values
+    // The start of the offline area (REQ_OFFLINE_OPEN) uses the same values
     expect(OFFLINE_SYNC).toMatchObject({ bootPingTimeoutMs: 5200, bootSessionTimeoutMs: 10_400, bootWatchdogMs: 26_000 });
   });
 
@@ -117,7 +117,7 @@ describe('combinations of .env checked at start', () => {
   });
 });
 
-describe('owner item «Ampliar el límite de generación del Word»', () => {
+describe('owner item «Extend the time limit for generating the Word document»', () => {
   it('the DOCX generation gets 2.50 × the adjusted timeout = 3.25 × the reference one (65 s)', () => {
     expect(DOCX_TIMEOUT_FACTOR).toBe(2.5);
     expect(DOCX_GENERATION_TIMEOUT_MS).toBe(65_000);
@@ -219,7 +219,7 @@ describe('the gateway says the same as shared/config (nginx, compose.yml, stack.
   });
 });
 
-describe('slow answers with the effective configuration (S3 client, AP2_TIMEOUT_AUMENTAR)', () => {
+describe('slow answers with the effective configuration (S3 client, REQ_TIMEOUT_INCREASE)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -262,7 +262,7 @@ describe('slow answers with the effective configuration (S3 client, AP2_TIMEOUT_
     expect(s.calls()).toBe(1);
   });
 
-  it('an answer after 40 s exceeds it: the request is aborted at 39 s (and retried, then reported as a timeout of the storage, AP2_S3_RECUPERAR)', async () => {
+  it('an answer after 40 s exceeds it: the request is aborted at 39 s (and retried, then reported as a timeout of the storage, REQ_S3_RECOVER)', async () => {
     vi.useFakeTimers();
     const s = slowStorage(40_000);
     const got = store().get('users/a/file');

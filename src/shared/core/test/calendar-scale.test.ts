@@ -17,6 +17,7 @@ import {
   type NodeRecord,
 } from '../src/index.ts';
 import { describeIssues, loadYaml, planWith } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 const NOW = new Date('2026-11-10T12:00:00');
 
@@ -36,26 +37,26 @@ function apply(plan: CompiledPlan, state: Record<string, NodeRecord>, intents: I
 }
 
 const CONVERGE = (decisionDate = '', selection = 'single') => `  - id: L
-    name: Línea
+    name: Line
     goal: E
     steps:
-      - { id: A, title: Preparar, date: "2026-11-12" }
-      - { id: DEC, title: Elegir proveedor, type: decision, selection: ${selection}, requires: A, options: [Uno, Dos, Tres]${decisionDate ? `, date: "${decisionDate}"` : ''} }
-      - { id: B, title: Proveedor uno, requires: "DEC=«Uno»", date: "2026-11-14" }
-      - { id: C, title: Proveedor dos, requires: "DEC=«Dos»", date: "2026-11-15" }
-      - { id: D, title: Proveedor tres, requires: "DEC=«Tres»", date: "2026-11-16" }
-      - { id: E, title: Entregar, requires: B or C or D, date: "2026-11-20" }
-      - { id: SOLO_B, title: Solo con uno, requires: B, date: "2026-11-17" }
+      - { id: A, title: Prepare, date: "2026-11-12" }
+      - { id: DEC, title: Choose a supplier, type: decision, selection: ${selection}, requires: A, options: [One, Two, Three]${decisionDate ? `, date: "${decisionDate}"` : ''} }
+      - { id: B, title: Supplier one, requires: "DEC=«One»", date: "2026-11-14" }
+      - { id: C, title: Supplier two, requires: "DEC=«Two»", date: "2026-11-15" }
+      - { id: D, title: Supplier three, requires: "DEC=«Three»", date: "2026-11-16" }
+      - { id: E, title: Hand in, requires: B or C or D, date: "2026-11-20" }
+      - { id: ONLY_B, title: Only with one, requires: B, date: "2026-11-17" }
 `;
 
-describe('real summary of the calendar (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONVERGENCIA)', () => {
+describe('real summary of the calendar (REQ_CALENDAR_REAL, REQ_CALENDAR_CONVERGENCE)', () => {
   it('A → {B, C, D} → E: shows A, an undated «Decide for E» and E; hides the branches that are only possible', () => {
     const plan = compile(CONVERGE());
     const ev = evaluatePlan(plan, {}, NOW);
     const r = buildRealSummary(plan, ev, buildTimeline(plan, ev));
     expect(r.entries.map((e) => e.node)).toEqual(['A', 'E']);
     expect(r.decisions).toEqual([]);
-    expect(r.undated).toEqual([expect.objectContaining({ key: `decide:${plan.nodes['DEC']!.uid}:${plan.nodes['E']!.uid}`, decision: 'DEC', destination: 'E', date: null, options: ['Uno', 'Dos', 'Tres'] })]);
+    expect(r.undated).toEqual([expect.objectContaining({ key: `decide:${plan.nodes['DEC']!.uid}:${plan.nodes['E']!.uid}`, decision: 'DEC', destination: 'E', date: null, options: ['One', 'Two', 'Three'] })]);
     expect(r.commitment['B']?.level).toBe('possible');
     expect(r.commitment['E']).toEqual({ level: 'confirmed', awaits: 'DEC' });
   });
@@ -73,7 +74,7 @@ describe('real summary of the calendar (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONV
     const plan = compile(CONVERGE());
     const s = apply(plan, {}, [
       { type: 'check', nodeId: 'A' },
-      { type: 'choose', nodeId: 'DEC', option: 'Dos' },
+      { type: 'choose', nodeId: 'DEC', option: 'Two' },
     ]);
     const ev = evaluatePlan(plan, s, NOW);
     const r = buildRealSummary(plan, ev, buildTimeline(plan, ev));
@@ -85,12 +86,12 @@ describe('real summary of the calendar (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONV
     const plan = compile(CONVERGE('', 'multiple'));
     const s = apply(plan, {}, [
       { type: 'check', nodeId: 'A' },
-      { type: 'choose-many', nodeId: 'DEC', options: ['Uno'] },
-      { type: 'discard', nodeId: 'DEC', option: 'Tres' },
+      { type: 'choose-many', nodeId: 'DEC', options: ['One'] },
+      { type: 'discard', nodeId: 'DEC', option: 'Three' },
     ]);
     const ev = evaluatePlan(plan, s, NOW);
     const r = buildRealSummary(plan, ev, buildTimeline(plan, ev));
-    expect(r.entries.map((e) => e.node)).toEqual(['B', 'SOLO_B', 'E']);
+    expect(r.entries.map((e) => e.node)).toEqual(['B', 'ONLY_B', 'E']);
     expect(r.commitment['C']?.level).toBe('possible');
     expect(r.commitment['D']?.level).toBe('out');
   });
@@ -102,71 +103,71 @@ describe('real summary of the calendar (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONV
     steps:
       - { id: B, title: B }
       - { id: C, title: C }
-      - { id: E, title: Todo junto, requires: B and C }
-      - { id: DEC, title: Decidir, type: decision, options: [Sí, No] }
-      - { id: SI, title: Si, requires: "DEC=«Sí»" }
-      - { id: SOLO_SI, title: Solo si, requires: SI }
+      - { id: E, title: All together, requires: B and C }
+      - { id: DEC, title: Decide, type: decision, options: [Yes, No] }
+      - { id: SI, title: Si, requires: "DEC=«Yes»" }
+      - { id: ONLY_IF, title: Only if, requires: SI }
 `);
     const ev = evaluatePlan(plan, {}, NOW);
     const r = buildRealSummary(plan, ev, []);
     expect(['B', 'C', 'E'].map((x) => r.commitment[x]?.level)).toEqual(['confirmed', 'confirmed', 'confirmed']);
-    expect(r.commitment['SOLO_SI']).toEqual({ level: 'possible', awaits: null });
+    expect(r.commitment['ONLY_IF']).toEqual({ level: 'possible', awaits: null });
   });
 });
 
-describe('dates counted in business days from a completion (AP2_FECHAS_HABILES)', () => {
+describe('dates counted in business days from a completion (REQ_DATES_BUSINESS_DAYS)', () => {
   const lines = `  - id: L
-    name: Línea
-    goal: PLAZO
+    name: Line
+    goal: TERM
     steps:
-      - { id: TRAMITE, title: Entregar el trámite }
-      - { id: OTRO, title: Otro requisito }
-      - { id: AMBOS, type: milestone, title: Ambos listos, requires: TRAMITE and OTRO }
-      - { id: PLAZO, title: Respuesta, requires: TRAMITE, date: "TRAMITE.done + 5 bd" }
-      - { id: CONJUNTO, title: Desde ambos, requires: AMBOS, date: "AMBOS.done + 1 bd" }
+      - { id: PAPERWORK, title: Hand in the paperwork }
+      - { id: OTHER, title: Another requirement }
+      - { id: BOTH, type: milestone, title: Both ready, requires: PAPERWORK and OTHER }
+      - { id: TERM, title: Answer, requires: PAPERWORK, date: "PAPERWORK.done + 5 bd" }
+      - { id: GROUP_SET, title: From both, requires: BOTH, date: "BOTH.done + 1 bd" }
 `;
   const holidays = 'plan:\n  title: Test\n  start: "2026-11-04"\n  holidays: ["2026-11-16"]\n';
   const plan = (() => {
-    const r = loadPlanText(`format: 0.8.3\n${holidays}lines:\n${lines}`, { now: NOW });
+    const r = loadPlanText(`format: ${FORMAT_VERSION}\n${holidays}lines:\n${lines}`, { now: NOW });
     if (!r.plan) throw new Error(describeIssues(r));
     return r.plan;
   })();
   const doneAt = (iso: string): NodeRecord => ({ checked: true, choice: null, value: null, iteration: 0, doneAt: iso, failedAck: null, updatedAt: null });
 
   it('stays pending while the requirement is not done; counts from the day after, skipping weekends and holidays', () => {
-    expect(evaluatePlan(plan, {}, NOW).nodes['PLAZO']?.timing.scheduled).toBeNull();
+    expect(evaluatePlan(plan, {}, NOW).nodes['TERM']?.timing.scheduled).toBeNull();
     // Friday 13 → Mon 16 is a holiday → 17, 18, 19, 20, 23
-    const ev = evaluatePlan(plan, { TRAMITE: doneAt(new Date('2026-11-13T16:00:00').toISOString()) }, NOW);
-    expect(ev.nodes['PLAZO']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-23T00:00:00').toDateString());
+    const ev = evaluatePlan(plan, { PAPERWORK: doneAt(new Date('2026-11-13T16:00:00').toISOString()) }, NOW);
+    expect(ev.nodes['TERM']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-23T00:00:00').toDateString());
   });
 
   it('a correction of the completion recalculates the date', () => {
-    const ev = evaluatePlan(plan, { TRAMITE: doneAt(new Date('2026-11-12T16:00:00').toISOString()) }, NOW);
+    const ev = evaluatePlan(plan, { PAPERWORK: doneAt(new Date('2026-11-12T16:00:00').toISOString()) }, NOW);
     // Thursday 12 → 13, (16 holiday), 17, 18, 19, 20
-    expect(ev.nodes['PLAZO']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-20T00:00:00').toDateString());
+    expect(ev.nodes['TERM']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-20T00:00:00').toDateString());
   });
 
   it('a joint condition counts from the instant that completes all of it', () => {
-    const ev = evaluatePlan(plan, { TRAMITE: doneAt(new Date('2026-11-10T09:00:00').toISOString()), OTRO: doneAt(new Date('2026-11-12T09:00:00').toISOString()) }, NOW);
-    expect(ev.nodes['AMBOS']?.done).toBe(true);
-    expect(ev.dates.field('AMBOS', 'done')?.date.toISOString()).toBe(new Date('2026-11-12T09:00:00').toISOString());
-    expect(ev.nodes['CONJUNTO']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-13T00:00:00').toDateString());
+    const ev = evaluatePlan(plan, { PAPERWORK: doneAt(new Date('2026-11-10T09:00:00').toISOString()), OTHER: doneAt(new Date('2026-11-12T09:00:00').toISOString()) }, NOW);
+    expect(ev.nodes['BOTH']?.done).toBe(true);
+    expect(ev.dates.field('BOTH', 'done')?.date.toISOString()).toBe(new Date('2026-11-12T09:00:00').toISOString());
+    expect(ev.nodes['GROUP_SET']?.timing.scheduled?.date.toDateString()).toBe(new Date('2026-11-13T00:00:00').toDateString());
   });
 });
 
-describe('private sections of a full export (owner request «Compartidos, notas, YAML y Word»)', () => {
+describe('private sections of a full export (owner request «Shared links, notes, YAML and Word»)', () => {
   const uid = (c: string) => c.repeat(64);
   const PRIVATE = `private:
   shares:
-    - { token: "abcd1234efgh5678", label: "Para mi hermana", tabs: all, created_at: "2026-11-01T10:00:00Z", expires_at: null, revoked_at: "2026-11-05T10:00:00Z" }
+    - { token: "abcd1234efgh5678", label: "For my sister", tabs: all, created_at: "2026-11-01T10:00:00Z", expires_at: null, revoked_at: "2026-11-05T10:00:00Z" }
   notes:
-    - { uid: "${uid('N')}", body: "Llamar al banco", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z", archived_at: null }
+    - { uid: "${uid('N')}", body: "Call the bank", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z", archived_at: null }
 `;
   it('are read apart from the plan (never stored in the plan document), sanitized, and written back on a full export', () => {
-    const r = loadYaml(planWith(`  - { id: L, name: L, goal: A, steps: [{ id: A, title: Uno }] }\n`, '').replace('lines:', `${PRIVATE}lines:`), NOW);
+    const r = loadYaml(planWith(`  - { id: L, name: L, goal: A, steps: [{ id: A, title: One }] }\n`, '').replace('lines:', `${PRIVATE}lines:`), NOW);
     expect(r.ok, describeIssues(r)).toBe(true);
     expect(r.privateSections?.shares[0]).toMatchObject({ token: 'abcd1234efgh5678', revokedAt: '2026-11-05T10:00:00.000Z' });
-    expect(r.privateSections?.notes[0]?.body).toBe('Llamar al banco');
+    expect(r.privateSections?.notes[0]?.body).toBe('Call the bank');
     expect((r.document as unknown as Record<string, unknown>)['private']).toBeUndefined();
     const yaml = renderYaml(r.document!, { privateSections: r.privateSections });
     const back = loadYaml(yaml, NOW);
@@ -176,7 +177,7 @@ describe('private sections of a full export (owner request «Compartidos, notas,
   });
 
   it('an invalid entry is left out with a warning; the plan is not affected', () => {
-    const r = loadYaml(planWith(`  - { id: L, name: L, goal: A, steps: [{ id: A, title: Uno }] }\n`).replace('lines:', `private:\n  shares:\n    - { token: "../etc", tabs: all, created_at: "2026-11-01T10:00:00Z" }\nlines:`), NOW);
+    const r = loadYaml(planWith(`  - { id: L, name: L, goal: A, steps: [{ id: A, title: One }] }\n`).replace('lines:', `private:\n  shares:\n    - { token: "../etc", tabs: all, created_at: "2026-11-01T10:00:00Z" }\nlines:`), NOW);
     expect(r.ok).toBe(true);
     expect(r.issues.find((i) => i.code === 'private-invalid')).toMatchObject({ severity: 'warning' });
     expect(r.privateSections?.shares).toEqual([]);
@@ -187,16 +188,16 @@ describe('private sections of a full export (owner request «Compartidos, notas,
 function synthetic(n: number, perLine = 128): string {
   const out: string[] = [];
   for (let l = 0; l * perLine < n; l++) {
-    out.push(`  - id: L${l}\n    name: Línea ${l}\n    steps:`);
+    out.push(`  - id: L${l}\n    name: Line ${l}\n    steps:`);
     for (let i = 0; i < perLine && l * perLine + i < n; i++) {
       const k = l * perLine + i;
-      out.push(`      - { id: S${k}, title: "Paso ${k}"${i ? `, requires: S${k - 1}` : l ? `, requires: S${k - perLine}` : ''} }`);
+      out.push(`      - { id: S${k}, title: "Step ${k}"${i ? `, requires: S${k - 1}` : l ? `, requires: S${k - perLine}` : ''} }`);
     }
   }
   return planWith(`${out.join('\n')}\n`);
 }
 
-describe('large plans (AP2_ESCALA_DATOS)', () => {
+describe('large plans (REQ_SCALE_DATA)', () => {
   it('reads, validates, compiles, evaluates and indexes 16 384 nodes in one file within a generous budget (timings recorded)', () => {
     const text = synthetic(16_384);
     const t: Record<string, number> = {};
@@ -216,7 +217,7 @@ describe('large plans (AP2_ESCALA_DATOS)', () => {
     expect(Object.keys(ev.nodes)).toHaveLength(16_385);
     expect(index.idByUid.size).toBe(16_385);
     console.info(
-      `AP2_ESCALA_DATOS 16384 nodes: ${Object.entries(t)
+      `REQ_SCALE_DATA 16384 nodes: ${Object.entries(t)
         .map(([k, v]) => `${k} ${Math.round(v)} ms`)
         .join(', ')}`,
     );
@@ -240,16 +241,16 @@ describe('large plans (AP2_ESCALA_DATOS)', () => {
     expect(affected.sort()).toEqual(['S4998', 'S4999']);
     expect(listAffected(index, ['S10']).length).toBeGreaterThan(80);
     expect(index.incoming.get('S4999')).toEqual(new Set(['S4998', 'S10']));
-    renameIndexKey(index, 'S4999', 'ULTIMO');
-    expect(index.uidById.get('ULTIMO')).toBe(plan.nodes['S4999']!.uid);
-    expect(index.outgoing.get('S4998')?.has('ULTIMO')).toBe(true);
-    removeIndexNode(index, 'ULTIMO');
+    renameIndexKey(index, 'S4999', 'LAST');
+    expect(index.uidById.get('LAST')).toBe(plan.nodes['S4999']!.uid);
+    expect(index.outgoing.get('S4998')?.has('LAST')).toBe(true);
+    removeIndexNode(index, 'LAST');
     expect(index.outgoing.get('S4998')?.size).toBe(0);
-    expect(index.outgoing.get('S10')?.has('ULTIMO')).toBe(false);
+    expect(index.outgoing.get('S10')?.has('LAST')).toBe(false);
     const ids = buildIdentityIndex(r.definition!);
     expect(ids.duplicates).toEqual([]);
     expect(ids.stepUid.get('S10')).toBe(plan.nodes['S10']!.uid);
     expect(ids.byUid.get(r.definition!.lanes[0]!.uid)).toEqual({ kind: 'line', id: 'L0' });
-    console.info(`AP2_ESCALA_DATOS 5001 nodes: full index ${full.toFixed(1)} ms, incremental edit ${incremental.toFixed(2)} ms`);
+    console.info(`REQ_SCALE_DATA 5001 nodes: full index ${full.toFixed(1)} ms, incremental edit ${incremental.toFixed(2)} ms`);
   }, 120_000);
 });

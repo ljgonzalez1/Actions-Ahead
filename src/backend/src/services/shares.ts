@@ -12,12 +12,12 @@ import { AppError, badRequest, notFound } from './errors.ts';
 import type { Plans } from './plans.ts';
 
 /**
- * Read-only links to some tabs of a plan (APP_COMPARTIR, APP_LECTURA, APP_REVOCAR).
+ * Read-only links to some tabs of a plan (REQ_SHARE, REQ_READ, REQ_REVOKE).
  *
  *  · The token: 16 lowercase letters and digits drawn with crypto (no bias), unique.
  *  · Every request of a viewer checks the link again: it exists, it was not revoked, it has not
  *    expired, and its tabs still exist. A revoked or expired link answers 410 at once, so a view
- *    already open stops receiving anything with its next check (APP_REVOCAR).
+ *    already open stops receiving anything with its next check (REQ_REVOKE).
  *  · What it shows is built on the server from the tabs chosen only (shareDocument): nothing of
  *    the other tabs travels, not even what the shared lines depend on.
  */
@@ -47,7 +47,7 @@ const tabsOf = (text: string): string[] => {
 };
 
 /**
- * The public link of a token (AP2_COMPARTIR_RUTA): «{PUBLIC_APP_URL}/shr/{token}», on the same host
+ * The public link of a token (REQ_SHARE_PATH): «{PUBLIC_APP_URL}/shr/{token}», on the same host
  * as the site. null without PUBLIC_APP_URL (the site builds it from the address it is opened on).
  * The token is checked again here: only a well-formed token ever becomes a link.
  */
@@ -66,7 +66,7 @@ const info = (r: Row, publicAppUrl: string | null = null): ShareInfo => ({
   revokedAt: r.revoked_at,
   lastSeenAt: r.last_seen_at,
   url: buildShareUrl(publicAppUrl, r.token),
-  // v0.8.3: every link keeps its place in the history with its status (active, expired, revoked)
+  // Every link keeps its place in the history with its status (active, expired, revoked)
   status: describeShareStatus({ expiresAt: r.expires_at, revokedAt: r.revoked_at }, Date.now()),
 });
 
@@ -78,7 +78,7 @@ export class Shares {
     private readonly db: Db,
     private readonly plans: Plans,
     private readonly audit: Audit,
-    /** PUBLIC_APP_URL: the links are built with it (AP2_COMPARTIR_RUTA) */
+    /** PUBLIC_APP_URL: the links are built with it (REQ_SHARE_PATH) */
     private readonly publicAppUrl: string | null = null,
   ) {}
 
@@ -93,7 +93,7 @@ export class Shares {
     if (!checked.ok) throw badRequest('share-invalid', `Invalid shared link (${checked.field})`, { params: { field: checked.field } });
     const req = checked.value;
     const created = await withAccount(this.db, user.id, null, async (trx) => {
-      // v0.8.3: only active links count (revoked and expired ones stay as history)
+      // Only active links count (revoked and expired ones stay as history)
       const nowText = nowIso();
       const count = await trx
         .selectFrom('shares')

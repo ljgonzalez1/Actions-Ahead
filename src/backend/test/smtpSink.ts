@@ -3,7 +3,7 @@ import { Mailer, type TransportFactory } from '../src/services/mailer.ts';
 
 /**
  * A small SMTP server on this machine that keeps what it receives (no e-mail leaves the tests), with
- * failures that can be planned per message (fault injection of AP2_CORREO_CUENTAS):
+ * failures that can be planned per message (fault injection of REQ_MAIL_ACCOUNTS):
  *   ok          250 after the data
  *   transient   451 after the data (try again later)
  *   definitive  554 after the data (refused)

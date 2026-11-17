@@ -7,7 +7,7 @@ import { deadlineFor } from '../src/services/ack.ts';
 import { ANA, codeOf, startApp, type Client, type TestApp } from './helpers.ts';
 
 /**
- * Changes that can be asked about (APP_TIMEOUT_BACKEND, _FRONTEND, _ROLLBACK): a test route writes
+ * Changes that can be asked about (REQ_TIMEOUT_BACKEND, _FRONTEND, _ROLLBACK): a test route writes
  * a row of app_settings through withAccount, after waiting before the transaction («before») and
  * inside it («inside»), so every moment of a change can be reached.
  */
@@ -89,7 +89,7 @@ describe('changes that can be asked about', () => {
     const r = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
     expect(r.statusCode).toBe(500);
     expect((await opOf(id)).op).toMatchObject({ status: 'failed', httpStatus: 500 });
-    // v0.8.3 (AP2_DB_ESCRITURAS): a retry is the same request (the same body); another body is refused
+    // (REQ_DB_WRITES): a retry is the same request (the same body); another body is refused
     const again = await ana.post('/api/test/write', { key: 'fail', fail: true }, op(id));
     expect(again.statusCode).toBe(500);
     expect(await writes('fail')).toBe(0);
@@ -160,11 +160,11 @@ describe('changes that can be asked about', () => {
 
   it('a change of the plan answers the same way through the real routes', async () => {
     const id = 'op-tab-0001';
-    const r = await ana.post('/api/tabs', { name: 'Viajes', icon: null, color: null }, op(id));
+    const r = await ana.post('/api/tabs', { name: 'Trips', icon: null, color: null }, op(id));
     expect(r.statusCode).toBe(200);
-    const again = await ana.post('/api/tabs', { name: 'Viajes', icon: null, color: null }, op(id));
+    const again = await ana.post('/api/tabs', { name: 'Trips', icon: null, color: null }, op(id));
     expect(again.json()).toEqual(r.json());
-    const tabs = (await ana.ok<{ tabs: Array<{ name: string }> }>(ana.get('/api/plan'))).tabs.filter((x) => x.name === 'Viajes');
+    const tabs = (await ana.ok<{ tabs: Array<{ name: string }> }>(ana.get('/api/plan'))).tabs.filter((x) => x.name === 'Trips');
     expect(tabs).toHaveLength(1);
   });
 

@@ -5,10 +5,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseYaml } from '../../shared/core/src/file/yaml.ts';
-import { ANA, GATEWAY, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { ADMIN, ANA, GATEWAY, startApp, uid, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
- * AP2_API_GUIA · AP2_API_CONTRATO: the OpenAPI file (src/backend/openapi, linked from docs/api) is the contract of the real API.
+ * REQ_API_GUIDE · REQ_API_CONTRACT: the OpenAPI file (src/backend/openapi, linked from docs/api) is the contract of the real API.
  *  · every documented route exists in the server;
  *  · a session through the HTTP API (sign in, plan, edits with revisions and operation ids, progress,
  *    forced states, YAML, shares, notes, search, drafts, errors) answers what the schemas say, for the
@@ -90,8 +91,8 @@ function conform(route: string, method: string, res: LightMyRequestResponse): vo
 
 let t: TestApp;
 let ana: Client;
-const U = { plan: uid('planopenapi'), line: uid('lineaopenapi'), a: uid('pasoopena'), b: uid('pasoopenb') };
-const YAML = `format: 0.8.3\nplan:\n  uid: "${U.plan}"\n  title: Contrato\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Línea\n    steps:\n      - { uid: "${U.a}", id: A, title: Comprar pasajes, deadline: 2026-11-02 }\n      - { uid: "${U.b}", id: B, title: Viajar, requires: A }\n`;
+const U = { plan: uid('planopenapi'), line: uid('lineopenapi'), a: uid('stepopena'), b: uid('stepopenb') };
+const YAML = `format: ${FORMAT_VERSION}\nplan:\n  uid: "${U.plan}"\n  title: Contract\n  start: 2026-11-01\nlines:\n  - uid: "${U.line}"\n    id: L\n    name: Line\n    steps:\n      - { uid: "${U.a}", id: A, title: Buy tickets, deadline: 2026-11-02 }\n      - { uid: "${U.b}", id: B, title: Travel, requires: A }\n`;
 
 beforeAll(async () => {
   t = await startApp({ ALLOWED_HOSTS: '*' });
@@ -114,6 +115,8 @@ describe('openapi.yaml', () => {
     conform('/api/auth/me', 'GET', await ana.get('/api/auth/me'));
     conform('/api/auth/login', 'POST', await t.client().post('/api/auth/login', { username: 'ana', password: 'mal' }));
     conform('/api/auth/me', 'GET', await t.client().get('/api/auth/me'));
+    conform('/api/auth/session', 'GET', await ana.get('/api/auth/session'));
+    conform('/api/auth/session', 'GET', await t.client().get('/api/auth/session'));
     conform('/api/instance', 'GET', await t.client().get('/api/instance'));
     conform('/api/me/activity', 'GET', await ana.get('/api/me/activity'));
     const pre = await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: YAML }], route: 'replace' });
@@ -122,25 +125,25 @@ describe('openapi.yaml', () => {
     conform('/api/plan/upload/changes', 'GET', await ana.get(`/api/plan/upload/changes?token=${encodeURIComponent(token)}&limit=10`));
     conform('/api/plan/upload/apply', 'POST', await ana.post('/api/plan/upload/apply', { token, confirmations: ['replace-plan', 'lose-content'] }));
     conform('/api/plan/upload/apply', 'POST', await ana.post('/api/plan/upload/apply', { token }));
-    conform('/api/plan/upload/preview', 'POST', await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: 'format: 0.8.3\nplan: [' }], route: 'modify' }));
+    conform('/api/plan/upload/preview', 'POST', await ana.post('/api/plan/upload/preview', { files: [{ name: 'tasks.yaml', text: `format: ${FORMAT_VERSION}\nplan: [` }], route: 'modify' }));
     const plan = await ana.get('/api/plan');
     conform('/api/plan', 'GET', plan);
     const p = plan.json() as { rev: number; seq: number; seqHash: string };
     const etag = String(plan.headers['etag']);
-    const edit = await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Viajar a Valdivia' } }] }, { 'x-op-id': 'contract-edit-0001', 'if-match': etag });
+    const edit = await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Travel to Valdivia' } }] }, { 'x-op-id': 'contract-edit-0001', 'if-match': etag });
     conform('/api/plan/edit', 'POST', edit);
-    conform('/api/plan/edit', 'POST', await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Tarde' } }] }, { 'if-match': etag }));
-    conform('/api/plan/edit', 'POST', await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Otra' } }] }));
+    conform('/api/plan/edit', 'POST', await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Late' } }] }, { 'if-match': etag }));
+    conform('/api/plan/edit', 'POST', await ana.post('/api/plan/edit', { rev: p.rev, ops: [{ op: 'step.update', uid: U.b, set: { title: 'Other' } }] }));
     conform('/api/ops/{id}', 'GET', await ana.get('/api/ops/contract-edit-0001'));
     conform('/api/ops/{id}', 'GET', await ana.get('/api/ops/contract-unknown-01'));
     conform('/api/sync', 'GET', await ana.get(`/api/sync?seq=${p.seq}&hash=${p.seqHash}`));
     conform('/api/state/intent', 'POST', await ana.post('/api/state/intent', { intent: { type: 'start', nodeId: U.b }, version: 0 }));
     conform('/api/state/intent', 'POST', await ana.post('/api/state/intent', { intent: { type: 'nope', nodeId: U.b }, version: 0 }));
-    const tp = await ana.post('/api/state/transition/preview', { nodeId: U.a, to: 'done', reason: 'Ya estaban comprados' });
+    const tp = await ana.post('/api/state/transition/preview', { nodeId: U.a, to: 'done', reason: 'They were already bought' });
     conform('/api/state/transition/preview', 'POST', tp);
     const preview = (tp.json() as { preview: { digest: string; exceptionsNeeded: string[] } }).preview;
     conform('/api/state/transition', 'POST', await ana.post('/api/state/transition', { nodeId: U.a, to: 'done', confirmed: [], digest: preview.digest }));
-    conform('/api/state/transition', 'POST', await ana.post('/api/state/transition', { nodeId: U.a, to: 'done', confirmed: preview.exceptionsNeeded, digest: preview.digest, reason: 'Ya estaban comprados' }));
+    conform('/api/state/transition', 'POST', await ana.post('/api/state/transition', { nodeId: U.a, to: 'done', confirmed: preview.exceptionsNeeded, digest: preview.digest, reason: 'They were already bought' }));
     conform('/api/state/{uid}/audit', 'GET', await ana.get(`/api/state/${U.a}/audit`));
     conform('/api/search', 'GET', await ana.get('/api/search?q=valdivia'));
     conform('/api/search', 'GET', await ana.get('/api/search?q='));
@@ -148,16 +151,23 @@ describe('openapi.yaml', () => {
     conform('/api/shares', 'POST', share);
     conform('/api/shares/{id}/revoke', 'POST', await ana.post(`/api/shares/${(share.json() as { share: { id: number } }).share.id}/revoke`, {}));
     conform('/api/shares', 'GET', await ana.get('/api/shares'));
-    const note = await ana.post('/api/notes', { body: 'Comprar el seguro de viaje' });
+    const note = await ana.post('/api/notes', { body: 'Buy the travel insurance' });
     conform('/api/notes', 'POST', note);
     const nuid = (note.json() as { note: { uid: string } }).note.uid;
     conform('/api/notes/{uid}/archive', 'POST', await ana.post(`/api/notes/${nuid}/archive`, {}));
     conform('/api/notes', 'GET', await ana.get('/api/notes?archived=1'));
     conform('/api/notes/{uid}/restore', 'POST', await ana.post(`/api/notes/${nuid}/restore`, {}));
-    conform('/api/notes/{uid}/restore', 'POST', await ana.post(`/api/notes/${uid('nadie')}/restore`, {}));
+    conform('/api/notes/{uid}/restore', 'POST', await ana.post(`/api/notes/${uid('nobody')}/restore`, {}));
     conform('/api/drafts/{flow}', 'GET', await ana.get('/api/drafts/update'));
-    conform('/api/drafts/{flow}', 'PUT', await ana.put('/api/drafts/update', { text: 'Agregar el seguro', baseRevision: null }));
-    conform('/api/drafts/{flow}', 'PUT', await ana.put('/api/drafts/update', { text: 'Otro', baseRevision: 0 }));
+    conform('/api/drafts/{flow}', 'PUT', await ana.put('/api/drafts/update', { text: 'Add the insurance', baseRevision: null }));
+    conform('/api/drafts/{flow}', 'PUT', await ana.put('/api/drafts/update', { text: 'Other', baseRevision: 0 }));
+    conform('/api/client-errors', 'POST', await t.client().post('/api/client-errors', { name: 'TypeError', message: 'x is undefined', scope: 'area', where: 'diagram', page: '/', build: 'test', version: FORMAT_VERSION }));
+    conform('/api/admin/error-reports', 'GET', await ana.get('/api/admin/error-reports'));
+    const boss = await t.login(ADMIN);
+    conform('/api/admin/error-reports', 'GET', await boss.get('/api/admin/error-reports'));
+    conform('/api/admin/error-reports', 'PUT', await boss.put('/api/admin/error-reports', { dailyMax: 4 }));
+    conform('/api/admin/error-reports', 'PUT', await boss.put('/api/admin/error-reports', { dailyMax: 5000 }));
+    conform('/api/admin/error-reports', 'PUT', await boss.put('/api/admin/error-reports', { dailyMax: null }));
     const yaml = await ana.get('/api/plan/yaml');
     expect(yaml.statusCode).toBe(200);
     expect(String(yaml.headers['content-type'])).toContain('application/yaml');
@@ -181,7 +191,7 @@ describe('openapi.yaml', () => {
     expect(steps.find((s) => s.step === 'retry')).toMatchObject({ replay: '1', sameRev: true });
     expect(steps.find((s) => s.step === 'stale')).toMatchObject({ status: 412, code: 'precondition-failed' });
     expect(steps.find((s) => s.step === 'search')).toMatchObject({ first: true });
-    expect(steps.find((s) => s.step === 'yaml')).toMatchObject({ file: 'plan.2026-11-10_09.30.yaml', format: '0.8.3' });
+    expect(steps.find((s) => s.step === 'yaml')).toMatchObject({ file: 'plan.2026-11-10_09.30.yaml', format: FORMAT_VERSION });
     // The password and the session cookie are never printed
     expect(out.stdout).not.toContain(ANA.password);
     expect(out.stdout).not.toMatch(/ap_session=/);

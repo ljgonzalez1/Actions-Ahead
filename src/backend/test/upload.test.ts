@@ -1,10 +1,11 @@
 import type { PlanChangeResponse, PlanResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN, ANA, codeOf, startApp, type Client, type TestApp } from './helpers.ts';
+import { FORMAT_VERSION } from '@plan/config';
 
 /**
  * Uploads: the two routes (replace / modify) with the double confirmation of a replacement
- * (APP_RUTAS_REEMPLAZAR_MODIFICAR, APP_REEMPLAZO_*), and plans in several files (APP_YAML_*).
+ * (REQ_ROUTES_REPLACE_MODIFY, REQ_REPLACE_*), and plans in several files (REQ_YAML_*).
  */
 
 let t: TestApp;
@@ -19,38 +20,38 @@ afterAll(async () => t.close());
 // Real uids are random: two plans never differ in a few characters (those would be taken as a typo)
 const PLAN_A = 'Ak3v9QpL2xZr7TmW4nBc8YdE1sFh6GjU0oIiKlMnOpQrStUvWxYz0123456789ab';
 const PLAN_B = 'zZ9yY8xX7wW6vV5uU4tT3sS2rR1qQ0pPoOnNmMlLkKjJiIhHgGfFeEdDcCbBaA98';
-const head = (plan: string, title: string) => `format: 0.8.3\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
+const head = (plan: string, title: string) => `format: ${FORMAT_VERSION}\nplan:\n  uid: ${plan}\n  title: ${title}\n  start: 2026-11-01\n`;
 
-const part1 = (plan = PLAN_A) => `${head(plan, 'Mudanza')}lines:
+const part1 = (plan = PLAN_A) => `${head(plan, 'Moving')}lines:
   - id: CAJ
-    name: Cajas
+    name: Boxes
     steps:
-      - { id: CAJ1, title: Comprar cajas }
-      - { id: CAJ2, title: Embalar la cocina, requires: CAJ1 }
+      - { id: CAJ1, title: Buy boxes }
+      - { id: CAJ2, title: Pack the kitchen, requires: CAJ1 }
 `;
-const part2 = (plan = PLAN_A) => `${head(plan, 'Mudanza')}lines:
+const part2 = (plan = PLAN_A) => `${head(plan, 'Moving')}lines:
   - id: CAJ
-    name: Cajas
+    name: Boxes
     steps:
-      - { id: CAJ3, title: Embalar los libros, requires: CAJ2 }
+      - { id: CAJ3, title: Pack the books, requires: CAJ2 }
   - id: FLE
-    name: Flete
+    name: Movers
     goal: FLE1
     steps:
-      - { id: FLE1, type: milestone, title: Flete listo, requires: CAJ3 }
+      - { id: FLE1, type: milestone, title: Movers ready, requires: CAJ3 }
 `;
-const other = `${head(PLAN_B, 'Otro plan')}lines:
+const other = `${head(PLAN_B, 'Another plan')}lines:
   - id: VIA
-    name: Viaje
+    name: Trip
     steps:
-      - { id: VIA1, title: Comprar pasajes }
+      - { id: VIA1, title: Buy tickets }
 `;
 const files = (...list: Array<[string, string]>) => list.map(([name, text]) => ({ name, text }));
-/** v0.8.3 (AP2_YAML_PARTES_FORMATO): every part of a delivery has its header and its footer (the last key) */
+/** (REQ_YAML_PARTS_FORMAT): every part of a delivery has its header and its footer (the last key) */
 const DELIVERY = 'entregadeprueba000001';
 const envelope = (text: string, index: number, total: number, plan = PLAN_A): string => {
   const steps = (text.match(/^ {6}- \{ id:/gm) ?? []).length;
-  return `${text.replace('format: 0.8.3\n', `format: 0.8.3\npart: { plan: ${plan}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
+  return `${text.replace(`format: ${FORMAT_VERSION}\n`, `format: ${FORMAT_VERSION}\npart: { plan: ${plan}, delivery: ${DELIVERY}, name: plan, index: ${index}, total: ${total} }\n`)}end: { delivery: ${DELIVERY}, index: ${index}, total: ${total}, steps: ${steps} }\n`;
 };
 
 const preview = (body: Record<string, unknown>) => ana.post('/api/plan/upload/preview', body);
@@ -66,7 +67,7 @@ describe('plans in several files', () => {
     const p = await ana.ok<UploadPreviewResponse>(preview(body));
     expect(p.files).toEqual(['plan.part1.yaml', 'Plan.PART2.yml']);
     expect(p.intent).toBe('replace');
-    // Empty plan: nothing to lose, no double confirmation (APP_REEMPLAZO_EXCEPCION)
+    // Empty plan: nothing to lose, no double confirmation (REQ_REPLACE_EXCEPTION)
     expect(p.replace).toMatchObject({ confirm: false, lines: 0 });
     expect(p.bytes).toBe(Buffer.byteLength(envelope(part1(), 1, 2)) + Buffer.byteLength(envelope(part2(), 2, 2)));
     const r = await ana.post('/api/plan/upload/apply', { ...body, token: p.token });
@@ -79,7 +80,7 @@ describe('plans in several files', () => {
   });
 
   it('refuses other extensions, foreign names, gaps and repeats (front and back apply the same rules)', async () => {
-    expect(codeOf(await preview({ files: files(['plan.txt', part1()]), intent: 'modify' }))).toBe('upload-extension');
+    expect(codeOf(await preview({ files: files(['plan.docx', part1()]), intent: 'modify' }))).toBe('upload-extension');
     expect(codeOf(await preview({ files: files(['plan.part1.yaml', part1()], ['plan.part2.json', part2()]), intent: 'modify' }))).toBe('upload-extension');
     expect(codeOf(await preview({ files: files(['plan.part1.yaml', part1()], ['otro.part2.yaml', part2()]), intent: 'modify' }))).toBe('upload-names');
     const gap = await preview({ files: files(['plan.part1.yaml', part1()], ['plan.part3.yaml', part2()]), intent: 'modify' });
@@ -133,17 +134,17 @@ describe('replacing and modifying', () => {
     const r = await preview({ files: files(['plan.yaml', part1() + part2().split('lines:\n')[1]]), intent: 'modify' });
     expect(codeOf(r)).toBe('upload-intent');
     expect((r.json() as { error: { params: Record<string, string> } }).error.params).toEqual({ expected: 'replace' });
-    const lines = `format: 0.8.3\nmode: update\nlines:\n  - id: VIA\n    name: Viaje\n    steps:\n      - { id: VIA1, title: Comprar pasajes baratos }\n`;
+    const lines = `format: ${FORMAT_VERSION}\nmode: update\nlines:\n  - id: VIA\n    name: Trip\n    steps:\n      - { id: VIA1, title: Buy cheap tickets }\n`;
     const r2 = await preview({ files: files(['cambios.yaml', lines]), intent: 'replace' });
     expect(codeOf(r2)).toBe('upload-intent');
     // The same file modifies the plan
     const ok = await upload({ files: files(['cambios.yaml', lines]), intent: 'modify' });
     expect(ok.statusCode).toBe(200);
-    expect((await plan()).document?.lines[0]?.steps[0]?.title).toBe('Comprar pasajes baratos');
+    expect((await plan()).document?.lines[0]?.steps[0]?.title).toBe('Buy cheap tickets');
   });
 
   it('a preview is valid only for what it previewed (another intent needs another preview)', async () => {
-    const body = { files: files(['otro.yaml', other.replace('Comprar pasajes', 'Comprar los pasajes')]), intent: 'modify' };
+    const body = { files: files(['otro.yaml', other.replace('Buy tickets', 'Buy the tickets')]), intent: 'modify' };
     const p = await ana.ok<UploadPreviewResponse>(preview(body));
     const r = await ana.post('/api/plan/upload/apply', { ...body, intent: 'replace', token: p.token, confirmations: ['replace-plan', 'lose-content'] });
     expect(codeOf(r)).toBe('upload-token');
@@ -164,6 +165,6 @@ describe('replacing and modifying', () => {
     const res = (await ok.json()) as PlanChangeResponse;
     expect(res.rev).toBeGreaterThan(0);
     // The same plan again: a modification (no confirmations)
-    expect((await upload({ fileName: 'tasks.yaml', text: part1().replace('Comprar cajas', 'Comprar cajas grandes') })).statusCode).toBe(200);
+    expect((await upload({ fileName: 'tasks.yaml', text: part1().replace('Buy boxes', 'Buy big boxes') })).statusCode).toBe(200);
   });
 });

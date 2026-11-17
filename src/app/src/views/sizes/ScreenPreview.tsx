@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { PreviewMock } from './PreviewMock.tsx';
 
 /**
- * A preview of the sizes on a screen (APP_PREVIAS_PANTALLA): a small iPhone SE with Safari open, or
+ * A preview of the sizes on a screen (REQ_PREVIEWS_SCREEN): a small iPhone SE with Safari open, or
  * a PC of 1366 × 720. The bars of the system and of the browser are drawn and their room is taken
  * away, so the app gets only the area it would really have (SCREEN_PREVIEWS). Inside, the shell of
  * the app is drawn by the page's own CSS in a frame of its own (its rem and --tx are the sizes

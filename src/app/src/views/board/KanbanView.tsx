@@ -25,13 +25,13 @@ import { adjacentColumn, buildKanban, groupPathOf, windowFor, zoneOfCategory, ty
 import { moveCard } from './kanbanMoves.ts';
 
 /**
- * AP2_KANBAN_VISTA + AP2_KANBAN_ARRASTRE + AP2_HACIENDO_UI + the owner's «kanban automático»: the
+ * REQ_KANBAN_VIEW + REQ_KANBAN_DRAG + REQ_DOING_UI + the owner's «automatic kanban»: the
  * board of what is to do, what I am doing now and what is done, derived from the state of the steps
- * (kanban.ts). Cards move by dragging (mouse/pen), by the «Mover a…» menu of each card (every pointer,
+ * (kanban.ts). Cards move by dragging (mouse/pen), by the «Move to…» menu of each card (every pointer,
  * touch and keyboard) or with Shift+← / Shift+→ on a focused card; all three run the same command
  * (kanbanMoves.ts). A refused move keeps the card and says why on the card itself. Focus follows a
  * card when a change made elsewhere moves it. Phones show one column at a time (its tab is remembered
- * per plan tab and device: AP2_TABLERO_MOVIL_MEMORIA).
+ * per plan tab and device: REQ_BOARD_MOBILE_MEMORY).
  */
 
 const DRAG_TYPE = 'application/x-action-plan-step';
@@ -46,7 +46,7 @@ interface Notice {
 }
 
 /**
- * The «Kanban» view of the side bar (v0.8.3: a view of its own, no longer a tab of the board): the frame
+ * The «Kanban» view of the side bar (a view of its own, no longer a tab of the board): the frame
  * every board has (the space of the bars, one column at a time on phones) around the Kanban.
  */
 export function KanbanBoard({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
@@ -87,7 +87,7 @@ export function KanbanView({ plan, ev, compact }: { plan: CompiledPlan; ev: Eval
   // A line filter that is not in the open tab any more falls back to every line
   const lanes = useMemo(() => plan.lanes.filter((l) => !l.synthetic && !l.archived && !outside?.has(l.id)), [plan, outside]);
   const lineFilter = filters.line && lanes.some((l) => l.id === filters.line) ? filters.line : null;
-  const effective = lineFilter === filters.line ? filters : { ...filters, line: null };
+  const effective = useMemo(() => (lineFilter === filters.line ? filters : { ...filters, line: null }), [filters, lineFilter]);
   const board = useMemo(() => buildKanban(plan, ev, { filters: effective, inTab: (n) => inOpenTab(n, outside) }), [plan, ev, effective, outside]);
 
   // Phones: one column at a time, remembered per plan tab and device

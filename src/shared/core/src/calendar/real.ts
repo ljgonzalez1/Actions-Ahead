@@ -6,16 +6,16 @@ import type { Evaluation } from '../engine/evaluate.ts';
 import type { TimelineEntry } from '../engine/timeline.ts';
 
 /**
- * Calendar data of v0.8.3 (no interface here).
+ * Calendar data (no interface here).
  *
- * buildOccurrenceEntries (AP2_REC_CALENDARIO): the occurrences of every recurring step whose
+ * buildOccurrenceEntries (REQ_RECURRENCE_CALENDAR): the occurrences of every recurring step whose
  * EFFECTIVE start is in the half-open interval [from, to), computed in the zone of each series with
  * its exceptions applied before filtering (an occurrence moved into the interval from another month
  * appears, one moved out does not, a cancelled one is left out). One entry per occurrence, keyed
  * «<step>@<original local start>». Pure: it does not depend on the month of the server nor on
  * whether events exist, and works for months far in the future and across years.
  *
- * buildRealSummary (AP2_CALENDARIO_REAL, AP2_CALENDARIO_CONVERGENCIA): the «Real summary» mode of
+ * buildRealSummary (REQ_CALENDAR_REAL, REQ_CALENDAR_CONVERGENCE): the «Real summary» mode of
  * the calendar: what is confirmed and still to do on the current route. Excluded: done, cancelled,
  * failed and off-route steps, and the steps that only exist as a possibility (a branch of a
  * decision not chosen yet). Included: the alternatives chosen in single and multiple decisions.
@@ -177,7 +177,7 @@ export function buildRealSummary(plan: CompiledPlan, ev: Evaluation, entries: re
   return { entries: kept, decisions: all.filter((d) => d.date), undated: all.filter((d) => !d.date), commitment };
 }
 
-/** Occurrences of the recurring steps in [from, to) as calendar entries (AP2_REC_CALENDARIO) */
+/** Occurrences of the recurring steps in [from, to) as calendar entries (REQ_RECURRENCE_CALENDAR) */
 export function buildOccurrenceEntries(plan: CompiledPlan, ev: Evaluation, from: Date, to: Date, opts: { includeArchived?: boolean } = {}): TimelineEntry[] {
   const out: TimelineEntry[] = [];
   for (const id of plan.topo) {

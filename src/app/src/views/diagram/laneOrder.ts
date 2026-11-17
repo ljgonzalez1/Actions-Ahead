@@ -3,7 +3,7 @@ import type { PlanLane } from '@plan/core';
 import { readDevicePref, writeDevicePref } from '../../app/devicePrefsAdapter.ts';
 
 /**
- * AP2_ORDEN_CRITERIO, AP2_ORDEN_FLECHAS: the order of the lines in the diagram, a preference of
+ * REQ_ORDER_CRITERIA, REQ_ORDER_ARROWS: the order of the lines in the diagram, a preference of
  * this device (another device keeps its own). It only changes how the columns are drawn: uids, tabs,
  * progress and connections never change. Criteria: the plan's order (the document), priority (the
  * order of the schema: high, normal, secondary, optional), name (Intl.Collator of the interface

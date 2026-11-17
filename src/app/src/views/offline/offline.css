@@ -1,4 +1,4 @@
-/* v0.8.3 · working without a connection: the notice, the list of pending changes and the local mark */
+/* Working without a connection: the notice, the list of pending changes and the local mark */
 
 /* Under the floating top bar (the snackbar and the bottom navigation stay free below) */
 .offline-notice-slot {

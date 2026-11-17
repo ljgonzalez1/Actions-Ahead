@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT, FakeServer, OTHER, PLAN_UID, STEP_A, STEP_C } from './offline/fakeServer.ts';
 
 /**
- * AP2_DISPOSITIVO_UUID, AP2_DISPOSITIVO_AUTH, AP2_VISTA_DISPOSITIVO, AP2_TABLERO_MOVIL_MEMORIA,
- * AP2_DISPOSITIVOS_QA (the parts a fake browser can show) and the request «Permitir volver a
- * intentar una edición fallida»: the identity of the installation and of each account on it, the
+ * REQ_DEVICE_UUID, REQ_DEVICE_AUTH, REQ_VIEW_DEVICE, REQ_BOARD_MOBILE_MEMORY,
+ * REQ_DEVICES_QA (the parts a fake browser can show) and the request «Allow trying a failed
+ * edit again»: the identity of the installation and of each account on it, the
  * view preferences per account + plan + device (never broadcast, versioned, merged between tabs),
  * the fallback of a deleted tab, and a retry that asks the receipt before sending again.
  */
@@ -16,7 +16,7 @@ import { ACCOUNT, FakeServer, OTHER, PLAN_UID, STEP_A, STEP_C } from './offline/
 const store = await import('../src/app/store.ts');
 const { getState, update, initialOffline } = store;
 const device = await import('../src/app/device.ts');
-const { useVault } = await import('../src/app/offline/vault.ts');
+const { installVault } = await import('../src/app/offline/vault.ts');
 const { applySnapshot, forgetPlan, setTabs } = await import('../src/app/plan.ts');
 const queue = await import('../src/app/offline/queue.ts');
 const commands = await import('../src/app/offline/commands.ts');
@@ -33,14 +33,14 @@ beforeEach(() => {
   commands.resetCommandsForTests();
   forgetPlan();
   (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
-  useVault(null);
+  installVault(null);
   localStorage.clear();
   server = new FakeServer();
   vi.stubGlobal('fetch', server.fetch);
   update({ session: null, conn: 'live', tabs: [], prefs: { ...getState().prefs, tab: null }, offline: initialOffline() });
 });
 
-describe('AP2_DISPOSITIVO_UUID · the identity of the installation', () => {
+describe('REQ_DEVICE_UUID · the identity of the installation', () => {
   it('a UUID v4 (crypto.randomUUID, or the same format without a secure context)', () => {
     expect(device.newDeviceUuid()).toMatch(DEVICES.uuidPattern);
     const original = crypto.randomUUID;
@@ -55,14 +55,14 @@ describe('AP2_DISPOSITIVO_UUID · the identity of the installation', () => {
   it('made once and kept across reloads; cleared storage makes a new installation', async () => {
     const first = await device.ensureInstallation();
     device.resetDeviceForTests();
-    useVault(null);
+    installVault(null);
     const again = await device.ensureInstallation();
     expect(again.id).toBe(first.id);
     expect(first.id).not.toMatch(/^[A-Za-z0-9]{64}$/);
     // The site's data cleared (IndexedDB and localStorage): a new device
     device.resetDeviceForTests();
     (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
-    useVault(null);
+    installVault(null);
     localStorage.clear();
     expect((await device.ensureInstallation()).id).not.toBe(first.id);
   });
@@ -83,7 +83,7 @@ describe('AP2_DISPOSITIVO_UUID · the identity of the installation', () => {
     const ids = JSON.parse(localStorage.getItem('ap:devices') ?? '{}') as Record<string, unknown>;
     localStorage.setItem('ap:devices', JSON.stringify({ ...ids, [OTHER.uid]: { uuid: first.uuid, registered: false } }));
     (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
-    useVault(null);
+    installVault(null);
     server.user = OTHER;
     const bea = await device.registerDevice(OTHER.uid);
     expect(bea.uuid).not.toBe(first.uuid);
@@ -99,9 +99,9 @@ describe('AP2_DISPOSITIVO_UUID · the identity of the installation', () => {
   });
 });
 
-describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
+describe('REQ_VIEW_DEVICE · the view of this device', () => {
   it('starts from the defaults offline, mirrors the tab, view and side bar into the store, and keeps them on the device', async () => {
-    update({ tabs: [{ uid: TAB_1, key: 'UNO', name: 'Uno', icon: null, color: null, position: 0 }] });
+    update({ tabs: [{ uid: TAB_1, key: 'ONE', name: 'One', icon: null, color: null, position: 0 }] });
     await device.activateDevicePrefs(ACCOUNT.uid, PLAN_UID, 'd1', { online: false });
     expect(device.getDevicePref('view')).toBe('diagram');
     expect(device.setDevicePref('view', 'board')).toBe(true);
@@ -113,7 +113,7 @@ describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
     expect(device.setDevicePref('tab', 'not-a-uid')).toBe(false);
     await device.flushDevicePrefs();
     device.resetDeviceForTests();
-    useVault(null);
+    installVault(null);
     await device.activateDevicePrefs(ACCOUNT.uid, PLAN_UID, 'd1', { online: false });
     expect(device.getDevicePref('view')).toBe('board');
     expect(device.getDevicePref('tab')).toBe(TAB_1);
@@ -150,7 +150,7 @@ describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
     expect(rec?.data).toMatchObject({ view: 'calendar', board: { main: { filter: 'done' } } });
   });
 
-  it('AP2_TABLERO_MOVIL_MEMORIA: the board and the Kanban remember their choices per plan tab', async () => {
+  it('REQ_BOARD_MOBILE_MEMORY: the board and the Kanban remember their choices per plan tab', async () => {
     await device.activateDevicePrefs(ACCOUNT.uid, PLAN_UID, 'd1', { online: false });
     device.setDevicePrefEntry('board', TAB_1, { filter: 'done' });
     device.setDevicePrefEntry('board', null, { filter: 'all', lane: STEP_A });
@@ -165,21 +165,21 @@ describe('AP2_VISTA_DISPOSITIVO · the view of this device', () => {
   it('the open tab disappears (deleted on another device): this device falls back to the main tab', async () => {
     update({
       tabs: [
-        { uid: TAB_1, key: 'UNO', name: 'Uno', icon: null, color: null, position: 0 },
-        { uid: TAB_2, key: 'DOS', name: 'Dos', icon: null, color: null, position: 1 },
+        { uid: TAB_1, key: 'ONE', name: 'One', icon: null, color: null, position: 0 },
+        { uid: TAB_2, key: 'TWO', name: 'Two', icon: null, color: null, position: 1 },
       ],
     });
     await device.activateDevicePrefs(ACCOUNT.uid, PLAN_UID, 'd1', { online: false });
     device.setDevicePref('tab', TAB_2);
     applySnapshot(server.snapshot());
-    setTabs([{ uid: TAB_1, key: 'UNO', name: 'Uno', icon: null, color: null, position: 0 }], {});
+    setTabs([{ uid: TAB_1, key: 'ONE', name: 'One', icon: null, color: null, position: 0 }], {});
     device.ensureDeviceTab();
     expect(device.getDevicePref('tab')).toBeNull();
     expect(getState().prefs.tab).toBeNull();
   });
 });
 
-describe('«Volver a intentar» a failed edit (never applied twice)', () => {
+describe('«Try again» a failed edit (never applied twice)', () => {
   const ops: EditOp[] = [{ op: 'step.update', uid: STEP_C, set: { title: 'Reintento' } } as EditOp];
 
   async function connected(): Promise<void> {

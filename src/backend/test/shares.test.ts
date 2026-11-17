@@ -1,10 +1,10 @@
-import { SHARES } from '@plan/config';
+import { FORMAT_VERSION, SHARES } from '@plan/config';
 import type { PlanChangeResponse, ShareHeadResponse, ShareInfo, SharesResponse, ShareViewResponse, UploadPreviewResponse } from '@plan/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newShareToken } from '../src/services/shares.ts';
 import { ANA, codeOf, startApp, uid, type Client, type TestApp } from './helpers.ts';
 
-/** APP_COMPARTIR, APP_LECTURA, APP_REVOCAR on the server */
+/** REQ_SHARE, REQ_READ, REQ_REVOKE on the server */
 
 let t: TestApp;
 let ana: Client;
@@ -14,29 +14,29 @@ beforeAll(async () => {
 });
 afterAll(async () => t.close());
 
-const U = { plan: uid('planshare'), casa: uid('tabcasa'), salud: uid('tabsalud'), lc: uid('lineacasa'), ls: uid('lineasalud') };
+const U = { plan: uid('planshare'), casa: uid('tabhouse'), salud: uid('tabhealth'), lc: uid('linehouse'), ls: uid('linehealth') };
 
-const YAML = `format: 0.8.3
+const YAML = `format: ${FORMAT_VERSION}
 plan:
   uid: "${U.plan}"
-  title: Mudanza
+  title: Moving
 tabs:
-  - { uid: "${U.casa}", id: CASA, name: Casa }
-  - { uid: "${U.salud}", id: SALUD, name: Salud íntima }
+  - { uid: "${U.casa}", id: HOUSE, name: House }
+  - { uid: "${U.salud}", id: HEALTH, name: Intimate health }
 lines:
   - uid: "${U.ls}"
     id: MED
-    name: Tratamiento secreto
-    tabs: [SALUD]
+    name: Secret treatment
+    tabs: [HEALTH]
     steps:
-      - { id: RESULTADO, title: Resultado del examen secreto, state: done }
+      - { id: RESULT, title: Result of the secret test, state: done }
   - uid: "${U.lc}"
     id: CAJ
-    name: Cajas
-    tabs: [CASA]
+    name: Boxes
+    tabs: [HOUSE]
     steps:
-      - { id: COMPRAR, title: Comprar cajas, requires: RESULTADO }
-      - { id: EMBALAR, title: Embalar, requires: COMPRAR, date: RESULTADO.done + 3 d }
+      - { id: PURCHASE, title: Buy boxes, requires: RESULT }
+      - { id: EMBALAR, title: Embalar, requires: PURCHASE, date: RESULT.done + 3 d }
 `;
 
 async function upload(c: Client, text: string): Promise<PlanChangeResponse> {
@@ -62,7 +62,7 @@ describe('shared links', () => {
     expect(codeOf(await ana.post('/api/shares', { tabs: [] }))).toBe('share-invalid');
     expect(codeOf(await ana.post('/api/shares', { tabs: [uid('notab')] }))).toBe('share-invalid');
     expect(codeOf(await ana.post('/api/shares', { tabs: [U.casa], expiresAt: '2020-01-01T00:00:00Z' }))).toBe('share-invalid');
-    const r = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.casa], label: 'Para la familia' }));
+    const r = await ana.ok<{ share: ShareInfo }>(ana.post('/api/shares', { tabs: [U.casa], label: 'For the family' }));
     share = r.share;
     expect(share.token).toMatch(SHARES.tokenPattern);
     expect(share.tabs).toEqual([U.casa]);
@@ -74,13 +74,13 @@ describe('shared links', () => {
     const r = await anon.send('GET', `/api/share/${share.token}`);
     expect(r.statusCode).toBe(200);
     const view = r.json() as ShareViewResponse;
-    expect(view.tabs.map((x) => x.name)).toEqual(['Casa']);
-    expect(view.document.lines.map((l) => l.name)).toEqual(['Cajas', '…']);
-    for (const secret of ['Salud íntima', 'Tratamiento secreto', 'Resultado del examen', 'RESULTADO', U.salud, U.ls]) expect(r.body).not.toContain(secret);
+    expect(view.tabs.map((x) => x.name)).toEqual(['House']);
+    expect(view.document.lines.map((l) => l.name)).toEqual(['Boxes', '…']);
+    for (const secret of ['Intimate health', 'Secret treatment', 'Result of the test', 'RESULT', U.salud, U.ls]) expect(r.body).not.toContain(secret);
     expect(r.body).not.toMatch(/\bMED\b/);
     // What depends on the hidden exam behaves as for the owner: available, and its date counted from
     // when the exam was done, through an anonymous step (the viewer works it out in its own time zone)
-    expect(view.share).toMatchObject({ all: false, label: 'Para la familia' });
+    expect(view.share).toMatchObject({ all: false, label: 'For the family' });
     expect(view.share.hiddenLine).not.toBeNull();
     const embalar = view.document.lines[0]?.steps.find((s) => s.id === 'EMBALAR');
     expect(embalar?.date).toMatch(/^EXT_\d+\.done \+ 3 d$/);
@@ -92,7 +92,7 @@ describe('shared links', () => {
     const anon = t.client('203.0.113.8');
     const before = (await anon.send('GET', `/api/share/${share.token}/head`)).json() as ShareHeadResponse;
     const plan = await ana.ok<{ rev: number }>(ana.get('/api/plan'));
-    await ana.ok(ana.post('/api/plan/edit', { rev: plan.rev, ops: [{ op: 'plan.update', set: { subtitle: 'Enero' } }] }));
+    await ana.ok(ana.post('/api/plan/edit', { rev: plan.rev, ops: [{ op: 'plan.update', set: { subtitle: 'January' } }] }));
     const after = (await anon.send('GET', `/api/share/${share.token}/head`)).json() as ShareHeadResponse;
     expect(after.seq).toBeGreaterThan(before.seq);
   });
@@ -113,7 +113,7 @@ describe('shared links', () => {
     // Unknown or malformed tokens
     expect(codeOf(await anon.send('GET', '/api/share/abcdefghijklmnop'))).toBe('share-not-found');
     expect((await anon.send('GET', '/api/share/ABC')).statusCode).toBe(404);
-    // v0.8.3 (owner's request «Compartidos»): links are never deleted from the history; revoked and expired ones stay listed
+    // (owner's request «Shared»): links are never deleted from the history; revoked and expired ones stay listed
     expect((await ana.send('DELETE', `/api/shares/${soon.share.id}`)).statusCode).toBe(404);
     const list = (await ana.ok<SharesResponse>(ana.get('/api/shares'))).shares;
     expect(list.find((s) => s.id === soon.share.id)?.status).toBe('expired');

@@ -6,7 +6,7 @@ import { cleanLine, cleanText } from '../../../lib/sanitize.ts';
 import { canPlaceGroup, suggestGroupKey, type DraftContext } from './draft.ts';
 
 /**
- * AP2_SUBOBJ_EDITOR, AP2_SUBOBJ_QA: creating a box, nesting it inside another, changing its place
+ * REQ_SUBGOAL_EDITOR, REQ_SUBGOAL_QA: creating a box, nesting it inside another, changing its place
  * among its siblings, moving it to another container (with a preview of the parent and the position)
  * and deleting it explicitly (its content moves to its parent: nothing inside is deleted). A box never
  * goes into itself or one of its descendants; moving keeps its uid and every connection of its steps.

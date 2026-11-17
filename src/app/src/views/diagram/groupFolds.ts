@@ -5,7 +5,7 @@ import { readDevicePref, writeDevicePref } from '../../app/devicePrefsAdapter.ts
 import { registerAncestorExpander } from '../../app/navigate.ts';
 
 /**
- * AP2_SUBOBJ_VISTA: which boxes (groups) are collapsed in the diagram, per plan, on this device only
+ * REQ_SUBGOAL_VIEW: which boxes (groups) are collapsed in the diagram, per plan, on this device only
  * (a view preference: never in the plan, never another device's). A collapsed box is drawn closed with
  * its name and progress; its steps are not drawn until it opens. Navigating to a step inside collapsed
  * boxes (the calendar, the search, the neighbours of a step, a link) opens exactly the boxes that hide

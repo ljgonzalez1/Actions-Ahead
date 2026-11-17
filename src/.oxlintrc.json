@@ -1,0 +1,108 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react",
+    "import",
+    "promise",
+    "node",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/coverage-docker/**",
+    "**/e2e/out/**",
+    "**/*.d.ts"
+  ],
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "no-control-regex": "off",
+    "eslint/no-unused-vars": "error",
+    "eslint/no-shadow-restricted-names": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-irregular-whitespace": [
+      "error",
+      {
+        "skipStrings": true,
+        "skipComments": true,
+        "skipTemplates": true,
+        "skipRegExps": true
+      }
+    ],
+    "eslint/no-self-compare": "error",
+    "eslint/no-template-curly-in-string": "off",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "react/jsx-key": "error",
+    "react/no-children-prop": "error",
+    "react/no-danger-with-children": "error",
+    "react/jsx-no-duplicate-props": "error",
+    "react/jsx-no-undef": "error",
+    "react/no-direct-mutation-state": "error",
+    "promise/no-new-statics": "error",
+    "promise/valid-params": "error",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-useless-fallback-in-spread": "error",
+    "unicorn/no-new-array": "off",
+    "unicorn/prefer-string-starts-ends-with": "error",
+    "unicorn/no-thenable": "error",
+    "vitest/valid-title": "off",
+    "vitest/no-standalone-expect": "error",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/no-conditional-expect": "off",
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
+    "vitest/require-to-throw-message": "off",
+    "jest/no-conditional-expect": "off",
+    "jest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
+    "jest/valid-title": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/purity": "off",
+    "react/immutability": "off",
+    "react/use-memo": "off",
+    "react/memo-dependencies": "off",
+    "react/exhaustive-effect-dependencies": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/test/**",
+        "**/test-docker/**",
+        "**/*.test.ts",
+        "**/*.test.mjs",
+        "**/e2e/**"
+      ],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off"
+      }
+    }
+  ]
+}

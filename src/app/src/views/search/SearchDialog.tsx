@@ -16,7 +16,7 @@ import { SearchSession, serverSearch } from './searchClient.ts';
 import { closeSearch } from './searchState.ts';
 
 /**
- * AP2_BUSCADOR_UI: the search box of the plan (WAI-ARIA combobox with a listbox of results). Free
+ * REQ_SEARCH_UI: the search box of the plan (WAI-ARIA combobox with a listbox of results). Free
  * text and filters by line, tab and tag; each result says its title, where it is (line, tabs, boxes)
  * and the field that matched (the name of the attachment when it was a file). Arrows move through the
  * results, Enter opens one: the step is located again by its uid at that moment (it may have changed

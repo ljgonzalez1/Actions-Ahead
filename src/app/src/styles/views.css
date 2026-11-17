@@ -1,7 +1,7 @@
 /*
- * v0.8.3 · views area: the categories of core's classification (one set of tokens for every view: the
+ * views area: the categories of core's classification (one set of tokens for every view: the
  * board, the calendar, the lists, the legend and the diagram), the automatic Kanban, the calendar's
- * week with hours and «Crear evento», the notes on blocks, the boxes of the groups in the diagram,
+ * week with hours and «Create event», the notes on blocks, the boxes of the groups in the diagram,
  * the search box and the tab chooser after a sign-in. The tokens derive from the theme roles, so they
  * follow light and dark by themselves.
  */
@@ -130,7 +130,7 @@
   stroke-dasharray: 6 4;
 }
 
-/* ───────────── Notes on blocks (AP2_BLOQUEO_UI) ───────────── */
+/* ───────────── Notes on blocks (REQ_BLOCKING_UI) ───────────── */
 .block-note {
   display: flex;
   flex-direction: column;
@@ -165,7 +165,7 @@
   gap: 0.5rem;
 }
 
-/* ───────────── The automatic Kanban (a view of its own since v0.8.3: no toolbar of the board above it) ───────────── */
+/* ───────────── The automatic Kanban (a view of its own since no toolbar of the board above it) ───────────── */
 .board-kanban .kanban {
   padding-top: 0.5rem;
 }
@@ -604,7 +604,7 @@
   background: color-mix(in oklab, var(--md-primary) 3%, transparent);
 }
 
-/* ───────────── «Crear evento» ───────────── */
+/* ───────────── «Create event» ───────────── */
 .create-event-when {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -612,7 +612,7 @@
   align-items: end;
 }
 
-/* ───────────── Boxes of the groups (AP2_SUBOBJ_VISTA) ───────────── */
+/* ───────────── Boxes of the groups (REQ_SUBGOAL_VIEW) ───────────── */
 .diagram .group-frame {
   fill: color-mix(in oklab, var(--md-secondary) 5%, transparent);
   stroke: color-mix(in oklab, var(--md-secondary) 45%, transparent);
@@ -751,7 +751,7 @@
   border-radius: 0.2em;
 }
 
-/* ───────────── Tab chooser after a sign-in (AP2_TABS_INICIO) ───────────── */
+/* ───────────── Tab chooser after a sign-in (REQ_TABS_START) ───────────── */
 .tab-chooser-list {
   display: flex;
   flex-direction: column;

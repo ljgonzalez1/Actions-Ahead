@@ -40,7 +40,7 @@ import { buildManifest, deliveryDigestOf, manifestDigestOf, proposalChanged, upl
 export interface UploadApplyInput {
   token: unknown;
   confirmations: readonly string[];
-  /** Uids of the elements whose deletion the person confirmed (AP2_ACTUALIZAR_SIN_BORRAR) */
+  /** Uids of the elements whose deletion the person confirmed (REQ_UPDATE_NO_DELETE) */
   deletions?: readonly string[];
   /** Digest of the manifest the person approved (required for an assistant's proposal) */
   approve?: string;
@@ -93,7 +93,7 @@ const CACHE_MAX = 50;
 
 const conflictError = (rev: number, base?: number) => conflict('plan-conflict', 'The plan changed on another device: reload it', { params: { rev, ...(base !== undefined ? { base } : {}) } });
 
-/** The strong ETag of a revision of the plan (AP2_API_CONTRATO): «"<rev>-<hash>"» */
+/** The strong ETag of a revision of the plan (REQ_API_CONTRACT): «"<rev>-<hash>"» */
 export const planEtag = (rev: number, hash: string): string => `"${rev}-${hash}"`;
 const preconditionFailed = (rev: number, base: string) => new AppError(412, 'precondition-failed', 'The plan is not at the revision of If-Match: reload it', { params: { rev, base: base.slice(0, 80) } });
 
@@ -151,7 +151,7 @@ export class Plans implements OwnerLookup {
 
   async hasOwner(q: Q, userId: number, owner: Owner): Promise<boolean> {
     const c = await this.compiled(q, userId);
-    // Inside a write (an attachment): its owner must be in the identity projection (AP2_UID_DB)
+    // Inside a write (an attachment): its owner must be in the identity projection (REQ_UID_DB)
     if (q.isTransaction) await ensurePlanElements(q as Transaction<Database>, userId, c.def, c.rev);
     return owner.kind === 'line' ? c.doc.lines.some((l) => l.uid === owner.uid) : c.steps.has(owner.uid);
   }
@@ -285,7 +285,7 @@ export class Plans implements OwnerLookup {
       const steps = stepUidsOf(r.load.definition);
       const lines = new Set(doc.lines.map((l) => l.uid));
       const gone = await this.cascade(trx, user.id, steps, lines);
-      // AP2_UID_DB: the identity projection follows the document in the same transaction
+      // REQ_UID_DB: the identity projection follows the document in the same transaction
       const synced = await syncPlanElements(trx, user.id, r.load.definition, newRev, { def: before.def, rev: row.rev });
       await removeDependents(trx, user.id, synced.removed.map((e) => e.uid));
       let tabsChanged = gone.tabsChanged;
@@ -308,7 +308,7 @@ export class Plans implements OwnerLookup {
       if (tabsChanged) head = await this.appendTabs(trx, user.id);
       deadline.check();
       const issues = r.issues.filter((i) => i.severity === 'warning');
-      // The answer is kept with the change itself (a response lost after the commit is replayed, AP2_DB_ESCRITURAS)
+      // The answer is kept with the change itself (a response lost after the commit is replayed, REQ_DB_WRITES)
       await keepOpResult(trx, user.id, { ...head, rev: newRev, uidMap: r.edit.uidMap, issues, merged } satisfies EditResponse);
       return { head, rev: newRev, uidMap: r.edit.uidMap, issues, merged, objects: gone.files.objects, title: doc.plan.title };
     });
@@ -402,7 +402,7 @@ export class Plans implements OwnerLookup {
   /**
    * Applies progress operations (an intent, a forced transition, a timer) inside the account's
    * transaction: the records with their new versions, the XOR groups they enter or leave and the
-   * money they reserve, all in the same commit (AP2_BLOQUEO_EVAL, AP2_DINERO_MODELO).
+   * money they reserve, all in the same commit (REQ_BLOCKING_EVAL, REQ_MONEY_MODEL).
    */
   async writeRecords(
     trx: Transaction<Database>,
@@ -461,7 +461,7 @@ export class Plans implements OwnerLookup {
     return { name, icon, color };
   }
 
-  /** The tabs of lines changed: the search documents carry them (AP2_BUSCADOR_INDICE) */
+  /** The tabs of lines changed: the search documents carry them (REQ_SEARCH_INDEX) */
   private async runTabHooks(trx: Transaction<Database>, userId: number): Promise<void> {
     const c = await this.compiled(trx, userId);
     await this.runWriteHooks({ trx, userId, rev: c.rev, reason: 'tabs', plan: c.plan, def: c.def, touched: [] });
@@ -571,8 +571,8 @@ export class Plans implements OwnerLookup {
   }
 
   /**
-   * The plan as ONE format 0.8.3 file of any admitted size (owner's request «Descargar un solo YAML
-   * completo»): tabs, priorities and every progress field included; never the files themselves. With
+   * The plan as ONE file of the plan format, of any admitted size (owner's request «Download one
+   * complete YAML»): tabs, priorities and every progress field included; never the files themselves. With
    * `privateSections` (the owner's private export) the share history, the notes (active and archived)
    * and the authorised S3 references are added under `private:`.
    */
@@ -643,7 +643,7 @@ export class Plans implements OwnerLookup {
   }
 
   /**
-   * Limits of a delivery with their own codes (AP2_LIMITE_YAML, AP2_LIMITE_NODOS, AP2_IMPORTACION_QA):
+   * Limits of a delivery with their own codes (REQ_LIMIT_YAML, REQ_LIMIT_NODES, REQ_IMPORT_QA):
    * the YAML bytes (413 upload-too-large), the nodes of one file (422 plan-limit, scope file, with the
    * file) and of the combined plan (422 plan-limit, scope plan). The issues travel with the error.
    */
@@ -669,7 +669,7 @@ export class Plans implements OwnerLookup {
   }
 
   /**
-   * An assistant's YAML is a proposal (AP2_DOCX_VALIDAR_CAMBIOS): it may only change the plan it was
+   * An assistant's YAML is a proposal (REQ_DOCX_VALIDATE_CHANGES): it may only change the plan it was
    * asked about and never the owner's records (share links, notes, stored objects).
    */
   private checkProposalScope(r: { privateSections: unknown; document: PlanDocument | null }, c: Compiled, intent: UploadIntent, files: readonly PartFile[]): void {
@@ -714,8 +714,8 @@ export class Plans implements OwnerLookup {
   }
 
   /**
-   * Applies a previewed delivery (AP2_YAML_PARTES_IMPORTAR, AP2_ACTUALIZAR_SIN_BORRAR,
-   * AP2_DOCX_VALIDAR_CAMBIOS): the files are the ones stored with the preview (a client that sends
+   * Applies a previewed delivery (REQ_YAML_PARTS_IMPORT, REQ_UPDATE_NO_DELETE,
+   * REQ_DOCX_VALIDATE_CHANGES): the files are the ones stored with the preview (a client that sends
    * them again must send the same bytes), the plan must still be at the previewed revision, every
    * deletion must be confirmed by uid, and the whole set is written in one transaction.
    */
@@ -749,7 +749,7 @@ export class Plans implements OwnerLookup {
         if (content.confirm && !REPLACE_CONFIRMATIONS.every((x) => body.confirmations.includes(x)))
           throw badRequest('replace-unconfirmed', 'Replacing the whole plan needs both confirmations', { params: { needed: REPLACE_CONFIRMATIONS.join(',') } });
       }
-      // AP2_ACTUALIZAR_SIN_BORRAR: every deletion confirmed by its uid, never by the absence of an element
+      // REQ_UPDATE_NO_DELETE: every deletion confirmed by its uid, never by the absence of an element
       const deletions = pay.deletions;
       const confirmed = new Set(body.deletions ?? []);
       const missing = deletions.filter((d) => !confirmed.has(d.uid));
@@ -825,7 +825,7 @@ export class Plans implements OwnerLookup {
     for (const [uid, d] of Object.entries(declared)) {
       const prev = states[uid];
       const rec = applyDeclaredState(prev, d, now);
-      // A step declared done has its whole checklist done (APP_CHECKLIST: never done with items pending)
+      // A step declared done has its whole checklist done (REQ_CHECKLIST: never done with items pending)
       const items = tasks.get(uid)?.checklist ?? null;
       const leaves = items ? checklistLeaves(items) : [];
       const list = d.checklist ?? (rec.checked && d.checked && items ? leaves : prev?.checklist);
@@ -913,7 +913,7 @@ export class Plans implements OwnerLookup {
       'devices',
       'device_prefs',
       'sync_anchors',
-      // v0.8.3 · server area
+      // Server area
       'occurrence_results',
       'goal_periods',
       'state_audit',

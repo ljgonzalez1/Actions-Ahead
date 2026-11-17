@@ -6,7 +6,7 @@ import { sessionCookieOptions } from './app.ts';
 import type { AppDeps } from './context.ts';
 
 /**
- * AP2_API_CADENA: how a new session reaches the app. The site on the API's own address keeps it in
+ * REQ_API_CHAIN: how a new session reaches the app. The site on the API's own address keeps it in
  * the cookie (HttpOnly); the app that talks to an address of PUBLIC_API_URL on another origin asks
  * with «X-Session-Transport: bearer» and receives it in the answer, with the short key of the
  * addresses of pictures and files and the key with which it checks the other addresses.

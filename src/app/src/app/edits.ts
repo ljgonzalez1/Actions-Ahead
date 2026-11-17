@@ -31,7 +31,7 @@ export interface EditOutcome {
 
 /**
  * Sends a batch of operations; throws when the server refuses it or does not confirm it in time.
- * Offline, a change of the fields of a step is saved on the device instead (v0.8.3 offline queue) and
+ * Offline, a change of the fields of a step is saved on the device instead (offline queue) and
  * shown as a local change. The same batch sent again after a failure is never applied twice: the
  * server is asked first what happened to the earlier attempt (see offline/commands.ts).
  */
@@ -71,7 +71,7 @@ export async function editRequest(ops: EditOp[], opts: { lineTabs?: Record<strin
 
 /**
  * A change that failed: told to the person; when trying again makes sense (no connection, a server
- * that did not answer in time…), with «Volver a intentar», which sends the same change again (the
+ * that did not answer in time…), with «Try again», which sends the same change again (the
  * draft is kept) without ever applying it twice.
  */
 export function failedWithRetry(e: unknown, title: string, retry: (() => void) | null): void {
@@ -188,7 +188,7 @@ async function tabCall(fn: () => Promise<TabsResponse>): Promise<TabsResponse | 
     applyTabs(r);
     return r;
   } catch (e) {
-    // Tabs need the server (they are not kept offline): «Volver a intentar» sends the same again
+    // Tabs need the server (they are not kept offline): «Try again» sends the same again
     failedWithRetry(e, t().sync.saveFailed, () => void tabCall(fn));
     return null;
   }

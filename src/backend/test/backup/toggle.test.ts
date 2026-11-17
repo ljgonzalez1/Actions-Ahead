@@ -11,7 +11,7 @@ import { ADMIN_ACTOR, BACKUP_DB_NAME, createHarness, noteUid, type Harness } fro
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 /**
- * AP2_BACKUP_TOGGLE: turning the backup off and on. While it is on only the committed transactions are
+ * REQ_BACKUP_TOGGLE: turning the backup off and on. While it is on only the committed transactions are
  * copied; the copy is rebuilt from scratch only when it is turned off and on again (there is no other
  * way to clone it again).
  */
@@ -23,7 +23,7 @@ afterEach(async () => {
 
 const confirm = { confirmTarget: BACKUP_DB_NAME };
 
-describe('AP2_BACKUP_TOGGLE · states disabled, rebuilding, available', () => {
+describe('REQ_BACKUP_TOGGLE · states disabled, rebuilding, available', () => {
   it('starts disabled; turning it on twice makes one clone; restore only after the clone is verified', async () => {
     h = await createHarness();
     expect((await h.service.status()).mode).toBe('disabled');
@@ -143,7 +143,7 @@ describe('AP2_BACKUP_TOGGLE · states disabled, rebuilding, available', () => {
   });
 });
 
-describe('AP2_BACKUP_TOGGLE · rebuilding the copy (only by turning it off and on again)', () => {
+describe('REQ_BACKUP_TOGGLE · rebuilding the copy (only by turning it off and on again)', () => {
   it('copies a consistent snapshot, then replays the writes made during the clone: none is lost', async () => {
     let writeDuringClone = false;
     h = await createHarness({

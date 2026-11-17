@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildAdaptiveSvg, contrastRatio, glyphReach, ICON_FILES, ICON_SCALE, ICON_STYLES, ICON_SVGS, luminance, MANIFEST_ICONS } from '../../src/app/pwaIcons.ts';
 
 /**
- * AP2_PWA_ICONOS_RECURSOS, AP2_PWA_ICONO_IPHONE, AP2_PWA_ICONOS_OTROS, AP2_PWA_MANIFEST (automated part of
- * AP2_PWA_QA): the icons come from one master vector, the light one has a white or near-white
+ * REQ_PWA_ICONS_RESOURCES, REQ_PWA_ICON_IPHONE, REQ_PWA_ICONS_OTHERS, REQ_PWA_MANIFEST (automated part of
+ * REQ_PWA_QA): the icons come from one master vector, the light one has a white or near-white
  * background, the dark one a black or dark-grey one, the glyph keeps its contrast on each, the
  * maskable glyph stays inside the safe zone, and the manifest lists files that exist with the sizes
  * they say. What a real home screen does with them is checked by hand (docs/pwa.md).

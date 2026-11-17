@@ -478,7 +478,7 @@ function edgesOf(tasks: TaskDef[], target: (id: string) => TaskDef | undefined):
 
 /**
  * The first cycle of a directed graph, or null. Iterative depth-first search with an explicit stack
- * (AP2_ESCALA_DATOS: a chain of a million steps must not overflow the call stack).
+ * (REQ_SCALE_DATA: a chain of a million steps must not overflow the call stack).
  */
 export function findCycle(ids: string[], edges: Array<{ from: string; to: string }>): string[] | null {
   const out = new Map<string, string[]>(ids.map((id) => [id, []]));

@@ -2,14 +2,15 @@
  * Plan format, engine rules and limits.
  */
 import { ASSISTANT_NODES_PER_FILE, DEFAULT_PRIORITY, FILE_LIMITS, PRIORITY_LEVELS, type Priority } from './format.ts';
+import { APP_VERSION } from './version.ts';
 
 /**
- * Version written in every tasks.yaml («format: 0.8.3», AP2_SCHEMA_VERSION): the one contract of the
- * parser, the exporter, the JSON Schema, the examples, the document for assistants and the parts.
- * It is the version of the application, written as text (YAML reads «0.8.3» as a string). Other
- * formats are not read (v0.8.3 is a new instance: no conversion of earlier formats).
+ * Version written in every tasks.yaml (`format: <version>`): the one contract of the parser, the
+ * exporter, the JSON Schema, the examples, the document for assistants and the parts. It is the
+ * version of the application (src/package.json), written as text (YAML reads it as a string). Other
+ * formats are not read: there is no conversion of earlier formats.
  */
-export const FORMAT_VERSION = '0.8.3';
+export const FORMAT_VERSION: string = APP_VERSION;
 
 /** Reserved key and line of the implicit start node the compiler adds to every plan */
 export const START_KEY = 'START';
@@ -35,7 +36,7 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
 /* ───────────── Plans delivered in several files ───────────── */
 
 /**
- * Plans delivered in several files (AP2_YAML_PARTES_FORMATO). v0.8.3: the assistant splits above
+ * Plans delivered in several files (REQ_YAML_PARTS_FORMAT). the assistant splits above
  * ASSISTANT_NODES_PER_FILE (10 000 nodes per file, format.ts); `splitAt`
  * is kept as its alias for the Word generator. An upload takes at most `max` files (FILE_LIMITS.partsMax);
  * their total bytes count against FILE_LIMITS.yamlBytes, every file against FILE_LIMITS.nodesPerFile,
@@ -44,7 +45,7 @@ export const BUSINESS_DAY_SEARCH_LIMIT = 3660;
 export const YAML_PARTS = { splitAt: ASSISTANT_NODES_PER_FILE, max: FILE_LIMITS.partsMax } as const;
 
 /**
- * Replacing a plan that has content needs both confirmations (APP_REEMPLAZO_DOBLE_CONFIRMACION):
+ * Replacing a plan that has content needs both confirmations (REQ_REPLACE_DOUBLE_CONFIRMATION):
  * the person confirms that the whole plan is replaced, and then that its content and its
  * attachments will probably be lost. An empty plan (or a new account) needs none.
  */
@@ -53,7 +54,7 @@ export const REPLACE_CONFIRMATIONS = ['replace-plan', 'lose-content'] as const;
 /* ───────────── Lines ───────────── */
 
 /**
- * Priority of a line (v0.8.3, AP2_PRIORIDAD_EDITAR): the same four levels as a step (format.ts,
+ * Priority of a line (REQ_PRIORITY_EDIT): the same four levels as a step (format.ts,
  * PRIORITY_LEVELS: very_high, high, normal, low). A step without its own priority inherits its line's.
  */
 export const LINE_PRIORITIES = PRIORITY_LEVELS;
@@ -164,7 +165,7 @@ export const LINE_CHROMA_GRAY = 0.02;
 export const START_LINE_HUE = 250;
 
 /**
- * The colour of goals (APP_COLOR_OBJETIVO): a vivid green (#0fa968, OKLCH hue 157; #2fe394 in the
+ * The colour of goals (REQ_COLOR_GOAL): a vivid green (#0fa968, OKLCH hue 157; #2fe394 in the
  * dark theme) that belongs to goals only. No line may use a hue closer than `band` degrees to it
  * (gray lines excepted): automatic hues skip it, and a colour chosen in it is moved just outside
  * (with a warning) so a goal is never mistaken for a line.
@@ -240,7 +241,7 @@ export const HUE_CHOICES: ReadonlyArray<{ color: ColorName; hue: number }> = [
   { color: 'brown', hue: 60 },
 ];
 
-/* ───────────── Notes of a person (APP_NOTAS) ───────────── */
+/* ───────────── Notes of a person (REQ_NOTES) ───────────── */
 
 /**
  * Plain-text notes of an account, apart from the plan: no plan, tab, line, step or date owns

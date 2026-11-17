@@ -5,7 +5,7 @@ import { full } from '../../lib/format.ts';
 import { Icon } from '../ui/Icon.tsx';
 
 /**
- * AP2_EXPLICAR_BLOQUEOS: why a step cannot be done now and what to do, in order. The rule that
+ * REQ_EXPLAIN_BLOCKERS: why a step cannot be done now and what to do, in order. The rule that
  * stops it, then the plan of `explainBlock` stage by stage: the actions of one stage can be done in
  * parallel, a later stage waits for the earlier ones, a stage that only needs time says so; every
  * step is a link (navigation by uid: its tab, its collapsed line, its groups). The alternatives

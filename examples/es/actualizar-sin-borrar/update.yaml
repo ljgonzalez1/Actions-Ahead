@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schema/tasks.schema.json
+# Una actualización. Cambia el título de PAP_ARCHIVAR (mismo uid), agrega un paso y
+# elimina expresamente PAP_VIEJOS por su uid. Lo que no aparece (PAP_JUNTAR, PAP_LISTO) se conserva.
+format: 0.8.4
+mode: update
+
+delete:
+  - { uid: "uCbCpgptGPFAWfcuu7HvRDUIey9FPGbQYIHnV087zAaekYhmE3GDKusmVOggn17p", kind: step, id: PAP_VIEJOS }
+
+lines:
+  - uid: "875jADMIOmlIBYLPykQapsUpZEvNdGB3tNLh9gizvARIEDeq4PdEgoJ8UaiofDpn"
+    id: PAP
+    name: "Papeles"
+    steps:
+      - uid: "7yMxrftAvx1Dnfn37gvueypSf954CUzkn4Y4AyOMpJWIVwejkX4liT5FetFiHy59"
+        id: PAP_ARCHIVAR
+        title: "Archivar las boletas por año"
+      - uid: "Wu97YOmhcP47Hi7uO9fyoDv8p2vGw5pGgwnAYSHAJmjh3KZXUpwwKEBTpkeHYxEW"
+        id: PAP_ESCANEAR
+        title: "Escanear las boletas importantes"
+        requires: PAP_JUNTAR

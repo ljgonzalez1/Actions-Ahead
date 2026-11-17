@@ -5,7 +5,7 @@ import { getSetting, setSetting } from '../db/util.ts';
 
 /**
  * Synchronization epoch of the instance (shared contract of the offline queue and the backup
- * service, AP2_BACKUP_RESTAURAR · AP2_OFFLINE_SINCRONIZAR). Every revision, offline anchor and
+ * service, REQ_BACKUP_RESTORE · REQ_OFFLINE_SYNC). Every revision, offline anchor and
  * pending command a client holds belongs to one epoch; restoring the database (or recreating the
  * instance) rotates it, so commands written against an older generation of the data go to review
  * instead of being replayed automatically.

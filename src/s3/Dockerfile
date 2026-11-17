@@ -1,8 +1,11 @@
 # syntax=docker/dockerfile:1
 # ─────────────────────────────────────────────────────────────────────────────
-#  Action Plan v0.8.3 · file storage (image «action-plan-s3»: the «s3» service of compose.yml)
-#  An S3-compatible server, Versity S3 Gateway (versitygw, Apache-2.0), with its POSIX
-#  backend. Build context: src/.
+#  Action Plan · file storage (image «action-plan-s3»: the «s3» service of compose.yml)
+#  An S3-compatible server, Versity S3 Gateway (versitygw, Apache-2.0), with its POSIX backend.
+#  Build context: the root of the repository (compose.yml passes it; see .dockerignore).
+#
+#  Base image (.env; empty = the recommended default):
+#    S3_VERSITYGW_IMAGE  the versitygw image (default versity/versitygw:v1.10.0, Alpine based)
 #
 #  Every object is a plain file of the ./s3 folder of the computer (a folder
 #  bind-mounted at /data, not a Docker volume):
@@ -12,16 +15,24 @@
 #
 #  Stage «test»  starts the server with throw-away folders and keys and checks its health
 #                (the final stage depends on its marker: a broken image is never produced).
-#  Stage «s3»    versitygw's image (pinned) plus su-exec, so it can run as the owner of ./s3.
+#  Stage «s3»    the versitygw image plus a way to drop privileges (run-as), so it can run as the
+#                owner of ./s3.
 # ─────────────────────────────────────────────────────────────────────────────
-ARG VERSITYGW_IMAGE=versity/versitygw:v1.10.0
+ARG S3_VERSITYGW_IMAGE=
+ARG VERSITYGW_IMAGE=${S3_VERSITYGW_IMAGE:-versity/versitygw:v1.10.0}
 
 FROM ${VERSITYGW_IMAGE} AS base
-RUN apk add --no-cache su-exec \
- && addgroup -S -g 1000 s3 \
- && adduser -S -D -H -u 1000 -G s3 -s /sbin/nologin s3
-COPY s3/docker-entrypoint.sh /usr/local/bin/storage-entrypoint
-RUN chmod 755 /usr/local/bin/storage-entrypoint
+RUN --mount=type=bind,source=src/docker/ensure-packages.sh,target=/tmp/ensure-packages.sh \
+    --mount=type=secret,id=build_ca \
+    BUILD_CA=/run/secrets/build_ca sh /tmp/ensure-packages.sh su-exec wget \
+ && if command -v useradd >/dev/null 2>&1; then \
+      groupadd -r -g 1000 s3 && useradd -r -u 1000 -g s3 -M -s /usr/sbin/nologin s3; \
+    else \
+      addgroup -S -g 1000 s3 && adduser -S -D -H -u 1000 -G s3 -s /sbin/nologin s3; \
+    fi
+COPY src/s3/docker-entrypoint.sh /usr/local/bin/storage-entrypoint
+COPY src/docker/run-as.sh /usr/local/bin/run-as
+RUN chmod 755 /usr/local/bin/storage-entrypoint /usr/local/bin/run-as
 ENV S3_PORT=7070 \
     VGW_QUIET=true
 

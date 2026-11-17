@@ -4,7 +4,7 @@ import { expandOccurrences, getEarliestStart, isFiniteRule, listRuleOccurrences,
 import { addLocalDays, addLocalMonths, convertInstantToLocal, convertLocalToInstant, countLocalDaysBetween, countLocalMonthsBetween, formatLocalDateTime, getLocalDateKey, getLocalMidnight, getLocalWeekStart, type LocalDateTime } from './zone.ts';
 
 /**
- * Goals «n successes in m opportunities» (AP2_MATH_CUENTAS) and their periods (AP2_MATH_CADUCIDAD).
+ * Goals «n successes in m opportunities» (REQ_MATH_ACCOUNTS) and their periods (REQ_MATH_EXPIRY).
  *
  *   · every opportunity has a key and counts once (a duplicated key is ignored and reported);
  *   · a cancelled opportunity is not an opportunity (the person or the rule took it away);

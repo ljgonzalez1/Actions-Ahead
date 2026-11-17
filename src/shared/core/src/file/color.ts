@@ -59,7 +59,7 @@ const AUTO_HUE_STEPS = 24;
 
 /**
  * Automatic hue of a line from its uid (stable: does not change when the line is renamed). The
- * steps that fall in the colour of goals take the opposite hue instead (APP_COLOR_OBJETIVO).
+ * steps that fall in the colour of goals take the opposite hue instead (REQ_COLOR_GOAL).
  */
 export function autoHue(seed: string): number {
   const hue = (hash32(seed) % AUTO_HUE_STEPS) * (FULL_TURN / AUTO_HUE_STEPS);

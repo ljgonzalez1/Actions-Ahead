@@ -25,7 +25,7 @@ type Filter = 'todo' | 'all' | 'done';
 const ORDER: Record<string, number> = { available: 0, failed: 1, blocked: 2, locked: 3, done: 4, excluded: 5, cancelled: 6, info: 7 };
 
 /**
- * AP2_TABLERO_MOVIL_MEMORIA: the filter of the board and the column in view on a phone, per plan tab
+ * REQ_BOARD_MOBILE_MEMORY: the filter of the board and the column in view on a phone, per plan tab
  * and per device; anything stored that is not valid any more falls back to the first valid choice:
  * the «to do» filter, the first line.
  */
@@ -36,9 +36,9 @@ export function resolveBoardMemory(mem: { filter?: string; lane?: string } | und
 }
 
 /**
- * The board by line (the «Tablero» view): one column per line of the open tab with its steps — the
- * friendliest view on phones (one column per screen, swiped sideways). The Kanban (Por hacer ·
- * Haciendo · Completado) is a view of its own since v0.8.3, next to this one in the side bar
+ * The board by line (the «Board» view): one column per line of the open tab with its steps — the
+ * friendliest view on phones (one column per screen, swiped sideways). The Kanban (To do ·
+ * Doing · Done) is a view of its own, next to this one in the side bar
  * (KanbanView.tsx).
  */
 export function BoardView({ plan, ev, compact }: { plan: CompiledPlan; ev: Evaluation; compact: boolean }) {
@@ -78,7 +78,7 @@ const LANE_SETTLE_MS = 220;
 function LinesBoard({ plan, ev, lanes, filter, compact, lane, onLane }: { plan: CompiledPlan; ev: Evaluation; lanes: PlanLane[]; filter: Filter; compact: boolean; lane: string | null; onLane: (uid: string) => void }) {
   const { m } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
-  // Phones: back to the column that was in view (AP2_TABLERO_MOVIL_MEMORIA), then remember the new one
+  // Phones: back to the column that was in view (REQ_BOARD_MOBILE_MEMORY), then remember the new one
   const restored = useRef(false);
   useEffect(() => {
     if (!compact || restored.current || !lane) return;

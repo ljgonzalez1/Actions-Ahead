@@ -3,7 +3,7 @@ import { evaluatePlan, type CompiledPlan, type NodeRecord, type StateMap } from 
 import { fixtureFree, local } from './waits.helpers.ts';
 
 /**
- * APP_ESPERAS_AUTO: waits with a fixed time complete by themselves when their requirements are met
+ * REQ_WAITS_AUTO: waits with a fixed time complete by themselves when their requirements are met
  * at that time or within their range, and never when their requirements are not met.
  */
 
@@ -12,13 +12,13 @@ const doneAt = (iso: string): NodeRecord => ({ checked: true, choice: null, valu
 /** A task A, and a wait W that requires it, with the given dates; and a step N that counts from W */
 function plan(wait: string): CompiledPlan {
   return fixtureFree(`  - id: L
-    name: Línea
+    name: Line
     goal: N
     steps:
-      - { id: A, title: Pedir la hora }
-      - { id: W, type: wait, title: Esperar, requires: A, ${wait} }
-      - { id: N, type: milestone, title: Listo, requires: W }
-      - { id: F, title: Después, requires: W, date: W.done + 1 d }
+      - { id: A, title: Book the appointment }
+      - { id: W, type: wait, title: Wait, requires: A, ${wait} }
+      - { id: N, type: milestone, title: Ready, requires: W }
+      - { id: F, title: After, requires: W, date: W.done + 1 d }
 `);
 }
 

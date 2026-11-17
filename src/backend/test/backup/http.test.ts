@@ -6,7 +6,7 @@ import { ADMIN, ANA, codeOf, startApp, type TestApp } from '../helpers.ts';
 // Two embedded databases per test: generous limits when the machine is busy
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** AP2_BACKUP_* through the HTTP API: the admin routes and the write barrier every replica respects */
+/** REQ_BACKUP_* through the HTTP API: the admin routes and the write barrier every replica respects */
 
 const BACKUP_ENV = { BACKUP_DB_HOST: 'backup-db', BACKUP_DB_NAME: 'plan_backup' };
 
@@ -17,7 +17,7 @@ afterEach(async () => {
 
 const future = () => new Date(Date.now() + 60_000).toISOString();
 
-describe('AP2_BACKUP_TOGGLE · admin routes', () => {
+describe('REQ_BACKUP_TOGGLE · admin routes', () => {
   it('without BACKUP_* the panel says the feature is unavailable and nothing can be started', async () => {
     t = await startApp();
     const admin = await t.login(ADMIN);
@@ -59,7 +59,7 @@ describe('AP2_BACKUP_TOGGLE · admin routes', () => {
   });
 });
 
-describe('AP2_BACKUP_RESTAURAR · write barrier on the API write path', () => {
+describe('REQ_BACKUP_RESTORE · write barrier on the API write path', () => {
   it('every write is answered 503 «maintenance» with Retry-After while the barrier is up; reads and the panel keep working', async () => {
     t = await startApp(BACKUP_ENV);
     const ana = await t.login(ANA);
@@ -85,7 +85,7 @@ describe('AP2_BACKUP_RESTAURAR · write barrier on the API write path', () => {
     // Down again: writes pass
     await lowerBarrier(t.db.kysely);
     t.deps.maintenance.invalidate();
-    expect((await ana.post('/api/notes', { body: 'después' })).statusCode).toBe(200);
+    expect((await ana.post('/api/notes', { body: 'later' })).statusCode).toBe(200);
   });
 
   it('an expired barrier (a restore that died) does not block writes', async () => {

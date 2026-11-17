@@ -3,7 +3,7 @@ import { describeControllerActivity, endOfDay, type CompiledPlan, type Evaluatio
 import type { IconName } from './icons.ts';
 
 /**
- * Presentation of core's single classification (owner's request «Eventos y diagrama»): the same icon,
+ * Presentation of core's single classification (owner's request «Events and diagram»): the same icon,
  * CSS class (`cat-<category>`, coloured by the `--cat-<category>` tokens of styles/views.css) and
  * name in the board, the calendar, the Steps panel, the legend, the filters and the diagram. The
  * category itself always comes from `classifyNode` / `classifyOccurrence` — never from a view.
@@ -38,7 +38,7 @@ export function toggleCategory(hidden: readonly EventCategory[], c: EventCategor
   return EVENT_CATEGORIES.filter((x) => next.has(x));
 }
 
-/* ───────────── AP2_BLOQUEO_UI (views part): what blocks a step, and what a blocking event blocks ───────────── */
+/* ───────────── REQ_BLOCKING_UI (views part): what blocks a step, and what a blocking event blocks ───────────── */
 
 export type BlockKind = 'event' | 'exclusive' | 'manual' | 'condition' | 'requirements' | 'discarded' | 'not-before';
 
